@@ -29,7 +29,7 @@ import songscribe.ui.component.MainFrame;
  * Reads and writes the song's own tempo, for {@link TempoDialog}. There is no Remove, because a
  * song always has a tempo.
  */
-public final class SongTempoController extends DialogController<Tempo, Tempo> {
+public final class SongTempoController extends SingleValueController<Tempo> {
 
     private final Song song;
 
@@ -45,11 +45,6 @@ public final class SongTempoController extends DialogController<Tempo, Tempo> {
     @Override
     protected Tempo read() {
         return song.getTempo();
-    }
-
-    @Override
-    protected boolean wouldChange(Tempo values) {
-        return !values.equals(read());
     }
 
     @Override

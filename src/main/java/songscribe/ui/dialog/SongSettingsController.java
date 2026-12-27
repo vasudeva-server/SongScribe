@@ -39,20 +39,11 @@ import songscribe.ui.component.ScoreView;
  * The document half of {@link SongSettingsDialog}: what it shows, what it may refuse, and what OK
  * writes.
  *
- * <p>Holds no document of its own: the dialog is reached from a cached menu action and outlives
- * every document, so the song and the view are resolved afresh on each call.
- *
  * <p><strong>The line width is read but never written.</strong> It belongs to page setup.
  */
 public final class SongSettingsController extends DialogController<SongSettingsInput, SongSettingsOutput> {
 
-    /**
-     * A proposed change of lyrics font: the one in effect and the one being offered. The two
-     * directions answer opposite questions, since {@link #lyricsFit} refuses a change that makes
-     * a fitting line overflow and allows the reverse.
-     *
-     * <p>The two may be equal: an OK that changed only the title still asks the question.
-     */
+    /** A proposed change of lyrics font, in which the two may be equal. */
     private record LyricsFontChange(Font current, Font candidate) {}
 
     private final MainFrame mainFrame;
@@ -79,12 +70,14 @@ public final class SongSettingsController extends DialogController<SongSettingsI
      */
     @Override
     protected @Nullable ValidationFailure validate(SongSettingsOutput values) {
+        var scoreView = getScoreView();
+        var song = scoreView.getSong();
         var lyricsFontChange = new LyricsFontChange(
-            getSong().getFonts().getFont(FontKey.LYRICS),
+            song.getFonts().getFont(FontKey.LYRICS),
             values.fonts().getFont(FontKey.LYRICS)
         );
 
-        if (lyricsFit(getSong(), getScoreView().getActiveScript(), lyricsFontChange)) {
+        if (lyricsFit(song, scoreView.getActiveScript(), lyricsFontChange)) {
             return null;
         }
 

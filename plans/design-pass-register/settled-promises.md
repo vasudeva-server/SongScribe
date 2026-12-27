@@ -367,6 +367,11 @@ when the user changes the decision.
   gap comes from the tracking of a derived font (`TextAttribute.TRACKING`, 0.05), and the app never moves the
   period by hand.
 
+**The prompt for another tempo description**
+
+- The window that `Other…` opens in the list of tempo descriptions has the title "Tempo", from the "Tempo"
+  dialog and from the "Tempo Change" dialog.
+
 **Marks moved by hand**
 
 - The user will move marks by hand again. Nothing in the app moves one today.

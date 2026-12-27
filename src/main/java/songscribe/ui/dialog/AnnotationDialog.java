@@ -61,7 +61,7 @@ import songscribe.util.UIUtils;
  *
  * <p>While the chosen placement does not {@linkplain Annotation#allowsSeveralLines allow several
  * lines}, the text area shows one row and holds one line, and the lines it hides show again when
- * the placement allows several.
+ * the placement allows several. Enter in the text then accepts the dialog.
  */
 @TestName("annotation")
 public class AnnotationDialog extends MarkDialog<Annotation> {
@@ -201,10 +201,6 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         text.set(draft.shownText());
     }
 
-    /**
-     * Sizes the text area for the draft's placement, and makes Enter accept the dialog while the
-     * placement allows one line only.
-     */
     private void applyPlacement() {
         var oneLine = !Annotation.allowsSeveralLines(draft.placement());
         textArea.setRows(oneLine ? UP_ROWS : DOWN_ROWS);

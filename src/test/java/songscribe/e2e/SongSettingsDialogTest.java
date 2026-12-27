@@ -64,6 +64,7 @@ import songscribe.dom.SongMetadata;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
@@ -87,7 +88,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog; a
- * title font in the score through OK, Undo and File &gt; New; an OK that changes nothing and makes
+ * title font in the score through OK, Undo and File &gt; New; a title font that is not installed,
+ * which keeps its stated name when the font dialog changes nothing; an OK that changes nothing and makes
  * no undo step; the guard on a blank title; what a reopening shows and where, and the size at which
  * the font dialog reopens; the command that an open dialog disables; the double-click on a title
  * that opens the dialog on that title's field; and the double-click on the attribution block above
@@ -788,6 +790,27 @@ class SongSettingsDialogTest extends E2ETest {
 
         undo.redo();
         assertThat(titleComponentFont()).as("Redo puts the chosen font in the score again").isEqualTo(chosenFont);
+    }
+
+    @Test
+    void testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled() {
+        score.loadFixture(SongFixture.TITLE_FONT_NOT_INSTALLED);
+        var cleanTitle = undo.cleanTitle();
+        var statedFont = statedTitleFont();
+        assertThat(statedFont.resolve().getPSName())
+            .as("the stated title font is not installed, so another font draws it")
+            .isNotEqualTo(statedFont.psName());
+
+        var dialog = dialogs.openSongSettings();
+        dialogs.pressOk(openTitleFontDialog(dialog));
+        dialogs.pressOk(dialog);
+
+        assertThat(statedTitleFont()).as("the song keeps the title font that it states").isEqualTo(statedFont);
+        undo.assertUnmodified(cleanTitle, "OK in both dialogs with no change");
+    }
+
+    private DocumentFont statedTitleFont() {
+        return AppDriver.readOnEventThread(() -> score.song().getFonts().get(FontKey.TITLE));
     }
 
     @Test

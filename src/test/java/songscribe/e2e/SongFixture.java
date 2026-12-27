@@ -320,6 +320,9 @@ enum SongFixture {
         Place.TRILL_NOTE, onSecondLine(2),
         Place.ENDING_NOTE, onThirdLine(1))),
 
+    /** Three notes; the title font is one that no system has. */
+    TITLE_FONT_NOT_INSTALLED("title-font-not-installed", Map.of()),
+
     /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
     TITLE_AND_SUBTITLE("title-and-subtitle", Map.of()),
 

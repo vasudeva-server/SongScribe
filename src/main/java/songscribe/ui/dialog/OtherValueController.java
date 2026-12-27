@@ -42,8 +42,8 @@ final class OtherValueController extends DialogController<OtherValue, String> {
     }
 
     /**
-     * The combo is not consulted: whatever is selected is by definition not the value being asked
-     * for, so seeding it would make every use begin by clearing text.
+     * The prompt opens empty, because the selected value is not the one that the user wants to
+     * enter.
      */
     @Override
     protected OtherValue read() {
@@ -58,7 +58,7 @@ final class OtherValueController extends DialogController<OtherValue, String> {
      */
     @Override
     protected @Nullable ValidationFailure validate(String text) {
-        if (combo.isValueInUse(text)) {
+        if (combo.showsText(text)) {
             return new ValidationFailure(
                 Strings.ALERT_TITLE_INVALID_ENTRY,
                 LocalizedMessage.of(Strings.ERROR_VALUE_IN_USE)

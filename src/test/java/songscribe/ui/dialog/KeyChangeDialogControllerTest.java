@@ -314,7 +314,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         assertThat(KeyEditFitCalculator.judge(KeyEdit.of(site, WIDEST_KEY), LYRIC_MEASUREMENT))
             .as("why the edit does not fit")
             .isEqualTo(testCase.verdict());
-        assertThat(opsAt(site).validate().apply(WIDEST_KEY))
+        assertThat(opsAt(site).submit().apply(WIDEST_KEY))
             .isEqualTo(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected()));
     }
 
@@ -339,7 +339,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
     }
 
     private static void commit(KeyChangeSite site, Key key) {
-        opsAt(site).commit().apply(key);
+        assertThat(opsAt(site).submit().apply(key)).as("the outcome of the OK").isEqualTo(AfterCommit.CLOSE);
     }
 
     private static DialogOps<Key, Key> opsAt(KeyChangeSite site) {

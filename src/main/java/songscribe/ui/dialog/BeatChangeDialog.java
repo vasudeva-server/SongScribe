@@ -36,7 +36,7 @@ import songscribe.ui.component.BeatUnitCellRenderer;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Edits the beat change on an element, as {@code duration = beat}.
+ * Edits the beat change on an element.
  */
 @TestName("beat-change")
 public class BeatChangeDialog extends MarkDialog<BeatChange> {

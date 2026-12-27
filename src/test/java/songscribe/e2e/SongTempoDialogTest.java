@@ -40,7 +40,9 @@ import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
 
 /**
  * A double-click on the song's tempo mark opens the tempo dialog on the song's own tempo, which
- * it changes as one undo step. In edit mode the click enters a note instead.
+ * it changes as one undo step. In edit mode the click enters a note instead. In the dialog,
+ * "Show only description" needs a description and keeps it, and the prompt that {@code Other…}
+ * opens leaves the selection unchanged until its OK.
  */
 class SongTempoDialogTest extends E2ETest {
 
@@ -109,7 +111,7 @@ class SongTempoDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheOtherRowOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription() {
+    void testTheOtherRowKeepsTheSelectionAndOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription() {
         score.loadFixture(SongFixture.THREE_NOTES);
 
         var description = score.songTempo().marking().description();

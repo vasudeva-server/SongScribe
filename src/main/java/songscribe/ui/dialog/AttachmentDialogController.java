@@ -38,21 +38,14 @@ import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
 
 /**
- * The controller family behind every {@link MarkDialog} on an attachment, and the two gestures that open one:
- * {@link #edit} for a click on an attachment, and the {@code editXxxOnSelection} methods for a
- * menu action. This is where the document meets the dialog, which holds no element, line or
- * score.
+ * The controller of a {@link MarkDialog} that edits an attachment of an element.
  *
  * <p><strong>Sealed</strong>, so a fourth attachment controller has to be named here.
- *
- * <p><strong>One value type, not two.</strong> {@link #read()} answers {@code @Nullable T}, null
- * when the element carries none yet; {@link #commit(Object)} writes a non-null {@code T}. Stating
- * the type once is what makes {@link #wouldChange} a real comparison.
  *
  * @param <T> the attachment's value type
  */
 public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
-    extends DialogController<@Nullable T, T>
+    extends SingleValueController<T>
     permits AnnotationController, MetronomeDialogController {
 
     public enum AttachmentOp { ADD, CHANGE, REMOVE }
@@ -83,20 +76,6 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         return AfterCommit.from(line.getSong().edit(opName(op), () -> line.write(target.element(), first, rest)));
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>An element carrying nothing yet reads {@code null}, which no gathered value equals, so an
-     * Add always writes.
-     *
-     * <p>Answering {@code true} for an unchanged value would make an unchanged OK add an undo step
-     * and dirty the document, because the commit records unconditionally.
-     */
-    @Override
-    protected boolean wouldChange(T values) {
-        return !values.equals(read());
-    }
-
     protected final AttachmentOp commitOp() {
         return read() == null ? AttachmentOp.ADD : AttachmentOp.CHANGE;
     }
@@ -113,8 +92,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     }
 
     /**
-     * Answers false for a fermata and a dynamic, which have no editable properties. The caller
-     * then leaves the attachment selected and does nothing else.
+     * Answers false for a fermata and a dynamic, which have no editable properties.
      *
      * @param target live on its element's line
      */

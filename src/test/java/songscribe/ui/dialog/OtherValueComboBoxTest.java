@@ -20,11 +20,13 @@
 package songscribe.ui.dialog;
 
 import java.util.List;
+import java.util.stream.Stream;
 import javax.swing.JList;
 import javax.swing.plaf.basic.ComboPopup;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Strings;
@@ -37,6 +39,7 @@ import static org.mockito.Mockito.mock;
 class OtherValueComboBoxTest extends UnitTest {
 
     private static final String FIRST_CHOICE = "Andante";
+    private static final String ADDED_VALUE = "Poco a poco accelerando";
 
     private static OtherValueComboBox combo() {
         var prompt = new OtherValuePrompt("title", "label", text -> text);
@@ -47,15 +50,14 @@ class OtherValueComboBoxTest extends UnitTest {
     @Test
     void testUnknownValueIsAddedAboveOtherAndSelected() {
         var combo = combo();
-        var unknownValue = "Poco a poco accelerando";
 
-        combo.value().set(unknownValue);
+        combo.value().set(ADDED_VALUE);
 
-        assertThat(combo.value().get()).isEqualTo(unknownValue);
+        assertThat(combo.value().get()).isEqualTo(ADDED_VALUE);
 
         var lastIndex = combo.getItemCount() - 1;
         assertThat(combo.getItemAt(lastIndex)).isEqualTo(OtherValueComboBox.Command.OTHER);
-        assertThat(combo.getItemAt(lastIndex - 1)).isEqualTo(new OtherValueComboBox.Value(unknownValue));
+        assertThat(combo.getItemAt(lastIndex - 1)).isEqualTo(new OtherValueComboBox.Value(ADDED_VALUE));
     }
 
     @ParameterizedTest
@@ -92,13 +94,13 @@ class OtherValueComboBoxTest extends UnitTest {
         var list = popupList(combo);
         combo.value().set(FIRST_CHOICE);
 
-        combo.setEmptyChoiceSelectable(false);
+        combo.setEmptyChoiceBarred(true);
         list.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
 
         // Nothing the Enter key could commit is the barred row.
         assertThat(list.getSelectedIndex()).isNotEqualTo(OtherValueComboBox.EMPTY_INDEX);
 
-        combo.setEmptyChoiceSelectable(true);
+        combo.setEmptyChoiceBarred(false);
         list.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
 
         assertThat(list.getSelectedIndex()).isEqualTo(OtherValueComboBox.EMPTY_INDEX);
@@ -109,7 +111,7 @@ class OtherValueComboBoxTest extends UnitTest {
         var combo = combo();
         combo.value().set(FIRST_CHOICE);
 
-        combo.setEmptyChoiceSelectable(false);
+        combo.setEmptyChoiceBarred(true);
 
         // The user's route, which every popup, arrow key and typeahead selection arrives at.
         combo.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
@@ -120,19 +122,30 @@ class OtherValueComboBoxTest extends UnitTest {
         assertThat(combo.value().get()).isEmpty();
 
         combo.value().set(FIRST_CHOICE);
-        combo.setEmptyChoiceSelectable(true);
+        combo.setEmptyChoiceBarred(false);
         combo.setSelectedIndex(OtherValueComboBox.EMPTY_INDEX);
         assertThat(combo.value().get()).isEmpty();
     }
 
-    @Test
-    void testCommandLabelsAndExistingValuesAreInUse() {
-        var combo = combo();
+    private record ShownTextCase(String description, String text, boolean shown) {}
 
-        assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_OTHER))).isTrue();
-        assertThat(combo.isValueInUse(FIRST_CHOICE)).isTrue();
-        assertThat(combo.isValueInUse("Poco a poco accelerando")).isFalse();
-        assertThat(combo.isValueInUse(Strings.get(Strings.LABEL_NONE))).isTrue();
+    private static Stream<ShownTextCase> shownTextCases() {
+        return Stream.of(
+            new ShownTextCase("the (none) label", Strings.get(Strings.LABEL_NONE), true),
+            new ShownTextCase("the Other… label", Strings.get(Strings.LABEL_OTHER), true),
+            new ShownTextCase("an original value", FIRST_CHOICE, true),
+            new ShownTextCase("the added value", ADDED_VALUE, true),
+            new ShownTextCase("a text that no row has", "Largo", false)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shownTextCases")
+    void testATextIsShownExactlyWhenARowDisplaysIt(ShownTextCase testCase) {
+        var combo = combo();
+        combo.value().set(ADDED_VALUE);
+
+        assertThat(combo.showsText(testCase.text())).isEqualTo(testCase.shown());
     }
 
     @ParameterizedTest

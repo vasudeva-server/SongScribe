@@ -20,7 +20,6 @@
 package songscribe.ui.dialog;
 
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -37,16 +36,13 @@ import songscribe.util.Copyable;
  *
  * @param <I> what the dialog shows. Its bound permits {@code @Nullable} itself, for a family
  *            like {@code MarkDialog} whose input is absent on Add
- * @param <O> what the dialog's controls say on OK. Its bound permits {@code @Nullable}
- *            itself, for a dialog that gathers nothing and names {@code @Nullable Void}
+ * @param <O> what the dialog's controls say on OK
  */
-public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object> {
+public final class DialogOps<I extends @Nullable Copyable<I>, O> {
 
     private final Supplier<I> read;
-    private final Predicate<O> wouldChange;
-    private final Function<O, @Nullable ValidationFailure> validate;
-    private final Function<O, AfterCommit> commit;
-    private final @Nullable Supplier<AfterCommit> remove;
+    private final Function<O, SubmitOutcome> submit;
+    private final @Nullable Supplier<AfterCommit> removal;
 
     DialogOps(DialogController<I, O> controller) {
         read = () -> {
@@ -54,14 +50,11 @@ public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullabl
 
             // Returns values rather than the null literal: NullAway reads a bare type variable as
             // non-null whatever its bound permits, so a literal null here is rejected while the
-            // same null travelling inside I is not. The same shape serves any generic method that
-            // passes a nullable type variable through.
+            // same null travelling inside I is not.
             return values == null ? values : values.copy();
         };
-        wouldChange = controller::wouldChange;
-        validate = controller::validate;
-        commit = controller::commit;
-        remove = controller.removal();
+        submit = controller::submit;
+        removal = controller.removal();
     }
 
     /**
@@ -71,31 +64,19 @@ public final class DialogOps<I extends @Nullable Copyable<I>, O extends @Nullabl
         return read;
     }
 
-    public Predicate<O> wouldChange() {
-        return wouldChange;
-    }
-
     /**
-     * Pass only values that {@link #wouldChange()} accepted. A {@code null} result means that the
-     * values may be committed.
+     * Answers an OK, as {@link DialogController#submit} states. Close the dialog only when it
+     * answers {@link AfterCommit#CLOSE}, and show the user a {@link ValidationFailure}.
      */
-    public Function<O, @Nullable ValidationFailure> validate() {
-        return validate;
-    }
-
-    /**
-     * Pass only values that {@link #wouldChange()} and {@link #validate()} both accepted. Close the
-     * dialog only when it answers {@link AfterCommit#CLOSE}.
-     */
-    public Function<O, AfterCommit> commit() {
-        return commit;
+    public Function<O, SubmitOutcome> submit() {
+        return submit;
     }
 
     /**
      * {@code null} when the dialog offers no Remove. Close the dialog only when the removal
      * answers {@link AfterCommit#CLOSE}.
      */
-    public @Nullable Supplier<AfterCommit> remove() {
-        return remove;
+    public @Nullable Supplier<AfterCommit> removal() {
+        return removal;
     }
 }

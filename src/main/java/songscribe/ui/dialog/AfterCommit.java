@@ -22,12 +22,14 @@ package songscribe.ui.dialog;
 import songscribe.dom.EditOutcome;
 
 /**
- * What a dialog does once its controller has committed or removed.
+ * Whether a dialog closes after a removal, or after an OK whose values were not refused by
+ * {@link DialogController#validate}.
  */
-public enum AfterCommit {
+public enum AfterCommit implements SubmitOutcome {
 
     /**
-     * The user has nothing more to do in the dialog.
+     * The user has nothing more to do in the dialog. This is also the answer to an OK that changed
+     * nothing.
      */
     CLOSE,
 

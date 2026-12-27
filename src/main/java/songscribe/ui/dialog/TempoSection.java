@@ -46,16 +46,14 @@ import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
 
 /**
- * The tempo controls of a dialog.
+ * The controls that edit a {@link Tempo}.
  *
- * <p>The note-type combo and the BPM spinner stay enabled while the "show only description"
- * checkbox is checked. {@link Tempo#beat()} is the beat that beams group against and that tuplets
- * are measured in, and {@link Tempo#quarterNotesPerMinute()} drives MIDI playback. Neither depends
- * on the metronome mark being drawn.
+ * <p>The note type and the speed stay enabled while "Show only description" is checked, because
+ * beams and tuplets use the beat and playback uses the speed, whether or not the metronome mark is
+ * drawn.
  *
- * <p>The "show only description" checkbox is disabled while the description has no
- * {@linkplain TextRule#hasVisibleText visible text}, and {@code (none)} cannot be chosen while the
- * checkbox is checked, because a tempo that shows only its description needs one.
+ * <p>"Show only description" is never checked together with a description that has no
+ * {@linkplain TextRule#hasVisibleText visible text}.
  */
 class TempoSection extends JPanel {
 
@@ -130,11 +128,7 @@ class TempoSection extends JPanel {
             tempoDescription,
             TempoMarking.TextOnly::accepts
         );
-        bindings.bind(
-            tempoDescriptionCombo::setEmptyChoiceSelectable,
-            showOnlyDescription,
-            textOnly -> !textOnly
-        );
+        bindings.bind(tempoDescriptionCombo::setEmptyChoiceBarred, showOnlyDescription);
 
         // After the bindings, which settle both controls as they are declared. A cap taken
         // before them would be a cap on a layout that no longer holds.

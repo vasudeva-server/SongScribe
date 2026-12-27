@@ -31,8 +31,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.util.Copyable;
 
 /**
- * The controllers of the marks that carry a beat: a tempo change and a beat change. Both write
- * a {@link MetronomeAttachment} on the element.
+ * The controllers of the marks that carry a beat: a tempo change and a beat change.
  *
  * <p>The controller refuses, in this order, a mark that takes the speed out of range, a mark that is
  * redundant, and a mark that makes another mark redundant. The user sees only the first reason that
@@ -67,7 +66,7 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
         var tempoMap = TempoMap.withMark(target.line().getSong(), location, markOf(values));
 
         if (!tempoMap.quarterNotesPerMinuteAt(location).isInRange()) {
-            return refusal(
+            return new ValidationFailure(
                 Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
                 LocalizedMessage.of(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE)
             );
@@ -76,21 +75,20 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
         var redundantLocations = tempoMap.redundantMarks().stream().map(TempoMap.PlacedMark::location).toList();
 
         if (redundantLocations.contains(location)) {
-            return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, LocalizedMessage.of(redundantMessageKey()));
+            return new ValidationFailure(
+                Strings.ALERT_TITLE_REDUNDANT_MARK,
+                LocalizedMessage.of(redundantMessageKey())
+            );
         }
 
         if (!redundantLocations.isEmpty()) {
-            return refusal(
+            return new ValidationFailure(
                 Strings.ALERT_TITLE_REDUNDANT_MARK,
                 LocalizedMessage.of(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)
             );
         }
 
         return null;
-    }
-
-    private static ValidationFailure refusal(String titleKey, LocalizedMessage message) {
-        return new ValidationFailure(titleKey, message);
     }
 
     @Override

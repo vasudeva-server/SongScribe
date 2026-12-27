@@ -81,7 +81,10 @@ class AnnotationControllerTest extends UnitTest {
     }
 
     private static void commit(AttachmentTarget target, Direction placement) {
-        new AnnotationController(target).ops().commit()
-            .apply(Annotation.of(OTHER_TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
+        var values = Annotation.of(OTHER_TEXT, Annotation.DEFAULT_ALIGNMENT, placement);
+
+        assertThat(new AnnotationController(target).ops().submit().apply(values))
+            .as("the outcome of the OK")
+            .isEqualTo(AfterCommit.CLOSE);
     }
 }

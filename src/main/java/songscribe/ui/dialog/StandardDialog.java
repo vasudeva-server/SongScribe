@@ -42,14 +42,10 @@ import songscribe.util.Copyable;
 import songscribe.util.UIUtils;
 
 /**
- * A dialog with OK and Cancel, and a Remove button when its operations offer one. A subclass
- * writes only {@link #populate} and {@link #gather}.
+ * A dialog with OK and Cancel, and a Remove button when its operations offer one.
  *
- * <p><strong>The OK lifecycle, in full:</strong> the focused field's {@link InputVerifier} is
- * consulted, then the controls are read exactly once. When those values would change nothing
- * ({@link DialogOps#wouldChange()}), the window is dismissed and nothing is validated or written.
- * Otherwise they are validated, then — only if validation accepted them — committed, and the window
- * is dismissed. <strong>The values validated are the values committed.</strong>
+ * <p>OK consults the focused field's {@link InputVerifier} first, and then reads the controls once.
+ * An OK that changes nothing closes the dialog.
  *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its
  * controls as the user left them.
@@ -57,8 +53,7 @@ import songscribe.util.UIUtils;
  * <p><strong>The dialog also stays up when the song refuses the commit or the removal</strong>,
  * and shows no failure of its own for it.
  *
- * <p>Cancel dismisses the window without either step: nothing this dialog does to the outside
- * world happens anywhere but on the OK path. Remove neither gathers nor validates.
+ * <p>Cancel dismisses the window and writes nothing. Remove neither gathers nor validates.
  *
  * <p><strong>Cancel and Remove decline the focused field's {@link InputVerifier}</strong>:
  * Swing runs it in the middle of the mouse press, and a verifier that puts a modal alert up there
@@ -73,10 +68,9 @@ import songscribe.util.UIUtils;
  * @param <I> what to show — already a copy, so a subclass may edit it in place without reaching
  *            the document. Its bound permits {@code @Nullable} itself, for a family like
  *            {@code MarkDialog} whose input is absent on Add
- * @param <O> what the controls say, gathered on OK. Its bound permits {@code @Nullable} itself,
- *            for a dialog that gathers nothing and names {@code @Nullable Void}
+ * @param <O> what the controls say, gathered on OK
  */
-public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends @Nullable Object> extends BaseDialog {
+public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends BaseDialog {
 
     private final JPanel buttonRow = new JPanel(
         new FlowLayout(FlowLayout.RIGHT, FlatLafKey.DIALOG_BUTTON_HORIZONTAL_GAP.get(), 0)
@@ -109,8 +103,8 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
 
         // OK is available exactly when the dialog's values may be committed, so a rule a
         // tab states with requireValid is one the user sees the moment they break it —
-        // rather than one they are told about after pressing OK, with the commit already
-        // done. A dialog that states no rule is always valid and its OK never disables.
+        // rather than one they are told about after pressing OK. A dialog that states no
+        // rule is always valid and its OK never disables.
         bindings().bind(Widgets.enabled(okButton), valid);
 
         var cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
@@ -121,14 +115,14 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         buttonRow.add(cancelButton);
         buttonRow.add(okButton);
 
-        var remove = ops.remove();
+        var removal = ops.removal();
 
         // Built only when there is something behind it, so there is no state in which Remove is
         // on screen and does nothing — and no dialog family has to hide it for itself.
-        if (remove != null) {
+        if (removal != null) {
             var removeButton = new JButton(Strings.get(Strings.LABEL_BUTTON_REMOVE));
             removeButton.addActionListener(_ -> {
-                if (remove.get() == AfterCommit.CLOSE) {
+                if (removal.get() == AfterCommit.CLOSE) {
                     close();
                 }
             });
@@ -200,34 +194,20 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
 
     /**
      * Reads only. It is total over every state the controls can reach through the UI: whether the
-     * values are acceptable is {@link DialogOps#validate()}'s question. Called exactly once per
+     * values are acceptable is {@link DialogController#validate}'s question. Called exactly once per
      * OK, before validation.
      */
     protected abstract O gather();
 
-    /**
-     * Private, with no hook beside it: the order of the steps, and that all of them see the same
-     * values, are this class's promises.
-     *
-     * <p><strong>"Did anything change?" comes first</strong>, so a rule about a change the
-     * notator never made cannot refuse to let them out of the dialog. See
-     * {@link DialogController#wouldChange}.
-     */
     private boolean commitOnOk() {
-        var values = gather();
-
-        if (!ops.wouldChange().test(values)) {
-            return true;
-        }
-
-        var failure = ops.validate().apply(values);
-
-        if (failure != null) {
-            showFailure(failure);
-            return false;
-        }
-
-        return ops.commit().apply(values) == AfterCommit.CLOSE;
+        return switch (ops.submit().apply(gather())) {
+            case AfterCommit.CLOSE -> true;
+            case AfterCommit.STAY_OPEN -> false;
+            case ValidationFailure failure -> {
+                showFailure(failure);
+                yield false;
+            }
+        };
     }
 
     private void showFailure(ValidationFailure failure) {

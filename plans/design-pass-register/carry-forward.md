@@ -69,7 +69,8 @@ the reason for it is still in hand.
   usable* lifecycle defect in `design.md`.
 - **→ Pass 23g.** `SongSettingsController` holds the `MainFrame`, and has the private members
   `getScoreView` and `getSong`. Whether the controller holds a `MainFrame` or is handed what it edits
-  is not judged.
+  is not judged. The lifetime of the dialog does not require the lookup of the song on each call, because
+  `SongSettingsOpenAction` makes a new dialog and a new controller for each opening.
 - **→ Pass 23e, Pass 23g.** `ui/dialog/KeyChangeDialogControllerTest` (23e) was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` (23g) by pass 12e. Pass 15b changed both again. Both are
   untriaged.

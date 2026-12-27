@@ -16,6 +16,9 @@
   writes the annotation of the constructor parameter to the class file with the wrong target.
   A caller that is compiled against that class file, as in an incremental compile, then sees a
   non-null parameter, and NullAway reports a false error.
+- Write `values == null ? values : values.copy()` where a generic method passes a nullable type
+  variable through, because NullAway reads a bare type variable as non-null and rejects a `null`
+  literal against it.
 - Do not mark a required dependency `@Nullable` to silence an error.
 - Do not degrade silently when something is unexpectedly null; catch it early and
   `throw RuntimeError.exit(...)`.

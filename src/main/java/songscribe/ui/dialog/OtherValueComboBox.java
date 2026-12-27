@@ -29,8 +29,6 @@ import javax.swing.JList;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
@@ -47,10 +45,12 @@ import songscribe.util.UIUtils;
  * combo shows {@code (none)}. A value may show the same text as a command row, and is still a
  * value.
  *
+ * <p><strong>A value row is always selected.</strong> A caller must not clear the selection: "no
+ * value" is the {@code (none)} row.
+ *
  * <p>Choosing {@code Other…} opens the prompt rather than selecting anything, so no listener,
- * binding, or reader of the selected item ever sees it as the value. The prompt refuses a value
- * any row already shows — see {@link #isValueInUse} — so the user cannot make two rows that look
- * the same.
+ * binding, or reader of the selected item ever sees it as the value. The user cannot make two rows
+ * that look the same.
  *
  * <p>Values entered through the prompt live as long as this combo does. Nothing persists them: a
  * later dialog starts from the configured list again.
@@ -86,7 +86,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     private final OtherValuePrompt prompt;
     private final DefaultComboBoxModel<Row> comboModel = new DefaultComboBoxModel<>();
     private final ViewProperty<String> value;
-    private boolean emptyChoiceSelectable = true;
+    private boolean emptyChoiceBarred = false;
 
     OtherValueComboBox(MainFrame mainFrame, OtherValuePrompt prompt, List<String> values) {
         this.mainFrame = mainFrame;
@@ -135,7 +135,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
      * <p>This never refuses the {@code (none)} row. Barring governs the user's routes only, so a
      * caller may write a value the user may not pick.
      *
-     * @param anObject the {@link Row} to select, or {@code null} to clear the selection
+     * @param anObject the {@link Row} to select, not {@code null}
      * @effects adds a row for a {@link Value}, immediately above {@code Other…}, when the list
      *          holds no row equal to it
      * @effects opens a modal prompt, later on the event dispatch thread, for
@@ -143,7 +143,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
      * @invariant the selection afterwards is never the {@code Other…} row
      */
     @Override
-    public void setSelectedItem(@Nullable Object anObject) {
+    public void setSelectedItem(Object anObject) {
         if (anObject == Command.OTHER) {
             // This can run inside the drop-down's mouse handling, before the drop-down
             // hides, and a modal dialog shown there would re-enter the event loop with the
@@ -166,11 +166,11 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
      * allowed.
      *
      * @invariant the selection never moves onto the {@code (none)} row while that row is barred
-     *            by {@link #setEmptyChoiceSelectable}
+     *            by {@link #setEmptyChoiceBarred}
      */
     @Override
     public void setSelectedIndex(int index) {
-        if (isEmptyChoiceBarred() && index == EMPTY_INDEX) {
+        if (isBarred(index)) {
             return;
         }
 
@@ -187,19 +187,16 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
      * showing {@code (none)} keeps showing it, and its value stays {@code ""}. A caller that
      * needs the value legal must write a legal one.
      */
-    void setEmptyChoiceSelectable(boolean selectable) {
-        emptyChoiceSelectable = selectable;
+    void setEmptyChoiceBarred(boolean barred) {
+        emptyChoiceBarred = barred;
     }
 
-    private boolean isEmptyChoiceBarred() {
-        return !emptyChoiceSelectable;
+    private boolean isBarred(int index) {
+        return emptyChoiceBarred && index == EMPTY_INDEX;
     }
 
-    /**
-     * @return whether a row <strong>displays</strong> {@code text}, so the {@code (none)} and
-     *     {@code Other…} labels count as taken
-     */
-    boolean isValueInUse(String text) {
+    /** The {@code (none)} and {@code Other…} labels count. */
+    boolean showsText(String text) {
         for (var index = 0; index < comboModel.getSize(); index++) {
             if (text.equals(comboModel.getElementAt(index).toString())) {
                 return true;
@@ -229,7 +226,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
         @Override
         public void setSelectionInterval(int index0, int index1) {
-            if (isEmptyChoiceBarred() && index1 == EMPTY_INDEX) {
+            if (isBarred(index1)) {
                 return;
             }
 
@@ -251,7 +248,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
             boolean isSelected,
             boolean cellHasFocus
         ) {
-            var barred = isEmptyChoiceBarred() && index == EMPTY_INDEX;
+            var barred = isBarred(index);
 
             var label = super.getListCellRendererComponent(
                 list,

@@ -27,7 +27,7 @@ import songscribe.font.DocumentFonts;
  * {@link SongSettingsInput}.
  *
  * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
- * be committed is {@link DialogOps#validate()}'s question.
+ * be committed is {@link DialogController#validate}'s question.
  *
  * @param fonts a role that the dialog does not edit keeps the font of the {@link SongSettingsInput}
  */

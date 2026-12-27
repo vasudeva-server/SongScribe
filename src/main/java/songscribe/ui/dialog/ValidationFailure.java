@@ -29,4 +29,4 @@ import songscribe.ui.LocalizedMessage;
  *                 {@link songscribe.ui.OptionDialogs} resolves every title through the
  *                 non-pattern {@code Strings.get}
  */
-public record ValidationFailure(String titleKey, LocalizedMessage message) {}
+public record ValidationFailure(String titleKey, LocalizedMessage message) implements SubmitOutcome {}

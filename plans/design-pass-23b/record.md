@@ -18,9 +18,9 @@ Tests: `src/test/java/songscribe/ui/dialog/OtherValueComboBoxTest.java`.
 | 4 Contracts | ✅ | n/a | — | `dataWasModified` and `DialogOps.wasModified` are both `wouldChange`. No promise about music |
 | 5 Tests and test-only surface | ✅ | n/a | — | `OtherValueComboBoxTest` triaged. No test-only surface |
 | 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; no mutation run |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Result: 31 findings fixed, compiled, unit tests not run. `DialogController` owns the order of an OK and answers a `SubmitOutcome`; `SingleValueController` holds the comparison of a controller of one value. The user keeps the title "Tempo" for the prompt that `Other…` opens from "Tempo Change". The advisor declined one finding: `SongSettingsController.read` needs no promise about stated fonts, because `DocumentFont` and `FontSettingRow` hold it. No finding is open |
 | 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | Step 2 changed `e2e/SongTempoDialogTest.testTheOtherRowOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription`, which has not been run. Step 3 changed the tempo description combo, which `e2e/SongTempoDialogTest` drives, and moved the OK label of each mark dialog to `okButtonLabel`: both count as affected |
+| 8b Visual gate | ⏳ | n/a | — | Step 2 changed `e2e/SongTempoDialogTest.testTheOtherRowKeepsTheSelectionAndOpensThePromptWhichRefusesInvisibleTextAndOkSelectsTheEnteredDescription`, which has not been run. Step 3 changed the tempo description combo, which `e2e/SongTempoDialogTest` drives, and moved the OK label of each mark dialog to `okButtonLabel`: both count as affected. Step 7 added `e2e/SongSettingsDialogTest.testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled`, which has not been run, and moved the order of an OK from `StandardDialog` to `DialogController` |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

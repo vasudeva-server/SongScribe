@@ -53,9 +53,8 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
-     * Serves both a double-click on the header and one on the cautionary at the end of the line
-     * <em>before</em> it, which depicts this line's key: the caller resolves which line it is
-     * about.
+     * @param line the line whose own key is edited. For a cautionary key at the end of a line, this
+     *             is the line after that one.
      */
     public static void editLineKey(MainFrame mainFrame, Line line) {
         open(mainFrame, new KeyChangeSite.LineKey(line));
@@ -81,9 +80,6 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         new KeyChangeDialog(mainFrame, controller.ops()).show();
     }
 
-    /**
-     * The key already in effect where this change is bound: what the combo opens on.
-     */
     @Override
     protected Key read() {
         return site.keyInEffect();

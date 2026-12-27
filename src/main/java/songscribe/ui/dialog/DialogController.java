@@ -29,19 +29,13 @@ import songscribe.util.Copyable;
  * The other end of a {@link DialogOps}: everything one dialog's operations need the document for.
  * It can be asked every one of its questions with nothing on screen.
  *
- * <p><strong>The dialog never sees an instance of this</strong>, only the function references
- * {@link #ops()} assembles.
- *
- * <p><strong>Bound to what it edits when it is constructed.</strong> A controller whose answers
- * depend on something the user pointed at is constructed for that gesture and discarded with the
- * dialog. One serving a dialog reached from a cached action holds nothing of the document and
- * resolves it in {@link #read()}.
+ * <p>A controller serves one opening of its dialog.
  *
  * @param <I> what the dialog shows. Its bound permits {@code @Nullable} itself, for a family like
  *            {@code AttachmentDialogController} whose input is absent on Add
  * @param <O> what the dialog's controls say on OK
  */
-public abstract class DialogController<I extends @Nullable Copyable<I>, O extends @Nullable Object> {
+public abstract class DialogController<I extends @Nullable Copyable<I>, O> {
 
     /**
      * Must be cheap and change nothing: a {@link #wouldChange} override may call it again on OK.
@@ -62,10 +56,7 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
     }
 
     /**
-     * Whether {@code values} say anything that the document does not already hold. When it answers
-     * {@code false}, OK closes the dialog with nothing written, no undo step and the document no
-     * more modified than before, and {@link #validate} is not asked, so that a rule about a change
-     * the user never made cannot keep them in the dialog.
+     * Whether {@code values} say anything that the document does not already hold.
      *
      * <p>Must change nothing.
      *
@@ -85,6 +76,30 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
      *     song answers {@link AfterCommit#CLOSE}
      */
     protected abstract AfterCommit commit(O values);
+
+    /**
+     * Answers an OK on {@code values}.
+     *
+     * <p>Values that change nothing close the dialog. They are not validated, so a rule about a
+     * change that the user never made cannot keep them in the dialog.
+     *
+     * @return {@link AfterCommit#CLOSE} when the values change nothing; the failure when
+     *     {@link #validate} refuses them; otherwise what {@link #commit} answers, which is
+     *     {@link AfterCommit#STAY_OPEN} when the song refused the edit
+     * @invariant the values that are committed are the values that were validated
+     * @effects values that change nothing write nothing, add no undo step, and leave the document
+     *     no more modified than before
+     * @effects values that {@link #validate} refuses are not committed
+     */
+    final SubmitOutcome submit(O values) {
+        if (!wouldChange(values)) {
+            return AfterCommit.CLOSE;
+        }
+
+        var failure = validate(values);
+
+        return failure != null ? failure : commit(values);
+    }
 
     /**
      * Asked once, when {@link #ops()} assembles the bundle, so the answer decides whether a
