@@ -26,9 +26,6 @@ import songscribe.lookandfeel.Shade;
 
 /**
  * The shade that macOS shows. Safe to call from any thread.
- * <p>
- * <b>macOS only.</b> {@link ObjC}'s static initializer loads native macOS libraries, so callers
- * must guard with {@code SystemInfo.isMacOS}.
  */
 public final class MacSystemShade {
 

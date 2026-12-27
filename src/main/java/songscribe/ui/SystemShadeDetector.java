@@ -29,11 +29,10 @@ import songscribe.ui.platform.mac.MacSystemShade;
 
 /**
  * Detects the shade that the operating system uses, and tells its owner when it changes. Only
- * macOS is implemented; elsewhere {@link #shade()} is always {@link Shade#LIGHT}.
+ * macOS is implemented; elsewhere {@link #watch} always returns {@link Shade#LIGHT}.
  * <p>
- * {@link #startWatching} and {@link #stopWatching} can each be called whether or not a watch
- * runs. A change that the watch finds as it stops can still be reported after
- * {@link #stopWatching} returns.
+ * Safe to call from any thread. A change that a watch finds as it stops can still be reported
+ * after {@link #stopWatching} returns, or after the {@link #watch} that replaces it.
  */
 final class SystemShadeDetector {
 
@@ -42,8 +41,7 @@ final class SystemShadeDetector {
 
     private final Runnable onChange;
 
-    private volatile @Nullable Thread pollThread;
-    private volatile Shade lastShade = Shade.LIGHT;
+    private @Nullable Thread pollThread;
 
     /**
      * @param onChange runs on the polling thread, so it must marshal to the EDT itself if it
@@ -53,28 +51,35 @@ final class SystemShadeDetector {
         this.onChange = onChange;
     }
 
-    /** Safe to call from any thread. */
-    Shade shade() {
-        return SystemInfo.isMacOS ? MacSystemShade.read() : Shade.LIGHT;
-    }
-
     /**
-     * A watch that this call starts never reports a change made before the call, so read
-     * {@link #shade()} after it, not before.
+     * Can be called whether or not a watch runs; a call replaces the watch of an earlier one.
+     * Each change of the system's shade after the returned reading is reported to
+     * {@code onChange}, after a delay, until {@link #stopWatching} or the next call of this
+     * method, whose result then holds the change. A change that reverts within the delay is not
+     * reported.
+     *
+     * @return the shade that the system has now
      */
-    synchronized void startWatching() {
-        if (!SystemInfo.isMacOS || pollThread != null) {
-            return;
+    synchronized Shade watch() {
+        if (!SystemInfo.isMacOS) {
+            return Shade.LIGHT;
         }
 
-        lastShade = shade();
+        var shade = MacSystemShade.read();
 
-        var thread = new Thread(this::pollLoop, POLL_THREAD_NAME);
+        // A thread that already runs compares against an older reading than the one returned here,
+        // so a change back to that older shade would never be reported. Do not reuse it.
+        stopWatching();
+
+        var thread = new Thread(() -> pollLoop(shade), POLL_THREAD_NAME);
         thread.setDaemon(true);
         pollThread = thread;
         thread.start();
+
+        return shade;
     }
 
+    /** Can be called whether or not a watch runs. */
     synchronized void stopWatching() {
         var thread = pollThread;
 
@@ -84,7 +89,9 @@ final class SystemShadeDetector {
         }
     }
 
-    private void pollLoop() {
+    private void pollLoop(Shade startingShade) {
+        var lastShade = startingShade;
+
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 //noinspection BusyWait
@@ -94,7 +101,7 @@ final class SystemShadeDetector {
                 return;
             }
 
-            var shade = shade();
+            var shade = MacSystemShade.read();
 
             if (shade != lastShade) {
                 lastShade = shade;

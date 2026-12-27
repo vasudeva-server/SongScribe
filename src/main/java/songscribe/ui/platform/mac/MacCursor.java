@@ -26,9 +26,6 @@ package songscribe.ui.platform.mac;
  * <p>
  * macOS applies a cursor change only in a cursor-update context, so a {@code Component.setCursor}
  * made while the pointer is stationary never reaches the screen.
- * <p>
- * <b>macOS only.</b> {@link ObjC}'s static initializer loads native macOS libraries, so callers
- * must guard with {@code SystemInfo.isMacOS}.
  */
 public final class MacCursor {
 
@@ -39,6 +36,7 @@ public final class MacCursor {
         // Do not use +[NSCursor hide]: its hide count must be balanced with unhide, and one
         // missed unhide leaves the user with no pointer at all. AppKit ends this form of
         // hiding itself, on the next mouse movement.
-        ObjC.msgSendVoid(ObjC.objcClass("NSCursor"), ObjC.selector("setHiddenUntilMouseMoves:"), true);
+        ObjC.onMainThread(() ->
+            ObjC.msgSendVoid(ObjC.objcClass("NSCursor"), ObjC.selector("setHiddenUntilMouseMoves:"), true));
     }
 }

@@ -225,7 +225,11 @@ public final class UIUtils {
         }
     }
 
-    private static String plainTextHtml(@Nullable String text) {
+    /**
+     * @return HTML that shows {@code text} as it is, with each line break as {@code <br>}; empty
+     *         for {@code null}
+     */
+    public static String plainTextHtml(@Nullable String text) {
         if (text == null) {
             return "";
         }

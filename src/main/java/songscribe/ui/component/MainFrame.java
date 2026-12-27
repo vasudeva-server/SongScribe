@@ -26,6 +26,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
+import java.awt.Image;
 import java.awt.KeyboardFocusManager;
 import java.awt.Toolkit;
 import java.awt.desktop.AppForegroundEvent;
@@ -36,7 +37,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.awt.image.BaseMultiResolutionImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -46,7 +46,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -96,18 +95,13 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
 import songscribe.util.UIUtils;
 
 public class MainFrame extends JFrame {
 
     private static final Logger LOG = LoggerFactory.getLogger(MainFrame.class);
-
-    // This directory is used to store preferences and logs
-    public static final File SONGSCRIBE_DIR = new File(
-        System.getProperty("user.home"),
-        ".songscribe"
-    );
 
     public static final int MIN_WINDOW_HEIGHT = 500;
 
@@ -117,23 +111,6 @@ public class MainFrame extends JFrame {
     private static long splashShownAtMs = 0;
     private static CountDownLatch midiReadyLatch = new CountDownLatch(0);
     private static Runnable pendingStartupAction = () -> {};
-
-    static {
-        if (!SONGSCRIBE_DIR.exists() && !SONGSCRIBE_DIR.mkdir()) {
-            OptionDialogs.showErrorMessage(
-                null,
-                Strings.ALERT_TITLE_INITIALIZATION_ERROR,
-                LocalizedMessage.of(Strings.ERROR_DIRECTORY_CREATE)
-            );
-        }
-
-        var logFile = new File(SONGSCRIBE_DIR, "log");
-
-        if (logFile.length() > 1_000_000L) {
-            // noinspection ResultOfMethodCallIgnored
-            logFile.delete();
-        }
-    }
 
     @Nullable
     private static SplashWindow splashWindow = null;
@@ -174,6 +151,19 @@ public class MainFrame extends JFrame {
     private static final int MAC_TITLE_CONTROLS_GAP = 16;
 
     private static final int MAC_TITLE_FONT_SIZE = 13;
+
+    // BasicHTML in Swing reads this client property when the text of a label changes, so set it
+    // before the text.
+    private static final String HTML_DISABLE_PROPERTY = "html.disable";
+
+    private static final String ICON_FOLDER = "/icons/SongWriter.iconset/";
+
+    private static final List<String> ICON_FILE_NAMES = List.of(
+        "icon256x256.png",
+        "icon256x256@2x.png",
+        "icon512x512.png",
+        "icon512x512@2x.png"
+    );
 
     // Static because MIDI can report an error before the frame exists.
     private static final StartupErrorQueue STARTUP_ERRORS =
@@ -278,11 +268,20 @@ public class MainFrame extends JFrame {
             if (args.length == 0) {
                 pendingStartupAction = () -> performStartupAction(mostRecentPath);
             } else {
-                var filesToOpen = Arrays.stream(args).map(File::new).filter(File::exists).toList();
+                var namedFiles = Arrays.stream(args).map(File::new).toList();
+                pendingStartupAction = () -> instance.openNamedFiles(namedFiles);
+            }
 
-                if (!filesToOpen.isEmpty()) {
-                    pendingStartupAction = () -> instance.openFirstOf(filesToOpen);
-                }
+            var directoryNotCreated = Prefs.directoryNotCreated();
+
+            if (directoryNotCreated != null) {
+                reportStartupError(new StartupError.Warning(
+                    Strings.ALERT_TITLE_INITIALIZATION_ERROR,
+                    LocalizedMessage.of(
+                        Strings.ERROR_PREFERENCES_DIRECTORY_CREATE,
+                        directoryNotCreated.toString()
+                    )
+                ));
             }
 
             startStartupGate();
@@ -300,9 +299,8 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Runs on the {@code "startup-gate"} thread. Holds the reveal until a minimum splash time has
-     * passed, so the splash does not flash by on a fast machine, and until MIDI has finished or
-     * run out of its allowance, so a broken MIDI device cannot hold the application hostage.
+     * Runs on the {@code "startup-gate"} thread. The splash never flashes by, and a broken MIDI
+     * device never stops the window from appearing.
      */
     private static void runStartupGate() {
         var elapsedMs = System.currentTimeMillis() - splashShownAtMs;
@@ -342,9 +340,13 @@ public class MainFrame extends JFrame {
     public void showWindow() {
         setVisible(true);
 
-        // The app owns no window until now, so this is the first layout that can
-        // measure the window controls.
         if (IS_MACOS_TAHOE_OR_LATER) {
+            // FlatLaf publishes the bounds when full screen starts or ends. The indent changes
+            // then, because full screen hides the buttons.
+            rootPane.addPropertyChangeListener(
+                FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS,
+                _ -> positionTitleAfterWindowControls()
+            );
             positionTitleAfterWindowControls();
         }
 
@@ -517,30 +519,24 @@ public class MainFrame extends JFrame {
     }
 
     private void setAppIcon() {
-        var smallIcon = new ImageIcon(
-            "icons/SongWriter.iconset/icon256x256.png"
-        ).getImage();
+        // On macOS the JDK gives the window icon to the minimized window in the Dock
+        // (CPlatformWindow.updateIconImages), which would replace the small picture of the window
+        // that the Dock shows. macOS takes the icon of the app from the app itself.
+        if (SystemInfo.isMacOS) {
+            return;
+        }
 
-        var smallRetinaIcon = new ImageIcon(
-            "icons/SongWriter.iconset/icon256x256@2x.png"
-        ).getImage();
+        var icons = new ArrayList<Image>();
 
-        var largeIcon = new ImageIcon(
-            "icons/SongWriter.iconset/icon512x512.png"
-        ).getImage();
+        for (var fileName : ICON_FILE_NAMES) {
+            var icon = GraphicUtils.readImageResource(ICON_FOLDER + fileName);
 
-        var largeRetinaIcon = new ImageIcon(
-            "icons/SongWriter.iconset/icon512x512@2x.png"
-        ).getImage();
+            if (icon != null) {
+                icons.add(icon);
+            }
+        }
 
-        var image = new BaseMultiResolutionImage(
-            smallIcon,
-            smallRetinaIcon,
-            largeIcon,
-            largeRetinaIcon
-        );
-
-        setIconImage(image);
+        setIconImages(icons);
     }
 
     private void initContent() {
@@ -569,17 +565,6 @@ public class MainFrame extends JFrame {
             };
             // macOS private system UI font for native title bar appearance
             titleBarLabel.setFont(new Font(".AppleSystemUIFont", Font.BOLD, MAC_TITLE_FONT_SIZE));
-
-            if (IS_MACOS_TAHOE_OR_LATER) {
-                // FlatLaf republishes the control bounds when the native window
-                // appears and on every full-screen toggle. The measurement itself
-                // never changes; the indent does, because full screen hides the
-                // controls.
-                rootPane.addPropertyChangeListener(
-                    FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS,
-                    event -> positionTitleAfterWindowControls()
-                );
-            }
 
             titleBar.add(titleBarLabel, BorderLayout.CENTER);
 
@@ -737,14 +722,18 @@ public class MainFrame extends JFrame {
         setExtendedState(isZoomed ? Frame.NORMAL : Frame.MAXIMIZED_BOTH);
     }
 
-    /**
-     * Call on the event dispatch thread.
-     */
-    private void positionTitleAfterWindowControls() {
+    private JLabel requireTitleBarLabel() {
         if (titleBarLabel == null) {
-            return;
+            throw RuntimeError.exit("the window has no title bar label");
         }
 
+        return titleBarLabel;
+    }
+
+    /**
+     * Call on the event dispatch thread, while the window is visible.
+     */
+    private void positionTitleAfterWindowControls() {
         // Full screen hides the controls, so the title starts at the gap alone.
         // FlatLaf answers for this window; MacWindowControls reports a system
         // metric and cannot say which window is in full screen.
@@ -754,16 +743,10 @@ public class MainFrame extends JFrame {
         var controlsWidth = 0;
 
         if (!isFullScreen) {
-            var controlsRightEdge = MacWindowControls.zoomControlRightEdge();
-
-            if (controlsRightEdge == null) {
-                return;
-            }
-
-            controlsWidth = (int) Math.round(controlsRightEdge);
+            controlsWidth = (int) Math.round(MacWindowControls.zoomControlRightEdge());
         }
 
-        titleBarLabel.setBorder(
+        requireTitleBarLabel().setBorder(
             BorderFactory.createEmptyBorder(0, controlsWidth + MAC_TITLE_CONTROLS_GAP, 0, 0)
         );
     }
@@ -835,10 +818,11 @@ public class MainFrame extends JFrame {
                 var editedColor = UIManager.getColor("Label.disabledForeground");
                 var hexTitleColor = String.format("#%06x", titleColor.getRGB() & 0xFFFFFF);
                 var hexEditedColor = String.format("#%06x", editedColor.getRGB() & 0xFFFFFF);
-                titleBarLabel.setText(
-                    Strings.get(Strings.LABEL_TITLE_EDITED, hexTitleColor, name, hexEditedColor)
-                );
+                titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
+                titleBarLabel.setText(Strings.get(
+                    Strings.LABEL_TITLE_EDITED, hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
             } else {
+                titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, true);
                 titleBarLabel.setText(name);
             }
         }
@@ -887,8 +871,7 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Routed through the action: Preferences is the one non-modal dialog, and its opener keeps a
-     * second window from appearing.
+     * Never opens a second Preferences window, although Preferences is not modal.
      */
     public void handlePrefs() throws IllegalStateException {
         Actions.PREFERENCES_ACTION.open();
@@ -899,6 +882,28 @@ public class MainFrame extends JFrame {
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
     }
 
+    private void openNamedFiles(List<File> files) {
+        var existingFiles = new ArrayList<File>();
+        var missingFiles = new ArrayList<File>();
+
+        for (var file : files) {
+            if (file.exists()) {
+                existingFiles.add(file);
+            } else {
+                missingFiles.add(file);
+            }
+        }
+
+        if (!missingFiles.isEmpty()) {
+            scoreView.reportMissingFiles(missingFiles);
+        }
+
+        if (!existingFiles.isEmpty()) {
+            openFirstOf(existingFiles);
+        }
+    }
+
+    /** {@code files} must not be empty. */
     private void openFirstOf(List<File> files) {
         if (!showSaveDialog()) {
             return;

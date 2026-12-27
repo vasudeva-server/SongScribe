@@ -36,7 +36,6 @@ import javax.swing.JLabel;
 import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 
-import com.formdev.flatlaf.FlatLaf;
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
@@ -52,6 +51,7 @@ import songscribe.checks.TestNames;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.PageModel;
+import songscribe.lookandfeel.Shade;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
@@ -168,11 +168,11 @@ class PreferencesDialogTest extends E2ETest {
 
             clickAppearance(dialog, radios, Appearance.LIGHT);
             var light = capture(MainFrame.getInstance().getContentPane());
-            assertThat(FlatLaf.isLafDark()).as("the light radio gives a light theme").isFalse();
+            assertThat(AppearanceDriver.themeShade()).as("the light radio gives a light theme").isEqualTo(Shade.LIGHT);
 
             clickAppearance(dialog, radios, Appearance.DARK);
             var dark = capture(MainFrame.getInstance().getContentPane());
-            assertThat(FlatLaf.isLafDark()).as("the dark radio gives a dark theme").isTrue();
+            assertThat(AppearanceDriver.themeShade()).as("the dark radio gives a dark theme").isEqualTo(Shade.DARK);
             assertThat(samePixels(light, dark)).as("the window is retinted").isFalse();
 
             clickAppearance(dialog, radios, Appearance.SYSTEM);
@@ -527,7 +527,7 @@ class PreferencesDialogTest extends E2ETest {
 
     private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {
         dialog.radioButton(radios.get(choice)).click();
-        appearance.awaitTransition();
+        appearance.finishTransition();
 
         assertOnlySelected(dialog, radios, choice);
         assertThat(AppearanceDriver.current()).isEqualTo(choice);

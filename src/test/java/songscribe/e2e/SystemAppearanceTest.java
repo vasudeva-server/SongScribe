@@ -20,55 +20,38 @@
 
 package songscribe.e2e;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import songscribe.lookandfeel.Shade;
 import songscribe.ui.Appearance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * With the System appearance, the application's theme follows the operating system's dark mode
- * while the application runs. The test toggles the dark mode of the machine, and restores it.
+ * while the application runs. The test changes the dark mode of the machine, and restores it.
  */
 class SystemAppearanceTest extends E2ETest {
 
     private final AppearanceDriver appearance = new AppearanceDriver(app);
 
-    private Appearance originalAppearance = Appearance.SYSTEM;
-    private boolean originalSystemDark = false;
-
-    @BeforeEach
-    void rememberWhatTheTestChanges() {
-        originalAppearance = AppearanceDriver.current();
-        originalSystemDark = appearance.systemDarkMode();
-    }
-
-    @AfterEach
-    void restoreWhatTheTestChanged() {
-        try {
-            appearance.setSystemDarkMode(originalSystemDark);
-        } finally {
-            appearance.switchTo(originalAppearance);
-        }
-    }
-
     @Test
     void testTheSystemAppearanceFollowsTheOperatingSystemDarkMode() {
-        // Switching from another appearance is what makes the application watch the system. That
-        // appearance is the opposite of the machine's, so that the theme matches the system after
-        // System is chosen only if choosing System changed it.
-        appearance.switchTo(originalSystemDark ? Appearance.LIGHT : Appearance.DARK);
-        appearance.switchTo(Appearance.SYSTEM);
-        assertThat(AppearanceDriver.isThemeDark()).as("the theme matches the system when System is chosen")
-            .isEqualTo(originalSystemDark);
+        appearance.restoringAppearance(() -> appearance.restoringSystemShade(() -> {
+            var firstShade = appearance.systemShade();
+            var otherShade = firstShade == Shade.DARK ? Shade.LIGHT : Shade.DARK;
 
-        appearance.toggleSystemDarkMode();
-        appearance.awaitTheme(!originalSystemDark);
+            // The first appearance is the opposite of the machine's, so that the theme matches the
+            // system after System is chosen only if choosing System changed it.
+            appearance.switchTo(firstShade == Shade.DARK ? Appearance.LIGHT : Appearance.DARK);
+            appearance.switchTo(Appearance.SYSTEM);
+            assertThat(AppearanceDriver.themeShade()).as("the theme matches the system when System is chosen")
+                .isEqualTo(firstShade);
 
-        assertThat(AppearanceDriver.current()).as("the preference stays System").isEqualTo(Appearance.SYSTEM);
-        assertThat(AppearanceDriver.isThemeDark()).as("the theme follows the system change")
-            .isEqualTo(!originalSystemDark);
+            appearance.setSystemShade(otherShade);
+            appearance.awaitTheme(otherShade);
+
+            assertThat(AppearanceDriver.current()).as("the preference stays System").isEqualTo(Appearance.SYSTEM);
+        }));
     }
 }

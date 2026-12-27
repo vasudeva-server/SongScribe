@@ -22,13 +22,11 @@ package songscribe.ui.platform.mac;
 
 import java.awt.MouseInfo;
 import java.awt.Point;
-
 import javax.swing.SwingUtilities;
 
 import com.apple.eawt.event.GestureUtilities;
 import com.apple.eawt.event.MagnificationEvent;
 import com.apple.eawt.event.MagnificationListener;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.component.ScoreView;
@@ -36,9 +34,7 @@ import songscribe.ui.component.ScoreView;
 /**
  * Installs native macOS trackpad-pinch zoom on a {@link ScoreView}.
  * <p>
- * {@code com.apple.eawt.event} exists only in the macOS JDK, so this is the <em>only</em> file
- * importing it, and it must be referenced only on macOS (its single caller is guarded by
- * {@code SystemInfo.isMacOS}).
+ * {@code com.apple.eawt.event} exists only in the macOS JDK, so no other file may import it.
  */
 public final class PinchZoomGesture {
 

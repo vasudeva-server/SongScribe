@@ -30,17 +30,22 @@ import java.lang.foreign.StructLayout;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Bridge to the Objective-C runtime.
- * <p>
- * <b>macOS only.</b> The static initializer loads native macOS libraries, so the
- * class must not be referenced on other platforms; callers guard with
- * {@link com.formdev.flatlaf.util.SystemInfo#isMacOS}.
  * <p>
  * Send a selector only to a receiver that responds to it, through the {@code msgSend*}
  * method whose parameter and return types match the selector's. Nothing checks this, and
@@ -48,7 +53,19 @@ import org.jspecify.annotations.Nullable;
  */
 final class ObjC {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ObjC.class);
+
     private static final Linker LINKER = Linker.nativeLinker();
+
+    private static final SymbolLookup RUNTIME_LIBRARY = library("/usr/lib/libobjc.A.dylib");
+
+    // Loading Foundation registers its Obj-C classes (NSString, NSUserDefaults, …) with the
+    // runtime so objc_getClass can resolve them. AppKit does the same for the UI classes
+    // (NSApplication, NSWindow, NSView, …).
+    private static final SymbolLookup FOUNDATION_LIBRARY =
+        library("/System/Library/Frameworks/Foundation.framework/Foundation");
+    private static final SymbolLookup APP_KIT_LIBRARY =
+        library("/System/Library/Frameworks/AppKit.framework/AppKit");
 
     private static final MethodHandle OBJC_GET_CLASS;
 
@@ -83,55 +100,45 @@ final class ObjC {
     );
 
     private static final StructLayout NS_RECT_LAYOUT = MemoryLayout.structLayout(
-        NS_POINT_LAYOUT.withName("origin"),
-        NS_SIZE_LAYOUT.withName("size")
+        NS_POINT_LAYOUT.withName(RectGroup.ORIGIN.nativeName),
+        NS_SIZE_LAYOUT.withName(RectGroup.SIZE.nativeName)
     );
 
-    private static final VarHandle NS_RECT_X = rectField("origin", "x");
-    private static final VarHandle NS_RECT_Y = rectField("origin", "y");
-    private static final VarHandle NS_RECT_WIDTH = rectField("size", "width");
-    private static final VarHandle NS_RECT_HEIGHT = rectField("size", "height");
+    private static final VarHandle NS_RECT_X = rectField(RectGroup.ORIGIN, "x");
+    private static final VarHandle NS_RECT_Y = rectField(RectGroup.ORIGIN, "y");
+    private static final VarHandle NS_RECT_WIDTH = rectField(RectGroup.SIZE, "width");
+    private static final VarHandle NS_RECT_HEIGHT = rectField(RectGroup.SIZE, "height");
 
     static {
-        var arena = Arena.global();
-        var objc = SymbolLookup.libraryLookup("/usr/lib/libobjc.A.dylib", arena);
-
-        // Loading Foundation registers its Obj-C classes (NSString, NSUserDefaults,
-        // …) with the runtime so objc_getClass can resolve them.
-        SymbolLookup.libraryLookup("/System/Library/Frameworks/Foundation.framework/Foundation", arena);
-
-        // AppKit does the same for the UI classes (NSApplication, NSWindow, NSView, …).
-        SymbolLookup.libraryLookup("/System/Library/Frameworks/AppKit.framework/AppKit", arena);
-
-        OBJC_GET_CLASS = downcall(objc, "objc_getClass",
+        OBJC_GET_CLASS = downcall("objc_getClass",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        SEL_REGISTER_NAME = downcall(objc, "sel_registerName",
+        SEL_REGISTER_NAME = downcall("sel_registerName",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        MSG_SEND = downcall(objc, "objc_msgSend",
+        MSG_SEND = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        MSG_SEND_ID = downcall(objc, "objc_msgSend",
+        MSG_SEND_ID = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        MSG_SEND_LONG = downcall(objc, "objc_msgSend",
+        MSG_SEND_LONG = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
-        MSG_SEND_BOOL_ARG = downcall(objc, "objc_msgSend",
+        MSG_SEND_BOOL_ARG = downcall("objc_msgSend",
             FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
-        MSG_SEND_RET_BOOL = downcall(objc, "objc_msgSend",
+        MSG_SEND_RET_BOOL = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        MSG_SEND_RET_LONG = downcall(objc, "objc_msgSend",
+        MSG_SEND_RET_LONG = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        AUTORELEASE_POOL_PUSH = downcall(objc, "objc_autoreleasePoolPush",
+        AUTORELEASE_POOL_PUSH = downcall("objc_autoreleasePoolPush",
             FunctionDescriptor.of(ValueLayout.ADDRESS));
-        AUTORELEASE_POOL_POP = downcall(objc, "objc_autoreleasePoolPop",
+        AUTORELEASE_POOL_POP = downcall("objc_autoreleasePoolPop",
             FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
         // objc_msgSend_stret exists on x86_64 only, and there it is the required
         // entry point for a struct this size. arm64 dropped it, and returns the
         // four doubles in registers through plain objc_msgSend.
-        var structReturnEntryPoint = objc.find("objc_msgSend_stret").isPresent()
+        var structReturnEntryPoint = RUNTIME_LIBRARY.find("objc_msgSend_stret").isPresent()
             ? "objc_msgSend_stret"
             : "objc_msgSend";
 
-        MSG_SEND_RET_RECT = downcall(objc, structReturnEntryPoint,
+        MSG_SEND_RET_RECT = downcall(structReturnEntryPoint,
             FunctionDescriptor.of(NS_RECT_LAYOUT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
     }
 
@@ -160,17 +167,180 @@ final class ObjC {
         }
     }
 
-    private static VarHandle rectField(String group, String field) {
+    /** The two structures that an {@code NSRect} holds, by their native names. */
+    private enum RectGroup {
+        ORIGIN("origin"),
+        SIZE("size");
+
+        private final String nativeName;
+
+        RectGroup(String nativeName) {
+            this.nativeName = nativeName;
+        }
+    }
+
+    /**
+     * The Objective-C object that runs Java work on the main thread. The runtime cannot unload its
+     * class, so the object and all that it needs live for the process.
+     */
+    private static final class MainThread {
+
+        private static final String CLASS_NAME = "SongScribeMainThreadWork";
+
+        /** The Objective-C type encoding of a method that takes one object and returns nothing. */
+        private static final String RUN_TYPE_ENCODING = "v@:@";
+
+        // This is ThreadUtilities.javaRunLoopMode of the JDK. The main thread runs only this mode
+        // while it waits in LWCToolkit.invokeAndWait. Do not remove it, because without it that
+        // wait and onMainThread block each other.
+        private static final String AWT_RUN_LOOP_MODE = "AWTRunLoopMode";
+
+        private static final Selector RUN = selector("run:");
+
+        private static final Selector PERFORM_ON_MAIN_THREAD =
+            selector("performSelectorOnMainThread:withObject:waitUntilDone:modes:");
+
+        private static final MethodHandle MSG_SEND_PERFORM = downcall("objc_msgSend",
+            FunctionDescriptor.ofVoid(
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+
+        private static final ConcurrentMap<Long, FutureTask<?>> WAITING_TASKS = new ConcurrentHashMap<>();
+
+        private static final AtomicLong NEXT_KEY = new AtomicLong();
+
+        private static final MemorySegment RUNNER = withAutoreleasePool(MainThread::makeRunner);
+
+        private static final MemorySegment RUN_LOOP_MODES = withAutoreleasePool(MainThread::makeRunLoopModes);
+
+        private MainThread() {
+        }
+
+        private static MemorySegment makeRunner() {
+            try (var arena = Arena.ofConfined()) {
+                var allocateClassPair = downcall("objc_allocateClassPair",
+                    FunctionDescriptor.of(
+                        ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+                var addMethod = downcall("class_addMethod",
+                    FunctionDescriptor.of(
+                        ValueLayout.JAVA_BYTE,
+                        ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+                var registerClassPair = downcall("objc_registerClassPair",
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+
+                var runnerClass = (MemorySegment) allocateClassPair.invoke(
+                    objcClass("NSObject"), arena.allocateFrom(CLASS_NAME), 0L);
+
+                if (runnerClass.address() == 0) {
+                    throw new IllegalStateException("The class name is already in use");
+                }
+
+                addMethod.invoke(
+                    runnerClass, RUN.address, runImplementation(), arena.allocateFrom(RUN_TYPE_ENCODING));
+                registerClassPair.invoke(runnerClass);
+
+                return msgSend(runnerClass, selector("new"));
+            } catch (Throwable t) {
+                throw asRuntime("create the class " + CLASS_NAME, t);
+            }
+        }
+
+        private static MemorySegment runImplementation() throws ReflectiveOperationException {
+            var runTask = MethodHandles.lookup().findStatic(
+                MainThread.class, "runTask", MethodType.methodType(void.class, MemorySegment.class));
+
+            // An Objective-C method receives its object and its selector before its arguments.
+            var run = MethodHandles.dropArguments(runTask, 0, MemorySegment.class, MemorySegment.class);
+
+            return LINKER.upcallStub(
+                run,
+                FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+                Arena.global()
+            );
+        }
+
+        private static MemorySegment makeRunLoopModes() {
+            var addObject = selector("arrayByAddingObject:");
+            var modes = msgSend(
+                objcClass("NSArray"),
+                selector("arrayWithObject:"),
+                stringConstant(FOUNDATION_LIBRARY, "NSDefaultRunLoopMode")
+            );
+            modes = msgSend(modes, addObject, stringConstant(APP_KIT_LIBRARY, "NSModalPanelRunLoopMode"));
+            modes = msgSend(modes, addObject, stringConstant(APP_KIT_LIBRARY, "NSEventTrackingRunLoopMode"));
+            modes = msgSend(modes, addObject, javaToNsString(AWT_RUN_LOOP_MODE));
+
+            return msgSend(modes, selector("retain"));
+        }
+
+        private static MemorySegment stringConstant(SymbolLookup library, String name) {
+            // The symbol is the address of a variable that holds the NSString pointer.
+            return symbol(library, name)
+                .reinterpret(ValueLayout.ADDRESS.byteSize())
+                .get(ValueLayout.ADDRESS, 0);
+        }
+
+        /** {@code key} is the {@code NSNumber} of a key of {@link #WAITING_TASKS}. */
+        private static void runTask(MemorySegment key) {
+            // Nothing may leave this method, because an exception that leaves an upcall ends the
+            // JVM. The task itself keeps what its work throws.
+            try {
+                var task = WAITING_TASKS.remove(msgSendLong(key, selector("longValue")));
+
+                if (task == null) {
+                    throw new IllegalStateException("No task waits under the key");
+                }
+
+                task.run();
+            } catch (Throwable t) {
+                LOG.error("Could not run a task on the main thread", t);
+            }
+        }
+
+        private static void runAndWait(FutureTask<?> task) {
+            var key = NEXT_KEY.getAndIncrement();
+            WAITING_TASKS.put(key, task);
+
+            try {
+                ObjC.<@Nullable Void>withAutoreleasePool(() -> {
+                    sendRun(msgSend(objcClass("NSNumber"), selector("numberWithLong:"), key));
+                    return null;
+                });
+            } finally {
+                WAITING_TASKS.remove(key);
+            }
+        }
+
+        private static void sendRun(MemorySegment key) {
+            var waitUntilDone = (byte) 1;
+
+            try {
+                MSG_SEND_PERFORM.invoke(
+                    RUNNER, PERFORM_ON_MAIN_THREAD.address, RUN.address, key, waitUntilDone, RUN_LOOP_MODES);
+            } catch (Throwable t) {
+                throw asRuntime("performSelectorOnMainThread", t);
+            }
+        }
+    }
+
+    private static VarHandle rectField(RectGroup group, String field) {
         return NS_RECT_LAYOUT.varHandle(
-            MemoryLayout.PathElement.groupElement(group),
+            MemoryLayout.PathElement.groupElement(group.nativeName),
             MemoryLayout.PathElement.groupElement(field)
         );
     }
 
-    private static MethodHandle downcall(SymbolLookup lookup, String name, FunctionDescriptor descriptor) {
-        var symbol = lookup.find(name)
-            .orElseThrow(() -> new IllegalStateException("Obj-C runtime symbol not found: " + name));
-        return LINKER.downcallHandle(symbol, descriptor);
+    private static SymbolLookup library(String path) {
+        return SymbolLookup.libraryLookup(path, Arena.global());
+    }
+
+    private static MemorySegment symbol(SymbolLookup library, String name) {
+        return library.find(name)
+            .orElseThrow(() -> new IllegalStateException("Native symbol not found: " + name));
+    }
+
+    private static MethodHandle downcall(String name, FunctionDescriptor descriptor) {
+        return LINKER.downcallHandle(symbol(RUNTIME_LIBRARY, name), descriptor);
     }
 
     static MemorySegment objcClass(String name) {
@@ -288,7 +458,7 @@ final class ObjC {
 
     /**
      * The objects that {@code body} autoreleases are gone when this returns, so
-     * {@code body} must return Java values, never one of those objects.
+     * {@code body} must return Java values or retained objects, never one of those objects.
      */
     static <T extends @Nullable Object> T withAutoreleasePool(Supplier<T> body) {
         MemorySegment pool;
@@ -315,6 +485,38 @@ final class ObjC {
         }
 
         return result;
+    }
+
+    /**
+     * Runs {@code work} on the main thread of macOS, inside an autorelease pool, and waits for it.
+     * Callable from any thread. What {@code work} throws is thrown here, on the calling thread.
+     * {@code work} must return Java values or retained objects, never an object that it
+     * autoreleased, and must not wait for the event dispatch thread.
+     */
+    static <T extends @Nullable Object> T onMainThread(Supplier<T> work) {
+        var task = new FutureTask<T>(() -> withAutoreleasePool(work));
+        MainThread.runAndWait(task);
+
+        if (task.state() == Future.State.FAILED) {
+            var failure = task.exceptionNow();
+
+            if (failure instanceof Error error) {
+                throw error;
+            }
+
+            // A Supplier throws no checked exception.
+            throw (RuntimeException) failure;
+        }
+
+        return task.resultNow();
+    }
+
+    /** {@link #onMainThread(Supplier)} for work that has no result. */
+    static void onMainThread(Runnable work) {
+        ObjC.<@Nullable Void>onMainThread(() -> {
+            work.run();
+            return null;
+        });
     }
 
     private static void popQuietly(MemorySegment pool, Throwable primary) {

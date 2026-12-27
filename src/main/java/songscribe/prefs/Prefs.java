@@ -20,6 +20,10 @@
 
 package songscribe.prefs;
 
+import java.nio.file.Path;
+
+import org.jspecify.annotations.Nullable;
+
 import songscribe.binding.StoredProperty;
 
 /**
@@ -47,5 +51,13 @@ public final class Prefs {
 
     public static <T> void put(PrefsKey<T> key, T value) {
         INSTANCE.put(key, value);
+    }
+
+    /**
+     * @return the folder of the preferences file when it could not be created, so that no
+     *         preference is kept after the app quits; {@code null} when the folder exists
+     */
+    public static @Nullable Path directoryNotCreated() {
+        return INSTANCE.directoryNotCreated();
     }
 }

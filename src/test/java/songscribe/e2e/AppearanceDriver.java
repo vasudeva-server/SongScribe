@@ -20,12 +20,16 @@
 
 package songscribe.e2e;
 
-import com.formdev.flatlaf.FlatLaf;
+import java.util.Arrays;
+
+import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
+import songscribe.lookandfeel.AppLookAndFeel;
+import songscribe.lookandfeel.Shade;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
@@ -37,17 +41,11 @@ import songscribe.ui.Appearance;
  */
 final class AppearanceDriver {
 
-    /** The new appearance fades in, and pixels read before it ends are a mix of the two. */
-    private static final int TRANSITION_MS = 3_000;
-
     /** The application polls the operating system's dark mode, so a change reaches it late. */
     private static final int SYSTEM_CHANGE_TIMEOUT_MS = 15_000;
 
     private static final String READ_SYSTEM_DARK_MODE_SCRIPT =
         "tell app \"System Events\" to tell appearance preferences to get dark mode";
-
-    private static final String TOGGLE_SYSTEM_DARK_MODE_SCRIPT =
-        "tell app \"System Events\" to tell appearance preferences to set dark mode to not dark mode";
 
     private static final String SET_SYSTEM_DARK_MODE_SCRIPT_PREFIX =
         "tell app \"System Events\" to tell appearance preferences to set dark mode to ";
@@ -62,15 +60,15 @@ final class AppearanceDriver {
         return AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.APPEARANCE));
     }
 
-    static boolean isThemeDark() {
-        return AppDriver.readOnEventThread(FlatLaf::isLafDark);
+    static Shade themeShade() {
+        return AppDriver.readOnEventThread(AppLookAndFeel::installedShade);
     }
 
     void switchTo(Appearance appearance) {
         GuiActionRunner.execute(
             () -> Prefs.property(PrefsKey.APPEARANCE).set(appearance)
         );
-        awaitTransition();
+        finishTransition();
     }
 
     void restoringAppearance(Runnable body) {
@@ -83,30 +81,53 @@ final class AppearanceDriver {
         }
     }
 
-    void awaitTransition() {
-        Pause.pause(TRANSITION_MS);
+    /**
+     * Call this before a read of pixels that follows a change of appearance: pixels read before
+     * the fade ends are a mix of the two appearances.
+     */
+    void finishTransition() {
+        app.robot().waitForIdle();
+        GuiActionRunner.execute(FlatAnimatedLafChange::stop);
         app.robot().waitForIdle();
     }
 
-    boolean systemDarkMode() {
-        return Boolean.parseBoolean(app.runOsascript(READ_SYSTEM_DARK_MODE_SCRIPT));
+    Shade systemShade() {
+        var text = app.runOsascript(READ_SYSTEM_DARK_MODE_SCRIPT);
+
+        return Arrays.stream(Shade.values())
+            .filter(shade -> darkModeText(shade).equals(text))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("The script gave no dark mode: " + text));
     }
 
-    void toggleSystemDarkMode() {
-        app.runOsascript(TOGGLE_SYSTEM_DARK_MODE_SCRIPT);
+    void setSystemShade(Shade shade) {
+        app.runOsascript(SET_SYSTEM_DARK_MODE_SCRIPT_PREFIX + darkModeText(shade));
     }
 
-    void setSystemDarkMode(boolean dark) {
-        app.runOsascript(SET_SYSTEM_DARK_MODE_SCRIPT_PREFIX + dark);
+    void restoringSystemShade(Runnable body) {
+        var original = systemShade();
+
+        try {
+            body.run();
+        } finally {
+            setSystemShade(original);
+        }
     }
 
-    void awaitTheme(boolean dark) {
-        Pause.pause(new Condition(dark ? "the theme turns dark" : "the theme turns light") {
+    void awaitTheme(Shade shade) {
+        Pause.pause(new Condition("the theme turns " + shade) {
             @Override
             public boolean test() {
-                return isThemeDark() == dark;
+                return themeShade() == shade;
             }
         }, Timeout.timeout(SYSTEM_CHANGE_TIMEOUT_MS));
-        awaitTransition();
+        finishTransition();
+    }
+
+    private static String darkModeText(Shade shade) {
+        return switch (shade) {
+            case DARK -> "true";
+            case LIGHT -> "false";
+        };
     }
 }

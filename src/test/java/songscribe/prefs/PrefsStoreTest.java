@@ -114,7 +114,11 @@ class PrefsStoreTest extends UnitTest {
     }
 
     private PrefsStore store() {
-        return new PrefsStore(new PrefsLocation(prefsFile(), oldPropsFile()));
+        return storeIn(directory);
+    }
+
+    private PrefsStore storeIn(Path folder) {
+        return new PrefsStore(new PrefsLocation(folder, oldPropsFile()));
     }
 
     private PrefsStore storeHolding(PrefsKey<?> key, JsonElement value) throws IOException {
@@ -332,6 +336,19 @@ class PrefsStoreTest extends UnitTest {
         store.put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
 
         assertThat(store.get(PrefsKey.MESSAGES_PANEL_WIDTH)).isEqualTo(FIRST_WIDTH);
+    }
+
+    @Test
+    void testAFolderThatCannotBeCreatedIsAnswered() throws IOException {
+        var folder = directory.resolve("folder");
+        Files.createFile(folder);
+
+        assertThat(storeIn(folder).directoryNotCreated()).isEqualTo(folder);
+    }
+
+    @Test
+    void testNoFolderIsAnsweredWhenTheFolderCanBeCreated() {
+        assertThat(storeIn(directory.resolve("folder")).directoryNotCreated()).isNull();
     }
 
     @Test

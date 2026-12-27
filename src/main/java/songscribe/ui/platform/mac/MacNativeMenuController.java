@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction.AppMenuAction;
 
 /**
  * Disables native macOS application menu items while a blocking dialog is
@@ -52,31 +53,37 @@ public class MacNativeMenuController {
     private final List<MemorySegment> managedItems;
 
     public MacNativeMenuController() {
-        managedItems = discoverNativeItems();
+        var titlePrefixes = Actions.getAppMenuActions()
+            .stream()
+            .map(AppMenuAction::getNativeMenuTitle)
+            .toList();
+        managedItems = discoverNativeItems(titlePrefixes);
         MessageSubscription.addProcessListener(this);
     }
 
     @Handler()
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification notification) {
         var enabled = !notification.isVisible();
-        var setEnabled = ObjC.selector("setEnabled:");
 
-        for (var item : managedItems) {
-            ObjC.msgSendVoid(item, setEnabled, enabled);
-        }
+        ObjC.onMainThread(() -> {
+            var setEnabled = ObjC.selector("setEnabled:");
+
+            for (var item : managedItems) {
+                ObjC.msgSendVoid(item, setEnabled, enabled);
+            }
+        });
     }
 
-    private static List<MemorySegment> discoverNativeItems() {
+    private static List<MemorySegment> discoverNativeItems(List<String> titlePrefixes) {
         try {
-            return ObjC.withAutoreleasePool(MacNativeMenuController::collectManagedItems);
+            return ObjC.onMainThread(() -> collectManagedItems(titlePrefixes));
         } catch (Throwable e) {
             LOG.warn("Failed to discover native app menu items", e);
             return List.of();
         }
     }
 
-    private static List<MemorySegment> collectManagedItems() {
-        var appMenuActions = Actions.getAppMenuActions();
+    private static List<MemorySegment> collectManagedItems(List<String> titlePrefixes) {
         var items = new ArrayList<MemorySegment>();
 
         var app = ObjC.msgSend(ObjC.objcClass("NSApplication"), ObjC.selector("sharedApplication"));
@@ -95,14 +102,14 @@ public class MacNativeMenuController {
         var itemAtIndex = ObjC.selector("itemAtIndex:");
         var titleSelector = ObjC.selector("title");
 
-        for (var action : appMenuActions) {
+        for (var titlePrefix : titlePrefixes) {
             var matched = false;
 
             for (var i = 0L; i < itemCount; i++) {
                 var item = ObjC.msgSend(appMenu, itemAtIndex, i);
                 var title = ObjC.nsStringToJava(ObjC.msgSend(item, titleSelector));
 
-                if (title != null && title.startsWith(action.getNativeMenuTitle())) {
+                if (title != null && title.startsWith(titlePrefix)) {
                     // Retain so the pointer outlives this autorelease pool and stays
                     // valid across runloop ticks; -retain returns the same id.
                     items.add(ObjC.msgSend(item, ObjC.selector("retain")));
@@ -112,10 +119,7 @@ public class MacNativeMenuController {
             }
 
             if (!matched) {
-                LOG.warn(
-                    "No native menu item matched prefix '{}' — it will not be managed",
-                    action.getNativeMenuTitle()
-                );
+                LOG.warn("No native menu item matched prefix '{}' — it will not be managed", titlePrefix);
             }
         }
 

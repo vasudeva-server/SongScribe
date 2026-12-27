@@ -62,7 +62,6 @@ import static org.mockito.Mockito.when;
  * <ul>
  * <li>a message bus of the class's own, through {@link MessageCenterTestHelper}, and a test fails
  *     when a {@code @Handler} on it throws;</li>
- * <li>a fixed clock, {@link #FIXED_CLOCK}, for every path that stamps a date;</li>
  * <li>the shipped fonts and the light look and feel, installed before any test builds a song or a
  *     control;</li>
  * <li>modal error dialogs suppressed, so a test that reaches an alert fails or continues
@@ -77,12 +76,18 @@ public abstract class UnitTest {
     private static final String FIXED_CLOCK_INSTANT = "2026-01-01T00:00:00Z";
 
     /**
-     * A fixed clock for every writer path that stamps a date — the {@code <encoding-date>},
-     * the rights-credit year — so what a test writes is identical across runs and can be
-     * compared against a checked-in fixture. Without it a comparison would fail whenever a
-     * run straddled midnight, and a regenerated fixture would differ in nothing but the date.
+     * Pass this to the MusicXML writer for a document that a test compares, so that the
+     * document has the same dates in each run. A save through
+     * {@link songscribe.io.SongFileWriter} uses the system clock.
      */
     public static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse(FIXED_CLOCK_INSTANT), ZoneOffset.UTC);
+
+    /**
+     * A line width no fixture built here can overflow, so the fit gates never refuse an edit a
+     * test did not set out to have refused. A test that exercises a gate stubs its own width.
+     * An unstubbed mock would report 0, which every gate reads as a line with no room at all.
+     */
+    private static final double UNCONSTRAINED_LINE_WIDTH_SS = 10_000.0;
 
     private static volatile boolean bannerShown = false;
 
@@ -90,6 +95,7 @@ public abstract class UnitTest {
     // nobody can dismiss, which is a hung suite rather than a failing test. Do not move this into
     // @BeforeAll: a subclass's static initializer runs before @BeforeAll, but after this block.
     static {
+        UncaughtExceptionTestHelper.install();
         OptionDialogs.setSuppressDialogs(true);
         RuntimeErrorTestHelper.install();
 
@@ -125,18 +131,7 @@ public abstract class UnitTest {
     @BeforeEach
     void setup() {
         RuntimeErrorTestHelper.reset();
-
-        // Reinstalled every test: some tests (e.g. SongScribeTest's main() tests) call
-        // Thread.setDefaultUncaughtExceptionHandler themselves, replacing this probe.
-        UncaughtExceptionTestHelper.install();
     }
-
-    /**
-     * A line width no fixture built here can overflow, so the fit gates never refuse an edit a
-     * test did not set out to have refused. A test that exercises a gate stubs its own width.
-     * An unstubbed mock would report 0, which every gate reads as a line with no room at all.
-     */
-    public static final double UNCONSTRAINED_LINE_WIDTH_SS = 10_000.0;
 
     /**
      * Creates a minimal Song mock that records no change, with both
@@ -154,7 +149,6 @@ public abstract class UnitTest {
      * line list to propagate keys across, and a test that cares about propagation builds a real
      * Song.
      */
-    @SuppressWarnings("ReturnOfNull")
     public static Song minimalSongMock() {
         var songMock = mock(Song.class);
         when(songMock.getLineRest()).thenReturn(LineRest.DEFAULT);

@@ -198,6 +198,8 @@ when the user changes the decision.
   other open does, and then shows the missing-file alert; the file leaves the Open Recent menu.
 - At start-up, a most recent file that is missing shows the same missing-file alert as any other open, and
   the file leaves the Open Recent menu at once.
+- When the command line names several files and some do not exist, an alert names each missing file, and then
+  the first file that exists opens. A single file that does not exist shows the missing-file alert.
 
 **Alerts and confirms**
 
@@ -331,6 +333,8 @@ when the user changes the decision.
   writes it again.
 - A preferences file that cannot be read is replaced at the next write. The app keeps no copy of it, and shows
   no message.
+- When the folder of the preferences file cannot be created, an alert at start names that folder and says that
+  preferences cannot be saved, on every system.
 
 **Endings**
 

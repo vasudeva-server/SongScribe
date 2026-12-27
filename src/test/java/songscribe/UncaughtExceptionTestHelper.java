@@ -33,18 +33,13 @@ import java.util.List;
  * default uncaught-exception handler, which just prints a stack trace and moves on —
  * invisible to the test that triggered it. This installs a handler that records the
  * throwable instead, so {@code UnitTest}'s teardown can fail the test loudly.
- *
- * <p>Reinstalled before every test because some tests (e.g. {@code SongScribeTest}'s
- * {@code main()} tests) call {@code Thread.setDefaultUncaughtExceptionHandler}
- * themselves, replacing whatever handler is currently installed.
  */
 public final class UncaughtExceptionTestHelper {
 
     private static final List<String> uncaughtExceptions = Collections.synchronizedList(new ArrayList<>());
 
     /**
-     * Installs the recording handler as the JVM's default uncaught-exception handler.
-     * Call from a {@code @BeforeEach} in each test base class.
+     * Call once per process, before any test starts a thread.
      */
     public static void install() {
         Thread.setDefaultUncaughtExceptionHandler(
@@ -59,16 +54,8 @@ public final class UncaughtExceptionTestHelper {
     }
 
     /**
-     * Discards recorded uncaught exceptions. Call after intentionally driving the
-     * handler (e.g. simulating an uncaught exception) so teardown does not flag it.
-     */
-    public static void clearUncaughtExceptions() {
-        uncaughtExceptions.clear();
-    }
-
-    /**
      * Fails if any exception reached the default uncaught-exception handler since the
-     * last clear. Recorded exceptions are cleared before throwing so a failure does not
+     * last check. Recorded exceptions are cleared before throwing so a failure does not
      * cascade into later tests.
      */
     public static void assertNoUncaughtExceptions() {

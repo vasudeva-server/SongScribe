@@ -58,8 +58,8 @@ public final class AppearanceManager {
      * @effects the installed theme has the shade of the appearance that
      *          {@link PrefsKey#APPEARANCE} holds, at this call and after each later write of it
      * @effects while that appearance is {@link Appearance#SYSTEM}, the theme follows, after a
-     *          delay, each change of the system's shade; a system other than macOS counts as
-     *          {@link Shade#LIGHT}
+     *          delay, each change of the system's shade, and the stored appearance stays
+     *          {@link Appearance#SYSTEM}; a system other than macOS counts as {@link Shade#LIGHT}
      */
     public static void init() {
         install(trackPreferredShade());
@@ -78,15 +78,11 @@ public final class AppearanceManager {
     private static Shade trackPreferredShade() {
         var preference = PREFERENCE.get();
 
-        // Start the watch before the read of the system's shade: a change between a read and a
-        // later start is never reported.
-        if (preference == Appearance.SYSTEM) {
-            SYSTEM_SHADE.startWatching();
-        } else {
+        if (preference != Appearance.SYSTEM) {
             SYSTEM_SHADE.stopWatching();
         }
 
-        return preference.shade(SYSTEM_SHADE::shade);
+        return preference.shade(SYSTEM_SHADE::watch);
     }
 
     private static void applyShade(Shade shade) {

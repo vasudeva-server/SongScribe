@@ -32,6 +32,7 @@ import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -307,9 +308,9 @@ public final class ScoreView
                 yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_OPEN_DAMAGED, fileName));
             }
             case SongLoadResult.FileNotFound e -> {
-                var fileName = file.getName();
-                LOG.error("Could not open file '{}': it does not exist", fileName, e.cause());
-                yield refuse(LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, fileName));
+                LOG.error("The load found no file", e.cause());
+                reportMissingFiles(List.of(file));
+                yield false;
             }
             case SongLoadResult.UnreadableFile e -> {
                 var fileName = file.getName();
@@ -346,6 +347,20 @@ public final class ScoreView
                 yield refuse(LocalizedMessage.of(Strings.ALERT_MUSICXML_UNSUPPORTED_VERSION, fileName));
             }
         };
+    }
+
+    /** {@code files} must not be empty. */
+    void reportMissingFiles(List<File> files) {
+        var fileNames = files.stream().map(File::getName).toList();
+
+        for (var fileName : fileNames) {
+            LOG.error("Could not open file '{}': it does not exist", fileName);
+        }
+
+        var message = fileNames.size() == 1
+            ? LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, fileNames.getFirst())
+            : LocalizedMessage.of(Strings.ERROR_FILES_NOT_FOUND, String.join("\n", fileNames));
+        refuse(message);
     }
 
     private static boolean refuse(LocalizedMessage message) {

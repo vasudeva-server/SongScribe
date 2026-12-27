@@ -31,9 +31,6 @@ import org.jspecify.annotations.Nullable;
  * {@code FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS} reports the strip the
  * controls sit in, padded by a trailing inset, with {@code x} as 0 so the inset cannot be
  * subtracted back out. Do not replace this class with that property.
- * <p>
- * <b>macOS only.</b> Callers must guard with
- * {@link com.formdev.flatlaf.util.SystemInfo#isMacOS}.
  */
 public final class MacWindowControls {
 
@@ -54,16 +51,16 @@ public final class MacWindowControls {
     }
 
     /**
-     * A system metric, not a property of any one window, so an answer other than
-     * {@code null} never changes while the app runs. It does not say whether a given window
-     * shows the controls: full screen hides them.
+     * The app must own a visible titled window other than a utility window.
+     *
+     * <p>A system metric, not a property of any one window, so it never changes while the app
+     * runs. It does not say whether a given window shows the controls: full screen hides them.
      *
      * <p>Call on the event dispatch thread.
      *
-     * @return the right edge in points, or {@code null} while the app owns no window that can be
-     *         measured
+     * @return the right edge in points
      */
-    public static @Nullable Double zoomControlRightEdge() {
+    public static double zoomControlRightEdge() {
         var edge = measuredZoomControlRightEdge;
 
         if (edge == null) {
@@ -74,12 +71,8 @@ public final class MacWindowControls {
         return edge;
     }
 
-    /**
-     * @return the right edge in points, or {@code null} when the app owns no
-     *         window that carries the controls
-     */
-    private static @Nullable Double measureZoomControlRightEdge() {
-        return ObjC.withAutoreleasePool(() -> {
+    private static double measureZoomControlRightEdge() {
+        return ObjC.onMainThread(() -> {
             var application = ObjC.msgSend(
                 ObjC.objcClass("NSApplication"),
                 ObjC.selector("sharedApplication")
@@ -114,7 +107,7 @@ public final class MacWindowControls {
                 }
             }
 
-            return null;
+            throw new IllegalStateException("The app owns no window whose controls can be measured");
         });
     }
 }

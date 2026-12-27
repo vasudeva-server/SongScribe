@@ -71,6 +71,7 @@ final class PrefsStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private final Path prefsFile;
+    private final @Nullable Path directoryNotCreated;
     private final Map<String, JsonElement> defaults = new HashMap<>();
     private final Map<String, JsonElement> store;
 
@@ -84,11 +85,8 @@ final class PrefsStore {
     PrefsStore(PrefsLocation location) {
         prefsFile = location.prefsFile();
 
-        try {
-            Files.createDirectories(prefsFile.getParent());
-        } catch (IOException e) {
-            LOG.warn("Failed to create preferences directory: {}", prefsFile.getParent(), e);
-        }
+        var directory = location.directory();
+        directoryNotCreated = createDirectory(directory) ? null : directory;
 
         for (var key : PrefsKey.all()) {
             defaults.put(key.storedName(), key.encodedDefault());
@@ -99,6 +97,25 @@ final class PrefsStore {
         if (new PrefsUpgrade(store).apply(location.oldPropsFile())) {
             writeToFile();
         }
+    }
+
+    /** @return whether the directory exists afterwards */
+    private static boolean createDirectory(Path directory) {
+        try {
+            Files.createDirectories(directory);
+            return true;
+        } catch (IOException e) {
+            LOG.warn("Failed to create preferences directory: {}", directory, e);
+            return false;
+        }
+    }
+
+    /**
+     * @return the folder of the preferences file when it could not be created, so that no
+     *         preference is kept after the app quits; {@code null} when the folder exists
+     */
+    @Nullable Path directoryNotCreated() {
+        return directoryNotCreated;
     }
 
     <T> T get(PrefsKey<T> key) {

@@ -31,11 +31,11 @@ import com.formdev.flatlaf.util.SystemInfo;
  * in that directory, so a run under it never reads, writes or deletes a per-user file, which the
  * tests rely on.
  *
- * @param prefsFile the stored preferences
+ * @param directory the folder of the stored preferences, which may not exist yet
  * @param oldPropsFile the flat properties file of older versions, which is imported and then
  *     deleted
  */
-record PrefsLocation(Path prefsFile, Path oldPropsFile) {
+record PrefsLocation(Path directory, Path oldPropsFile) {
 
     private static final String PREFS_DIR_PROPERTY = "songscribe.prefsDir";
 
@@ -49,7 +49,7 @@ record PrefsLocation(Path prefsFile, Path oldPropsFile) {
         if (override != null && !override.isBlank()) {
             var dir = Paths.get(override);
 
-            return new PrefsLocation(dir.resolve(PREFS_FILE_NAME), dir.resolve(OLD_PROPS_FILE_NAME));
+            return new PrefsLocation(dir, dir.resolve(OLD_PROPS_FILE_NAME));
         }
 
         var home = System.getProperty("user.home");
@@ -63,9 +63,10 @@ record PrefsLocation(Path prefsFile, Path oldPropsFile) {
             dir = Paths.get(home, UNIX_DIR_NAME);
         }
 
-        return new PrefsLocation(
-            dir.resolve(PREFS_FILE_NAME),
-            Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME)
-        );
+        return new PrefsLocation(dir, Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME));
+    }
+
+    Path prefsFile() {
+        return directory.resolve(PREFS_FILE_NAME);
     }
 }
