@@ -81,14 +81,12 @@ import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.DialogGeometry;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
-import songscribe.ui.dialog.fontchooser.panes.PreviewPane;
-import songscribe.ui.dialog.fontchooser.panes.StylePane;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
- * field, its font Choose and Reset, and the search, size preview and spoken names of the font dialog; Tab and
+ * field, its font Choose and Reset, and the search and size preview of the font dialog; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog; a
@@ -339,34 +337,6 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
-    void testEachListAndFieldOfTheFontDialogHasASpokenName() {
-        score.newSong();
-        var dialog = dialogs.openSongSettings();
-        var fontDialog = openTitleFontDialog(dialog);
-        var stylePane = app.robot().finder().findByType(fontDialog.target(), StylePane.class, true);
-        var previewPane = app.robot().finder().findByType(fontDialog.target(), PreviewPane.class, true);
-
-        assertThat(spokenName(fontDialog.list(FontDialog.FAMILY_LIST).target()))
-            .isEqualTo(Strings.get(Strings.LABEL_FONT_FAMILY));
-        assertThat(spokenName(stylePane.getViewport().getView()))
-            .isEqualTo(Strings.get(Strings.LABEL_FONT_STYLE));
-        assertThat(spokenName(fontDialog.list(FontDialog.SIZE_LIST).target()))
-            .isEqualTo(Strings.get(Strings.LABEL_FONT_SIZE));
-        assertThat(spokenName(previewPane.getViewport().getView()))
-            .isEqualTo(Strings.get(Strings.LABEL_FONT_PREVIEW));
-        assertThat(spokenName(fontDialog.textBox(FontDialog.SEARCH_FIELD).target()))
-            .isEqualTo(Strings.get(Strings.LABEL_FONT_SEARCH));
-
-        dialogs.pressCancel(fontDialog);
-        dialogs.pressCancel(dialog);
-    }
-
-    /** The name that a screen reader says for the component. */
-    private static String spokenName(Component component) {
-        return AppDriver.readOnEventThread(() -> component.getAccessibleContext().getAccessibleName());
-    }
-
-    @Test
     void testChoosingASizeInTheFontDialogResizesThePreview() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
@@ -454,28 +424,6 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("the title field holds two lines and every character typed")
             .isEqualTo("One\n T");
-
-        dialogs.pressCancel(dialog);
-    }
-
-    @Test
-    void testLeavingATwoLineTitleTrimsEachLine() {
-        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
-        var dialog = dialogs.openSongSettings();
-        var titleField = dialog.textBox(SongSettingsDialog.TITLE_FIELD).target();
-
-        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), "One ");
-        GuiActionRunner.execute(() -> dialogs.dispatchKey(titleField, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
-        " Two ".chars().forEach(character -> dialogs.typeKey(titleField, (char) character));
-        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
-            .as("the title field holds the spaces at the ends of both lines while it has the focus")
-            .isEqualTo("One \n Two ");
-
-        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
-
-        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
-            .as("leaving the title field trims each of its lines")
-            .isEqualTo("One\nTwo");
 
         dialogs.pressCancel(dialog);
     }

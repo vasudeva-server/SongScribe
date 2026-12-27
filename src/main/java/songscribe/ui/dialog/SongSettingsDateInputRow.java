@@ -51,15 +51,17 @@ import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
 
 /**
- * A date-input row (year, month, day). It owns no {@code Bindings} of its own: it takes one from
- * the tab that builds it, so the dialog disposes every binding this row declares.
+ * A date-input row (year, month, day). It owns no {@code Bindings} of its own: whoever disposes
+ * the one that it is given disposes every binding of the row.
  */
 final class SongSettingsDateInputRow extends JPanel {
 
-    private static final Columns YEAR_FIELD_COLUMNS = new Columns(4);
+    private static final Columns YEAR_FIELD_COLUMNS = new Columns(PartialDate.YEAR_DIGITS);
     private static final int DAYS_IN_LONGEST_MONTH = 31;
 
     /**
+     * An entry of the month list.
+     *
      * @param month {@code null} for the entry that means "no month"
      */
     private record MonthChoice(@Nullable Month month) {
@@ -77,6 +79,8 @@ final class SongSettingsDateInputRow extends JPanel {
     }
 
     /**
+     * An entry of the day list.
+     *
      * @param day {@code null} for the entry that means "no day"
      */
     private record DayChoice(@Nullable Integer day) {
@@ -110,10 +114,6 @@ final class SongSettingsDateInputRow extends JPanel {
     record Names(String year, String month, String day) {}
 
     /**
-     * A {@code Bindings.computed} that reads {@link #getDate} is derived again when the user edits
-     * the row. One gesture can cause several derivations, so a reader that cannot afford the repeats
-     * derives through a {@link ValueProperty}.
-     *
      * @param years reads the name of the person through a property only
      * @param yearLabel the year field's label, already sized by the caller
      */
@@ -241,8 +241,12 @@ final class SongSettingsDateInputRow extends JPanel {
     }
 
     /**
-     * A year that is not four digits, or that is out of the years of the person, gives no date. A
-     * day that the month does not have is left out.
+     * A year that is not {@value PartialDate#YEAR_DIGITS} digits, or that is out of the years of
+     * the person, gives no date. A day that the month does not have is left out.
+     *
+     * <p>A {@code Bindings.computed} that reads this is derived again when the user edits the
+     * row. One gesture can cause several derivations, so a reader that cannot afford the repeats
+     * derives through a {@link ValueProperty}.
      */
     PartialDate getDate() {
         var date = shownDate();

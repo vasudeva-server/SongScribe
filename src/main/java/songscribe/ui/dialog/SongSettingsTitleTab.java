@@ -62,6 +62,7 @@ import songscribe.ui.component.Rows;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.TitlePreview;
 
+/** The Title tab: the number, the title and the subtitle of a song, and the fonts of the two texts. */
 final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettings>.ValidatingTab {
 
     private static final Columns NUMBER_FIELD_COLUMNS = new Columns(3);
@@ -218,10 +219,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         add(new SongSettingsPreviewSection(stackedPreview));
     }
 
-    /**
-     * At {@link ViewScale#NATURAL}, the scale the previews draw at, the row is as wide as the
-     * line they wrap at.
-     */
     private static ViewPx lineWidth(Ss lineWidthSs) {
         return ViewScale.NATURAL.toViewPx(lineWidthSs);
     }
@@ -253,9 +250,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
             return lineWidth.sizePx() + 2 * horizontalPaddingViewPx;
         }
 
-        /**
-         * A width set after layout still takes effect.
-         */
         private void setLineWidth(ViewPx lineWidth) {
             this.lineWidth = lineWidth;
             revalidate();
@@ -367,7 +361,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         return SongTitle.cleanedText(title.get());
     }
 
-    /** Call it only for the commit: OK is available only while the title has visible text. */
+    /** Call it only while the title field shows visible text, as it does whenever OK is available. */
     SongTitle getSongTitle() {
         return new SongTitle(title.get());
     }

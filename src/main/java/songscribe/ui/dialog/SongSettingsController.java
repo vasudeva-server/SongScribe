@@ -32,8 +32,6 @@ import songscribe.ui.LocalizedMessage;
 /**
  * The document half of {@link SongSettingsDialog}: what it shows, what it may refuse, and what OK
  * writes.
- *
- * <p><strong>The line width is read but never written.</strong> It belongs to page setup.
  */
 public final class SongSettingsController extends DialogController<SongSettingsInput, SongSettings> {
 
@@ -61,8 +59,8 @@ public final class SongSettingsController extends DialogController<SongSettingsI
     }
 
     /**
-     * One rule: the lyrics font must not break a line that fits today. It spans tabs, which is why
-     * it is here and not in a tab.
+     * @return a failure exactly when {@link LyricEditFitCalculator#fontFits} refuses the lyrics
+     *     font of {@code values}; nothing else about the values is refused
      */
     @Override
     protected @Nullable ValidationFailure validate(SongSettings values) {
@@ -77,8 +75,7 @@ public final class SongSettingsController extends DialogController<SongSettingsI
     }
 
     /**
-     * An OK is one undo step. An OK that changes nothing adds none, and leaves the document
-     * clean.
+     * @effects the song holds the metadata and the fonts of {@code values}, as one undo step
      */
     @Override
     protected AfterCommit commit(SongSettings values) {

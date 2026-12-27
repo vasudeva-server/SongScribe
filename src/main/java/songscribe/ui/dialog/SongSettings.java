@@ -25,9 +25,6 @@ import songscribe.font.DocumentFonts;
 /**
  * The part of a song that {@code SongSettingsDialog} edits.
  *
- * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
- * be committed is {@link DialogController#validate}'s question.
- *
  * @param fonts a role that the dialog does not edit keeps the font that the dialog was shown
  */
 public record SongSettings(SongMetadata metadata, DocumentFonts fonts) {

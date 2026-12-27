@@ -28,11 +28,7 @@ import songscribe.font.DocumentFonts;
 import songscribe.ui.component.MainFrame;
 
 /**
- * The Song Settings dialog: a widget shell over the song's title, attribution and fonts. It holds
- * no song and no score.
- *
- * <p><strong>Two of its records span tabs, which is why they are assembled here.</strong> The
- * metadata is split between the Title and Attribution tabs and the fonts across three tabs.
+ * The Song Settings dialog: the title, the attribution and the fonts of a song.
  */
 @TestName("song-settings")
 public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettings> {
@@ -74,11 +70,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String ANNOTATION_FONT_CHOOSE_BUTTON = "annotation-font-choose-button";
     public static final String ANNOTATION_FONT_RESET_BUTTON = "annotation-font-reset-button";
 
-    /**
-     * Names a part of the song rather than a tab: {@link #TITLE} and {@link #SUBTITLE} share one
-     * tab but land on different fields. The constant order carries no
-     * meaning.
-     */
+    /** A part of the song that the dialog can be opened at. */
     public enum Section {
         TITLE,
         SUBTITLE,

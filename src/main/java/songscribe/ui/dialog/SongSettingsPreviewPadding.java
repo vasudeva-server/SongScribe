@@ -29,6 +29,9 @@ import javax.swing.JPanel;
 /** A preview padded in its own background color. */
 final class SongSettingsPreviewPadding extends JPanel {
 
+    /**
+     * @param preview the padding takes the background color that the preview has at this call
+     */
     SongSettingsPreviewPadding(JComponent preview, Insets padding) {
         super(new BorderLayout());
         var backgroundColor = preview.getBackground();

@@ -51,11 +51,14 @@ public final class LyricEditFitCalculator {
     }
 
     /**
-     * Answers whether {@code candidate} can replace the lyrics font of {@code song}: it must not
-     * push a line that fits today past the staff margin.
+     * Whether {@code candidate} can replace the lyrics font of {@code song}.
      *
-     * <p><strong>A line that already overflows never refuses the change</strong>, so a narrower
-     * font stays reachable from a document that is already broken.
+     * <p><strong>A line that already overflows never refuses the change</strong>, so that a
+     * narrower font stays reachable from a document that is already broken.
+     *
+     * @param script the script that the lyrics are measured in
+     * @return {@code false} exactly when a line that fits with the lyrics font of the song, as
+     *     {@link #lineFits} answers, does not fit with {@code candidate}
      */
     public static boolean fontFits(Song song, Script script, Font candidate) {
         var currentFont = song.getFonts().getFont(FontKey.LYRICS);

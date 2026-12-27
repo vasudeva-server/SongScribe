@@ -32,7 +32,6 @@ import songscribe.util.Copyable;
  * <p>Only {@code settings} is edited. The other components are read-only: the dialog never writes
  * them back.
  *
- * @param lineWidthSs read and never written back — the width belongs to page setup
  * @param lyricWords the words of the lyrics in song order, empty when the song has no lyrics
  */
 public record SongSettingsInput(

@@ -72,6 +72,7 @@ import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
+/** The Attribution tab: the attribution of a song, and the two fonts that it is set in. */
 final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     private static final Rows LYRICIST_ROWS = new Rows(2);
@@ -353,6 +354,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     /** The labels of two rows, one above the other, whose fields line up. */
     private record ColumnLabels(JLabel first, JLabel second) {}
 
+    /** The {@code Strings} keys of the texts of {@link ColumnLabels}. */
     private record ColumnLabelKeys(String first, String second) {}
 
     private static ColumnLabels columnLabels(ColumnLabelKeys keys) {
@@ -410,9 +412,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     /**
-     * Whatever is put in comes back out, except that a words date equal to the music date
-     * arrives already collapsed to {@link PartialDate.EmptyDate}, because {@link Attribution}
-     * stores it that way.
+     * Whatever is put in comes back out.
      */
     void populate(SongSettingsInput input) {
         var settings = input.settings();

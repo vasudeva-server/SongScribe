@@ -37,10 +37,7 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Widgets;
 import songscribe.util.GraphicUtils;
 
-/**
- * The Fonts tab owns the fonts that have no dedicated contextual tab: lyrics and annotation.
- * The title, attribution and sub-attribution fonts belong to the Title and Attribution tabs.
- */
+/** The Fonts tab: the fonts of the lyrics and of the annotations. */
 final class SongSettingsFontTab extends BaseDialog.Tab {
 
     private final FontSettingRow lyricsFontRow = new FontSettingRow(
@@ -118,7 +115,9 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
     }
 
     /**
-     * Not a {@link JLabel}: its UI re-imposes the platform text-antialiasing hint over the hints
+     * Sample text, drawn as the score draws text.
+     *
+     * <p>Not a {@link JLabel}: its UI re-imposes the platform text-antialiasing hint over the hints
      * of {@link GraphicUtils#setRenderingHints}, which looks unlike the score.
      */
     private static final class ScoreTextPreview extends JComponent {

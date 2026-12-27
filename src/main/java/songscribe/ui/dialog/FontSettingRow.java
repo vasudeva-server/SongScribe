@@ -50,9 +50,7 @@ import songscribe.ui.component.ThemeAwareMatteBorder;
  */
 final class FontSettingRow extends JPanel {
 
-    /**
-     * @param fontKey the role that the row edits
-     */
+    /** What tells one row from another. */
     record Spec(JLabel caption, FontKey fontKey, Names names) {
 
         /** A row whose caption is the word for a font. */
@@ -124,7 +122,6 @@ final class FontSettingRow extends JPanel {
         UIUtils.flexWidthAtPreferredHeight(this);
     }
 
-    /** The stated font of the role. */
     ObservableValue<DocumentFont> font() {
         return font;
     }
@@ -133,9 +130,6 @@ final class FontSettingRow extends JPanel {
         font.set(fonts.get(fontKey));
     }
 
-    /**
-     * @return {@code fonts} with this row's font for its role
-     */
     DocumentFonts applyTo(DocumentFonts fonts) {
         return fonts.withFont(fontKey, font.get());
     }
