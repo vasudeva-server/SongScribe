@@ -176,15 +176,6 @@ the reason for it is still in hand.
 - **→ Pass 23c, Pass 23e, Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
   program writes through its property or `setText`, and restores it when the user leaves the field blank.
   A dialog makes no call for it. A write through `append`, `insert` or `replaceRange` is not remembered.
-- **→ Pass 28b.** The close out of pass 28b adds each type that the pass created in
-  `ui/component/score` to *Reviewed*, because rows 25f to 25v name the types of that package one by
-  one.
-- **→ Pass 29.** The *Notes* cell of row 29 says that `Controls` reads `TickSlider` (25d) and that
-  `Widgets` reads `TitlePreview` (25f), and row 25d is *Independent*. The close out of pass 29
-  corrects the cells of rows 29 and 25d for which type reads which after the pass: a
-  widget of row 25d that reads a `binding` type waits for row 29. It also adds each type that
-  the pass created in `ui/playback` to *Reviewed*, because rows 26f10 and 26f11 name the types of that
-  package one by one.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
@@ -787,3 +778,32 @@ the reason for it is still in hand.
   `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
   `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen` (26f9), and
   `OpenFileTest.testAFileThatNoLongerExistsShowsTheFileNotFoundAlertAndTheOpenSongStays` (25v).
+- **→ Pass 25w, Pass 25x, Pass 25y.** `ui/component/AttachedPopup` (`AttachedPopup.java:38`) is the one owner of a menu
+  that a button opens. It is not a button: `BasePopupButton` (`:43`) and `ZoomStatusBarPanel` (`:56`) each hold one,
+  and so does `ChevronMenuButton`. Its `click()` (`:99`) shows the menu, or leaves it closed when the press of the
+  same click closed it. It also gives a closed menu the colors of a new theme. Do not ask where the mouse is, and
+  do not override `updateUI` for the popup, in a button.
+- **→ Pass 25w, Pass 25x, Pass 25y, Pass 23d, Pass 25e.** Pass 25d added e2e tests, which are untriaged for these rows:
+  `MenuButtonTest` (the barline button, 25x; the zoom percentage, 25y; the presets button of `AnnotationDialog`, 23d),
+  `LeafDrawingTest.testTheStatusBarAndTheToolbarDrawTheirSeparatorLines` (25j, 25w) and
+  `LeafDrawingTest.testTheGlyphsOfTheKeyAndBeatUnitItemsAreNotCutOff` (25e). No e2e test clicks the staff annotation
+  button or the tuplet button.
+- **→ Pass 25e, Pass 25r, Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
+  of the ink of one line of text, and not a rectangle. `InkBounds.toRectangle()` is for a reader that joins the ink with
+  other geometry. `DurationListCellRenderer` and `KeyCellRenderer` read it.
+- **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
+  `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
+  `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
+- **→ Pass 23d.** `ChevronMenuButton` stays a menu of `String` labels, with no type parameter for the item, because the
+  chosen label is the value in `AnnotationDialog`, its only user.
+- **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A
+  change to `Section` corrects `ui/component/score/TitleKind.java`. A `TitlePreview` starts with empty content, because
+  `SongSettingsTitleTab` builds it before the properties that the content is computed from have a value.
+- **→ Pass 23h.** `TickSlider<E>` takes the enum of its steps, and `TickSlider.step()` (`ui/component/TickSlider.java:90`) is a
+  `Property<E>`, so `PreferencesDialog` binds each slider to its preference with no `Transform`. Pass 25d also added the
+  private enum `ScaleState` (`ui/dialog/PreferencesDialog.java:409`), which holds the color, the label and the tooltips
+  of the scale button. The `updateUI` of that button runs before the fields of the tab exist, so it reads
+  `ScalePlayer.playing()` and no field.
+- **→ Pass 25t.** `TitleKind` keeps `songText` and `editorSection`, which only `TitleComponent` reads, because each is a
+  function of the kind alone. `TitleText` stays a collaborator that `TitleComponent` and `TitlePreview` each hold,
+  because the two have no common base.

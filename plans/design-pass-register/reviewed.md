@@ -7,7 +7,7 @@ reviewed.
 - Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
   `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
-  `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
+  `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `NoteEntrySelection`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
@@ -18,13 +18,13 @@ reviewed.
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `BaseTextArea`, `BaseTextField`, `Columns`, `DigitsFilter`, `EditFilter`, `LinePlacement`,
+- `ui/component`: `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `ChevronMenuButton`, `Columns`, `DigitsFilter`, `EditFilter`, `LinePlacement`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
-  `TextEditingFocusListener`, `WidestTextLabel`, `ZoomAnchor`
+  `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NotePreview`, `SequencePlayer`
-- `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`
+- `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
