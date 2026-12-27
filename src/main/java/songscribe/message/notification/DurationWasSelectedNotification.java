@@ -22,7 +22,7 @@ package songscribe.message.notification;
 
 import songscribe.dom.ElementType;
 
-public class DurationWasSelectedNotification extends ElementTypeWasSelectedNotification {
+public final class DurationWasSelectedNotification extends ElementTypeWasSelectedNotification {
 
     public DurationWasSelectedNotification(ElementType noteType) {
         super(noteType);

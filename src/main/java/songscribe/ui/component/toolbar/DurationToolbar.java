@@ -45,10 +45,7 @@ public class DurationToolbar extends Toolbar {
         }
 
         if (defaultButton != null) {
-            Actions.DURATION_ACTION_GROUP.setSelected(
-                Actions.QUARTER_NOTE_ACTION,
-                true
-            );
+            Actions.QUARTER_NOTE_ACTION.setSelected(true);
             Actions.QUARTER_NOTE_ACTION.perform(defaultButton);
         }
     }

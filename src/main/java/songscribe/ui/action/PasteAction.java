@@ -42,10 +42,13 @@ public final class PasteAction extends ScoreFocusedEditAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_PASTE))
                 .withCommand("edit-paste")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_PASTE));
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_PASTE);
     }
 
     @Override

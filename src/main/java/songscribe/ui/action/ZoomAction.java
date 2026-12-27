@@ -80,8 +80,7 @@ public final class ZoomAction extends UIAction {
             presentation,
             // Changes the view only, so a host preview and a pending placement keep their place on
             // the line.
-            Flag.ENABLED_DURING_GRACE_ENTRY,
-            Flag.ENABLED_DURING_PLACEMENT
+            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY, Flag.ENABLED_DURING_PLACEMENT)
         );
 
         this.nextStop = nextStop;

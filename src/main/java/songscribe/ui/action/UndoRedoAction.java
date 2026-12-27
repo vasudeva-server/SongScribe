@@ -38,8 +38,7 @@ abstract class UndoRedoAction extends UIAction {
         super(
             mainFrame,
             presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Z, acceleratorModifiers)),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
 
         refreshLabelAndState();

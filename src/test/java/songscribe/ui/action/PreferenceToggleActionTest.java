@@ -52,7 +52,7 @@ class PreferenceToggleActionTest extends UnitTest {
     private static final class TestToggleAction extends PreferenceToggleAction {
 
         TestToggleAction(MainFrame mainFrame) {
-            super(mainFrame, DEFINITION);
+            super(mainFrame, DEFINITION, AvailabilityRules.DEFAULT);
         }
     }
 

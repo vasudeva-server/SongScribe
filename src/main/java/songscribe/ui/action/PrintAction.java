@@ -42,8 +42,7 @@ public final class PrintAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_PRINT))
                 .withCommand("print-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.OPENS_DIALOG
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.OPENS_DIALOG)
         );
     }
 

@@ -23,12 +23,12 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
@@ -44,14 +44,18 @@ public final class FermataAction extends NoteOnlyAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_FERMATA))
                 .withCommand("fermata")
                 .withTooltip(Strings.get(Strings.ACTION_FERMATA_TOOLTIP)),
-            withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
+            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE)
         );
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA));
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA);
     }
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        applyToSelectionIfActive();
+        SelectionActionApplier.applyToSelection(getScoreView(), this);
     }
 
     @Override

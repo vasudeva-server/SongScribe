@@ -23,12 +23,10 @@ import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
-import javax.swing.MenuElement;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
 import songscribe.Strings;
-import songscribe.ui.action.UIAction;
 
 import static songscribe.ui.action.Actions.AUTO_STEM_DIRECTION_ACTION;
 import static songscribe.ui.action.Actions.BREATH_MARK_ACTION;
@@ -91,19 +89,6 @@ public class NotationMenu extends JMenu {
         addSeparator();
 
         add(new JMenuItem(MAKE_ENDING_ACTION));
-
-        disableWhenLineSelected(this);
-    }
-
-    /** Every action reachable from this menu operates on individual elements. */
-    private static void disableWhenLineSelected(MenuElement element) {
-        if (element instanceof JMenuItem menuItem && menuItem.getAction() instanceof UIAction action) {
-            action.setFlags(UIAction.Flag.DISABLE_WHEN_LINE_SELECTED);
-        }
-
-        for (var child : element.getSubElements()) {
-            disableWhenLineSelected(child);
-        }
     }
 
     private static JMenu createTupletMenu() {

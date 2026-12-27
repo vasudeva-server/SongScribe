@@ -29,19 +29,20 @@ import songscribe.ui.component.MainFrame;
 /**
  * Base for actions whose attributes apply only to notes, not rests or barlines.
  */
-public abstract class NoteOnlyAction extends PreviewElementAction
+public abstract class NoteOnlyAction extends PreviewElementAction<NoteElement>
     implements UIAction.ElementModifiable<NoteElement> {
 
-    public static final Flag[] FLAGS = new Flag[]{
-        Flag.DISABLE_IN_REST_MODE,
-        Flag.DISABLE_WHEN_PLAYING,
-        Flag.DISABLE_WHEN_EDITING_TEXT,
-        Flag.DISABLE_WHEN_BAR_SELECTED,
-        Flag.ENABLE_WHEN_DURATION_SELECTED,
-    };
+    public static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
+        .onSelectedLine(LineRule.DISABLES)
+        .and(
+            Flag.DISABLE_IN_REST_MODE,
+            Flag.DISABLE_WHEN_PLAYING,
+            Flag.DISABLE_WHEN_EDITING_TEXT,
+            Flag.DISABLE_WHEN_BAR_SELECTED
+        );
 
-    protected NoteOnlyAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected NoteOnlyAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Override

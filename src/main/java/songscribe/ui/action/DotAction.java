@@ -26,21 +26,22 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 // Widens: each dot is drawn to the right of the notehead, inside the note's column.
-public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction
+public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction<E>
     implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E> {
 
     private static final int ICON_SIZE = 18;
 
     private final Dots dots;
+    private final OpName undoOpName;
 
     public static DotAction<?> createDotAction(MainFrame mainFrame) {
         return new DotAction<>(
@@ -79,17 +80,25 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
         super(
             mainFrame,
             presentation,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.ENABLE_WHEN_DURATION_SELECTED,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED,
-            // With no staff selection possible during a grace note entry this only decorates the preview,
-            // which becomes the host note the user is placing.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_EDITING_TEXT,
+                    Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED,
+                    // With no staff selection possible during a grace note entry this only decorates the
+                    // preview, which becomes the host note the user is placing.
+                    Flag.ENABLED_DURING_GRACE_ENTRY
+                )
         );
         this.dots = dots;
-        setUndoOpName(undoOpName);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return undoOpName;
     }
 
     public Dots dots() {

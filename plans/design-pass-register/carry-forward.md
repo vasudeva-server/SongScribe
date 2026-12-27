@@ -30,9 +30,6 @@ the reason for it is still in hand.
   layout alone places the overlays on a zoom (`validateTree`), and `fitLyricEditorToZoom` (`:775`) moves the
   lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
   `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
-- **→ Pass 24a.** Pass 26f8 added `UIAction.Flag.ENABLED_DURING_PLACEMENT` (`ui/action/UIAction.java:122`), which
-  keeps an action on while the app waits for the user to pick a spot. Only `ZoomAction` and `ZoomStopAction`
-  carry it, because they change the view and not the song.
 - **→ Pass 24f, Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
   (`ui/action/Actions.java:359`). `ZoomAction` holds one function that gives the next stop, and exits with an error
   when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
@@ -96,7 +93,7 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -167,7 +164,7 @@ the reason for it is still in hand.
   beeps when it refuses an edit.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
-- **→ Pass 24a, Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
+- **→ Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
   (`ui/action/UIAction.java:226`) answers an `ElementWrite<? super E>` for an element; `plan`
   applies it to a stand-in clone through `ElementWrite.applied`, and `Plan.run` lands it
   through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
@@ -250,9 +247,7 @@ the reason for it is still in hand.
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
   above.
-- **→ Pass 24a.** `ui/action/PreferenceToggleActionTest` and
-  `e2e/PlaybackTest.testTheButtonTogglesItsSelectedState` are untriaged: their subject is an action bound to a preference.
-- **→ Pass 24a, Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
+- **→ Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
   `SelectionCoordinator`. `getSelectedElementRange` counts a selected line as all of its elements;
   `getRangeInLine` answers null for a selected line. Both answer a `dom/ElementRangeInLine`, which is a run of
   elements on one line, selected or not. An operation takes the query that states whether it accepts a selected
@@ -346,8 +341,6 @@ the reason for it is still in hand.
 - **→ Pass 26f11, Pass 26f9.** Two e2e tests that pass 28a added are untriaged:
   `PlaybackTest.testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay` (26f11), and
   `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere` (26f9).
-- **→ Pass 24a.** `UIAction` observes `PLAY_WITH_REPEATS` through its own `Bindings`
-  (`ui/action/UIAction.java:292`, `:316`), and disposes it when its subscription ends (`:327`).
 - **→ Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
   `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
   refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
@@ -553,11 +546,6 @@ the reason for it is still in hand.
 - **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
-- **→ Pass 24a.** `UIAction.actionPerformed` (`ui/action/UIAction.java:521`) describes the selection again after every
-  `Reflectable` action, so no action does that for itself. `Reflectable.admittedOf` (`:173`) is the one walk over the
-  elements that an action acts on. `applyToSelectionIfActive` (`:781`) returns a `SelectionActionApplier.Outcome`,
-  because an edit that the line has no room for is not an edit that was made. A lit `StickyUIAction` stays lit when it
-  is chosen again.
 - **→ Pass 24d, Pass 26f9.** Two places give an action `DISABLE_WHEN_LINE_SELECTED`.
   `NotationMenu.disableWhenLineSelected` (`ui/menu/NotationMenu.java:99-107`) sets it on each action that the menu holds
   when it is built, which is the only `setFlags` call on an action that the caller does not own. `TupletAction` declares
@@ -600,11 +588,6 @@ the reason for it is still in hand.
   `decorate` (`:84`) reads and one that `clearNoteDecorations` (`:100`) clears. An action that adds a decoration of
   a new note goes into both. `NoteEntrySelectionTest` has a case for each member of the dot and accidental
   groups, and names the accent and the staccato: add a new articulation to it.
-- **→ Pass 24a.** `GraceEntryDidChangeNotification` and `InsertionPointModeDidChangeNotification` carry no value, and
-  stay two types. A supertype for the notifications that change the enabled state of an action is a question about
-  `UIAction`, which pass 22 did not decide. A grace note entry keeps an action with
-  `ENABLED_DURING_GRACE_ENTRY` on, and a pending placement keeps an action with
-  `ENABLED_DURING_PLACEMENT` on.
 - **→ Pass 24b, Pass 25y.** `ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.
@@ -675,14 +658,11 @@ the reason for it is still in hand.
   `e2e/ScoreMarkSelectionTest.testAClickOnAGlissandoSelectsItAndDrawsItSelected` (25s) and
   `e2e/LineOverlayTest.testThePreviewOfAnEighthNoteCarriesItsFlag` (25l, 25r). Both are untriaged. The fixture
   `beams-stems-and-slides.musicxml` serves `scripts/compare-rendering.sh` too.
-- **→ Pass 24a, Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
+- **→ Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
   `configureButton` (`ui/action/UIAction.java:422`), `configureButtonWithoutToolTip` (`:431`) for a button that has a
   tooltip of its own, and `showPropertyChange` (`:450`), which a button calls from `actionPropertyChanged`. `setIcon`
   (`:401`) keeps an action to one kind of icon, a `FontIcon` or a drawn one. Do not move these to a helper in
   `ui/component`: the keys would become public.
-- **→ Pass 24a.** `UIAction.bindKeystroke` (`ui/action/UIAction.java:475`) binds a keystroke on the root pane of the main
-  window with the action itself as the key, because an action can have an accelerator and no command. Do not key it by
-  the command. `getName`, `getActionCommand` and `getAccelerator` are `@Nullable`, because some actions have none.
 - **→ Pass 25j.** Every action of `ToolbarButton` and `ToolbarToggleButton` is a `UIAction`, and both cast it with no test.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no
   argument (`ui/component/ToolbarToggleButton.java:36`). `BasePopupButton` takes its `ToolTip` in its constructor

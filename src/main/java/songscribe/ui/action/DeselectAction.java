@@ -40,10 +40,11 @@ public final class DeselectAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DESELECT))
                 .withCommand("deselect")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.REQUIRES_SELECTION,
-            Flag.DISABLE_WHEN_PLAYING,
-            // A selected line is still a selection this action must be able to dismiss.
-            Flag.ENABLE_WHEN_LINE_SELECTED
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.AT_LEAST_ONE)
+                // A selected line is still a selection this action must be able to dismiss.
+                .onSelectedLine(LineRule.SATISFIES)
+                .and(Flag.DISABLE_WHEN_PLAYING)
         );
     }
 

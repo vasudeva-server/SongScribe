@@ -146,13 +146,22 @@ public final class SelectionActionApplier {
     }
 
     /**
-     * The undo step takes the pending op-name, which the caller has set. A refusal leaves the
-     * score untouched, creates no undo step, and has already told the user. No modification bracket
-     * may be open.
-     *
-     * @return never {@link Outcome#NO_ELEMENTS_SELECTED}
+     * Applies {@code action} to the selected elements, removing what it applies when the action is
+     * not checked. The undo step takes the pending op-name, which the caller has set. A refusal
+     * leaves the score untouched, creates no undo step, and has already told the user. No
+     * modification bracket may be open.
      */
-    static Outcome apply(
+    static Outcome applyToSelection(ScoreView score, UIAction.SelectionApplicable<?> action) {
+        var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
+
+        if (elementRange == null) {
+            return Outcome.NO_ELEMENTS_SELECTED;
+        }
+
+        return apply(score, elementRange, action, UIAction.Toggle.of(action.isSelected()));
+    }
+
+    private static Outcome apply(
         ScoreView score,
         ElementRangeInLine elementRange,
         UIAction.SelectionApplicable<?> action,

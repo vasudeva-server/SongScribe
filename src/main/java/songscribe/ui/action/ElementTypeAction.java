@@ -41,25 +41,24 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public enum Role {DURATION, NON_DURATION}
 
     // Shared by every duration entry, the grace quaver included.
-    private static final Flag[] DURATION_FLAGS = new Flag[]{
-        Flag.DISABLE_WHEN_PLAYING,
-        Flag.DISABLE_WHEN_EDITING_TEXT,
-    };
+    private static final AvailabilityRules DURATION_RULES = AvailabilityRules.DEFAULT
+        .onSelectedLine(LineRule.DISABLES)
+        .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT);
 
     // The six plain durations stay live during a grace note entry: with no staff selection possible there
-    // they reach neither replaceTerminalIfSelected nor applyToSelectionIfActive and only re-arm
+    // they reach neither replaceTerminalIfSelected nor applyToSelection and only re-arm
     // the preview duration, which is how the host note's duration is chosen — enterGraceNote
     // itself selects one through DURATION_ACTION_GROUP, which runs perform.
-    private static final Flag[] PLAIN_DURATION_FLAGS = withFlags(DURATION_FLAGS, Flag.ENABLED_DURING_GRACE_ENTRY);
+    private static final AvailabilityRules PLAIN_DURATION_RULES =
+        DURATION_RULES.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    static final Flag[] NON_DURATION_FLAGS = new Flag[]{
-        Flag.DISABLE_IN_REST_MODE,
-        Flag.DISABLE_WHEN_PLAYING,
-        Flag.DISABLE_WHEN_EDITING_TEXT,
-    };
+    static final AvailabilityRules NON_DURATION_RULES = AvailabilityRules.DEFAULT
+        .onSelectedLine(LineRule.DISABLES)
+        .and(Flag.DISABLE_IN_REST_MODE, Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT);
 
     private final ElementType type;
     private final Role role;
+    private final @Nullable OpName undoOpName;
 
     public static ElementTypeAction createGraceEighthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
@@ -70,7 +69,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-grace-eighth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_GRACE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, 0)),
-            withFlags(DURATION_FLAGS, Flag.DISABLE_IN_REST_MODE, Flag.DISABLE_IN_SELECT_MODE)
+            DURATION_RULES.and(Flag.DISABLE_IN_REST_MODE, Flag.DISABLE_IN_SELECT_MODE)
         );
     }
 
@@ -83,7 +82,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-thirty-second")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -96,7 +95,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-sixteenth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_2, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -109,7 +108,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-eighth")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_EIGHTH_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_3, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -122,7 +121,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-quarter")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_QUARTER_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_4, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -135,7 +134,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-half")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_HALF_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_5, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -148,7 +147,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("duration-whole")
                 .withTooltip(Strings.get(Strings.ACTION_DURATION_WHOLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_6, 0)),
-            PLAIN_DURATION_FLAGS
+            PLAIN_DURATION_RULES
         );
     }
 
@@ -161,7 +160,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("left-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_L, 0)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -174,7 +173,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("right-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_RIGHT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -186,7 +185,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withGlyphIcon("\uF34B", 24)
                 .withCommand("left-right-repeat")
                 .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -199,7 +198,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("double-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, 0)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -211,7 +210,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withGlyphIcon("\uF346", 24)
                 .withCommand("single-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_SINGLE_TOOLTIP)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -223,7 +222,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
                 .withCommand("breath-mark")
                 .withTooltip(Strings.get(Strings.ACTION_BREATH_MARK_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_COMMA, 0)),
-            NON_DURATION_FLAGS
+            NON_DURATION_RULES
         );
     }
 
@@ -232,11 +231,16 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
      */
     protected record Entry(Role role, ElementType type, @Nullable OpName undoOpName) {}
 
-    protected ElementTypeAction(MainFrame mainFrame, Entry entry, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected ElementTypeAction(
+        MainFrame mainFrame,
+        Entry entry,
+        ActionPresentation presentation,
+        AvailabilityRules rules
+    ) {
+        super(mainFrame, presentation, rules);
         role = entry.role();
         type = entry.type();
-        setUndoOpName(entry.undoOpName());
+        undoOpName = entry.undoOpName();
     }
 
     public ElementType getType() {
@@ -287,13 +291,13 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     @Override
     public @Nullable OpName getUndoOpName() {
         if (!isBarLineOrRepeatReplace()) {
-            return super.getUndoOpName();
+            return undoOpName;
         }
 
         var selectedElements = getScoreView().getSelectionCoordinator().getSelectedElements();
 
         if (selectedElements.isEmpty()) {
-            return super.getUndoOpName();
+            return undoOpName;
         }
 
         var selectedType = selectedElements.getFirst().getType();
@@ -306,11 +310,11 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_BARLINE);
         }
 
-        return super.getUndoOpName();
+        return undoOpName;
     }
 
     /**
-     * Must intercept ahead of {@link #applyToSelectionIfActive()}, whose replacement
+     * Must intercept ahead of {@link SelectionActionApplier#applyToSelection}, whose replacement
      * {@code Line.setElement} refuses for the terminal slot.
      */
     private boolean replaceTerminalIfSelected() {
@@ -331,7 +335,8 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
             return;
         }
 
-        if (applyToSelectionIfActive() != SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
+        if (SelectionActionApplier.applyToSelection(getScoreView(), this)
+                != SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
             return;
         }
 

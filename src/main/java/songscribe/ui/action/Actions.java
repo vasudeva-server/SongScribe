@@ -212,7 +212,6 @@ public final class Actions {
             HALF_NOTE_ACTION,
             WHOLE_NOTE_ACTION
         );
-        DURATION_ACTION_GROUP.setDefaultAction(QUARTER_NOTE_ACTION);
 
         DOT_ACTION = register(DotAction.createDotAction(mainFrame));
         DOUBLE_DOT_ACTION = register(DotAction.createDoubleDotAction(mainFrame));
@@ -370,8 +369,8 @@ public final class Actions {
         DURATION_ACTION_GROUP.select(QUARTER_NOTE_ACTION, QUARTER_NOTE_ACTION);
 
         NoteEntrySelection.clearNoteDecorations();
-        DYNAMIC_MARKING_ACTION_GROUP.reset();
-        NON_DURATION_ACTION_GROUP.reset();
+        DYNAMIC_MARKING_ACTION_GROUP.clearSelection();
+        NON_DURATION_ACTION_GROUP.clearSelection();
 
         REST_ACTION.setSelected(false);
         FERMATA_ACTION.setSelected(false);

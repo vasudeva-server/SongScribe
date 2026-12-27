@@ -25,7 +25,6 @@ import java.awt.event.ActionEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.notification.ClipboardDidChangeNotification;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -35,16 +34,8 @@ import songscribe.ui.component.ScoreViewController;
  */
 public abstract class ScoreFocusedEditAction extends UIAction {
 
-    protected ScoreFocusedEditAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
-    }
-
-    @Override
-    @Handler
-    public void musicSelectionDidChange(
-        MusicSelectionDidChangeNotification message
-    ) {
-        updateEnabledState();
+    protected ScoreFocusedEditAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Handler

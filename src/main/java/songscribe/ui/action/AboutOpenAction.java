@@ -43,8 +43,7 @@ public final class AboutOpenAction extends UIAction implements UIAction.AppMenuA
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ABOUT)).withCommand("about"),
-            Flag.OPENS_DIALOG,
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(Flag.OPENS_DIALOG, Flag.ENABLED_DURING_GRACE_ENTRY)
         );
     }
 

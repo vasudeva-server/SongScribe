@@ -39,10 +39,12 @@ public final class DeleteAction extends ScoreFocusedEditAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DELETE)).withCommand("edit-delete"),
-            Flag.DISABLE_WHEN_PLAYING,
-            // During a grace note entry a lyric is the only selectable thing, so this deletes a syllable
-            // and leaves every element index in place.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(
+                Flag.DISABLE_WHEN_PLAYING,
+                // During a grace note entry a lyric is the only selectable thing, so this deletes a
+                // syllable and leaves every element index in place.
+                Flag.ENABLED_DURING_GRACE_ENTRY
+            )
         );
         var keystrokes = new KeyStroke[] {
             KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0),

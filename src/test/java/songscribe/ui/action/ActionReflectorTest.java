@@ -52,7 +52,7 @@ class ActionReflectorTest extends UnitTest {
         implements UIAction.Reflectable<StaffElement> {
 
         private RestDescribingAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("rest describing"));
+            super(mainFrame, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
         }
 
         @Override
@@ -92,7 +92,7 @@ class ActionReflectorTest extends UnitTest {
     /** A button flips the state itself before it performs the action. */
     private void click() {
         action.setSelected(!action.isSelected());
-        action.perform(null);
+        action.perform(action);
     }
 
     @Test

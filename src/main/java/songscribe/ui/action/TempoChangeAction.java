@@ -37,11 +37,15 @@ public final class TempoChangeAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_TEMPO_CHANGE))
                 .withCommand("tempo-change")
                 .withTooltip(Strings.get(Strings.ACTION_TEMPO_CHANGE_TOOLTIP)),
-            Flag.REQUIRES_SINGLE_SELECTION,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.OPENS_DIALOG
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.SINGLE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT,
+                    Flag.OPENS_DIALOG
+                )
         );
     }
 

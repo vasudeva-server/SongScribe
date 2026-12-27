@@ -46,6 +46,7 @@ public final class ToggleNotationAction extends UIAction {
 
     private final Predicate<? super MusicEditOperations> canToggle;
     private final Consumer<? super ToggleNotationAction> operation;
+    private final @Nullable OpName undoOpName;
 
     public static ToggleNotationAction createBeamAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
@@ -56,7 +57,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_BEAM_TOGGLE_TOOLTIP))
                 .withAccelerator(BEAM_KEYSTROKE),
             new Behavior(
-                Flag.REQUIRES_MULTIPLE_SELECTION,
+                SelectionRequirement.MULTIPLE,
                 MusicEditOperations::canToggleBeaming,
                 action -> action.getMusicEditOperations().toggleBeaming(),
                 OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_BEAM)
@@ -65,7 +66,7 @@ public final class ToggleNotationAction extends UIAction {
     }
 
     /**
-     * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a tie
+     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a tie
      * across a line break is offered on a single selected note, and the size requirement is
      * checked before {@code canToggle}.
      */
@@ -78,7 +79,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP))
                 .withAccelerator(TIE_KEYSTROKE),
             new Behavior(
-                Flag.REQUIRES_SELECTION,
+                SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleTie,
                 action -> action.getMusicEditOperations().toggleTie(),
                 OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TIE)
@@ -87,7 +88,7 @@ public final class ToggleNotationAction extends UIAction {
     }
 
     /**
-     * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
+     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a
      * single selected note pairs with the note before it.
      * <p>
      * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
@@ -102,7 +103,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP))
                 .withAccelerator(GLISSANDO_KEYSTROKE),
             new Behavior(
-                Flag.REQUIRES_SELECTION,
+                SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleGlissando,
                 action -> action.getScoreViewController().toggleGlissando(),
                 null
@@ -111,7 +112,7 @@ public final class ToggleNotationAction extends UIAction {
     }
 
     /**
-     * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
+     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a
      * fall applies to a single note.
      * <p>
      * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
@@ -126,7 +127,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP))
                 .withAccelerator(FALL_KEYSTROKE),
             new Behavior(
-                Flag.REQUIRES_SELECTION,
+                SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleFall,
                 action -> action.getScoreViewController().toggleFall(),
                 null
@@ -135,11 +136,10 @@ public final class ToggleNotationAction extends UIAction {
     }
 
     /**
-     * @param selectionSizeFlag the {@link Flag} that says how many elements the selection needs
      * @param undoOpName {@code null} when the operation labels its own bracket
      */
     private record Behavior(
-        Flag selectionSizeFlag,
+        SelectionRequirement selection,
         Predicate<? super MusicEditOperations> canToggle,
         Consumer<? super ToggleNotationAction> operation,
         @Nullable OpName undoOpName
@@ -149,14 +149,23 @@ public final class ToggleNotationAction extends UIAction {
         super(
             mainFrame,
             presentation,
-            behavior.selectionSizeFlag(),
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .requiring(behavior.selection())
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT
+                )
         );
         canToggle = behavior.canToggle();
         operation = behavior.operation();
-        setUndoOpName(behavior.undoOpName());
+        undoOpName = behavior.undoOpName();
+    }
+
+    @Override
+    public @Nullable OpName getUndoOpName() {
+        return undoOpName;
     }
 
     @Override

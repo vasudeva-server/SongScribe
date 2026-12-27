@@ -45,9 +45,9 @@ public final class FinalDoubleBarlineAction extends ElementTypeAction {
                 .withSvgIcon("final-barline.svg", 30)
                 .withCommand("final-double-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP)),
-            // REQUIRES_SINGLE_SELECTION is what disables the entry when nothing is selected;
+            // The single-element requirement is what disables the entry when nothing is selected;
             // admit() below rules out every selection that is not the terminal.
-            withFlags(NON_DURATION_FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
+            NON_DURATION_RULES.requiring(SelectionRequirement.SINGLE)
         );
     }
 

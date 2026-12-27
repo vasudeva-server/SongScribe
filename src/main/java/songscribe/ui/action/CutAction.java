@@ -42,12 +42,18 @@ public final class CutAction extends ScoreFocusedEditAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_CUT))
                 .withCommand("edit-cut")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.DISABLE_WHEN_PLAYING,
-            // Acts only on a range selection, and none can exist during a grace note entry: it runs
-            // inside EDIT mode, where a lyric is the only selectable thing.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(
+                Flag.DISABLE_WHEN_PLAYING,
+                // Acts only on a range selection, and none can exist during a grace note entry: it runs
+                // inside EDIT mode, where a lyric is the only selectable thing.
+                Flag.ENABLED_DURING_GRACE_ENTRY
+            )
         );
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_CUT));
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_CUT);
     }
 
     @Override

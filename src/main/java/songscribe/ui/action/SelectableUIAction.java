@@ -37,14 +37,13 @@ public abstract sealed class SelectableUIAction extends UIAction
 
     { putValue(SELECTED_KEY, false); }
 
-    protected SelectableUIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected SelectableUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Override
     public boolean isSelected() {
-        var value = getValue(SELECTED_KEY);
-        return value instanceof Boolean b && b;
+        return Boolean.TRUE.equals(getValue(SELECTED_KEY));
     }
 
     @Override

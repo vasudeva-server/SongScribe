@@ -41,7 +41,7 @@ class StickyUIActionTest extends UnitTest {
         private int applyCount = 0;
 
         private CountingAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("counting"));
+            super(mainFrame, ActionPresentation.named("counting"), AvailabilityRules.DEFAULT);
         }
 
         @Override

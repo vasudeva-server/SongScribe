@@ -52,10 +52,14 @@ public final class HairpinAction extends UIAction {
             ActionPresentation.named(Strings.get(new HairpinResolution.Ineligible(kind).nameKey()))
                 .withCommand(kind == Hairpin.Kind.CRESCENDO ? "add-crescendo" : "add-diminuendo")
                 .withTooltip(Strings.get(new HairpinResolution.Ineligible(kind).tooltipKey())),
-            Flag.REQUIRES_SELECTION,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.AT_LEAST_ONE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT
+                )
         );
         this.kind = kind;
     }

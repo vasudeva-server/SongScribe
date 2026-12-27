@@ -48,8 +48,8 @@ public abstract class PreferenceToggleAction extends ToggleUIAction {
         }
     }
 
-    protected PreferenceToggleAction(MainFrame mainFrame, Definition definition, Flag... flags) {
-        super(mainFrame, definition.presentation(), flags);
+    protected PreferenceToggleAction(MainFrame mainFrame, Definition definition, AvailabilityRules rules) {
+        super(mainFrame, definition.presentation(), rules);
         var prefsKey = definition.prefsKey();
         setSelected(Prefs.get(prefsKey));
 

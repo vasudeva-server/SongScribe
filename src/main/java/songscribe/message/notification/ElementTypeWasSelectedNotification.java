@@ -21,13 +21,13 @@
 package songscribe.message.notification;
 
 import songscribe.dom.ElementType;
-import songscribe.message.Message;
 
-public class ElementTypeWasSelectedNotification extends Message {
+public abstract sealed class ElementTypeWasSelectedNotification extends CommandAvailabilityDidChangeNotification
+    permits BarWasSelectedNotification, DurationWasSelectedNotification {
 
     protected final ElementType noteType;
 
-    public ElementTypeWasSelectedNotification(ElementType noteType) {
+    protected ElementTypeWasSelectedNotification(ElementType noteType) {
         this.noteType = noteType;
     }
 

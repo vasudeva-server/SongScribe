@@ -2,9 +2,7 @@ package songscribe.ui.action;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.ArrayList;
 import java.util.List;
-
 import javax.swing.Action;
 
 import org.jspecify.annotations.Nullable;
@@ -16,21 +14,14 @@ import org.jspecify.annotations.Nullable;
  * Every group is a public constant of {@code Actions} and lives for the process, as do the
  * actions it listens to, so nothing ends the registrations.
  */
-public class ActionGroup<T extends UIAction> implements PropertyChangeListener {
+public class ActionGroup<T extends SelectableUIAction> implements PropertyChangeListener {
 
-    private final List<T> actions = new ArrayList<>();
-    @Nullable private T selected = null;
-    @Nullable private T previousSelected = null;
-    @Nullable private T defaultAction = null;
-    private int selectLevel = 0;
-
-    public ActionGroup() {}
+    private final List<T> actions;
 
     @SafeVarargs
     public ActionGroup(T... actions) {
-        for (var action : actions) {
-            add(action);
-        }
+        this.actions = List.of(actions);
+        this.actions.forEach(action -> action.addPropertyChangeListener(this));
     }
 
     public List<T> getActions() {
@@ -39,106 +30,37 @@ public class ActionGroup<T extends UIAction> implements PropertyChangeListener {
 
     @Nullable
     public T getSelected() {
-        return selected;
-    }
-
-    @Nullable
-    public T getPreviousSelected() {
-        return previousSelected;
-    }
-
-    public void add(T action) {
-        if (!actions.contains(action)) {
-            actions.add(action);
-        }
-
-        action.addPropertyChangeListener(this);
-    }
-
-    public void insert(int index, T action) {
-        if (!actions.contains(action)) {
-            actions.add(index, action);
-        }
-
-        action.addPropertyChangeListener(this);
-    }
-
-    public void setDefaultAction(@Nullable T defaultAction) {
-        this.defaultAction = defaultAction;
+        return actions.stream().filter(SelectableUIAction::isSelected).findFirst().orElse(null);
     }
 
     public void clearSelection() {
-        if (selected != null) {
-            selected.putValue(Action.SELECTED_KEY, false);
-            selected = null;
-        }
-    }
-
-    public void reset() {
-        if (defaultAction != null) {
-            setSelected(defaultAction, true);
-        } else {
-            clearSelection();
-        }
-    }
-
-    public boolean contains(T action) {
-        return actions.contains(action);
+        actions.forEach(action -> action.setSelected(false));
     }
 
     public boolean anySelected() {
-        return actions.stream().anyMatch(
-            a -> a instanceof UIAction.Selectable && ((UIAction.Selectable) a).isSelected()
-        );
-    }
-
-    public void setSelected(T action, boolean value) {
-        if (!actions.contains(action)) {
-            return;
-        }
-
-        selectLevel++;
-        action.putValue(Action.SELECTED_KEY, value);
-
-        if (selected == action) {
-            if (!value) {
-                selected = null;
-            }
-
-            selectLevel--;
-            return;
-        }
-
-        if (value && selected != null) {
-            previousSelected = selected;
-        }
-
-        if (selected != null) {
-            selected.putValue(Action.SELECTED_KEY, false);
-        }
-
-        selected = value ? action : null;
-        selectLevel--;
+        return actions.stream().anyMatch(SelectableUIAction::isSelected);
     }
 
     public void select(T action, Object source) {
-        var changed = selected != action;
-        setSelected(action, true);
+        var changed = !action.isSelected();
+        action.setSelected(true);
 
         if (changed) {
             action.perform(source);
         }
     }
 
-    public boolean isSelected(T action) {
-        return selected == action;
-    }
-
     @Override
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings("ObjectEquality")
     public void propertyChange(PropertyChangeEvent evt) {
-        if (selectLevel == 0 && Action.SELECTED_KEY.equals(evt.getPropertyName())) {
-            setSelected((T) evt.getSource(), (Boolean) evt.getNewValue());
+        if (!Action.SELECTED_KEY.equals(evt.getPropertyName()) || !Boolean.TRUE.equals(evt.getNewValue())) {
+            return;
+        }
+
+        for (var action : actions) {
+            if (action != evt.getSource()) {
+                action.setSelected(false);
+            }
         }
     }
 }

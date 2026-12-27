@@ -20,7 +20,5 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /** Posted when a grace note entry starts or ends. */
-public class GraceEntryDidChangeNotification extends Message {}
+public final class GraceEntryDidChangeNotification extends CommandAvailabilityDidChangeNotification {}

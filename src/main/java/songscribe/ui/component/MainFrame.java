@@ -89,7 +89,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
@@ -867,7 +866,7 @@ public class MainFrame extends JFrame {
         );
 
         return switch (OptionDialogs.showChoiceDialog(this, choice)) {
-            case SAVE -> SaveAction.createAction(this).perform(this);
+            case SAVE -> save();
             case DISCARD -> true;
             case CANCEL -> false;
         };

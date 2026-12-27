@@ -26,9 +26,12 @@ import javax.swing.KeyStroke;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
-import songscribe.message.HandlerPriority;
+import songscribe.binding.Bindings;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.ActionPresentation;
+import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.component.MainFrame;
 
 public final class PlayStopAction extends SequencerAction {
@@ -46,6 +49,9 @@ public final class PlayStopAction extends SequencerAction {
     private static final ActionPresentation.Icon PLAY_ICON = new ActionPresentation.Icon.Glyph("\uF446", ICON_SIZE);
     private static final ActionPresentation.Icon STOP_ICON = new ActionPresentation.Icon.Glyph("\uF447", ICON_SIZE);
 
+    // Never disposed: the action lives for the process.
+    private final Bindings preferenceBindings = new Bindings();
+
     public static PlayStopAction createAction(MainFrame mainFrame) {
         return new PlayStopAction(mainFrame);
     }
@@ -58,24 +64,23 @@ public final class PlayStopAction extends SequencerAction {
                 .withCommand("play")
                 .withTooltip(PLAY_TOOLTIP)
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0)),
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_SONG_EMPTY,
-            Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
-            Flag.DISABLE_WHEN_PLAYBACK_BLOCKED,
-            // Playback only reads the song. The playing indices it pushes into a line
-            // component color a note and nothing more, so one that a grace note shifts
-            // highlights the wrong note until the next update and touches no grace state.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(
+                Flag.DISABLE_WHEN_EDITING_TEXT,
+                Flag.DISABLE_WHEN_SONG_EMPTY,
+                Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
+                // Playback only reads the song. The playing indices it pushes into a line
+                // component color a note and nothing more, so one that a grace note shifts
+                // highlights the wrong note until the next update and touches no grace state.
+                Flag.ENABLED_DURING_GRACE_ENTRY
+            )
         );
+        preferenceBindings.onNotify(Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);
     }
 
     // The label mirrors playback state rather than tracking its own — a play
     // that bails out early posts no notification and must leave the button on Play.
-    @Override
-    @Handler(priority = HandlerPriority.MEDIUM)
+    @Handler
     public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
-        super.playbackStateDidChange(message);
-
         if (message.getState() == PlaybackState.PLAYING) {
             toggleToStop();
         } else {
@@ -92,8 +97,23 @@ public final class PlayStopAction extends SequencerAction {
     }
 
     @Override
+    protected boolean enableFromOwnRule() {
+        return playbackIsAllowed();
+    }
+
+    @Override
     protected void performAction(ActionEvent e) {
         PlaybackController.togglePlayStop();
+    }
+
+    /**
+     * Reads the preference, not the playback controller, so the answer does not depend on which
+     * observer of the preference runs first.
+     */
+    private boolean playbackIsAllowed() {
+        return PlaybackController.isPlaying()
+            || !Prefs.get(PrefsKey.PLAY_WITH_REPEATS)
+            || !getScoreView().getLintReport().blocksPlaybackWithRepeats();
     }
 
     private void toggleToPlay() {
@@ -113,7 +133,7 @@ public final class PlayStopAction extends SequencerAction {
 
         if (PlaybackController.isPlaying()) {
             tooltip = STOP_TOOLTIP;
-        } else if (enableFromPlaybackBlock()) {
+        } else if (playbackIsAllowed()) {
             tooltip = PLAY_TOOLTIP;
         } else {
             tooltip = BLOCKED_TOOLTIP;

@@ -47,7 +47,7 @@ public final class ZoomWindowAction extends UIAction {
                     KeyStroke.getKeyStroke(KeyEvent.VK_Z, UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK)
                 ),
             // Changes the window only; the document is untouched.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
         );
     }
 

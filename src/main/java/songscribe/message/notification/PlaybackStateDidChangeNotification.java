@@ -20,10 +20,9 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
 import songscribe.ui.playback.PlaybackState;
 
-public class PlaybackStateDidChangeNotification extends Message {
+public final class PlaybackStateDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
     private final PlaybackState state;
 

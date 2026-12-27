@@ -30,8 +30,8 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract non-sealed class StickyUIAction extends SelectableUIAction {
 
-    protected StickyUIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected StickyUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Override

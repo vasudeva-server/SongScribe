@@ -22,6 +22,7 @@ package songscribe.ui.playback;
 import songscribe.Strings;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.ActionPresentation;
+import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.component.MainFrame;
 
@@ -43,9 +44,11 @@ public final class LoopPlaybackAction extends PreferenceToggleAction {
                 PrefsKey.LOOP_PLAYBACK,
                 Strings.get(Strings.ACTION_PLAY_LOOP_TOOLTIP)
             ),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_MIDI_UNAVAILABLE
+            AvailabilityRules.DEFAULT.and(
+                Flag.DISABLE_WHEN_PLAYING,
+                Flag.DISABLE_WHEN_EDITING_TEXT,
+                Flag.DISABLE_WHEN_MIDI_UNAVAILABLE
+            )
         );
     }
 }

@@ -51,7 +51,7 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
 
                 return new SongSettingsDialog(frame, controller.ops());
             },
-            Flag.DISABLE_WHEN_PLAYING
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
     }
 

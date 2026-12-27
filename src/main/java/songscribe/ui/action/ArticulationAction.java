@@ -23,12 +23,12 @@ package songscribe.ui.action;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 
 public final class ArticulationAction extends NoteOnlyAction {
@@ -36,6 +36,7 @@ public final class ArticulationAction extends NoteOnlyAction {
     private static final int ICON_SIZE = 22;
 
     private final ArticulationType articulationType;
+    private final OpName undoOpName;
 
     public static ArticulationAction createAccentAction(MainFrame mainFrame) {
         return new ArticulationAction(
@@ -79,10 +80,15 @@ public final class ArticulationAction extends NoteOnlyAction {
             presentation,
             // With no staff selection possible during a grace note entry this only decorates the preview,
             // which becomes the host note the user is placing.
-            withFlags(NoteOnlyAction.FLAGS, Flag.ENABLED_DURING_GRACE_ENTRY)
+            NoteOnlyAction.RULES.and(Flag.ENABLED_DURING_GRACE_ENTRY)
         );
         this.articulationType = articulationType;
-        setUndoOpName(undoOpName);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return undoOpName;
     }
 
     @Override

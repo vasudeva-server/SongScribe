@@ -46,12 +46,15 @@ public final class RestModeAction extends ToggleUIAction implements UIAction.Ref
                 .withCommand("rest-mode")
                 .withTooltip(Strings.get(Strings.ACTION_REST_MODE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0)),
-            Flag.REQUIRES_EMPTY_SELECTION,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.ENABLE_WHEN_DURATION_SELECTED,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.EMPTY)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_EDITING_TEXT,
+                    Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED
+                )
         );
     }
 

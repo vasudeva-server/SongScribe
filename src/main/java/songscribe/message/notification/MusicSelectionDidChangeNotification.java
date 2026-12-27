@@ -20,8 +20,6 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /** The selection in the score has changed, or is gone. */
-public class MusicSelectionDidChangeNotification extends Message {
+public final class MusicSelectionDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 }

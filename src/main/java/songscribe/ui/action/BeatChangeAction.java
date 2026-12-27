@@ -35,11 +35,15 @@ public final class BeatChangeAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_BEAT_CHANGE)).withCommand("beat-change"),
-            Flag.REQUIRES_SINGLE_SELECTION,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.OPENS_DIALOG
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.SINGLE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT,
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.OPENS_DIALOG
+                )
         );
     }
 

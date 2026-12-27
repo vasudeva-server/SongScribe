@@ -30,7 +30,6 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
 
 import static songscribe.ui.action.Actions.CYCLE_MODE_ACTION;
-import static songscribe.ui.action.Actions.MODE_ACTION_GROUP;
 import static songscribe.ui.action.Actions.SELECT_MODE_ACTION;
 
 /** A button that cycles between Edit Mode and Select Mode on each click. */
@@ -63,7 +62,7 @@ public class ModeCycleButton extends ToolbarToggleButton {
     }
 
     private void updateButton(ModeAction action) {
-        MODE_ACTION_GROUP.setSelected(action, true);
+        action.setSelected(true);
         action.configureButton(this);
         setSelected(false);
     }

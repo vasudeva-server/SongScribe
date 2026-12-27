@@ -68,11 +68,14 @@ public final class TupletAction extends UIAction {
                 .withGlyphIcon("\uF376", 18)
                 .withCommand(grade.name().toLowerCase(Locale.ROOT))
                 .withTooltip(Strings.get(Strings.ACTION_TUPLET_TOOLTIP)),
-            Flag.REQUIRES_MULTIPLE_SELECTION,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.DISABLE_WHEN_LINE_SELECTED,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.MULTIPLE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT
+                )
         );
         this.grade = grade;
     }
@@ -94,7 +97,6 @@ public final class TupletAction extends UIAction {
 
     // Set priority to HIGH so that the action is updated before
     // the enabled state of the container is checked.
-    @Override
     @Handler(priority = HandlerPriority.HIGH)
     public void musicSelectionDidChange(
         MusicSelectionDidChangeNotification message

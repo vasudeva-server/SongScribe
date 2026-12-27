@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -33,13 +34,15 @@ import static java.awt.event.KeyEvent.VK_L;
 
 public final class EditLyricAction extends UIAction {
 
-    public static final Flag[] FLAGS = new Flag[]{
-        Flag.REQUIRES_SINGLE_SELECTION,
-        Flag.DISABLE_WHEN_PLAYING,
-        Flag.DISABLE_WHEN_EDITING_TEXT,
-        Flag.DISABLE_WHEN_BAR_SELECTED,
-        Flag.DISABLE_WHEN_SONG_EMPTY,
-    };
+    public static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
+        .requiring(SelectionRequirement.SINGLE)
+        .onSelectedLine(LineRule.DISABLES)
+        .and(
+            Flag.DISABLE_WHEN_PLAYING,
+            Flag.DISABLE_WHEN_EDITING_TEXT,
+            Flag.DISABLE_WHEN_BAR_SELECTED,
+            Flag.DISABLE_WHEN_SONG_EMPTY
+        );
 
     public static EditLyricAction createAction(MainFrame mainFrame) {
         return new EditLyricAction(mainFrame);
@@ -53,12 +56,12 @@ public final class EditLyricAction extends UIAction {
                 .withCommand("edit-lyric")
                 .withTooltip(Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(VK_L, META_DOWN_MASK)),
-            FLAGS
+            RULES
         );
     }
 
     @Override
-    protected boolean enableFromSelection(boolean activeSelection, ScoreView scoreView) {
+    protected boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
         return scoreView.getSelectionCoordinator().getSelectedSyllableHolder() != null;
     }
 

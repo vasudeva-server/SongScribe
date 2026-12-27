@@ -37,12 +37,16 @@ public final class AnnotationAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_ANNOTATION))
                 .withCommand("annotation")
                 .withTooltip(Strings.get(Strings.ACTION_ANNOTATION_TOOLTIP)),
-            Flag.REQUIRES_SINGLE_SELECTION,
-            Flag.REQUIRES_ANNOTATABLE_ELEMENT,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.OPENS_DIALOG
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.SINGLE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT, Flag.OPENS_DIALOG)
         );
+    }
+
+    @Override
+    protected boolean enableFromOwnRule() {
+        return getScoreView().getSelectionCoordinator().selectionCanCarryAnnotation();
     }
 
     @Override

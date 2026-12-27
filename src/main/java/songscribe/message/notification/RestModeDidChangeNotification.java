@@ -20,6 +20,4 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
-public class RestModeDidChangeNotification extends Message {}
+public final class RestModeDidChangeNotification extends CommandAvailabilityDidChangeNotification {}

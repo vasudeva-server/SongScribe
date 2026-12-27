@@ -20,11 +20,9 @@
 
 package songscribe.message.notification;
 
-
-import songscribe.message.Message;
 import songscribe.ui.Mode;
 
-public class ModeDidChangeNotification extends Message {
+public final class ModeDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
     private final Mode mode;
 

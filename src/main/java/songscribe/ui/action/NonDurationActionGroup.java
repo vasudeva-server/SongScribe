@@ -20,6 +20,9 @@
 
 package songscribe.ui.action;
 
+import java.util.function.Function;
+import java.util.stream.Stream;
+
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.HandlerPriority;
@@ -33,14 +36,17 @@ import songscribe.message.notification.DurationWasSelectedNotification;
 public class NonDurationActionGroup extends ActionGroup<ElementTypeAction> {
 
     NonDurationActionGroup() {
-        super(Actions.REPEAT_ACTIONS);
-
-        for (var action : Actions.BARLINE_ACTIONS) {
-            add(action);
-        }
-
-        add(Actions.BREATH_MARK_ACTION);
+        super(members());
         MessageSubscription.addProcessListener(this);
+    }
+
+    private static ElementTypeAction[] members() {
+        return Stream.of(
+                Stream.of(Actions.REPEAT_ACTIONS),
+                Stream.of(Actions.BARLINE_ACTIONS),
+                Stream.of(Actions.BREATH_MARK_ACTION))
+            .flatMap(Function.identity())
+            .toArray(ElementTypeAction[]::new);
     }
 
     // It's important for this to happen first, so that the non-duration actions

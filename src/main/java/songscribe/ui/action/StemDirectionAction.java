@@ -33,6 +33,7 @@ public final class StemDirectionAction extends UIAction {
     private static final int FLIP_ICON_SIZE = 18;
 
     private final Consumer<? super MusicEditOperations> operation;
+    private final OpName undoOpName;
 
     public static StemDirectionAction createFlipAction(MainFrame mainFrame) {
         return new StemDirectionAction(
@@ -66,13 +67,22 @@ public final class StemDirectionAction extends UIAction {
         super(
             mainFrame,
             presentation,
-            Flag.REQUIRES_SELECTION,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.AT_LEAST_ONE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(
+                    Flag.DISABLE_WHEN_BAR_SELECTED,
+                    Flag.DISABLE_WHEN_PLAYING,
+                    Flag.DISABLE_WHEN_EDITING_TEXT
+                )
         );
         this.operation = operation;
-        setUndoOpName(undoOpName);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return undoOpName;
     }
 
     @Override
@@ -82,7 +92,6 @@ public final class StemDirectionAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        super.performAction(e);
         operation.accept(getMusicEditOperations());
     }
 }

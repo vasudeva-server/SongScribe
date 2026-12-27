@@ -37,7 +37,7 @@ public final class RevertToSavedAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_REVERT_TO_SAVED)).withCommand("revert-to-saved"),
-            Flag.DISABLE_WHEN_PLAYING
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
 
         // UIAction's constructor never calls updateEnabledState(), so a fresh action stays

@@ -55,11 +55,14 @@ public final class InsertLineAction extends UIAction {
             ActionPresentation.named(name)
                 .withCommand(getActionCommand(placement))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, getAcceleratorModifiers(placement))),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
         this.placement = placement;
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_INSERT_LINE));
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_INSERT_LINE);
     }
 
     private static String getActionCommand(LinePlacement placement) {

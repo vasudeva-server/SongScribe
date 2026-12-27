@@ -40,14 +40,17 @@ public final class SelectAllElementsAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_SELECT_ALL_ELEMENTS))
                 .withCommand("select-all-elements")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.REQUIRES_SELECTION,
-            Flag.DISABLE_WHEN_PLAYING,
-            // Cmd/Ctrl-A is the platform shortcut for select-all inside a text field.
-            // A disabled menu item doesn't swallow the key, so the lyric editor keeps it.
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            // A selected line is the selection this action swaps for a selection of
-            // every element on that line.
-            Flag.ENABLE_WHEN_LINE_SELECTED
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.AT_LEAST_ONE)
+                // A selected line is the selection this action swaps for a selection of
+                // every element on that line.
+                .onSelectedLine(LineRule.SATISFIES)
+                .and(
+                    Flag.DISABLE_WHEN_PLAYING,
+                    // Cmd/Ctrl-A is the platform shortcut for select-all inside a text field.
+                    // A disabled menu item doesn't swallow the key, so the lyric editor keeps it.
+                    Flag.DISABLE_WHEN_EDITING_TEXT
+                )
         );
     }
 

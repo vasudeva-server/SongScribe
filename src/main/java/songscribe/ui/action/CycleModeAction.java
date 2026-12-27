@@ -26,7 +26,6 @@ import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.message.HandlerPriority;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
@@ -44,8 +43,7 @@ public final class CycleModeAction extends UIAction {
             ActionPresentation.unnamed()
                 .withCommand("cycle-mode")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0)),
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_PLAYING
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_EDITING_TEXT, Flag.DISABLE_WHEN_PLAYING)
         );
         currentAction = Actions.EDIT_MODE_ACTION;
     }
@@ -62,11 +60,8 @@ public final class CycleModeAction extends UIAction {
         currentAction.perform(e.getSource());
     }
 
-    @Handler(priority = HandlerPriority.MEDIUM)
-    @Override
+    @Handler
     public void modeDidChange(ModeDidChangeNotification message) {
-        super.modeDidChange(message);
-
         currentAction = Actions.modeAction(message.getMode());
     }
 

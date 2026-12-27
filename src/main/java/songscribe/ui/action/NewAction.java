@@ -39,7 +39,7 @@ public final class NewAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_NEW))
                 .withCommand("new-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.DISABLE_WHEN_PLAYING
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
     }
 

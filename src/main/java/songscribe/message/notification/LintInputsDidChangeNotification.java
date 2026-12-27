@@ -20,9 +20,7 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /** The notification that a lint input changed. */
-public abstract sealed class LintInputsDidChangeNotification extends Message
+public abstract sealed class LintInputsDidChangeNotification extends CommandAvailabilityDidChangeNotification
     permits SongDidChangeNotification, DocumentDidLoadNotification, ActiveScriptDidChangeNotification {
 }

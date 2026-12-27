@@ -30,8 +30,8 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract non-sealed class ToggleUIAction extends SelectableUIAction {
 
-    protected ToggleUIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected ToggleUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Override

@@ -37,7 +37,7 @@ public class PreferencesOpenAction
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_SETTINGS)).withCommand("settings"),
             PreferencesDialog::new,
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
         );
     }
 

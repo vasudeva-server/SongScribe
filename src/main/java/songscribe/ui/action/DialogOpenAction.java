@@ -37,11 +37,10 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
         MainFrame mainFrame,
         ActionPresentation presentation,
         Function<? super MainFrame, ? extends T> dialogFactory,
-        Flag... flags
+        AvailabilityRules rules
     ) {
-        super(mainFrame, presentation, flags);
+        super(mainFrame, presentation, rules.and(Flag.OPENS_DIALOG));
         this.dialogFactory = dialogFactory;
-        setFlags(Flag.OPENS_DIALOG);
     }
 
     @Override

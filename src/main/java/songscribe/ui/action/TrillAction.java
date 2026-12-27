@@ -25,6 +25,7 @@ import java.awt.event.ActionEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.OpName;
 import songscribe.dom.Trill;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -48,32 +49,28 @@ public final class TrillAction extends ToggleUIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_TRILL))
                 .withCommand("trill")
                 .withTooltip(Strings.get(Strings.ACTION_TRILL_TOOLTIP)),
-            Flag.REQUIRES_SELECTION,
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .requiring(SelectionRequirement.AT_LEAST_ONE)
+                .onSelectedLine(LineRule.DISABLES)
+                .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TRILL));
     }
 
     @Override
-    protected boolean enableFromSelection(boolean activeSelection, ScoreView scoreView) {
-        if (!super.enableFromSelection(activeSelection, scoreView)) {
-            return false;
-        }
-
-        if (!activeSelection) {
-            return true;
-        }
-
-        return getMusicEditOperations().canToggleTrill();
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TRILL);
     }
 
     @Override
+    protected boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
+        return super.enableFromSelection(elementRange, scoreView)
+            && getMusicEditOperations().canToggleTrill();
+    }
+
     @Handler
     public void musicSelectionDidChange(
         MusicSelectionDidChangeNotification message
     ) {
-        super.musicSelectionDidChange(message);
         refreshSelectedState();
     }
 

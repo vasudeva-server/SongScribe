@@ -57,7 +57,7 @@ public final class ModeAction extends ToggleUIAction {
     }
 
     private ModeAction(MainFrame mainFrame, Mode mode, ActionPresentation presentation) {
-        super(mainFrame, presentation, Flag.DISABLE_WHEN_PLAYING);
+        super(mainFrame, presentation, AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING));
         this.mode = mode;
     }
 

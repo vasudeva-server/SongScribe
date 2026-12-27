@@ -20,9 +20,7 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /**
  * Posted when a placement becomes pending or stops being pending.
  */
-public class InsertionPointModeDidChangeNotification extends Message {}
+public final class InsertionPointModeDidChangeNotification extends CommandAvailabilityDidChangeNotification {}

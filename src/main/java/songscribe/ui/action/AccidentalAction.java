@@ -59,15 +59,14 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
      * Live during a grace note entry, where no staff selection is possible, so the toggle only decorates
      * the preview.
      */
-    static final Flag[] ACCIDENTAL_FLAGS = withFlags(
-        NoteOnlyAction.FLAGS,
-        Flag.REQUIRES_OPTIONAL_SINGLE_SELECTION,
-        Flag.ENABLED_DURING_GRACE_ENTRY
-    );
+    static final AvailabilityRules ACCIDENTAL_RULES = NoteOnlyAction.RULES
+        .requiring(SelectionRequirement.AT_MOST_ONE)
+        .and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
     public static final int ICON_SIZE_PT = 18;
 
     private final Accidental accidental;
+    private final OpName undoOpName;
 
     public static AccidentalAction createFlatAction(MainFrame mainFrame) {
         return new AccidentalAction(
@@ -150,9 +149,14 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         ActionPresentation presentation,
         OpName undoOpName
     ) {
-        super(mainFrame, presentation, ACCIDENTAL_FLAGS);
+        super(mainFrame, presentation, ACCIDENTAL_RULES);
         this.accidental = accidental;
-        setUndoOpName(undoOpName);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return undoOpName;
     }
 
     public Accidental getAccidental() {
@@ -210,7 +214,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        switch (applyToSelectionIfActive()) {
+        switch (SelectionActionApplier.applyToSelection(getScoreView(), this)) {
             case NO_ELEMENTS_SELECTED -> getScoreViewController().updatePreviewDecorations();
             case CHANGED -> playSelectedNote();
             case NOTHING_TO_CHANGE, REFUSED -> {

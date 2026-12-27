@@ -20,12 +20,13 @@
 package songscribe.ui.playback;
 
 import songscribe.ui.action.ActionPresentation;
+import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
-class SequencerAction extends UIAction {
+abstract class SequencerAction extends UIAction {
 
-    protected SequencerAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected SequencerAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 }

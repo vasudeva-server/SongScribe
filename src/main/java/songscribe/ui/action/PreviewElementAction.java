@@ -22,20 +22,23 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 /**
  * Superclass for all actions that change the preview element.
  */
-public class PreviewElementAction extends ToggleUIAction {
+public abstract class PreviewElementAction<E extends StaffElement> extends ToggleUIAction
+    implements UIAction.SelectionApplicable<E> {
 
-    public PreviewElementAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
-        super(mainFrame, presentation, flags);
+    protected PreviewElementAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+        super(mainFrame, presentation, rules);
     }
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        if (applyToSelectionIfActive() == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
+        if (SelectionActionApplier.applyToSelection(getScoreView(), this)
+                == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
             getScoreViewController().updatePreviewDecorations();
         }
     }

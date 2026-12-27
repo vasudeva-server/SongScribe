@@ -26,6 +26,7 @@ import javax.swing.KeyStroke;
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.ActionPresentation;
+import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.component.MainFrame;
 
 public final class RewindAction extends SequencerAction {
@@ -44,11 +45,13 @@ public final class RewindAction extends SequencerAction {
                 .withCommand("rewind")
                 .withTooltip(Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, UIUtils.MENU_SHORTCUT_MASK)),
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_SONG_EMPTY,
-            Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
-            // Rewinding only moves the sequencer and clears a highlight; it touches no grace state.
-            Flag.ENABLED_DURING_GRACE_ENTRY
+            AvailabilityRules.DEFAULT.and(
+                Flag.DISABLE_WHEN_EDITING_TEXT,
+                Flag.DISABLE_WHEN_SONG_EMPTY,
+                Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
+                // Rewinding only moves the sequencer and clears a highlight; it touches no grace state.
+                Flag.ENABLED_DURING_GRACE_ENTRY
+            )
         );
     }
 

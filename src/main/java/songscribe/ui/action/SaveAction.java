@@ -23,8 +23,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
@@ -42,13 +40,9 @@ public final class SaveAction extends UIAction {
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE))
                 .withCommand("save")
-                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK)),
+            AvailabilityRules.DEFAULT
         );
-    }
-
-    @Override
-    public boolean perform(@Nullable Object source) {
-        return getMainFrame().save();
     }
 
     @Override

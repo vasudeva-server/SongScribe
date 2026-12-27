@@ -20,10 +20,8 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /** Whether any dialog that extends {@code BaseDialog} is on screen has changed. */
-public class DialogVisibilityDidChangeNotification extends Message {
+public final class DialogVisibilityDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
     /** Whether any dialog that extends {@code BaseDialog} is on screen. */
     public enum Dialogs {

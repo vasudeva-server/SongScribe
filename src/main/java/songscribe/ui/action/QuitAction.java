@@ -42,7 +42,7 @@ public class QuitAction extends UIAction {
     // Not ENABLED_DURING_GRACE_ENTRY: shutdown ends a grace note entry, which removes the grace note that
     // waits for its host, even when the user then cancels the shutdown.
     protected QuitAction(MainFrame mainFrame) {
-        super(mainFrame, presentation());
+        super(mainFrame, presentation(), AvailabilityRules.DEFAULT);
     }
 
     private static ActionPresentation presentation() {

@@ -51,9 +51,9 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
             ActionPresentation.named(Strings.get(Strings.ACTION_KEY_CHANGE))
                 .withCommand("key-change")
                 .withTooltip(Strings.get(Strings.ACTION_KEY_CHANGE_TOOLTIP)),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.OPENS_DIALOG
+            AvailabilityRules.DEFAULT
+                .onSelectedLine(LineRule.DISABLES)
+                .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT, Flag.OPENS_DIALOG)
         );
     }
 

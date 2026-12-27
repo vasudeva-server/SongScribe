@@ -36,10 +36,15 @@ public final class FirstSecondEndingAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ENDING_MAKE)).withCommand("first-second-ending"),
-            Flag.DISABLE_WHEN_PLAYING,
-            Flag.DISABLE_WHEN_EDITING_TEXT
+            AvailabilityRules.DEFAULT
+                .onSelectedLine(LineRule.DISABLES)
+                .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_MAKE_ENDING));
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_MAKE_ENDING);
     }
 
     @Override

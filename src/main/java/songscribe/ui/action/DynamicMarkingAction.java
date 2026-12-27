@@ -21,19 +21,20 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 public final class DynamicMarkingAction extends NoteOnlyAction {
 
     private final DynamicType dynamicType;
+    private final OpName undoOpName;
 
     public static DynamicMarkingAction createPianissimoAction(MainFrame mainFrame) {
         return new DynamicMarkingAction(
@@ -98,10 +99,15 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
         super(
             mainFrame,
             presentation,
-            withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
+            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE)
         );
         this.dynamicType = dynamicType;
-        setUndoOpName(undoOpName);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public OpName getUndoOpName() {
+        return undoOpName;
     }
 
     public DynamicType getDynamicType() {

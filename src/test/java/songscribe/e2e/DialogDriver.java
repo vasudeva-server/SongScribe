@@ -300,7 +300,7 @@ final class DialogDriver {
     }
 
     DialogFixture openPreferences() {
-        return awaitDialog(() -> Actions.PREFERENCES_ACTION.perform(null), PreferencesDialog.class);
+        return awaitDialog(() -> Actions.PREFERENCES_ACTION.perform(Actions.PREFERENCES_ACTION), PreferencesDialog.class);
     }
 
     void selectTab(DialogFixture dialog, String titleKey) {

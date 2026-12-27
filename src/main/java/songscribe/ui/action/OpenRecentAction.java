@@ -31,7 +31,11 @@ public class OpenRecentAction extends UIAction implements Disposable {
 
     @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
     public OpenRecentAction(MainFrame mainFrame, String label, Path path) {
-        super(mainFrame, ActionPresentation.named(label).withCommand(label), Flag.DISABLE_WHEN_PLAYING);
+        super(
+            mainFrame,
+            ActionPresentation.named(label).withCommand(label),
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
+        );
         this.path = path;
     }
 
