@@ -384,6 +384,23 @@ final class AppDriver {
         pressAndRelease(screenPoint);
     }
 
+    /**
+     * A click while the About window shows, with this application in front. {@link #clickAt} would
+     * wait for the glass pane to go down, and the About window holds it up until this click.
+     */
+    void clickOutsideAboutAt(Point screenPoint) {
+        pressAndRelease(screenPoint);
+    }
+
+    /**
+     * A double-click whose first click closes a dialog, an alert or the About window.
+     * {@link #doubleClickAt} would first wait for the main window to be active and to take clicks,
+     * and the open window prevents that until this click.
+     */
+    void doubleClickInPresentStateAt(Point screenPoint) {
+        clickRepeatedlyInPresentStateAt(screenPoint, DOUBLE_CLICK);
+    }
+
     /** A click in the state that the application is in, which a switch to another application needs. */
     private void pressAndRelease(Point screenPoint) {
         robot.pressMouse(screenPoint, LEFT_BUTTON);
@@ -413,6 +430,10 @@ final class AppDriver {
 
     private void clickRepeatedlyAt(Point screenPoint, int clickCount) {
         ensureInFront();
+        clickRepeatedlyInPresentStateAt(screenPoint, clickCount);
+    }
+
+    private void clickRepeatedlyInPresentStateAt(Point screenPoint, int clickCount) {
         robot.click(screenPoint, LEFT_BUTTON, clickCount);
         pause();
     }

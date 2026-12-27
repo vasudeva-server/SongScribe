@@ -22,14 +22,18 @@ package songscribe.e2e;
 
 import java.awt.Cursor;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import javax.swing.JLabel;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
@@ -71,8 +75,9 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * each other as they can be, and it reaches the outer half of the highest and the lowest position.
  * After a change of the song, the preview stands where the pointer is on the new layout, although
  * the mouse does not move after the click that makes the change. After a zoom from the keyboard, it
- * stands where the pointer is on the zoomed staff. After a dialog closes, it stands where the
- * pointer is, although the score heard nothing of the pointer while the dialog was up.
+ * stands where the pointer is on the zoomed staff. After a dialog or the About window closes, it
+ * stands where the pointer is, although the score heard nothing of the pointer while the window was
+ * up.
  */
 class PreviewTest extends E2ETest {
 
@@ -369,10 +374,54 @@ class PreviewTest extends E2ETest {
         app.robot().waitForIdle();
         app.pause();
 
-        assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog closes").isFalse();
+        assertThat(dialogs.isShowing(dialog)).as("the dialog closes").isFalse();
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview stands where the pointer is now")
             .isEqualTo(THIRD_STEP);
+    }
+
+    @Test
+    void testThePreviewStandsUnderThePointerAfterAKeyClosesTheAboutWindow() {
+        assertPreviewUnderPointerAfterAboutCloses(_ -> pressEscape());
+    }
+
+    @Test
+    void testThePreviewStandsUnderThePointerAfterAClickOnTheMainWindowClosesTheAboutWindow() {
+        assertPreviewUnderPointerAfterAboutCloses(about -> {
+            var pointer = score.insertionPoint(FIRST_LINE, THIRD_STEP);
+            dialogs.assertOutside(about, pointer);
+            var elementsBefore = score.elementCount(FIRST_LINE);
+
+            app.clickOutsideAboutAt(pointer);
+
+            assertThat(score.elementCount(FIRST_LINE))
+                .as("the click that closes the About window enters no note")
+                .isEqualTo(elementsBefore);
+        });
+    }
+
+    private void assertPreviewUnderPointerAfterAboutCloses(Consumer<DialogFixture> closeAbout) {
+        score.newSong();
+        hoverAt(FIRST_STEP);
+        var about = dialogs.openAbout();
+
+        try {
+            // The score hears nothing of the pointer while the About window is up, so this move takes the preview down.
+            hoverAt(THIRD_STEP);
+            closeAbout.accept(about);
+            app.robot().waitForIdle();
+
+            assertThat(dialogs.isShowing(about)).as("the About window still shows").isFalse();
+            assertThat(requirePreviewHover().staffPosition())
+                .as("the preview stands where the pointer is now")
+                .isEqualTo(THIRD_STEP);
+        } finally {
+            dialogs.closeAboutIfShowing(about);
+        }
+    }
+
+    private void pressEscape() {
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
     }
 
     @Test

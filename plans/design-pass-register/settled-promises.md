@@ -147,6 +147,12 @@ when the user changes the decision.
 - During that preview, each note after the grace note slides by one distance, the distance that the next note
   moves. The grace note and the notes in front of it stay still. On a line with crowded lyrics the notes can
   move again when the host lands, and the user left this as it is.
+- When the first click of a double-click closes a dialog, an alert or the About window that lies over the staff,
+  the second click always acts on the score, so in note entry it enters a note. An earlier click on the score
+  changes nothing about this.
+- When the app starts with the pointer at rest on a staff, the insertion preview acts on each system as it did
+  before design pass 25g: outside macOS it shows about 0.3 seconds after the window opens. The user left this as
+  it is: do not ask again, and do not change it without a request.
 - When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
   Messages panel reports it with the reason "Its two notes sound the same pitch."
 - A fall starts 0.4 staff space right of its note's head, or of its last dot. LilyPond's 0.5 is too wide.

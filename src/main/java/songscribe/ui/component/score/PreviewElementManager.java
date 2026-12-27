@@ -44,12 +44,12 @@ import songscribe.layout.PreviewSlot;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
+import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -252,18 +252,14 @@ public final class PreviewElementManager {
     @Handler
     public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
         clearPreviewElement();
-
-        // ActivationGate swallows the press that brings the application back, so the first press
-        // that the score gets can have a click count above 1.
-        EntryGesture.begin();
     }
 
     /**
-     * See {@link ApplicationDidBecomeActiveNotification} for why this is later than window
+     * See {@link MouseInputDidBecomeAvailableNotification} for why this is later than window
      * activation.
      */
     @Handler
-    public void applicationDidBecomeActive(ApplicationDidBecomeActiveNotification message) {
+    public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
         retargetMouseLineAndRestorePreviewElement();
     }
 

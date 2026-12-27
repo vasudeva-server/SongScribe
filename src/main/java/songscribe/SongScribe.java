@@ -41,6 +41,7 @@ import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.util.LogUtils;
 
@@ -244,6 +245,7 @@ public final class SongScribe {
 
         // A process listener is kept by the bus, so nothing here needs to keep it.
         new PreviewElementManager(mainFrame.getScoreView());
+        EntryGesture.install();
 
         return mainFrame;
     }

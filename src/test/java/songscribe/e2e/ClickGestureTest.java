@@ -20,24 +20,40 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import javax.swing.KeyStroke;
 
+import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.fixture.AbstractContainerFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.NewAction;
+import songscribe.ui.dialog.DialogGeometry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * When the first click of a double-click or a triple-click enters a note, a grace note or a paste,
  * the later clicks do nothing. The click that brings the application back from another one does
- * nothing else either, and the next click acts as usual. A Shift pressed after the mouse button does
- * not turn a click into a Shift-click.
+ * nothing else either, and the next click acts as usual. The click that closes a dialog, an alert or
+ * the About window over the staff does nothing else, and the second click of the same double-click
+ * acts as usual, also after an earlier click entered a note. A Shift pressed after the mouse button
+ * does not turn a click into a Shift-click.
  */
 class ClickGestureTest extends E2ETest {
 
@@ -45,8 +61,21 @@ class ClickGestureTest extends E2ETest {
 
     private static final KeyStroke ESCAPE = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
 
+    private static final int DOUBLE_CLICK = 2;
+
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
+    private Map<String, DialogGeometry> storedDialogGeometries = Map.of();
+
+    @BeforeEach
+    void rememberDialogGeometries() {
+        storedDialogGeometries = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.DIALOG_GEOMETRY));
+    }
+
+    @AfterEach
+    void restoreDialogGeometries() {
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.DIALOG_GEOMETRY, storedDialogGeometries));
+    }
 
     @Test
     void testATripleClickEntersOneNoteAsOneUndoStep() {
@@ -120,6 +149,97 @@ class ClickGestureTest extends E2ETest {
         app.clickAt(point);
         assertThat(score.elementCount(FIRST_LINE)).as("the next click at the same point enters a note")
             .isEqualTo(notesBefore + 1);
+    }
+
+    @Test
+    void testTheClickThatClosesTheAboutWindowEntersNoNoteAndTheSecondClickOfTheDoubleClickEntersOne() {
+        enterOneNote();
+        var about = dialogs.openAbout();
+
+        try {
+            var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+            dialogs.assertOutside(about, point);
+
+            assertFirstClickClosesAndSecondEntersANote(about, point);
+        } finally {
+            dialogs.closeAboutIfShowing(about);
+        }
+    }
+
+    @Test
+    void testTheSecondClickOfADoubleClickThatClosesADialogEntersANote() {
+        assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(dialogs::openSongSettings);
+    }
+
+    @Test
+    void testTheSecondClickOfADoubleClickThatClosesAnAlertEntersANote() {
+        assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(
+            () -> dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction));
+    }
+
+    /** @param openWindow opens a window with a Cancel button; the song is already changed then */
+    private void assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(
+        Supplier<? extends AbstractContainerFixture<?, ?, ?>> openWindow) {
+
+        enterOneNote();
+        var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        var window = openWindow.get();
+
+        try {
+            dialogs.moveWindowToPutButtonAt(dialogs.cancelButton(window), point);
+
+            assertFirstClickClosesAndSecondEntersANote(window, point);
+        } finally {
+            dialogs.cancelIfShowing(window);
+        }
+    }
+
+    /** The gesture must forget this entry, so a test of that proves nothing without it. */
+    private void enterOneNote() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        var notesBefore = score.elementCount(FIRST_LINE);
+
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        assertThat(score.elementCount(FIRST_LINE)).as("the click before the window opens enters a note")
+            .isEqualTo(notesBefore + 1);
+    }
+
+    /** @param point where a click closes the window, and where a click on the score enters a note */
+    private void assertFirstClickClosesAndSecondEntersANote(AbstractContainerFixture<?, ?, ?> window, Point point) {
+        var notesBefore = score.elementCount(FIRST_LINE);
+
+        var clickCount = clickCountOfLastPressOnLineDuring(() -> app.doubleClickInPresentStateAt(point));
+
+        assertThat(dialogs.isShowing(window)).as("the window still shows").isFalse();
+        assertThat(clickCount)
+            .as("the click count of the last press on the score; with 1, the test proves nothing")
+            .isEqualTo(DOUBLE_CLICK);
+        assertThat(score.elementCount(FIRST_LINE)).as("only the second click enters a note")
+            .isEqualTo(notesBefore + 1);
+    }
+
+    /** Answers 0 when the first line gets no press. */
+    private int clickCountOfLastPressOnLineDuring(Runnable clicks) {
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(FIRST_LINE));
+        var clickCount = new AtomicInteger();
+        var listener = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                clickCount.set(e.getClickCount());
+            }
+        };
+
+        GuiActionRunner.execute(() -> lineComponent.addMouseListener(listener));
+
+        try {
+            clicks.run();
+        } finally {
+            GuiActionRunner.execute(() -> lineComponent.removeMouseListener(listener));
+        }
+
+        return clickCount.get();
     }
 
     @Test

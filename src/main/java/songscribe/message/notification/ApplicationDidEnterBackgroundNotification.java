@@ -23,8 +23,8 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * The application moved to the background. {@link ApplicationDidBecomeActiveNotification} arrives
- * when it is back.
+ * The application moved to the background. {@link MouseInputDidBecomeAvailableNotification} arrives
+ * when it is back and the main window takes mouse input again.
  */
 public class ApplicationDidEnterBackgroundNotification extends Message {
 }

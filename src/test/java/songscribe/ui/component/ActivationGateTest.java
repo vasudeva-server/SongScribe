@@ -20,31 +20,25 @@
 
 package songscribe.ui.component;
 
-import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Stream;
-import javax.swing.JFrame;
+import javax.swing.JRootPane;
 
 import net.engio.mbassy.listener.Handler;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.ArgumentCaptor;
 
 import songscribe.UnitTest;
 import songscribe.message.Message;
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
+import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
 class ActivationGateTest extends UnitTest {
 
@@ -65,7 +59,7 @@ class ActivationGateTest extends UnitTest {
         }
 
         @Handler
-        public void applicationDidBecomeActive(ApplicationDidBecomeActiveNotification message) {
+        public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
             posted.add(message.getClass());
         }
     }
@@ -87,41 +81,49 @@ class ActivationGateTest extends UnitTest {
 
     private static final Class<ApplicationDidEnterBackgroundNotification> ENTERED =
         ApplicationDidEnterBackgroundNotification.class;
-    private static final Class<ApplicationDidBecomeActiveNotification> RETURNED =
-        ApplicationDidBecomeActiveNotification.class;
+    private static final Class<MouseInputDidBecomeAvailableNotification> AVAILABLE =
+        MouseInputDidBecomeAvailableNotification.class;
 
     static Stream<Case> cases() {
         return Stream.of(
             new Case("a new gate takes no press and posts nothing", List.of(), false, List.of()),
             new Case(
-                "in the background, the gate takes presses",
+                "in the background, the gate takes presses and posts that the application is there",
                 List.of(Step.BACKGROUND), true, List.of(ENTERED)),
-            new Case("armed for an overlay, the gate takes presses", List.of(Step.ARM), true, List.of()),
             new Case(
-                "disarmed again, the gate takes no press",
-                List.of(Step.ARM, Step.DISARM), false, List.of()),
+                "armed for an overlay, the gate takes presses and posts nothing",
+                List.of(Step.ARM), true, List.of()),
             new Case(
-                "disarmed in the background, the gate still takes presses",
+                "disarmed again, the gate takes no press and posts that mouse input is available",
+                List.of(Step.ARM, Step.DISARM), false, List.of(AVAILABLE)),
+            new Case(
+                "a press after disarming posts nothing more",
+                List.of(Step.ARM, Step.DISARM, Step.PRESS), false, List.of(AVAILABLE)),
+            new Case(
+                "armed and disarmed in the background, the gate still takes presses and posts nothing more",
                 List.of(Step.BACKGROUND, Step.ARM, Step.DISARM), true, List.of(ENTERED)),
             new Case(
-                "a press in the background posts the return, and the gate takes no more presses",
-                List.of(Step.BACKGROUND, Step.PRESS), false, List.of(ENTERED, RETURNED)),
+                "a press in the background posts that mouse input is available, and the gate takes no more presses",
+                List.of(Step.BACKGROUND, Step.PRESS), false, List.of(ENTERED, AVAILABLE)),
             new Case(
                 "a press while armed posts nothing, and the gate still takes presses",
                 List.of(Step.ARM, Step.PRESS), true, List.of()),
             new Case(
-                "a press while armed in the background posts no return",
+                "a press while armed in the background does not post that mouse input is available",
                 List.of(Step.BACKGROUND, Step.ARM, Step.PRESS), true, List.of(ENTERED)),
             new Case(
-                "a move to the background while armed outlasts a press and the disarming",
-                List.of(Step.ARM, Step.BACKGROUND, Step.PRESS, Step.DISARM), true, List.of(ENTERED)),
+                "disarmed after a press ended the background state, the gate takes no press and posts that mouse input"
+                    + " is available",
+                List.of(Step.ARM, Step.BACKGROUND, Step.PRESS, Step.DISARM), false,
+                List.of(ENTERED, AVAILABLE)),
             new Case(
-                "a press after disarming in the background posts the return",
-                List.of(Step.BACKGROUND, Step.ARM, Step.DISARM, Step.PRESS), false, List.of(ENTERED, RETURNED))
+                "a press after disarming in the background posts that mouse input is available",
+                List.of(Step.BACKGROUND, Step.ARM, Step.DISARM, Step.PRESS), false,
+                List.of(ENTERED, AVAILABLE))
         );
     }
 
-    /** No press reaches a pane that no frame holds. */
+    /** No press reaches a pane that no root pane holds. */
     static Stream<Case> casesBeforeInstall() {
         return cases().filter(testCase -> !testCase.steps().contains(Step.PRESS));
     }
@@ -144,43 +146,40 @@ class ActivationGateTest extends UnitTest {
     @MethodSource("cases")
     void testInstalledGateTakesPressesWhileInTheBackgroundOrArmed(Case testCase) {
         var gate = new ActivationGate();
-        var pane = install(gate);
+        var rootPane = new JRootPane();
+        gate.install(rootPane);
 
-        testCase.steps().forEach(step -> apply(gate, pane, step));
+        testCase.steps().forEach(step -> apply(gate, rootPane, step));
 
-        assertThat(pane.isVisible()).as("the pane takes presses").isEqualTo(testCase.takesPress());
-        assertThat(recorder.posted).containsExactlyElementsOf(testCase.posted());
+        assertOutcome(testCase, rootPane);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("casesBeforeInstall")
     void testInstallShowsWhatHappenedBeforeIt(Case testCase) {
         var gate = new ActivationGate();
+        var rootPane = new JRootPane();
 
-        testCase.steps().forEach(step -> apply(gate, null, step));
-        var pane = install(gate);
+        testCase.steps().forEach(step -> apply(gate, rootPane, step));
+        gate.install(rootPane);
 
-        assertThat(pane.isVisible()).as("the pane takes presses").isEqualTo(testCase.takesPress());
+        assertOutcome(testCase, rootPane);
+    }
+
+    private void assertOutcome(Case testCase, JRootPane rootPane) {
+        assertThat(rootPane.getGlassPane().isVisible())
+            .as("the pane takes presses")
+            .isEqualTo(testCase.takesPress());
         assertThat(recorder.posted).containsExactlyElementsOf(testCase.posted());
     }
 
-    private static Component install(ActivationGate gate) {
-        var frame = mock(JFrame.class);
-        gate.install(frame);
-
-        var pane = ArgumentCaptor.forClass(Component.class);
-        verify(frame).setGlassPane(pane.capture());
-
-        return pane.getValue();
-    }
-
-    private static void apply(ActivationGate gate, @Nullable Component pane, Step step) {
+    private static void apply(ActivationGate gate, JRootPane rootPane, Step step) {
         switch (step) {
             case BACKGROUND -> gate.appMovedToBackground();
             case ARM -> gate.armForOverlay();
             case DISARM -> gate.disarmForOverlay();
             case PRESS -> {
-                var target = Objects.requireNonNull(pane);
+                var target = rootPane.getGlassPane();
                 target.dispatchEvent(
                     new MouseEvent(target, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON1));
             }

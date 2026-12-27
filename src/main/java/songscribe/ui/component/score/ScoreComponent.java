@@ -60,10 +60,6 @@ public abstract class ScoreComponent extends JComponent {
 
             scoreView.takeFocus();
 
-            if (e.getClickCount() == 1) {
-                EntryGesture.begin();
-            }
-
             if (!isLaterClickOfTakenGesture(e)) {
                 pressed(e);
             }

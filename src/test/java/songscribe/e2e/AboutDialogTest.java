@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.ui.DialogWindows;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.dialog.AboutDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,18 +37,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AboutDialogTest extends E2ETest {
 
-    /** macOS follows it with the name of the process, which differs in a test run. */
-    private static final String ABOUT_ITEM_PREFIX = "About ";
-
     private final DialogDriver dialogs = new DialogDriver(app);
 
     @Test
     void testSelectingAboutInTheApplicationMenuShowsTheAboutDialog() {
         score.newSong();
 
-        app.selectApplicationMenuItem(ABOUT_ITEM_PREFIX);
-
-        var about = dialogs.awaitDialog(AboutDialog.class);
+        var about = dialogs.openAbout();
         about.requireVisible();
         assertThat(AppDriver.readOnEventThread(() -> about.target().getLocation()))
             .as("the window opens centered across the main window, above its middle")
@@ -74,11 +68,15 @@ class AboutDialogTest extends E2ETest {
 
         var songSettings = dialogs.openSongSettings();
 
-        assertThat(app.isApplicationMenuItemEnabled(ABOUT_ITEM_PREFIX)).as("disabled under a dialog").isFalse();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.ABOUT_ITEM_PREFIX))
+            .as("disabled under a dialog")
+            .isFalse();
 
         dialogs.pressCancel(songSettings);
         app.robot().waitForIdle();
 
-        assertThat(app.isApplicationMenuItemEnabled(ABOUT_ITEM_PREFIX)).as("enabled after the dialog").isTrue();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.ABOUT_ITEM_PREFIX))
+            .as("enabled after the dialog")
+            .isTrue();
     }
 }

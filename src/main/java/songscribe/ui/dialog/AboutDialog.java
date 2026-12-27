@@ -188,13 +188,16 @@ public final class AboutDialog extends JDialog {
         focusManager.removeKeyEventDispatcher(keyDismisser);
         Toolkit.getDefaultToolkit().removeAWTEventListener(outsideClickDismisser);
         subscription.dispose();
-        activationGate.disarmForOverlay();
 
         if (instance == this) {
             instance = null;
         }
 
+        // The window goes first: handlers of MouseInputDidBecomeAvailableNotification rely on it
+        // being gone (Component.getMousePosition() on a component that the window covered returns
+        // a real value only once the window is removed).
         dispose();
+        activationGate.disarmForOverlay();
     }
 
     /**

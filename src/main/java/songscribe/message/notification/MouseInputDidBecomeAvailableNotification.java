@@ -23,12 +23,15 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * The application is back in the foreground, and mouse events reach the score again.
+ * The application came to the front or an overlay closed, and the glass pane of the main window
+ * holds back no mouse input.
  *
- * <p>This is later than window activation, and until it, {@code Component.getMousePosition()}
- * returns null in the window. A handler that needs the mouse position must react to this message
- * rather than to window activation. It can arrive with no
- * {@link ApplicationDidEnterBackgroundNotification} before it.
+ * <p>While the pane is up, {@code Component.getMousePosition()} returns null in the window. A
+ * handler that needs the mouse position must react to this message rather than to window
+ * activation.
+ *
+ * <p>It can arrive with no {@link ApplicationDidEnterBackgroundNotification} before it, for example
+ * at launch.
  */
-public class ApplicationDidBecomeActiveNotification extends Message {
+public class MouseInputDidBecomeAvailableNotification extends Message {
 }

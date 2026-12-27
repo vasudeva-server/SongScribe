@@ -20,7 +20,9 @@
 
 package songscribe.e2e;
 
+import java.awt.Component;
 import java.awt.Dialog;
+import java.awt.Point;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
@@ -47,9 +49,12 @@ import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.dialog.AboutDialog;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Drives dialogs and alerts: waits for one to open, finds its buttons and its tabs, and presses
@@ -59,6 +64,9 @@ import songscribe.ui.dialog.SongSettingsDialog;
  * {@link AppDriver} states. Every other method moves to that thread itself.
  */
 final class DialogDriver {
+
+    /** macOS follows it with the name of the process, which differs in a test run. */
+    static final String ABOUT_ITEM_PREFIX = "About ";
 
     private static final int DIALOG_TIMEOUT_MS = 10_000;
 
@@ -206,6 +214,44 @@ final class DialogDriver {
         pressButtonWithKey(window, Strings.BUTTON_CANCEL);
     }
 
+    /** For cleanup: does nothing when the window no longer shows. */
+    void cancelIfShowing(AbstractContainerFixture<?, ?, ?> window) {
+        if (isShowing(window)) {
+            var cancelButton = cancelButton(window).target();
+            GuiActionRunner.execute(() -> cancelButton.doClick());
+        }
+    }
+
+    JButtonFixture cancelButton(AbstractContainerFixture<?, ?, ?> window) {
+        return button(window, Strings.get(Strings.BUTTON_CANCEL));
+    }
+
+    /** Moves the window of the button, so that the center of the button is at the point. */
+    void moveWindowToPutButtonAt(JButtonFixture button, Point screenPoint) {
+        var target = button.target();
+
+        GuiActionRunner.execute(() -> {
+            var window = SwingUtilities.getWindowAncestor(target);
+            var center = centerOnScreen(target);
+            window.setLocation(
+                window.getX() + screenPoint.x - center.x,
+                window.getY() + screenPoint.y - center.y);
+        });
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(AppDriver.readOnEventThread(() -> centerOnScreen(target)))
+            .as("the system lets the window move, so that the button is at the point")
+            .isEqualTo(screenPoint);
+    }
+
+    private static Point centerOnScreen(Component component) {
+        var center = component.getLocationOnScreen();
+        center.translate(component.getWidth() / 2, component.getHeight() / 2);
+
+        return center;
+    }
+
     void pressEscape(JOptionPaneFixture alert) {
         GuiActionRunner.execute(
             () -> app.sendKey(alert.target(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)));
@@ -218,6 +264,30 @@ final class DialogDriver {
         var target = button(dialog, text).target();
 
         return awaitAlert(target::doClick);
+    }
+
+    /** Do not call it on the event thread, which the selection from the native menu needs. */
+    DialogFixture openAbout() {
+        app.selectApplicationMenuItem(ABOUT_ITEM_PREFIX);
+
+        return awaitDialog(AboutDialog.class);
+    }
+
+    /** For cleanup: does nothing when the window no longer shows. */
+    void closeAboutIfShowing(DialogFixture about) {
+        if (isShowing(about)) {
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+        }
+    }
+
+    boolean isShowing(AbstractContainerFixture<?, ?, ?> window) {
+        return AppDriver.readOnEventThread(window.target()::isShowing);
+    }
+
+    void assertOutside(DialogFixture dialog, Point screenPoint) {
+        assertThat(AppDriver.readOnEventThread(() -> dialog.target().getBounds()).contains(screenPoint))
+            .as("the window covers the point")
+            .isFalse();
     }
 
     DialogFixture openPreferences() {

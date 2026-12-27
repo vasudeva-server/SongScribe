@@ -634,6 +634,10 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
+        // After a window closes over a pointer at rest, no move arrives before the press, so the
+        // preview, or the target of a pending placement, can be missing or at an old place.
+        mouseMoved(e);
+
         var entryOwner = getGraceEntry().mousePressed(this, e);
 
         if (entryOwner != null) {

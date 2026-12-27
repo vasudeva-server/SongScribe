@@ -113,7 +113,6 @@ public final class SongDocument {
         this.activeScript = activeScript;
     }
 
-    /** The same instance until the song or the shown script changes. */
     public LintReport getLintReport() {
         return linter.getReport(activeScript);
     }

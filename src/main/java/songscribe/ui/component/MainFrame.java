@@ -408,7 +408,7 @@ public class MainFrame extends JFrame {
         }
 
         forceInitialPaint();
-        activationGate.install(this);
+        activationGate.install(rootPane);
         focusScore();
         openRequests.start();
     }

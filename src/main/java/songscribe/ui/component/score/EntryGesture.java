@@ -20,10 +20,19 @@
 
 package songscribe.ui.component.score;
 
+import java.awt.AWTEvent;
+import java.awt.Toolkit;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+
+import songscribe.ui.UIUtils;
+
 /**
  * The clicks at one place that the toolkit counts as one gesture. Once the first click makes an
  * entry, the later ones do nothing, so a double-click never enters twice or opens an editor on what
- * it entered. Each click belongs to the interaction that its press belonged to. Event thread only.
+ * it entered. A first press anywhere else in the application, or the loss of the front by a window,
+ * ends the gesture. Each click belongs to the interaction that its press belonged to. Event thread
+ * only.
  */
 public final class EntryGesture {
 
@@ -50,10 +59,34 @@ public final class EntryGesture {
     }
 
     /**
-     * Call at each press whose click count is 1, before the press is handled. The owner stays,
-     * because the application can go to the background between a press and its click.
+     * Call once per process, before the main window shows. Without it, the later clicks of each
+     * double-click after an entry do nothing.
      */
-    static void begin() {
+    public static void install() {
+        // Component.dispatchEvent calls this listener before the component handles the event, so a
+        // press that starts a gesture finds the previous one ended.
+        Toolkit.getDefaultToolkit().addAWTEventListener(
+            EntryGesture::beginIfPreviousEnds, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.WINDOW_EVENT_MASK);
+    }
+
+    private static void beginIfPreviousEnds(AWTEvent event) {
+        var isFirstPress = event instanceof MouseEvent mouseEvent
+            && mouseEvent.getID() == MouseEvent.MOUSE_PRESSED
+            && UIUtils.isLeftButton(mouseEvent)
+            && mouseEvent.getClickCount() == 1;
+
+        // The first press of a double-click can go to a window that Java does not see: one of
+        // another application, or a native file dialog.
+        if (isFirstPress || event.getID() == WindowEvent.WINDOW_DEACTIVATED) {
+            begin();
+        }
+    }
+
+    /**
+     * The owner stays, because the application can go to the background between a press and its
+     * click.
+     */
+    private static void begin() {
         taken = false;
     }
 
