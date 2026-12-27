@@ -359,6 +359,16 @@ public final class SelectionCoordinator {
         return (range != null) ? range.singleElement() : null;
     }
 
+    public StaffElement requireSingleSelectedElement() {
+        var element = getSingleSelectedElement();
+
+        if (element == null) {
+            throw RuntimeError.exit("no single element selected");
+        }
+
+        return element;
+    }
+
     /**
      * The element whose lyric the selection edits. For the host of a grace note, it is the grace
      * note.

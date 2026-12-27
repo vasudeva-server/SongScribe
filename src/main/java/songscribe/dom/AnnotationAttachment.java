@@ -31,6 +31,17 @@ public final class AnnotationAttachment extends Attachment {
         this.annotation = annotation;
     }
 
+    /**
+     * False for an annotation on the other side of the staff. Hand-placed offsets are measured from
+     * where layout puts an annotation on its side of the staff, so offsets from the other side would
+     * displace it.
+     */
+    @Override
+    boolean takesOffsetOf(Attachment replaced) {
+        return replaced instanceof AnnotationAttachment other
+            && other.annotation.placement() == annotation.placement();
+    }
+
     @Override
     protected Attachment createCopy() {
         return new AnnotationAttachment(annotation);

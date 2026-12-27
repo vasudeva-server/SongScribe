@@ -71,8 +71,7 @@ the reason for it is still in hand.
   `getScoreView` and `getSong`. Whether the controller holds a `MainFrame` or is handed what it edits
   is not judged. The lifetime of the dialog does not require the lookup of the song on each call, because
   `SongSettingsOpenAction` makes a new dialog and a new controller for each opening.
-- **→ Pass 23e, Pass 23g.** `ui/dialog/KeyChangeDialogControllerTest` (23e) was changed by pass 12d, and
-  `ui/dialog/SongSettingsControllerTest` (23g) by pass 12e. Pass 15b changed both again. Both are
+- **→ Pass 23g.** `ui/dialog/SongSettingsControllerTest` was changed by passes 12e and 15b, and is
   untriaged.
 - **→ Pass 25o.** `ui/component/ReportPanelStatusTest` was changed by pass 15b and is untriaged.
 - **→ Pass 25o.** `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for
@@ -85,7 +84,7 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 23d, 23e, 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 23g, 24a, 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
@@ -99,10 +98,7 @@ the reason for it is still in hand.
     `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
     `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
     `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
-  - rows 23d, 23e and 23g, dialog controllers: `AnnotationController.java:49`,
-    `BeatChangeController.java:44`, `TempoChangeController.java:48`, `SongTempoController.java:53`
-    and the abstract `AttachmentDialogController.opName(AttachmentOp)` (`:67`) (23d);
-    `KeyChangeDialogController.java:134-149` (23e); and `SongSettingsController.java:98` (23g).
+  - row 23g, a dialog controller: `SongSettingsController.java:98`.
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -151,14 +147,9 @@ the reason for it is still in hand.
   `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
   `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
   place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
-- **→ Pass 23d, Pass 23e, Pass 23g, Pass 23h.** These e2e tests were promoted from manual dialog
-  checks and are untriaged: `AttachmentDialogDriver` (the driver) and
-  `AttachmentDialogTest` (23d); `KeyChangeDriver` (the driver) and `KeyChangeTest` (23e);
-  `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
+- **→ Pass 23g, Pass 23h.** These e2e tests were promoted from manual dialog
+  checks and are untriaged: `SongSettingsDialogTest` (23g); `PreferencesDialogTest` (23h). Pass 27 added
   `PreferencesDialogTest.testAClickOnAnInstrumentStoresItAndTheScalePlaysOnIt`, which is untriaged too.
-- **→ Pass 23d.** Pass 18c2 added two cases to `e2e/SongTempoDialogTest`, for when
-  the checkbox is enabled and when the (none) row can be chosen, and changed
-  `ui/dialog/TempoSectionTest`. Both are untriaged.
 - **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
   calls two protected methods when the focus changes, and the editor overrides both
   (`ui/component/LyricEditor.java:477`, `:483`). `editingFocusLost` calls `finish()` and not `super`, so the
@@ -166,12 +157,7 @@ the reason for it is still in hand.
   that post stays there is this row's decision. The rule for typed text is `LyricEditor.FirstWordFilter`
   (`:514`), which extends the shared `EditFilter`. It cuts a paste to its first word with no beep, and it
   beeps when it refuses an edit.
-- **→ Pass 23e.** `AnnotationDialog.SingleLineWhileUpFilter` (`ui/dialog/AnnotationDialog.java:232`) stays a
-  plain `DocumentFilter`. Do not put it on `EditFilter`, which is package-private in `ui/component`: the
-  user decided that a cut paste gives no beep (*Settled promises*), so it would share nothing but the
-  adapter. `e2e/AttachmentDialogTest.testEnterInAOneLineAnnotationAcceptsTheDialog` was added by pass 25a
-  and is untriaged.
-- **→ Pass 23e, Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
+- **→ Pass 23g.** A `NonBlankTextField` or `NonBlankTextArea` remembers each text that the
   program writes through its property or `setText`, and restores it when the user leaves the field blank.
   A dialog makes no call for it. A write through `append`, `insert` or `replaceRange` is not remembered.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
@@ -427,8 +413,6 @@ the reason for it is still in hand.
   the preview, a pending paste and a drag over the staff header.
 - **→ Pass 25r.** `e2e/BarlineClickTest.testAClickReplacesTheBarlineBeforeACautionaryWithADoubleOneAndBack`
   is untriaged: its subject is the click that replaces the barline of a cautionary.
-- **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeTest` and changed
-  `e2e/KeyChangeDriver`; the changes are untriaged.
 - **→ Pass 25l, Pass 25r.** `layout/LayoutElementMemo` is the one holder of a measured place, for one layout and
   one element. `PreviewElementOverlay` and `InsertionMarkerOverlay` each hold one of `layout/PreviewPlacement`, and
   `ui/edit/GraceEntry` holds one of `layout/InsertionPlacement`. Add no other cache of a place, in `LayoutHitTester` or in
@@ -446,14 +430,13 @@ the reason for it is still in hand.
   the line under the pointer shows a preview. A new condition in one must be in the other.
 - **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
   and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
-- **→ Pass 23d, Pass 23e, Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
+- **→ Pass 23g, Pass 23h.** Pass 23a settled the window that every dialog extends.
   Every `BaseDialog` is modal, so do not add a parameter or an enum for its modality. A subclass adds its content in
   its constructor, and `StandardDialog.willShow` adds the button row, always at the bottom. `BaseDialog.Tab` stays an
   inner class: an interface for its host was refused, because it states the same methods a second time with one
   implementation. A labeled row is a `LabeledField`, whose constructor links the label to the control, a gap is a `Gap`,
   and a titled block is a `TitledSection`. No method takes a container to add a row to.
-- **→ Pass 23d, Pass 23g, Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
-  `AttachmentDialogTest.testRemoveClosesTheDialogAndTakesTheMarkOffWhichUndoBringsBack` (23d);
+- **→ Pass 23g, Pass 23h, Pass 25r, Pass 26f9.** These e2e tests of pass 23a are untriaged:
   `SongSettingsDialogTest.testOneClickOnCancelClosesTheDialogWhenLeavingTheYearResizesIt`,
   `testAFontDialogThatWasMadeLargerReopensAtThatSize`, `testAnOpenDialogDisablesTheCommandThatOpensAnotherUntilItCloses`
   and `testEachListAndFieldOfTheFontDialogHasASpokenName` (23g);
@@ -476,12 +459,7 @@ the reason for it is still in hand.
   `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
   OK of the dialog. `MainFrame.performStartupAction` does nothing while a request waits, which depends on
   `OpenRequests.start` opening the requests in a later event than `MainFrame.showWindow`.
-- **→ Pass 23e.** `KeyEditFitCalculator.Verdict` stays an enum of four beside `EditFitGate.Verdict`. Its `OTHER_LINE_FULL`
-  is another line of the same key edit, and `EditFitGate.OtherLineFull` is a line that the edit does not write on, so
-  one type would make the controller choose the message itself. `KeyChangeDialogController.commit` must build the
-  same edit that `validate` judged.
-- **→ Pass 23e, Pass 24e, Pass 25r.** Pass 18o added four e2e tests of an edit on a line with no room:
-  `KeyChangeTest.testAKeyThatALineHasNoRoomForShowsAnAlertAndWritesNothing` (23e),
+- **→ Pass 24e, Pass 25r.** Pass 18o added three e2e tests of an edit on a line with no room:
   `SelectionActionStatesTest.testAFallOnALineWithNoRoomForItShowsAnAlertAndAddsNothing` (24e),
   `PreviewTest.testAClickOnALineWithNoRoomShowsAnAlertAndEntersNothing` and
   `GraceEntryTest.testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing` (25r). All are untriaged. Each opens
@@ -676,8 +654,8 @@ the reason for it is still in hand.
   and so does `ChevronMenuButton`. Its `click()` (`:99`) shows the menu, or leaves it closed when the press of the
   same click closed it. It also gives a closed menu the colors of a new theme. Do not ask where the mouse is, and
   do not override `updateUI` for the popup, in a button.
-- **→ Pass 25w, Pass 25x, Pass 25y, Pass 23d.** Pass 25d added e2e tests, which are untriaged for these rows:
-  `MenuButtonTest` (the barline button, 25x; the zoom percentage, 25y; the presets button of `AnnotationDialog`, 23d),
+- **→ Pass 25w, Pass 25x, Pass 25y.** Pass 25d added e2e tests, which are untriaged for these rows:
+  `MenuButtonTest` (the barline button, 25x; the zoom percentage, 25y),
   and `LeafDrawingTest.testTheStatusBarAndTheToolbarDrawTheirSeparatorLines` (25j, 25w). No e2e test clicks the staff annotation
   button or the tuplet button.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
@@ -686,13 +664,7 @@ the reason for it is still in hand.
 - **→ Pass 25r, Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
   `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
   `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
-- **→ Pass 23d.** `ChevronMenuButton` stays a menu of `String` labels, with no type parameter for the item, because the
-  chosen label is the value in `AnnotationDialog`, its only user.
-- **→ Pass 23d.** `KeyCellRenderer.createCombo()` and `BeatUnitCellRenderer.createCombo()` each build a complete combo
-  box: its items, its renderer and its colors. No other code can construct either renderer. A dialog only names the combo
-  and binds its selection. The colors of a cell that is not selected come from `ListCellLabel.unselectedColors`, and the
-  black on white of the key list is stated once, in `KeyCellRenderer.SCORE_COLORS`.
-- **→ Pass 23d, Pass 23e, Pass 23g.** Pass 23b settled what a dialog with an OK button is built on. `DialogController.submit`
+- **→ Pass 23g.** Pass 23b settled what a dialog with an OK button is built on. `DialogController.submit`
   (`ui/dialog/DialogController.java:94`) is final, and it alone keeps the order of an OK: `wouldChange`, `validate`, `commit`. Its
   answer is a `SubmitOutcome`, which is an `AfterCommit` or a `ValidationFailure`. A test calls `submit`, and never `validate` or
   `commit` alone. `DialogOps` has a package-private constructor and three functions, `read`, `submit` and `removal`. Do not
@@ -703,16 +675,10 @@ the reason for it is still in hand.
 - **→ Pass 23g, Pass 23h.** Only a `StandardDialog` has `requireValid` (`ui/dialog/StandardDialog.java:143`), because only its OK
   button reads the conditions. A tab that states one extends `StandardDialog.ValidatingTab` (`:218`), as
   `SongSettingsTitleTab` does. `BaseDialog.Tab`, which `PreferencesDialog` uses, has none.
-- **→ Pass 23d.** `OtherValueComboBox` (`ui/dialog/OtherValueComboBox.java`) opens its own prompt, and takes the `MainFrame`, an
-  `OtherValuePrompt` and the values. `TempoSection` reads the chosen text from its property `value()`, never from the
-  selected item, whose rows are typed so that a description that reads `Other…` is a value and not the command. The lists
-  that ship with the app are the enum `ConfList`: `TempoDialog.Subject` and `AnnotationDialog` read it, and `TempoSection`
-  and the combo take the values already read, so that a test does not depend on a shipped list.
-- **→ Pass 23d, Pass 23g.** Pass 23b added tests that are untriaged for these rows: `ui/dialog/MetronomeDialogControllerTest`,
-  whose cases it moved out of `AttachmentDialogControllerTest`, and `SongTempoDialogTest.testThePromptRefusesADescriptionThatTheListShowsAndStaysOpen`
-  and `.testOkWritesAnEnteredDescriptionAsOneUndoStep` (23d); `SongSettingsControllerTest.testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits`
+- **→ Pass 23g.** Pass 23b added tests that are untriaged for this row:
+  `SongSettingsControllerTest.testALyricsFontIsRefusedExactlyWhenItBreaksALineThatFits`
   and `SongSettingsDialogTest.testAcceptingTheFontDialogUnchangedKeepsTheStatedNameOfATitleFontThatIsNotInstalled`, with
-  the fixture `title-font-not-installed.musicxml` (23g).
+  the fixture `title-font-not-installed.musicxml`.
 - **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
 - **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A

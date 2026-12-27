@@ -35,6 +35,15 @@ public abstract sealed class Attachment extends OffsetMark implements LineConten
     public abstract AttachmentKind<?> kind();
 
     /**
+     * @param replaced the attachment of this kind that the element holds
+     * @return false when this attachment keeps its own hand-placed offsets instead of taking those
+     *     of {@code replaced}
+     */
+    boolean takesOffsetOf(Attachment replaced) {
+        return true;
+    }
+
+    /**
      * The copy keeps this attachment's hand-placed offsets, as well as its kind and payload.
      */
     public final Attachment copy() {

@@ -131,19 +131,11 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         return AfterCommit.from(site.line().getSong().edit(label(), edit::apply));
     }
 
-    private OpName label() {
-        return switch (site) {
-            case KeyChangeSite.LineKey(var line) -> lineKeyName(line);
-            case KeyChangeSite.ExistingKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case KeyChangeSite.NewPosition _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_KEY);
-        };
-    }
-
     /**
      * Read before the mutation, so it describes what the notator did, not what the line stores.
      */
-    private static OpName lineKeyName(Line line) {
-        return OpName.of(line.getKey() != null
+    private OpName label() {
+        return OpName.of(site.holdsOwnKey()
             ? Strings.ACTION_EDIT_OP_CHANGE_KEY
             : Strings.ACTION_EDIT_OP_ADD_KEY);
     }

@@ -50,30 +50,27 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
 
     public enum AttachmentOp { ADD, CHANGE, REMOVE }
 
-    private final AttachmentTarget target;
+    private final StaffElement element;
 
-    protected AttachmentDialogController(AttachmentTarget target) {
-        this.target = target;
-    }
-
-    protected final AttachmentTarget target() {
-        return target;
+    /**
+     * @param element is on a line
+     */
+    protected AttachmentDialogController(StaffElement element) {
+        this.element = element;
     }
 
     protected final StaffElement element() {
-        return target.element();
+        return element;
     }
 
     protected abstract OpName opName(AttachmentOp op);
 
     protected abstract AttachmentKind<?> kind();
 
-    @SafeVarargs
-    protected final AfterCommit modifyTarget(AttachmentOp op, ElementWrite<StaffElement> first,
-                                             ElementWrite<StaffElement>... rest) {
-        var line = target.line();
+    protected final AfterCommit modifyElement(AttachmentOp op, ElementWrite<StaffElement> write) {
+        var line = element.requireParentLine();
 
-        return AfterCommit.from(line.getSong().edit(opName(op), () -> line.write(target.element(), first, rest)));
+        return AfterCommit.from(line.getSong().edit(opName(op), () -> line.write(element, write)));
     }
 
     protected final AttachmentOp commitOp() {
@@ -88,7 +85,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     protected final @Nullable Supplier<AfterCommit> removal() {
         return read() == null
             ? null
-            : () -> modifyTarget(AttachmentOp.REMOVE, new ElementWrite.RemoveAttachment(kind()));
+            : () -> modifyElement(AttachmentOp.REMOVE, new ElementWrite.RemoveAttachment(kind()));
     }
 
     /**
@@ -97,15 +94,14 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * @param target live on its element's line
      */
     public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target) {
-        var element = target.element();
-        var attachmentTarget = new AttachmentTarget(element.requireParentLine(), element);
+        var markedElement = target.element();
 
         // Exhaustive by sealing: a new attachment kind fails to compile here rather than
         // silently answering "not editable".
         var dialog = switch (target.requireAttachment()) {
-            case AnnotationAttachment ignored -> annotationDialog(mainFrame, attachmentTarget);
-            case BeatChangeAttachment ignored -> beatChangeDialog(mainFrame, attachmentTarget);
-            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, attachmentTarget);
+            case AnnotationAttachment ignored -> annotationDialog(mainFrame, markedElement);
+            case BeatChangeAttachment ignored -> beatChangeDialog(mainFrame, markedElement);
+            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, markedElement);
             case FermataAttachment ignored -> null;
             case DynamicAttachment ignored -> null;
         };
@@ -130,46 +126,24 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         openOnSelection(mainFrame, AttachmentDialogController::tempoChangeDialog);
     }
 
-    /**
-     * Does nothing when the selection resolves to nothing; every caller carries
-     * {@code REQUIRES_SINGLE_SELECTION}.
-     */
     private static void openOnSelection(
         MainFrame mainFrame,
-        BiFunction<MainFrame, AttachmentTarget, MarkDialog<?>> dialogFactory
+        BiFunction<MainFrame, StaffElement, MarkDialog<?>> dialogFactory
     ) {
-        var target = selectionTarget(mainFrame);
+        var selectedElement = mainFrame.getScoreView().getSelectionCoordinator().requireSingleSelectedElement();
 
-        if (target == null) {
-            return;
-        }
-
-        dialogFactory.apply(mainFrame, target).show();
+        dialogFactory.apply(mainFrame, selectedElement).show();
     }
 
-    /**
-     * @return {@code null} when the selection is not a single element of the active line
-     */
-    private static @Nullable AttachmentTarget selectionTarget(MainFrame mainFrame) {
-        var scoreView = mainFrame.getScoreView();
-        var line = scoreView.getSelectionCoordinator().getActiveLine();
-
-        if (line == null) {
-            return null;
-        }
-
-        return AttachmentTarget.forElement(line, scoreView.getSingleSelectedElement());
+    private static AnnotationDialog annotationDialog(MainFrame mainFrame, StaffElement element) {
+        return new AnnotationDialog(mainFrame, new AnnotationController(element).ops());
     }
 
-    private static AnnotationDialog annotationDialog(MainFrame mainFrame, AttachmentTarget target) {
-        return new AnnotationDialog(mainFrame, new AnnotationController(target).ops());
+    private static BeatChangeDialog beatChangeDialog(MainFrame mainFrame, StaffElement element) {
+        return new BeatChangeDialog(mainFrame, new BeatChangeController(element).ops());
     }
 
-    private static BeatChangeDialog beatChangeDialog(MainFrame mainFrame, AttachmentTarget target) {
-        return new BeatChangeDialog(mainFrame, new BeatChangeController(target).ops());
-    }
-
-    private static TempoDialog tempoChangeDialog(MainFrame mainFrame, AttachmentTarget target) {
-        return new TempoDialog(mainFrame, TempoDialog.Subject.CHANGE, new TempoChangeController(target).ops());
+    private static TempoDialog tempoChangeDialog(MainFrame mainFrame, StaffElement element) {
+        return new TempoDialog(mainFrame, TempoDialog.Subject.CHANGE, new TempoChangeController(element).ops());
     }
 }

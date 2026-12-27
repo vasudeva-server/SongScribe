@@ -27,6 +27,7 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.OpName;
+import songscribe.dom.StaffElement;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -36,8 +37,11 @@ import songscribe.dom.OpName;
  */
 public final class AnnotationController extends AttachmentDialogController<Annotation> {
 
-    public AnnotationController(AttachmentTarget target) {
-        super(target);
+    /**
+     * @param element is on a line
+     */
+    public AnnotationController(StaffElement element) {
+        super(element);
     }
 
     @Override
@@ -61,21 +65,8 @@ public final class AnnotationController extends AttachmentDialogController<Annot
         return attachment != null ? attachment.getAnnotation() : null;
     }
 
-    /**
-     * A change that keeps the placement keeps the annotation's hand-placed offsets. A change of
-     * placement does not, because the offsets are measured from where layout put the annotation on
-     * the other side of the staff: the annotation goes where layout places it on the new side.
-     */
     @Override
     protected AfterCommit commit(Annotation change) {
-        var current = read();
-        var placementChanged = current != null && current.placement() != change.placement();
-        var put = new ElementWrite.PutAttachment(new AnnotationAttachment(change));
-
-        if (placementChanged) {
-            return modifyTarget(commitOp(), new ElementWrite.RemoveAttachment(kind()), put);
-        }
-
-        return modifyTarget(commitOp(), put);
+        return modifyElement(commitOp(), new ElementWrite.PutAttachment(new AnnotationAttachment(change)));
     }
 }

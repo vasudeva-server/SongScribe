@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.OpName;
+import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 
@@ -40,8 +41,11 @@ import songscribe.dom.TempoChangeAttachment;
  */
 public final class TempoChangeController extends MetronomeDialogController<Tempo> {
 
-    public TempoChangeController(AttachmentTarget target) {
-        super(target);
+    /**
+     * @param element is on a line
+     */
+    public TempoChangeController(StaffElement element) {
+        super(element);
     }
 
     @Override

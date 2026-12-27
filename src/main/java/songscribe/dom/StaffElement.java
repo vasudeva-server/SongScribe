@@ -268,10 +268,18 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     /**
      * @effects afterwards {@link #findAttachment findAttachment(attachment.kind())} returns
      *     {@code attachment}
-     * @effects when this element held an attachment of that kind, {@code attachment} takes its
-     *     {@link OffsetMark#getUserOffset()}, and this element no longer holds the replaced one
+     * @effects when this element held an attachment of that kind, this element no longer holds it,
+     *     and {@code attachment} takes its {@link OffsetMark#getUserOffset()}, except that an
+     *     annotation put on the other side of the staff from the held one keeps its own offset,
+     *     which for a new annotation is no hand-placed offset
      */
     void putAttachment(Attachment attachment) {
+        var held = attachments.find(attachment.kind());
+
+        if (held != null && !attachment.takesOffsetOf(held)) {
+            attachments.remove(attachment.kind());
+        }
+
         attachments.put(attachment);
     }
 

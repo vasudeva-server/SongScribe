@@ -87,7 +87,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     private final ComponentKeyBinding acceptBinding = new ComponentKeyBinding(
         ComponentKeyBinding.Scope.FOCUSED, ENTER, ACCEPT_ACTION_KEY, new AcceptAction());
 
-    private AnnotationDraft draft = new AnnotationDraft(DEFAULT_ANNOTATION, Annotation.DEFAULT_PLACEMENT);
+    private AnnotationDraft draft = new AnnotationDraft("", Annotation.DEFAULT_PLACEMENT);
 
     public AnnotationDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Annotation, Annotation> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_ANNOTATION_TITLE), ops);
@@ -179,7 +179,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
     @Override
     protected Annotation gather() {
-        return Annotation.of(draft.withEdit(text.get()).shownText(), alignment.get(), placement.get());
+        return Annotation.of(text.get(), alignment.get(), placement.get());
     }
 
     private static JPanel alignedToTop(JComponent component) {

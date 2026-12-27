@@ -28,10 +28,14 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Key;
 import songscribe.dom.Ss;
+import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -43,15 +47,16 @@ class AnnotationControllerTest extends UnitTest {
     private static final UserOffset OFFSET = new UserOffset(new Ss(1.5), new Ss(-2.25));
     private static final String TEXT = "dolce";
     private static final String OTHER_TEXT = "cresc.";
+    private static final String ONE_NOTE = "N";
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Direction.class)
     void testAChangeThatKeepsThePlacementKeepsTheOffsets(Direction placement) {
-        var target = targetWithPlacedAnnotation(placement);
+        var note = noteWithPlacedAnnotation(placement);
 
-        commit(target, placement);
+        commit(note, placement);
 
-        var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
+        var held = note.findAttachment(AttachmentKind.ANNOTATION);
         assertThat(held).isNotNull();
         assertThat(held.getAnnotation().text()).isEqualTo(OTHER_TEXT);
         assertThat(held.getUserOffset()).isEqualTo(OFFSET);
@@ -60,30 +65,58 @@ class AnnotationControllerTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Direction.class)
     void testAChangeOfPlacementDropsTheOffsets(Direction placement) {
-        var target = targetWithPlacedAnnotation(placement);
+        var note = noteWithPlacedAnnotation(placement);
 
-        commit(target, placement.opposite());
+        commit(note, placement.opposite());
 
-        var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
+        var held = note.findAttachment(AttachmentKind.ANNOTATION);
         assertThat(held).isNotNull();
         assertThat(held.getAnnotation().placement()).isEqualTo(placement.opposite());
         assertThat(held.getUserOffset()).isEqualTo(UserOffset.NONE);
     }
 
-    private static AttachmentTarget targetWithPlacedAnnotation(Direction placement) {
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Direction.class)
+    void testOneUndoOfAChangeOfPlacementRestoresTheAnnotationAndItsOffsets(Direction placement) {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+        var line = song.getLine(0);
+        var note = line.getElement(0);
+        song.edit(null, () -> line.write(note, new ElementWrite.PutAttachment(placedAnnotation(placement))));
+
+        try (var undo = new SongUndo(song)) {
+            commit(note, placement.opposite());
+            undo.history().undo();
+
+            var restored = note.findAttachment(AttachmentKind.ANNOTATION);
+            assertThat(restored).isNotNull();
+            assertThat(restored.getAnnotation().text()).isEqualTo(TEXT);
+            assertThat(restored.getAnnotation().placement()).isEqualTo(placement);
+            assertThat(restored.getUserOffset()).isEqualTo(OFFSET);
+            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
+        }
+    }
+
+    private static StaffElement noteWithPlacedAnnotation(Direction placement) {
         var note = crotchet();
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(placedAnnotation(placement)));
+
+        lineOf(note);
+
+        return note;
+    }
+
+    private static AnnotationAttachment placedAnnotation(Direction placement) {
         var attachment = new AnnotationAttachment(
             Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
         attachment.setUserOffset(OFFSET);
-        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
 
-        return AttachmentTargets.firstElementOf(lineOf(note));
+        return attachment;
     }
 
-    private static void commit(AttachmentTarget target, Direction placement) {
+    private static void commit(StaffElement note, Direction placement) {
         var values = Annotation.of(OTHER_TEXT, Annotation.DEFAULT_ALIGNMENT, placement);
 
-        assertThat(new AnnotationController(target).ops().submit().apply(values))
+        assertThat(new AnnotationController(note).ops().submit().apply(values))
             .as("the outcome of the OK")
             .isEqualTo(AfterCommit.CLOSE);
     }

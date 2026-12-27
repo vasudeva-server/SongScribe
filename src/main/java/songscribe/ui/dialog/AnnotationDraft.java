@@ -29,7 +29,7 @@ import songscribe.dom.Direction;
  * <p>While the placement does not {@linkplain Annotation#allowsSeveralLines allow several lines},
  * only the first line shows. The lines after it are hidden, not discarded: they show again when
  * the placement allows several lines, unless the shown text was edited in between. What OK saves is
- * {@link #shownText()}, so a hidden line is never saved.
+ * the text in the text area, so a hidden line is never saved.
  *
  * <p>An immutable value: every change returns a draft, and the receiver is unchanged.
  *

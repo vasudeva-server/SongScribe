@@ -23,9 +23,9 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.StaffElement;
 import songscribe.dom.TempoMap;
 import songscribe.ui.LocalizedMessage;
 import songscribe.util.Copyable;
@@ -42,8 +42,11 @@ import songscribe.util.Copyable;
 public abstract sealed class MetronomeDialogController<T extends Copyable<T>> extends AttachmentDialogController<T>
     permits TempoChangeController, BeatChangeController {
 
-    protected MetronomeDialogController(AttachmentTarget target) {
-        super(target);
+    /**
+     * @param element is on a line
+     */
+    protected MetronomeDialogController(StaffElement element) {
+        super(element);
     }
 
     @Override
@@ -61,9 +64,9 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
 
     @Override
     protected final @Nullable ValidationFailure validate(T values) {
-        var target = target();
-        var location = new ElementLocation(target.line().index(), target.elementIndex());
-        var tempoMap = TempoMap.withMark(target.line().getSong(), location, markOf(values));
+        var element = element();
+        var location = element.location();
+        var tempoMap = TempoMap.withMark(element.requireParentLine().getSong(), location, markOf(values));
 
         if (!tempoMap.quarterNotesPerMinuteAt(location).isInRange()) {
             return new ValidationFailure(
@@ -93,6 +96,6 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
 
     @Override
     protected final AfterCommit commit(T values) {
-        return modifyTarget(commitOp(), new ElementWrite.PutAttachment(markOf(values)));
+        return modifyElement(commitOp(), new ElementWrite.PutAttachment(markOf(values)));
     }
 }

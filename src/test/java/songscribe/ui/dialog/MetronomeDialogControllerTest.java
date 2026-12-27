@@ -65,15 +65,15 @@ class MetronomeDialogControllerTest extends UnitTest {
      * One metronome controller's answer about a mark proposed for a note that has none.
      *
      * @param description the case, as the test's display name
-     * @param target      the note that takes the proposed mark, in a song at {@link Tempo#DEFAULT}
+     * @param element     the note that takes the proposed mark, in a song at {@link Tempo#DEFAULT}
      * @param ask         validates the proposed mark in the controller of its kind
      * @param refusal     the title and the message that refuse it, or {@code null} when the
      *                    controller accepts it
      */
     private record MarkValidationCase(
         String description,
-        Supplier<AttachmentTarget> target,
-        Function<AttachmentTarget, @Nullable ValidationFailure> ask,
+        Supplier<StaffElement> element,
+        Function<StaffElement, @Nullable ValidationFailure> ask,
         @Nullable Refusal refusal
     ) {
 
@@ -99,7 +99,7 @@ class MetronomeDialogControllerTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("markValidationCases")
     void testAMarkIsRefusedForTheFirstReasonThatAppliesAndAcceptedWhenNoneDoes(MarkValidationCase testCase) {
-        var failure = testCase.ask().apply(testCase.target().get());
+        var failure = testCase.ask().apply(testCase.element().get());
 
         var refusal = testCase.refusal();
 
@@ -114,24 +114,24 @@ class MetronomeDialogControllerTest extends UnitTest {
     }
 
     /** The only note of a song. */
-    private static AttachmentTarget loneNote() {
-        return targetIn(List.of(crotchet()), 0);
+    private static StaffElement loneNote() {
+        return elementIn(List.of(crotchet()), 0);
     }
 
     /** The first of two notes, the second of which carries {@code laterMark}. */
-    private static AttachmentTarget noteBefore(MetronomeAttachment laterMark) {
-        return targetIn(List.of(crotchet(), noteWith(laterMark)), 0);
+    private static StaffElement noteBefore(MetronomeAttachment laterMark) {
+        return elementIn(List.of(crotchet(), noteWith(laterMark)), 0);
     }
 
     /**
      * The first note of a repeated section that does not start the song, and whose last note
      * carries {@code lastMark}.
      */
-    private static AttachmentTarget firstNoteOfASectionEndingWith(MetronomeAttachment lastMark) {
+    private static StaffElement firstNoteOfASectionEndingWith(MetronomeAttachment lastMark) {
         var sectionStart = crotchet();
         var elements = List.of(crotchet(), repeatLeft(), sectionStart, noteWith(lastMark), repeatRight());
 
-        return targetIn(elements, elements.indexOf(sectionStart));
+        return elementIn(elements, elements.indexOf(sectionStart));
     }
 
     private static StaffElement noteWith(MetronomeAttachment mark) {
@@ -142,20 +142,18 @@ class MetronomeDialogControllerTest extends UnitTest {
      * The third note of a song whose second note states the fastest speed, followed by
      * {@code after}.
      */
-    private static AttachmentTarget targetAtTheFastestSpeed(List<StaffElement> after) {
+    private static StaffElement elementAtTheFastestSpeed(List<StaffElement> after) {
         var elements = new ArrayList<StaffElement>();
         elements.add(crotchet());
         elements.add(noteWith(tempoChange(BeatUnit.SEMI_BREVE, BeatsPerMinute.MAX)));
         elements.add(crotchet());
         elements.addAll(after);
 
-        return targetIn(elements, 2);
+        return elementIn(elements, 2);
     }
 
-    private static AttachmentTarget targetIn(List<StaffElement> elements, int index) {
-        var line = songOfLines(elements).getLine(0);
-
-        return new AttachmentTarget(line, line.getElement(index));
+    private static StaffElement elementIn(List<StaffElement> elements, int index) {
+        return songOfLines(elements).getLine(0).getElement(index);
     }
 
     static Stream<MarkValidationCase> markValidationCases() {
@@ -164,43 +162,43 @@ class MetronomeDialogControllerTest extends UnitTest {
         return Stream.of(
             new MarkValidationCase("a tempo change that restates the song's tempo",
                 MetronomeDialogControllerTest::loneNote,
-                target -> new TempoChangeController(target).validate(songTempo),
+                element -> new TempoChangeController(element).validate(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a beat change that restates the beat and the speed",
                 MetronomeDialogControllerTest::loneNote,
-                target -> new BeatChangeController(target).validate(new BeatChange(songTempo.beat(), songTempo.beat())),
+                element -> new BeatChangeController(element).validate(new BeatChange(songTempo.beat(), songTempo.beat())),
                 redundant(Strings.ERROR_BEAT_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                target -> new TempoChangeController(target).validate(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                element -> new TempoChangeController(element).validate(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that makes the next tempo change redundant",
                 () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
-                target -> new BeatChangeController(target).validate(THREE_AGAINST_TWO),
+                element -> new BeatChangeController(element).validate(THREE_AGAINST_TWO),
                 redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that takes the speed out of range",
-                () -> targetAtTheFastestSpeed(List.of()),
-                target -> new BeatChangeController(target).validate(PAST_THE_FASTEST),
+                () -> elementAtTheFastestSpeed(List.of()),
+                element -> new BeatChangeController(element).validate(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a beat change that is out of range and leaves another mark redundant",
-                () -> targetAtTheFastestSpeed(List.of(noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
-                target -> new BeatChangeController(target).validate(PAST_THE_FASTEST),
+                () -> elementAtTheFastestSpeed(List.of(noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
+                element -> new BeatChangeController(element).validate(PAST_THE_FASTEST),
                 OUT_OF_RANGE),
             new MarkValidationCase("a tempo change that is redundant and leaves another mark redundant",
-                () -> targetIn(List.of(crotchet(), crotchet(), noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET))), 1),
-                target -> new TempoChangeController(target).validate(songTempo),
+                () -> elementIn(List.of(crotchet(), crotchet(), noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET))), 1),
+                element -> new TempoChangeController(element).validate(songTempo),
                 redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that restates the tempo at the start of a section that ends slower",
                 () -> firstNoteOfASectionEndingWith(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
-                target -> new TempoChangeController(target).validate(songTempo),
+                element -> new TempoChangeController(element).validate(songTempo),
                 null),
             new MarkValidationCase("a tempo change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                target -> new TempoChangeController(target).validate(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
+                element -> new TempoChangeController(element).validate(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 null),
             new MarkValidationCase("a beat change that changes the speed",
                 MetronomeDialogControllerTest::loneNote,
-                target -> new BeatChangeController(target).validate(THREE_AGAINST_TWO),
+                element -> new BeatChangeController(element).validate(THREE_AGAINST_TWO),
                 null)
         );
     }

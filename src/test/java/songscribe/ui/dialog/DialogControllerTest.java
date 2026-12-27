@@ -46,7 +46,7 @@ class DialogControllerTest extends UnitTest {
         var beatsPerMinute = Tempo.DEFAULT.beatsPerMinute().value();
         var markedNote = marked(crotchet(), tempoChange(beat, beatsPerMinute));
         var song = songOfElements(Tempo.DEFAULT, List.of(List.of(crotchet(), markedNote)));
-        var controller = new TempoChangeController(new AttachmentTarget(song.getLine(0), markedNote));
+        var controller = new TempoChangeController(markedNote);
         var equalTempo = tempo(beat, beatsPerMinute);
 
         assertThat(controller.validate(equalTempo)).as("the refusal of a redundant tempo change").isNotNull();

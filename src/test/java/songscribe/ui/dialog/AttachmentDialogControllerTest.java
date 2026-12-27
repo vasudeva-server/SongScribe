@@ -89,8 +89,8 @@ class AttachmentDialogControllerTest extends UnitTest {
         String description,
         Class<? extends AttachmentDialogController<?>> controllerType,
         Consumer<StaffElement> attachExisting,
-        Predicate<AttachmentTarget> askWithEqualValue,
-        Predicate<AttachmentTarget> askWithDifferentValue
+        Predicate<StaffElement> askWithEqualValue,
+        Predicate<StaffElement> askWithDifferentValue
     ) {
 
         @Override
@@ -106,9 +106,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 AnnotationController.class,
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(new AnnotationAttachment(annotation(ANNOTATION_TEXT)))),
-                target -> new AnnotationController(target)
+                element -> new AnnotationController(element)
                     .wouldChange(annotation(ANNOTATION_TEXT)),
-                target -> new AnnotationController(target)
+                element -> new AnnotationController(element)
                     .wouldChange(annotation(OTHER_ANNOTATION_TEXT))
             ),
             new ModificationCase(
@@ -116,9 +116,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 BeatChangeController.class,
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)))),
-                target -> new BeatChangeController(target)
+                element -> new BeatChangeController(element)
                     .wouldChange(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
-                target -> new BeatChangeController(target)
+                element -> new BeatChangeController(element)
                     .wouldChange(beatChangeFrom(BeatUnit.QUAVER))
             ),
             new ModificationCase(
@@ -126,9 +126,9 @@ class AttachmentDialogControllerTest extends UnitTest {
                 TempoChangeController.class,
                 element -> ElementWrite.writeDetached(
                     element, new ElementWrite.PutAttachment(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM))),
-                target -> new TempoChangeController(target)
+                element -> new TempoChangeController(element)
                     .wouldChange(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
-                target -> new TempoChangeController(target)
+                element -> new TempoChangeController(element)
                     .wouldChange(tempo(BeatUnit.CROTCHET, OTHER_BPM))
             )
         );
@@ -138,37 +138,38 @@ class AttachmentDialogControllerTest extends UnitTest {
      * A one-note line whose note carries what {@code attachExisting} puts on it.
      *
      * @param attachExisting the attachment to place
-     * @return a target naming that note, as an opened dialog would be bound to it
+     * @return that note
      */
-    private static AttachmentTarget targetCarrying(Consumer<StaffElement> attachExisting) {
+    private static StaffElement noteCarrying(Consumer<StaffElement> attachExisting) {
         var note = crotchet();
         attachExisting.accept(note);
+        lineOf(note);
 
-        return AttachmentTargets.firstElementOf(lineOf(note));
+        return note;
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("modificationCases")
     void testAValueEqualToTheOneOnTheElementIsNotAModification(ModificationCase testCase) {
-        var target = targetCarrying(testCase.attachExisting());
+        var note = noteCarrying(testCase.attachExisting());
 
-        assertThat(testCase.askWithEqualValue().test(target)).isFalse();
+        assertThat(testCase.askWithEqualValue().test(note)).isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("modificationCases")
     void testAValueDifferingFromTheOneOnTheElementIsAModification(ModificationCase testCase) {
-        var target = targetCarrying(testCase.attachExisting());
+        var note = noteCarrying(testCase.attachExisting());
 
-        assertThat(testCase.askWithDifferentValue().test(target)).isTrue();
+        assertThat(testCase.askWithDifferentValue().test(note)).isTrue();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("modificationCases")
     void testAnElementCarryingNothingYetIsModifiedByAnyValue(ModificationCase testCase) {
-        var target = targetCarrying(element -> {});
+        var note = noteCarrying(element -> {});
 
-        assertThat(testCase.askWithEqualValue().test(target)).isTrue();
+        assertThat(testCase.askWithEqualValue().test(note)).isTrue();
     }
 
     @Test

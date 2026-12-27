@@ -26,6 +26,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.OpName;
+import songscribe.dom.StaffElement;
 
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
@@ -36,8 +37,11 @@ import songscribe.dom.OpName;
  */
 public final class BeatChangeController extends MetronomeDialogController<BeatChange> {
 
-    public BeatChangeController(AttachmentTarget target) {
-        super(target);
+    /**
+     * @param element is on a line
+     */
+    public BeatChangeController(StaffElement element) {
+        super(element);
     }
 
     @Override
