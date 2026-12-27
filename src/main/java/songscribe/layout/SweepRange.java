@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
@@ -64,12 +65,12 @@ public final class SweepRange {
     }
 
     /**
-     * @param layoutResult must be the one that laid {@code line} out
+     * @param layoutResult of a line that holds the elements that the result lays out
      * @return {@code null} when the line holds nothing a drag could select (empty, or only the
-     *         terminal), or when the layout has no column for one of the line's elements because
-     *         it went stale under a live gesture
+     *         terminal)
      */
-    public static @Nullable SweepRange from(Line line, LayoutResult layoutResult) {
+    public static @Nullable SweepRange from(LayoutResult layoutResult) {
+        var line = layoutResult.lineColumns().line();
         var sweepableCount = line.effectiveElementCount();
 
         if (sweepableCount == 0) {
@@ -79,71 +80,81 @@ public final class SweepRange {
         var columns = new ArrayList<ElementColumn>(sweepableCount);
 
         for (var elementIndex = 0; elementIndex < sweepableCount; elementIndex++) {
-            var column = layoutResult.getElementColumn(line.getElement(elementIndex));
-
-            if (column == null) {
-                return null;
-            }
-
-            columns.add(column);
+            columns.add(layoutResult.requireElementColumn(line.getElement(elementIndex)));
         }
 
         var rightLimitSs = rightLimitSs(line, layoutResult, sweepableCount);
-
-        if (rightLimitSs == null) {
-            return null;
-        }
-
         var leftLimitSs = layoutResult.staffHeader().rightEdgeXSs() + DocumentScale.toSs(HEADER_GAP).value();
 
         return new SweepRange(columns, leftLimitSs, rightLimitSs);
     }
 
     /**
-     * The limits are the <i>staff</i> rather than the music on it. Both ends of a band go through
-     * this, so no press position can put an edge where a drag could not have taken it.
+     * The band between two mouse positions, in either order. An end past what a drag can reach is
+     * brought to the limit. The limits are the <i>staff</i> rather than the music on it.
      */
-    public double clamp(double xSs) {
+    public Band band(double anchorSs, double leadSs) {
+        var anchorLimitedSs = clamp(anchorSs);
+        var leadLimitedSs = clamp(leadSs);
+
+        return new Band(
+            Math.min(anchorLimitedSs, leadLimitedSs), Math.max(anchorLimitedSs, leadLimitedSs));
+    }
+
+    private double clamp(double xSs) {
         return Math.clamp(xSs, leftLimitSs, rightLimitSs);
     }
 
-    /**
-     * A column is touched the moment the interval reaches its ink, which includes a leading
-     * accidental and trailing augmentation dots. Vertical position is not consulted.
-     *
-     * @param rightSs must not be less than {@code leftSs}
-     * @return {@code null} when the interval touches no column
-     */
-    public @Nullable ElementRange overlapping(double leftSs, double rightSs) {
-        @Nullable Integer begin = null;
-        @Nullable Integer end = null;
-
-        for (var elementIndex = 0; elementIndex < columns.size(); elementIndex++) {
-            var column = columns.get(elementIndex);
-
-            if (column.getLeftEdgeXSs() <= rightSs && column.getRightEdgeXSs() >= leftSs) {
-                if (begin == null) {
-                    begin = elementIndex;
-                }
-
-                end = elementIndex;
-            }
-        }
-
-        return begin == null || end == null ? null : new ElementRange(begin, end);
-    }
-
-    /**
-     * @return {@code null} when the line carries a terminal the layout has no column for
-     */
-    private static @Nullable Double rightLimitSs(
-        Line line, LayoutResult layoutResult, int sweepableCount) {
-
+    private static double rightLimitSs(Line line, LayoutResult layoutResult, int sweepableCount) {
         if (sweepableCount == line.elementCount()) {
             return line.getSong().getLineWidthSs().value();
         }
 
-        var terminalColumn = layoutResult.getElementColumn(line.getElement(sweepableCount));
-        return terminalColumn == null ? null : terminalColumn.getLeftEdgeXSs();
+        return layoutResult.requireElementColumn(line.getElement(sweepableCount)).getLeftEdgeXSs();
+    }
+
+    /** One band of a drag. It has no vertical extent of its own; it always spans the staff. */
+    public final class Band {
+
+        private final double leftSs;
+        private final double rightSs;
+
+        private Band(double leftSs, double rightSs) {
+            this.leftSs = leftSs;
+            this.rightSs = rightSs;
+        }
+
+        public Ss leftSs() {
+            return new Ss(leftSs);
+        }
+
+        public Ss rightSs() {
+            return new Ss(rightSs);
+        }
+
+        /**
+         * A column is touched the moment the band reaches its ink, which includes a leading
+         * accidental and trailing augmentation dots. Vertical position is not consulted.
+         *
+         * @return {@code null} when the band touches no column
+         */
+        public @Nullable ElementRange overlapping() {
+            @Nullable Integer begin = null;
+            @Nullable Integer end = null;
+
+            for (var elementIndex = 0; elementIndex < columns.size(); elementIndex++) {
+                var column = columns.get(elementIndex);
+
+                if (column.getLeftEdgeXSs() <= rightSs && column.getRightEdgeXSs() >= leftSs) {
+                    if (begin == null) {
+                        begin = elementIndex;
+                    }
+
+                    end = elementIndex;
+                }
+            }
+
+            return begin == null || end == null ? null : new ElementRange(begin, end);
+        }
     }
 }

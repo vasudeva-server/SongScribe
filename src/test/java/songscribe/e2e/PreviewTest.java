@@ -47,6 +47,7 @@ import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
+import songscribe.layout.PreviewSlot;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.StatusBar;
@@ -148,8 +149,8 @@ class PreviewTest extends E2ETest {
             .as("the click enters a barline in the gap")
             .isEqualTo(ElementType.SINGLE_BARLINE);
         var hover = requirePreviewHover();
-        assertThat(hover.insertionIndex()).as("the preview stays after the first note").isEqualTo(gapIndex);
-        assertThat(hover.overElementX()).as("the pointer is over no element").isFalse();
+        assertThat(hover.slot().index()).as("the preview stays after the first note").isEqualTo(gapIndex);
+        assertThat(hover.slot()).as("the pointer is over no element").isInstanceOf(PreviewSlot.Beside.class);
     }
 
     @Test
@@ -178,8 +179,8 @@ class PreviewTest extends E2ETest {
 
         assertOneElementEntered(FIRST_LINE, newNoteIndex);
         var hover = requirePreviewHover();
-        assertThat(hover.insertionIndex()).as("the preview is at the new note").isEqualTo(newNoteIndex);
-        assertThat(hover.overElementX()).as("the pointer is over the new note").isTrue();
+        assertThat(hover.slot().index()).as("the preview is at the new note").isEqualTo(newNoteIndex);
+        assertThat(hover.slot()).as("the pointer is over the new note").isInstanceOf(PreviewSlot.OnElement.class);
     }
 
     @Test
@@ -196,7 +197,7 @@ class PreviewTest extends E2ETest {
         undo.undo();
 
         assertThat(score.elementCount(FIRST_LINE)).as("Undo removes the note").isEqualTo(notesBefore);
-        assertThat(requirePreviewHover().insertionIndex())
+        assertThat(requirePreviewHover().slot().index())
             .as("the preview is after the last note that is left")
             .isEqualTo(notesBefore);
     }
@@ -230,8 +231,8 @@ class PreviewTest extends E2ETest {
         var hover = requirePreviewHover();
         assertThat(hover.line()).as("the preview is on the second line").isSameAs(score.lineComponentOf(SECOND_LINE));
         assertThat(hover.staffPosition()).as("the preview keeps the position of the click").isEqualTo(StaffPosition.MIN);
-        assertThat(hover.insertionIndex()).as("the preview is at the new note").isEqualTo(newNoteIndex);
-        assertThat(hover.overElementX()).as("the pointer is over the new note").isTrue();
+        assertThat(hover.slot().index()).as("the preview is at the new note").isEqualTo(newNoteIndex);
+        assertThat(hover.slot()).as("the pointer is over the new note").isInstanceOf(PreviewSlot.OnElement.class);
     }
 
     @Test

@@ -49,7 +49,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
@@ -120,11 +119,13 @@ class EditFitGateTest extends UnitTest {
 
     @Test
     void testARefusalLeavesEveryLiveAndDetachedNoteAsItWas() {
-        var fixture = buildFixture();
+        var fixture = atLineWidth(TOO_NARROW_LINE_WIDTH_SS, EditFitGateTest::buildFixture);
 
-        var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> false);
+        var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT);
 
-        assertThat(verdict).isEqualTo(EditFitGate.Verdict.EDITED_LINE_FULL);
+        var editedLine = Objects.requireNonNull(fixture.live().getParentLine());
+
+        assertThat(verdict).isEqualTo(new EditFitGate.Verdict.EditedLineFull(editedLine));
         assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());
         assertThat(fixture.detached().accidentalState())
             .as("a refusal never stamps a note the caller will not insert")
@@ -135,9 +136,9 @@ class EditFitGateTest extends UnitTest {
     void testAnAcceptanceLeavesLiveNotesAsTheyWereAndStampsOnlyTheDetachedNote() {
         var fixture = buildFixture();
 
-        var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> true);
+        var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT);
 
-        assertThat(verdict).isEqualTo(EditFitGate.Verdict.FITS);
+        assertThat(verdict).isEqualTo(new EditFitGate.Verdict.Fits());
         assertThat(fixture.live().accidentalState())
             .as("the song's own walk stamps live notes for good once the edit is recorded; the gate must not")
             .isEqualTo(fixture.liveStateBefore());
@@ -151,8 +152,8 @@ class EditFitGateTest extends UnitTest {
     @Test
     void testARestampThatWidensAnotherFullLineIsRefusedAndLeavesEveryNoteAsItWas() {
         var song = narrowestSongToFit(
-            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F), OTHER_LINE);
-        var other = (NoteElement) song.getLine(OTHER_LINE).getElement(1);
+            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + A + " " + F), OTHER_LINE);
+        var other = (NoteElement) song.getLine(OTHER_LINE).getElement(2);
         var detached = StaffElementFactory.note(F, Accidental.FLAT);
 
         var edit = appending(song.getLine(EDITED_LINE), detached);
@@ -163,9 +164,9 @@ class EditFitGateTest extends UnitTest {
             .as("the flat must reach the other line's note, which then has to draw a cancel")
             .anyMatch(restamp -> restamp.note() == other);
 
-        var verdict = EditFitGate.judge(edit, LYRIC_MEASUREMENT, () -> true);
+        var verdict = EditFitGate.judge(edit, LYRIC_MEASUREMENT);
 
-        assertThat(verdict).isEqualTo(EditFitGate.Verdict.OTHER_LINE_FULL);
+        assertThat(verdict).isEqualTo(new EditFitGate.Verdict.OtherLineFull());
         assertThat(other.accidentalState()).isEqualTo(otherStateBefore);
         assertThat(detached.accidentalState())
             .as("a refusal never stamps a note the caller will not insert")
@@ -173,23 +174,11 @@ class EditFitGateTest extends UnitTest {
     }
 
     @Test
-    void testACheckThatThrowsLeavesEveryLiveAndDetachedNoteAsItWas() {
-        var fixture = buildFixture();
-
-        assertThatThrownBy(() -> EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> {
-            throw new IllegalStateException("the measurement failed");
-        })).isInstanceOf(IllegalStateException.class);
-
-        assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());
-        assertThat(fixture.detached().accidentalState()).isEqualTo(fixture.detachedStateBefore());
-    }
-
-    @Test
     void testAnotherFullLineWhoseDrawnAccidentalsStayTheSameDoesNotRefuseTheEdit() {
-        var song = atLineWidth(TOO_NARROW_LINE_WIDTH_SS,
-            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F + "s"));
+        var song = withOtherLineJustTooFull(
+            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + A + " " + F + "s"));
         var otherLine = song.getLine(OTHER_LINE);
-        var other = (NoteElement) otherLine.getElement(1);
+        var other = (NoteElement) otherLine.getElement(2);
         var drawnBefore = other.accidentalState().drawn();
 
         var edit = appending(song.getLine(EDITED_LINE), StaffElementFactory.note(F, Accidental.SHARP));
@@ -201,7 +190,7 @@ class EditFitGateTest extends UnitTest {
             .as("the edit must reach the other line's note and leave what it draws")
             .anyMatch(restamp -> restamp.note() == other && Objects.equals(restamp.state().drawn(), drawnBefore));
 
-        assertThat(EditFitGate.judge(edit, LYRIC_MEASUREMENT, () -> true)).isEqualTo(EditFitGate.Verdict.FITS);
+        assertThat(EditFitGate.judge(edit, LYRIC_MEASUREMENT)).isEqualTo(new EditFitGate.Verdict.Fits());
     }
 
     /**
@@ -247,8 +236,8 @@ class EditFitGateTest extends UnitTest {
                 () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
 
             return new EditOutcome(
-                EditFitGate.judge(edit, LYRIC_MEASUREMENT, () -> true) == EditFitGate.Verdict.FITS,
-                committedLineFits(songLeft.getLine(OTHER_LINE)));
+                EditFitGate.judge(edit, LYRIC_MEASUREMENT) instanceof EditFitGate.Verdict.Fits,
+                committedLineFits(songLeft.getLine(EDITED_LINE)) && committedLineFits(songLeft.getLine(OTHER_LINE)));
         });
     }
 
@@ -322,7 +311,7 @@ class EditFitGateTest extends UnitTest {
             songLeft.withModification(() -> testCase.make().accept(lineLeft));
 
             return new EditOutcome(
-                EditFitGate.judge(edit, LYRIC_MEASUREMENT) == EditFitGate.Verdict.FITS,
+                EditFitGate.judge(edit, LYRIC_MEASUREMENT) instanceof EditFitGate.Verdict.Fits,
                 committedLineFits(lineLeft));
         });
     }
@@ -352,14 +341,21 @@ class EditFitGateTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineBreakCases")
     void testABarlineThatKeepsWhatRunsOntoAFullNextLineIsAccepted(LineBreakCase testCase) {
-        var song = atLineWidth(TOO_NARROW_LINE_WIDTH_SS, testCase.newSong());
+        var song = withOtherLineJustTooFull(testCase.newSong());
 
         assertThat(committedLineFits(song.getLine(OTHER_LINE)))
             .as("the other line must be too full as it stands")
             .isFalse();
         assertThat(EditFitGate.judge(
-            appending(song.getLine(EDITED_LINE), singleBarline()), LYRIC_MEASUREMENT, () -> true))
-            .isEqualTo(EditFitGate.Verdict.FITS);
+            appending(song.getLine(EDITED_LINE), singleBarline()), LYRIC_MEASUREMENT))
+            .isEqualTo(new EditFitGate.Verdict.Fits());
+    }
+
+    /** The song that {@code newSong} builds, a step narrower than its other line needs as it stands. */
+    private static Song withOtherLineJustTooFull(Supplier<Song> newSong) {
+        var narrowestFitSs = narrowestSongToFit(newSong, OTHER_LINE).getLineWidthSs().value();
+
+        return atLineWidth(narrowestFitSs - LINE_WIDTH_STEP_SS, newSong);
     }
 
     private static EditFitGate.Edit appending(Line line, StaffElement element) {

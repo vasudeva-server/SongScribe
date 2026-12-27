@@ -51,7 +51,6 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.playback.PlaybackController;
@@ -233,7 +232,7 @@ class GraceEntryTest extends E2ETest {
         assertThat(score.previewHover())
             .as("the preview is after the last note, where the pointer is")
             .isNotNull()
-            .extracting(PreviewHover::insertionIndex)
+            .extracting(hover -> hover.slot().index())
             .isEqualTo(notesBefore);
     }
 

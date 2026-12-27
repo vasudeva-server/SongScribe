@@ -31,7 +31,6 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
@@ -92,29 +91,16 @@ class LineSelectionHandler {
     }
 
     /**
-     * A band has no vertical extent of its own; it always spans the staff. Build one with
-     * {@link #spanning}, which orders the two ends; the canonical constructor takes them already
-     * ordered.
-     */
-    record SelectionBand(Ss leftSs, Ss rightSs) {
-
-        static SelectionBand spanning(double anchorSs, double leadSs) {
-            return new SelectionBand(
-                new Ss(Math.min(anchorSs, leadSs)), new Ss(Math.max(anchorSs, leadSs)));
-        }
-    }
-
-    /**
      * {@code null} when no drag is in progress or the line's layout went stale under it. Kept in
      * staff spaces so a zoom mid-drag re-renders the band over the same music.
      */
-    @Nullable SelectionBand getSelectionBand() {
+    SweepRange.@Nullable Band getSelectionBand() {
         if (!(bandState instanceof BandState.Dragging drag)) {
             return null;
         }
 
         var sweepRange = sweepRange();
-        return sweepRange == null ? null : bandWithin(sweepRange, drag);
+        return sweepRange == null ? null : sweepRange.band(drag.startXSs(), drag.endXSs());
     }
 
     /**
@@ -349,7 +335,7 @@ class LineSelectionHandler {
         var sweepRange = sweepRange();
 
         if (sweepRange != null) {
-            selectSweptColumns(sweepRange, bandWithin(sweepRange, drag));
+            selectSweptColumns(sweepRange.band(drag.startXSs(), drag.endXSs()));
         }
 
         lc.repaint();
@@ -482,16 +468,7 @@ class LineSelectionHandler {
             return null;
         }
 
-        return SweepRange.from(lc.getLine(), layoutResult);
-    }
-
-    /**
-     * Each end is a bare mouse position, never widened to its column, so the edge follows the
-     * mouse continuously.
-     */
-    private static SelectionBand bandWithin(SweepRange sweepRange, BandState.Dragging drag) {
-        return SelectionBand.spanning(
-            sweepRange.clamp(drag.startXSs()), sweepRange.clamp(drag.endXSs()));
+        return SweepRange.from(layoutResult);
     }
 
     /**
@@ -499,9 +476,9 @@ class LineSelectionHandler {
      * point every later Shift+click and Shift+arrow extends from; only a new plain click or drag
      * may move it.
      */
-    private void selectSweptColumns(SweepRange sweepRange, SelectionBand band) {
+    private void selectSweptColumns(SweepRange.Band band) {
         var coordinator = lc.getScoreView().getSelectionCoordinator();
-        var touched = sweepRange.overlapping(band.leftSs().value(), band.rightSs().value());
+        var touched = band.overlapping();
 
         if (touched == null) {
             coordinator.activateLine(lc.getLine());

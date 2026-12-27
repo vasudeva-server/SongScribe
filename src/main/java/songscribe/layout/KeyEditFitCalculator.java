@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import songscribe.dom.KeyEdit;
 import songscribe.dom.ProjectedLine;
@@ -77,32 +76,14 @@ public final class KeyEditFitCalculator {
 
     public static Verdict judge(KeyEdit edit, LyricMeasurement lyricMeasurement) {
         var gateEdit = new EditFitGate.Edit(
-            edit.projectedSong(), edit.lines().stream().map(ProjectedLine::line).toList(), edit.walk(), List.of());
-        var changedLinesVerdict = new AtomicReference<>(Verdict.FITS);
+            edit.projectedSong(), edit.lines().stream().map(ProjectedLine::line).toList(), edit.walk());
 
-        // The changed lines are measured inside the gate, because the edit's accidentals are on the
-        // notes only there.
-        var gateVerdict = EditFitGate.judge(gateEdit, lyricMeasurement, () -> {
-            var verdict = judgeChangedLines(edit, lyricMeasurement);
-            changedLinesVerdict.set(verdict);
-
-            return verdict == Verdict.FITS;
-        });
-
-        return gateVerdict == EditFitGate.Verdict.OTHER_LINE_FULL
-            ? Verdict.LINE_IN_SAME_KEY_FULL
-            : changedLinesVerdict.get();
-    }
-
-    private static Verdict judgeChangedLines(KeyEdit edit, LyricMeasurement lyricMeasurement) {
-        for (var projectedLine : edit.lines()) {
-            if (!MeasuredLine.from(projectedLine, lyricMeasurement).fits()) {
-                return projectedLine.line() == edit.editedLine()
-                    ? Verdict.EDITED_LINE_FULL
-                    : Verdict.OTHER_LINE_FULL;
-            }
-        }
-
-        return Verdict.FITS;
+        return switch (EditFitGate.judge(gateEdit, lyricMeasurement)) {
+            case EditFitGate.Verdict.Fits _ -> Verdict.FITS;
+            case EditFitGate.Verdict.EditedLineFull(var line) -> line == edit.editedLine()
+                ? Verdict.EDITED_LINE_FULL
+                : Verdict.OTHER_LINE_FULL;
+            case EditFitGate.Verdict.OtherLineFull _ -> Verdict.LINE_IN_SAME_KEY_FULL;
+        };
     }
 }

@@ -26,15 +26,22 @@ import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedLine;
 
-/**
- * A line measured as an edit will leave it, ready for the solve that the committed layout runs.
- *
- * @param columns one per element, the terminal barline included
- */
-public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys) {
+/** A line measured as an edit will leave it, ready for the solve that the committed layout runs. */
+public final class MeasuredLine {
 
-    public MeasuredLine {
-        columns = List.copyOf(columns);
+    private final Line line;
+    private final List<ElementColumn> columns;
+    private final LineKeys keys;
+
+    private MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys) {
+        this.line = line;
+        this.columns = List.copyOf(columns);
+        this.keys = keys;
+    }
+
+    /** One per element, the terminal barline included. */
+    public List<ElementColumn> columns() {
+        return columns;
     }
 
     /**

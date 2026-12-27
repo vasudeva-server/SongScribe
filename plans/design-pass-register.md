@@ -235,7 +235,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | ⏳ | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. |
+| 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | 🔄 | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. |
 | 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18o + 18p: it takes every system of row 18. |
 | 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23a because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |

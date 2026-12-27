@@ -19,7 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -50,13 +49,15 @@ public final class ProvisionalStamps implements AutoCloseable {
         return stamps;
     }
 
-    /**
-     * Lets notes keep their new states when this closes.
-     *
-     * @param elements matched by identity; one that no restamp names is ignored
-     */
-    public void release(Collection<? extends StaffElement> elements) {
-        released.addAll(elements);
+    /** Lets each note that is on no line keep its new state when this closes. */
+    public void releaseDetached() {
+        for (var stamp : stamps) {
+            var note = stamp.restamp().note();
+
+            if (note.getParentLine() == null) {
+                released.add(note);
+            }
+        }
     }
 
     @Override

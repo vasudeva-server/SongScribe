@@ -23,7 +23,6 @@ package songscribe.ui.edit;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 
@@ -42,8 +41,8 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.layout.LayoutResult;
+import songscribe.layout.InsertionPlacement;
+import songscribe.layout.LayoutElementMemo;
 import songscribe.message.notification.GraceEntryDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -158,15 +157,16 @@ public final class GraceEntry {
     }
 
     /** The grace note waits for a click that places its host. */
-    private record AwaitingHost(ProvisionalInsertion insertion, LineComponent component, HostPlace hostPlace)
+    private record AwaitingHost(
+        ProvisionalInsertion insertion, LineComponent component, LayoutElementMemo<InsertionPlacement> hostPlace)
         implements Unpaired {
 
         AwaitingHost(ButtonHeld held) {
-            this(held.insertion(), held.component(), new HostPlace());
+            this(held.insertion(), held.component(), new LayoutElementMemo<>());
         }
 
         /** Null when there is no preview element, or when {@link #column()} is null. */
-        InsertionSpacingCalculator.@Nullable InsertionResult hostInsertion() {
+        @Nullable InsertionPlacement hostInsertion() {
             var previewElement = PreviewElementManager.getPreviewElement();
 
             if (previewElement == null || column() == null) {
@@ -175,9 +175,8 @@ public final class GraceEntry {
 
             return hostPlace.on(
                 component.requireLayoutResult(),
-                layout -> InsertionSpacingCalculator.calculateInsertion(
-                    insertion.projectedPairing(previewElement), layout
-                )
+                previewElement,
+                (layout, element) -> InsertionPlacement.ofHost(layout, insertion, element)
             );
         }
     }
@@ -187,33 +186,6 @@ public final class GraceEntry {
      * or abort it.
      */
     private record Pairing() implements ActiveGrace {}
-
-    /** The measured place of the host, for one layout of the line and one state of the preview. */
-    private static final class HostPlace {
-
-        private record Measured(LayoutResult layout, InsertionSpacingCalculator.InsertionResult insertion) {}
-
-        /** Null when the preview has changed since the last measurement. */
-        private @Nullable Measured measured = null;
-
-        InsertionSpacingCalculator.InsertionResult on(
-            LayoutResult layout,
-            Function<? super LayoutResult, InsertionSpacingCalculator.InsertionResult> measure
-        ) {
-            var current = measured;
-
-            if (current == null || current.layout() != layout) {
-                current = new Measured(layout, measure.apply(layout));
-                measured = current;
-            }
-
-            return current.insertion();
-        }
-
-        void previewDidChange() {
-            measured = null;
-        }
-    }
 
     /**
      * The preview of the host of a grace note, on the line of that grace note.
@@ -267,7 +239,7 @@ public final class GraceEntry {
      */
     public void previewDidChange() {
         if (activeGrace instanceof AwaitingHost waiting) {
-            waiting.hostPlace().previewDidChange();
+            waiting.hostPlace().invalidate();
         }
     }
 
@@ -291,7 +263,7 @@ public final class GraceEntry {
         return new HostPreview(
             waiting.index(),
             waiting.hostIndex(),
-            hostInsertion.insertedElementXSs(),
+            hostInsertion.xSs(),
             hostInsertion.shiftForSubsequentElementsSs());
     }
 
@@ -318,21 +290,11 @@ public final class GraceEntry {
             return null;
         }
 
-        var xIndex = hover.insertionIndex();
+        var xIndex = hover.slot().index();
 
         // The grace note and its host land as a pair that ends in a note, so only the slots
         // inside an existing pair are refused — the same rule the insertion itself applies.
         if (!line.canInsertElementAt(xIndex)) {
-            return EntryGesture.Owner.GRACE_NOTE;
-        }
-
-        if (!InsertionSpacingCalculator.hasRoomForGraceNote(
-                line, xIndex, lineComponent.requireLayoutResult())) {
-            OptionDialogs.showErrorMessage(
-                SwingUtilities.getWindowAncestor(lineComponent),
-                Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM)
-            );
             return EntryGesture.Owner.GRACE_NOTE;
         }
 
@@ -519,7 +481,7 @@ public final class GraceEntry {
             return;
         }
 
-        if (!hostInsertion.measuredLine().fits()) {
+        if (!hostInsertion.fits()) {
             abort(grace);
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(grace.component()),

@@ -54,9 +54,10 @@ public final class LyricEditFitCalculator {
      * @param position the element that the edit is made on
      * @param edit     in the script that is measured; one that {@link LyricChain#commit} refuses
      *                 changes nothing, so it fits
-     * @return {@link EditFitGate.Verdict#EDITED_LINE_FULL} when the line of {@code position} fits
-     *     before the edit and not after it; otherwise {@link EditFitGate.Verdict#OTHER_LINE_FULL}
-     *     when that is true of another line; otherwise {@link EditFitGate.Verdict#FITS}
+     * @return {@link EditFitGate.Verdict.EditedLineFull} with the line of {@code position} when that
+     *     line fits before the edit and not after it; otherwise
+     *     {@link EditFitGate.Verdict.OtherLineFull} when that is true of another line; otherwise
+     *     {@link EditFitGate.Verdict.Fits}
      */
     public static EditFitGate.Verdict judge(
         LyricPosition<Line> position, LyricEdit edit, LyricMeasurement lyricMeasurement) {
@@ -70,11 +71,11 @@ public final class LyricEditFitCalculator {
             .toList();
 
         if (filledLines.isEmpty()) {
-            return EditFitGate.Verdict.FITS;
+            return new EditFitGate.Verdict.Fits();
         }
 
         return filledLines.contains(position.run())
-            ? EditFitGate.Verdict.EDITED_LINE_FULL
-            : EditFitGate.Verdict.OTHER_LINE_FULL;
+            ? new EditFitGate.Verdict.EditedLineFull(position.run())
+            : new EditFitGate.Verdict.OtherLineFull();
     }
 }

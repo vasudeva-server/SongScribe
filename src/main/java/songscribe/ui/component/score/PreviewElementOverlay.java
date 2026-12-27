@@ -23,7 +23,8 @@ package songscribe.ui.component.score;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
-import songscribe.layout.LayoutHitTester;
+import songscribe.layout.LayoutElementMemo;
+import songscribe.layout.PreviewPlacement;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
@@ -37,8 +38,17 @@ import songscribe.ui.renderer.StaffElementRenderer;
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
 
+    private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
+
     PreviewElementOverlay(OverlayHost host) {
         super(host);
+    }
+
+    @Override
+    protected void markInkStale() {
+        super.markInkStale();
+        // The held placement measures the element as the recorded ink draws it.
+        placement.invalidate();
     }
 
     /**
@@ -74,7 +84,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     /**
      * Null when a grace note entry is in progress and {@code line} shows no host preview.
      */
-    private static @Nullable Double calculateElementXSs(
+    private @Nullable Double calculateElementXSs(
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
         var graceEntry = EditModeManager.getGraceEntry();
@@ -85,12 +95,8 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return hostPreview == null ? null : hostPreview.hostXSs();
         }
 
-        return new LayoutHitTester(preview.layoutResult()).previewXSs(
-            preview.hover().insertionIndex(),
-            // Not getMousePosition(): Swing can return null from it during a repaint, which
-            // would break the snap to the final barline.
-            PreviewElementManager.getCurrentMouseXSs(),
-            preview.element());
+        return placement.on(preview.layoutResult(), preview.element(), PreviewPlacement::new)
+            .previewXSs(preview.hover().slot());
     }
 
     private static DisplayList recordPreviewElement(

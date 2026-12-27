@@ -40,6 +40,7 @@ import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.PreviewSlot;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -73,9 +74,8 @@ public final class PreviewElementManager {
      */
     public record PreviewHover(
         LineComponent line,
-        int insertionIndex,
-        StaffPosition staffPosition,
-        boolean overElementX) {
+        PreviewSlot slot,
+        StaffPosition staffPosition) {
     }
 
     /**
@@ -115,8 +115,6 @@ public final class PreviewElementManager {
      * placed on the new layout.
      */
     private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = HandlerPriority.BELOW_LOW;
-
-    private static double currentMouseXSs = 0.0;
 
     // Never disposed: the one instance lives for the process.
     private final Bindings bindings = new Bindings();
@@ -278,6 +276,15 @@ public final class PreviewElementManager {
      * the line must already be invalidated.
      */
     public static void reanchorPreviewElement() {
+        // The slot of the hover names indices of the line as it was, which can be past its end now,
+        // and the validation below lays the line out again and places the overlays on it.
+        var previousPreviewLine = getCurrentInsertionLine();
+        hover = null;
+
+        if (previousPreviewLine != null) {
+            previousPreviewLine.repaint();
+        }
+
         // The staff's place in a line comes from the new layout at once, but the line's own bounds
         // are the old ones until Swing validates it. A pointer converted with both gets a wrong
         // staff position.
@@ -440,16 +447,12 @@ public final class PreviewElementManager {
         return hover;
     }
 
-    public static double getCurrentMouseXSs() {
-        return currentMouseXSs;
-    }
-
     /** Null if the preview element's x-position does not match an existing element. */
     @Nullable
     public static ElementLocation getHoveredElementLocation() {
         var current = hover;
 
-        if (current == null || !current.overElementX()) {
+        if (current == null || !(current.slot() instanceof PreviewSlot.OnElement onElement)) {
             return null;
         }
 
@@ -465,11 +468,11 @@ public final class PreviewElementManager {
         // highlight.
         var line = current.line().getLine();
 
-        if (!line.canReplaceElementAt(current.insertionIndex(), element.getType())) {
+        if (!line.canReplaceElementAt(onElement.elementIndex(), element.getType())) {
             return null;
         }
 
-        return new ElementLocation(current.line().getLineIndex(), current.insertionIndex());
+        return new ElementLocation(current.line().getLineIndex(), onElement.elementIndex());
     }
 
     static boolean hasPreviewElement(LineComponent lc) {
@@ -520,26 +523,25 @@ public final class PreviewElementManager {
             return takeDown();
         }
 
-        int xIndex;
-        Integer elementAtX;
+        PreviewSlot slot;
 
         if (hostPreview != null) {
             // A host note belongs in the slot immediately after its grace note, wherever the
             // pointer is and whatever stands there now: a breath mark that trails the grace note
             // must not come between the pair. An element at that slot is shifted, not replaced, so
-            // none is matched, which would paint it red as if it were the replacement target.
-            xIndex = hostPreview.hostIndex();
-            elementAtX = null;
+            // the slot is never on it, which would paint it red as if it were the replacement target.
+            slot = new PreviewSlot.Beside(hostPreview.hostIndex());
         } else {
-            currentMouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
-            var hitTester = new LayoutHitTester(layoutResult);
-            xIndex = hitTester.findInsertionIndex(currentMouseXSs);
-            elementAtX = hitTester.findElementAtXSs(currentMouseXSs);
+            slot = new LayoutHitTester(layoutResult)
+                .previewSlotAt(viewScale.toSs(new ViewPx(e.getX())).value());
         }
+
+        var xIndex = slot.index();
+        var onElement = slot instanceof PreviewSlot.OnElement;
 
         // Suppress preview over the song's auto-maintained terminal (unless the
         // active preview element can legally replace it — exemption in isPositionBlockedByTerminal).
-        if (isPositionBlockedByTerminal(line, xIndex, elementAtX != null)) {
+        if (isPositionBlockedByTerminal(line, xIndex, onElement)) {
             return takeDown();
         }
 
@@ -549,32 +551,28 @@ public final class PreviewElementManager {
         // may not be inserted — the rule every placement path shares, in
         // StaffElementRun.canInsertRunAt: the slot lands inside a pair, a breath mark would not
         // follow a duration element or would stand in front of another breath mark, or a
-        // non-duration element would stand in front of a breath mark. Gated on elementAtX == null
-        // so a click directly on a head still takes the replacement path, which
-        // canReplaceElementAt rules on below; only a plain gap-insert is blocked here.
-        if (element != null && elementAtX == null && !line.canInsertRunAt(xIndex, List.of(element))) {
+        // non-duration element would stand in front of a breath mark. Gated on the slot being
+        // beside the elements, so a click directly on a head still takes the replacement path,
+        // which canReplaceElementAt rules on below; only a plain gap-insert is blocked here.
+        if (element != null && !onElement && !line.canInsertRunAt(xIndex, List.of(element))) {
             return takeDownIfOn(lc);
         }
-
-        // Part of the hover, so that the early return below does not drop a mouse that slides
-        // from a gap onto an element at the same xIndex.
-        var newXMatch = elementAtX != null;
 
         // A breath mark never replaces an existing element, and it is not placed where a
         // glissando reaches the slot. At any such position the ghost preview is hidden, and
         // handleClick ignores the click. The red "will be replaced" highlight is separately
-        // suppressed for breath marks in getHoveredElementLocation, so newXMatch stays raw: a
-        // click reads it to tell a replacement from an insertion.
-        var breathMarkBlocked = isBreathMarkInsertionBlocked(element, xIndex, line, newXMatch);
+        // suppressed for breath marks in getHoveredElementLocation, so the slot stays on the
+        // element: a click reads it to tell a replacement from an insertion.
+        var breathMarkBlocked = isBreathMarkInsertionBlocked(element, xIndex, line, onElement);
 
         // Some elements may never be replaced by clicking through them with another element —
         // a grace note, a key change, the barline a key change sits behind — and a barline may
         // not replace the first element of the song. Hide the ghost preview over them;
         // handleClick separately ignores the click.
-        var replacementBlocked = elementAtX != null && element != null
-            && !line.canReplaceElementAt(elementAtX, element.getType());
+        var replacementBlocked = onElement && element != null
+            && !line.canReplaceElementAt(xIndex, element.getType());
 
-        var candidate = new PreviewHover(lc, xIndex, staffPosition, newXMatch);
+        var candidate = new PreviewHover(lc, slot, staffPosition);
         var previous = hover;
 
         if (candidate.equals(previous)) {
@@ -590,7 +588,7 @@ public final class PreviewElementManager {
         var configurationChanged = previous == null
             || lc != previous.line()
             || !staffPosition.equals(previous.staffPosition())
-            || newXMatch != previous.overElementX();
+            || onElement != previous.slot() instanceof PreviewSlot.OnElement;
 
         var previousPreviewLine = previous == null ? null : previous.line();
         hover = candidate;

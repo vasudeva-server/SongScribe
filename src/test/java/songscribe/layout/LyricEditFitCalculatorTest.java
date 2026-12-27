@@ -20,6 +20,7 @@
 
 package songscribe.layout;
 
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -62,7 +63,8 @@ class LyricEditFitCalculatorTest extends UnitTest {
      * @param refusal          the verdict when that line has no room
      */
     private record MelismaCase(
-        String description, Supplier<Song> newSong, int index, int widenedLineIndex, EditFitGate.Verdict refusal) {
+        String description, Supplier<Song> newSong, int index, int widenedLineIndex,
+        Function<Song, EditFitGate.Verdict> refusal) {
 
         @Override
         public String toString() {
@@ -74,18 +76,20 @@ class LyricEditFitCalculatorTest extends UnitTest {
         return Stream.of(
             new MelismaCase("a syllable on a note inside a melisma",
                 LineLayouts::songWithMelisma,
-                1, 0, EditFitGate.Verdict.EDITED_LINE_FULL),
+                1, 0, song -> new EditFitGate.Verdict.EditedLineFull(song.getLine(0))),
             new MelismaCase("a syllable in the place of the start of a melisma that runs onto the next line",
                 LineLayouts::songWithMelismaOntoNextLine,
-                0, 1, EditFitGate.Verdict.OTHER_LINE_FULL));
+                0, 1, song -> new EditFitGate.Verdict.OtherLineFull()));
     }
 
     /**
+     * @param refusal    the verdict that a filled line gives
      * @param fitsBefore whether the widened line fits before the edit
      * @param fitsAfter  whether it fits once the edit is made
      */
     private record VerdictAt(
-        double lineWidthSs, EditFitGate.Verdict verdict, boolean fitsBefore, boolean fitsAfter) {}
+        double lineWidthSs, EditFitGate.Verdict verdict, EditFitGate.Verdict refusal, boolean fitsBefore,
+        boolean fitsAfter) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("melismaCases")
@@ -105,7 +109,9 @@ class LyricEditFitCalculatorTest extends UnitTest {
                 var fitsBefore = committedLineFits(widenedLine);
                 song.withModification(() -> editedLine.lyricChain(Script.LATIN).commit(index, edit));
 
-                return new VerdictAt(lineWidthSs, verdict, fitsBefore, committedLineFits(widenedLine));
+                return new VerdictAt(
+                    lineWidthSs, verdict, testCase.refusal().apply(song), fitsBefore,
+                    committedLineFits(widenedLine));
             }))
             .toList();
 
@@ -113,8 +119,8 @@ class LyricEditFitCalculatorTest extends UnitTest {
             assertThat(verdict.verdict())
                 .as("at a line width of %s ss", verdict.lineWidthSs())
                 .isEqualTo(verdict.fitsBefore() && !verdict.fitsAfter()
-                    ? testCase.refusal()
-                    : EditFitGate.Verdict.FITS));
+                    ? verdict.refusal()
+                    : new EditFitGate.Verdict.Fits()));
         assertThat(verdicts)
             .as("the widths measured include a line too long before the edit, one that the edit fills, and one with room")
             .anySatisfy(verdict -> assertThat(verdict.fitsBefore()).isFalse())

@@ -48,12 +48,12 @@ public final class HitRegionBuilder {
     }
 
     /**
-     * @param layoutResult the layout of {@code line}
      * @invariant a beam is found from the outer edge of its first stem to the outer edge of its last stem
      * @invariant the region of a hairpin, an ending and an articulation also covers the gap between the
      *     mark and what it stands clear of
      */
-    public static HitRegistry build(Line line, LayoutResult layoutResult) {
+    public static HitRegistry build(LayoutResult layoutResult) {
+        var line = layoutResult.lineColumns().line();
         var builder = HitRegistry.builder();
 
         addElements(line, layoutResult, builder);
@@ -81,7 +81,7 @@ public final class HitRegionBuilder {
         HitRegistry.Builder builder) {
 
         for (var element : line.getElements()) {
-            builder.add(ElementHitGeometry.elementHitRectSs(layoutResult, element), new HitTarget.Element(element));
+            builder.add(layoutResult.elementHitRectSs(element), new HitTarget.Element(element));
         }
     }
 
@@ -119,9 +119,8 @@ public final class HitRegionBuilder {
         LayoutResult layoutResult,
         HitRegistry.Builder builder) {
 
-        // The auto-maintained terminal barline can own no slide, so the effective count is enough.
-        for (var elementIndex = 0; elementIndex < line.effectiveElementCount(); elementIndex++) {
-            if (!(line.getElement(elementIndex) instanceof NoteElement note)) {
+        for (var element : line.getElements()) {
+            if (!(element instanceof NoteElement note)) {
                 continue;
             }
 

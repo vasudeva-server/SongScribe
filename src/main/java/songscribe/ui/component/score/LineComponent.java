@@ -50,6 +50,7 @@ import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.layout.LyricMeasurement;
+import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
@@ -96,8 +97,8 @@ public class LineComponent extends ScoreComponent
 
     /** A committed layout and the clickable areas of it. */
     private record CommittedLayout(LayoutResult result, HitRegistry hitRegistry) {
-        static CommittedLayout of(Line line, LayoutResult result) {
-            return new CommittedLayout(result, HitRegionBuilder.build(line, result));
+        static CommittedLayout of(LayoutResult result) {
+            return new CommittedLayout(result, HitRegionBuilder.build(result));
         }
     }
 
@@ -251,7 +252,7 @@ public class LineComponent extends ScoreComponent
     private CommittedLayout performLayout() {
         var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement());
         var result = layoutEngine.layout(line, enteringLyricMark);
-        var committed = CommittedLayout.of(line, result);
+        var committed = CommittedLayout.of(result);
 
         committedLayout = committed;
 
@@ -907,7 +908,7 @@ public class LineComponent extends ScoreComponent
     }
 
     /** {@code null} when no drag is in progress. */
-    LineSelectionHandler.@Nullable SelectionBand getSelectionBand() {
+    SweepRange.@Nullable Band getSelectionBand() {
         return selectionHandler.getSelectionBand();
     }
 }

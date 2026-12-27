@@ -127,7 +127,7 @@ class HitRegionBuilderTest extends UnitTest {
         var pastFarEdge = new Point2D.Double(centerXSs, farEdgeYSs - stem.ySign() * pastEdgeSs);
 
         assertThat(pastEdgeSs).as("the point is in the gap").isLessThan(placed.clearance().depthSs());
-        assertThat(ElementHitGeometry.elementHitRectSs(layout, note).contains(inGap))
+        assertThat(layout.elementHitRectSs(note).contains(inGap))
             .as("the note holds the point in the gap")
             .isFalse();
 
@@ -145,6 +145,6 @@ class HitRegionBuilderTest extends UnitTest {
     }
 
     private static @Nullable HitTarget hitAt(LayoutResult layout, Point2D.Double pointSs) {
-        return HitRegionBuilder.build(layout.lineColumns().line(), layout).hitTest(pointSs);
+        return HitRegionBuilder.build(layout).hitTest(pointSs);
     }
 }

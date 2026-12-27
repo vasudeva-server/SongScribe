@@ -22,6 +22,7 @@ package songscribe.ui;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
@@ -33,8 +34,10 @@ import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
+import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Spanning;
+import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.StemGroup;
@@ -43,7 +46,7 @@ import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
 import songscribe.error.RuntimeError;
-import songscribe.layout.InsertionSpacingCalculator;
+import songscribe.layout.EditFitGate;
 import songscribe.layout.LyricMeasurement;
 import songscribe.ui.edit.Insertion;
 import songscribe.ui.selection.RangeQueries;
@@ -258,11 +261,17 @@ public final class MusicEditOperations {
 
         // One call for the whole batch, because the claims accumulate: a check of each note alone
         // would accept a batch that overruns the line.
-        if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
-            OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide))
-            );
+        var standIns = new TreeMap<Integer, StaffElement>();
 
+        for (var index : addedIndices) {
+            standIns.put(index, new ElementWrite.SetSlide(slide).applied(line.noteAt(index)));
+        }
+
+        var verdict = EditFitGate.judge(ProjectedEdit.substituting(line, standIns), lyricMeasurement);
+        var editedLineFull = new FitRefusals.EditedLineFullAlert(
+            Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide)));
+
+        if (!FitRefusals.fitsOrTellsUser(verdict, null, editedLineFull)) {
             return EditResult.REPORTED;
         }
 

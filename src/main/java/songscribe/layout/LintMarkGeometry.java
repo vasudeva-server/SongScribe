@@ -40,7 +40,7 @@ public final class LintMarkGeometry {
      */
     public static Rectangle2D boundsSs(LintMark mark, LayoutResult layoutResult) {
         return switch (mark) {
-            case LintMark.Flagged flagged -> ElementHitGeometry.elementHitRectSs(layoutResult, flagged.element());
+            case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
 
             case LintMark.FlaggedAnnotation flaggedAnnotation -> {
                 var annotation = flaggedAnnotation.element().findAttachment(AttachmentKind.ANNOTATION);

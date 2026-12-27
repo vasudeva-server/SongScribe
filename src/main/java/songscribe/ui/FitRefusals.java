@@ -58,12 +58,12 @@ public final class FitRefusals {
         EditFitGate.Verdict verdict, @Nullable Component parent, EditedLineFullAlert editedLineFull) {
 
         switch (verdict) {
-            case FITS -> {
+            case EditFitGate.Verdict.Fits _ -> {
                 return true;
             }
-            case EDITED_LINE_FULL -> OptionDialogs.showErrorMessage(
+            case EditFitGate.Verdict.EditedLineFull _ -> OptionDialogs.showErrorMessage(
                 parent, editedLineFull.titleKey(), editedLineFull.message());
-            case OTHER_LINE_FULL -> OptionDialogs.showErrorMessage(
+            case EditFitGate.Verdict.OtherLineFull _ -> OptionDialogs.showErrorMessage(
                 parent, Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_OTHER_LINE));
         }
 

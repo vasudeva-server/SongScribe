@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
 import songscribe.dom.Direction;
+import songscribe.dom.DocPx;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -50,6 +52,12 @@ public final class LayoutResult {
 
     /** The room a painted line needs below its midline for the pointer to reach every staff position. */
     private static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
+
+    /**
+     * A pixel constant is safe in layout geometry only because {@link DocumentScale} does not
+     * vary with on-screen zoom.
+     */
+    private static final DocPx MIN_HIT_SIZE = new DocPx(8);
 
     private final HorizontalPlacement placement;
     private final Map<Beam, BeamLayout> beamLayouts;
@@ -182,6 +190,16 @@ public final class LayoutResult {
         return placement.cautionaryPlacement();
     }
 
+    int lastInsertionIndex() {
+        var line = lineColumns().line();
+
+        // Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
+        // either, so this does not ask whether the layout pins the bar.
+        return cautionaryPlacement() instanceof CautionaryKeySignature.Placement.AccidentalsOnly
+            ? line.elementCount() - 1
+            : line.effectiveElementCount();
+    }
+
     LineHeights heights() {
         return heights;
     }
@@ -279,6 +297,39 @@ public final class LayoutResult {
         // subtracting it puts the row in the midline-relative space every other region uses.
         var rowTopYSs = lyricAreaBaseYSs() - paintAboveMidlineSs();
         return new Rectangle2D.Double(box.xSs(), rowTopYSs, box.widthSs(), lyricRowGeometry().lyricBoxHeightSs());
+    }
+
+    /**
+     * The clickable rectangle of an element.
+     *
+     * @param element an element of the line this result lays out
+     * @return a new rectangle
+     */
+    public Rectangle2D.Double elementHitRectSs(StaffElement element) {
+        var elementXSs = getElementXSs(element);
+        var elementType = element.getType();
+
+        // From the element, not from its type: a mid-line key change's type width is only a
+        // floor, and a hit rect built from it would leave every accidental past the first
+        // unclickable.
+        var naturalWidthSs = element.getGlyphWidthSs();
+        var naturalHeightSs = elementType.getFullElementHeightSs();
+
+        // Layout space puts the staff midline at Y = 0, so the element's Y is the seat of its ink
+        // alone.
+        var elementYSs = element.seatSp().toSs();
+        var topOffsetSs = elementType.getNoteheadTopOffsetSs();
+        var minHitSizeSs = DocumentScale.toSs(MIN_HIT_SIZE).value();
+
+        var xExpansionSs = Math.max(0, (minHitSizeSs - naturalWidthSs) / 2);
+        var yExpansionSs = Math.max(0, (minHitSizeSs - naturalHeightSs) / 2);
+
+        return new Rectangle2D.Double(
+            elementXSs - xExpansionSs,
+            elementYSs + topOffsetSs - yExpansionSs,
+            naturalWidthSs + 2 * xExpansionSs,
+            naturalHeightSs + 2 * yExpansionSs
+        );
     }
 
     /** The Y is measured from the top of the painted line. */

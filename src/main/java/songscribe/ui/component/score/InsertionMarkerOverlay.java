@@ -26,8 +26,10 @@ import java.awt.geom.Line2D;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementType;
+import songscribe.dom.StaffElement;
 import songscribe.engraving.StaffPosition;
-import songscribe.layout.LayoutHitTester;
+import songscribe.layout.LayoutElementMemo;
+import songscribe.layout.PreviewPlacement;
 import songscribe.smufl.BBox;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
@@ -46,6 +48,11 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
      * {@link #getTargetLine()} is null.
      */
     private @Nullable Integer targetIndex = null;
+
+    /** The element whose place the marker shows. */
+    private final StaffElement markedElement = ElementType.CROTCHET.newInstance();
+
+    private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
 
     public InsertionMarkerOverlay(OverlayHost host) {
         super(host);
@@ -77,11 +84,10 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             return null;
         }
 
-        var element = ElementType.CROTCHET.newInstance();
         // Center the marker on the head the insertion X was computed for, measured per type rather
         // than with the black-notehead constant.
-        var xSs = new LayoutHitTester(layoutResult).insertionMarkerXSs(targetIndex, element)
-            + element.getGlyphWidthSs() / 2;
+        var xSs = placement.on(layoutResult, markedElement, PreviewPlacement::new).insertionMarkerXSs(targetIndex)
+            + markedElement.getGlyphWidthSs() / 2;
 
         var middleLineYSs = line.getMiddleLineYSs();
 

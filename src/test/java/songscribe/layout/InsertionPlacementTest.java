@@ -22,7 +22,6 @@ package songscribe.layout;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -40,7 +39,6 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
 import songscribe.dom.NoteElement;
-import songscribe.dom.ProjectedEdit;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -54,7 +52,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLayout;
-import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.addInEdit;
@@ -69,7 +66,6 @@ import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
-import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
@@ -79,12 +75,12 @@ import static songscribe.layout.LineLayouts.layOut;
 import static songscribe.layout.LineLayouts.songWithTiedNotes;
 
 /**
- * {@link InsertionSpacingCalculator} places an inserted note as the committed layout will: a note
+ * {@link InsertionPlacement} places an inserted note as the committed layout will: a note
  * inserted first, after a beamed note whose offset the layout limits, inside a hairpin, between a
  * hairpin and the dynamic in front of it, or as the host of a grace note, lands where the committed layout
  * puts it, the host as far from its grace note. An insertion is accepted exactly where the line that it leaves fits.
  */
-class InsertionSpacingCalculatorTest extends UnitTest {
+class InsertionPlacementTest extends UnitTest {
 
     /** Behind the line's first note. */
     private static final int INSERTION_INDEX = 1;
@@ -167,12 +163,11 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     /** Leaves {@code inserted} in {@code line}. */
     private static void assertInsertedLandsWhereCommitted(Line line, int index, StaffElement inserted) {
-        var insertion = InsertionSpacingCalculator.calculateInsertion(
-            ProjectedEdit.inserting(line, index, List.of(inserted)), layOut(line));
+        var insertion = InsertionPlacement.of(layOut(line), index, inserted);
 
         line.getSong().withModification(() -> line.insertRun(index, List.of(inserted)));
 
-        assertThat(insertion.insertedElementXSs())
+        assertThat(insertion.xSs())
             .isCloseTo(layOut(line).getElementXSs(inserted), within(TOLERANCE_SS));
     }
 
@@ -204,8 +199,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
         var layoutBefore = layOut(line);
 
-        var insertion = InsertionSpacingCalculator.calculateInsertion(
-            provisional.projectedPairing(host), layoutBefore);
+        var insertion = InsertionPlacement.ofHost(layoutBefore, provisional, host);
 
         assertThat(host.accidentalState()).as("the measurement leaves the host as it was").isEqualTo(hostStateBefore);
 
@@ -220,7 +214,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var committed = layOut(line);
         var committedGapSs = committed.getElementXSs(host) - committed.getElementXSs(grace);
 
-        assertThat(insertion.insertedElementXSs() - layoutBefore.getElementXSs(grace))
+        assertThat(insertion.xSs() - layoutBefore.getElementXSs(grace))
             .isCloseTo(committedGapSs, within(TOLERANCE_SS));
     }
 
@@ -233,36 +227,10 @@ class InsertionSpacingCalculatorTest extends UnitTest {
             var lineLeft = songLeft.getLine(0);
             songLeft.withModification(() -> lineLeft.insertRun(INSERTION_INDEX, List.of(crotchet())));
 
-            var measuredLine = InsertionSpacingCalculator.calculateInsertion(
-                ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
-                layOut(lineBefore)).measuredLine();
+            var insertion = InsertionPlacement.of(layOut(lineBefore), INSERTION_INDEX, crotchet());
 
-            return new EditOutcome(measuredLine.fits(), committedLineFits(lineLeft));
+            return new EditOutcome(insertion.fits(), committedLineFits(lineLeft));
         });
-    }
-
-    @Test
-    void testSlidesThatFitOneAtATimeButNotTogetherAreRefused() {
-        Supplier<Song> threeNotes = () -> buildSong(line -> {
-            line.append(crotchet());
-            line.append(crotchet());
-            line.append(crotchet());
-        });
-        var narrowestForEachAloneSs = fineLineWidths()
-            .filter(lineWidthSs -> {
-                var line = atLineWidth(lineWidthSs, threeNotes).getLine(0);
-
-                return hasRoomForFalls(line, 0) && hasRoomForFalls(line, 1);
-            })
-            .findFirst()
-            .orElseThrow();
-        var line = atLineWidth(narrowestForEachAloneSs, threeNotes).getLine(0);
-
-        assertThat(hasRoomForFalls(line, 0, 1)).isFalse();
-    }
-
-    private static boolean hasRoomForFalls(Line line, int... indices) {
-        return InsertionSpacingCalculator.hasRoomForSlides(line, indices, Slide.FALL, LYRIC_MEASUREMENT);
     }
 
     /** One line of notes, each with one word of {@code words}. */

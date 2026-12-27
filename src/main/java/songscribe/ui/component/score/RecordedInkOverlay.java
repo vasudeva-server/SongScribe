@@ -73,7 +73,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
         showOn(PreviewElementManager.getCurrentInsertionLine());
     }
 
-    protected final void markInkStale() {
+    protected void markInkStale() {
         recording = null;
     }
 

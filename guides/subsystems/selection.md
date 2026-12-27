@@ -7,7 +7,6 @@ Read `SelectionCoordinator` first.
 - `songscribe.ui.selection`
 - `songscribe.hit`
 - `HitRegionBuilder`
-- `ElementHitGeometry`
 - `LayoutHitTester`
 - `SweepRange`
 - `LineSelectionHandler`

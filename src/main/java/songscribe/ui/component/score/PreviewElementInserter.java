@@ -24,6 +24,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.Strings;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementSubstitution;
@@ -38,7 +39,9 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.EditFitGate;
+import songscribe.layout.PreviewSlot;
 import songscribe.ui.FitRefusals;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.StartingMarkPrompt;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.undo.OpNames;
@@ -54,7 +57,11 @@ final class PreviewElementInserter {
     private record PreviewClick(Line line, PreviewElementManager.PreviewHover hover, StaffElement previewElement) {
 
         int insertionIndex() {
-            return hover.insertionIndex();
+            return hover.slot().index();
+        }
+
+        boolean overElement() {
+            return hover.slot() instanceof PreviewSlot.OnElement;
         }
 
         boolean appends() {
@@ -80,11 +87,13 @@ final class PreviewElementInserter {
 
         // Belt-and-braces: block clicks that would try to insert past the auto-maintained
         // terminal. trackMouse already clears the preview at these positions.
-        if (PreviewElementManager.isPositionBlockedByTerminal(line, hover.insertionIndex(), hover.overElementX())) {
+        var click = new PreviewClick(line, hover, previewElement);
+
+        if (PreviewElementManager.isPositionBlockedByTerminal(line, click.insertionIndex(), click.overElement())) {
             return null;
         }
 
-        return new PreviewClick(line, hover, previewElement);
+        return click;
     }
 
     /**
@@ -102,7 +111,7 @@ final class PreviewElementInserter {
         var hover = click.hover();
         var previewElement = click.previewElement();
         var insertionIndex = click.insertionIndex();
-        var overElementX = hover.overElementX();
+        var overElement = click.overElement();
         var song = line.getSong();
 
         if (previewElement.getType().isGraceNote()) {
@@ -111,7 +120,7 @@ final class PreviewElementInserter {
 
         // Route a direct click on the terminal to replaceTerminal when the active preview
         // element can legally replace it. This bypasses the normal insertion path entirely.
-        if (overElementX && isDirectClickOnTerminal(line, insertionIndex)) {
+        if (overElement && isDirectClickOnTerminal(line, insertionIndex)) {
             var terminalType = previewElement.getType().terminalType();
 
             if (terminalType != null && song.canReplaceTerminal(terminalType)) {
@@ -121,26 +130,26 @@ final class PreviewElementInserter {
         }
 
         if (PreviewElementManager.isBreathMarkInsertionBlocked(
-                previewElement, insertionIndex, line, overElementX)) {
+                previewElement, insertionIndex, line, overElement)) {
             return;
         }
 
         // A grace note, a key change and the barline a key change sits behind may never be
         // replaced, and a barline may not take the first place in the song — ignore the click.
-        if (overElementX && !line.canReplaceElementAt(insertionIndex, previewElement.getType())) {
+        if (overElement && !line.canReplaceElementAt(insertionIndex, previewElement.getType())) {
             return;
         }
 
         // Every gap slot trackMouse hides the ghost for is refused here on the same rule —
         // ignore the click.
-        if (!overElementX && !line.canInsertRunAt(insertionIndex, List.of(previewElement))) {
+        if (!overElement && !line.canInsertRunAt(insertionIndex, List.of(previewElement))) {
             return;
         }
 
         // Decided once and used both to gate and to act, so the gate never judges a different
         // edit from the one the click then makes.
         var appends = click.appends();
-        var replacesExisting = !appends && overElementX;
+        var replacesExisting = !appends && overElement;
         var opLabel = OpNames.addName(previewElement.getType());
 
         if (replacesExisting) {
@@ -151,7 +160,7 @@ final class PreviewElementInserter {
             var substitution = new ElementSubstitution(line, insertionIndex, replacement);
             var edit = substitution.projectedEdit();
 
-            if (!fits(lc, edit, replacement)) {
+            if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
                 return;
             }
 
@@ -178,7 +187,8 @@ final class PreviewElementInserter {
             return;
         }
 
-        var accepted = accept(lc, inserting, previewElement);
+        var accepted = accept(
+            lc, inserting, previewElement, FitRefusals.elementDoesNotFitAlert(previewElement.getType().kind()));
 
         if (accepted != null) {
             editClearingSelection(lc, opLabel, accepted::land);
@@ -207,10 +217,16 @@ final class PreviewElementInserter {
     static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(LineComponent lc, NoteElement previewNote) {
         var click = insertionClick(lc);
 
-        return click == null
-            ? null
-            : accept(
-                lc, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)), previewNote);
+        if (click == null) {
+            return null;
+        }
+
+        var noRoom = new FitRefusals.EditedLineFullAlert(
+            Strings.ALERT_TITLE_GRACE_NOTE_ERROR, LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM));
+
+        return accept(
+            lc, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)), previewNote,
+            noRoom);
     }
 
     /**
@@ -223,7 +239,9 @@ final class PreviewElementInserter {
     static @Nullable AcceptedInsertion<NoteElement> acceptHost(
         LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
 
-        return accept(lc, graceInsertion.projectedPairing(previewNote), previewNote);
+        return accept(
+            lc, graceInsertion.projectedPairing(previewNote), previewNote,
+            FitRefusals.elementDoesNotFitAlert(previewNote.getType().kind()));
     }
 
     /**
@@ -243,9 +261,9 @@ final class PreviewElementInserter {
      * @return {@code null} when the edited line or another line that the edit changes has no room
      */
     private static <E extends StaffElement> @Nullable AcceptedInsertion<E> accept(
-        LineComponent lc, ProjectedEdit edit, E element) {
+        LineComponent lc, ProjectedEdit edit, E element, FitRefusals.EditedLineFullAlert editedLineFull) {
 
-        if (!fits(lc, edit, element)) {
+        if (!fits(lc, edit, editedLineFull)) {
             return null;
         }
 
@@ -307,16 +325,17 @@ final class PreviewElementInserter {
 
     /**
      * Shows the line-full error when the edited line, or another line that the edit changes, has no
-     * room. Mutates no live note; on true, {@code element} is left stamped as the walk decided, and
-     * the song's own walk stamps the live notes once the bracket closes.
+     * room. Mutates no live note; on true, the elements of the edit that are on no line are left
+     * stamped as the walk decided, and the song's own walk stamps the live notes once the bracket
+     * closes.
      *
-     * @param edit    not made yet
-     * @param element the element that the click places, which the error names
+     * @param edit not made yet
      */
-    private static boolean fits(LineComponent lc, ProjectedEdit edit, StaffElement element) {
+    private static boolean fits(
+        LineComponent lc, ProjectedEdit edit, FitRefusals.EditedLineFullAlert editedLineFull) {
+
         return FitRefusals.fitsOrTellsUser(
-            EditFitGate.judge(edit, lc.getLyricMeasurement()), null,
-            FitRefusals.elementDoesNotFitAlert(element.getType().kind()));
+            EditFitGate.judge(edit, lc.getLyricMeasurement()), null, editedLineFull);
     }
 
     private static boolean isDirectClickOnTerminal(Line line, int xIndex) {

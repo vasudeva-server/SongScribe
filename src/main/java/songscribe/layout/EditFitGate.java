@@ -23,14 +23,12 @@ package songscribe.layout;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedSong;
 import songscribe.dom.ProvisionalStamps;
-import songscribe.dom.StaffElement;
 
 /**
  * The fit gate for an edit that is checked before it is made: answers whether every line that the
@@ -50,39 +48,36 @@ public final class EditFitGate {
     /**
      * What an edit leaves, and what its chain walk decided.
      *
-     * @param editedLines every line that the edit's own fit check measures
+     * @param editedLines every line that the edit writes on; the first of them, in this order, that
+     *                    has no room is the one that a refusal names
      * @param restamps    the walk's decisions for the edit, naming each note at most once;
      *                    {@link AccidentalChain.Restamp#line} is the live line each note is on or is
      *                    about to land on
-     * @param detached    elements not on any line — a preview note, a selection action's stand-in, a
-     *                    replacement, a pasted clone — that the edit will place on one of
-     *                    {@code editedLines}
      */
-    public record Edit(
-        ProjectedSong projectedSong, List<Line> editedLines, List<AccidentalChain.Restamp> restamps,
-        List<? extends StaffElement> detached) {
+    record Edit(
+        ProjectedSong projectedSong, List<Line> editedLines, List<AccidentalChain.Restamp> restamps) {
 
-        public static Edit of(ProjectedEdit edit) {
-            var detached = edit.inserted().stream().filter(element -> element.getParentLine() == null).toList();
-
-            return new Edit(edit.projectedSong(), List.of(edit.line()), edit.walk(), detached);
+        static Edit of(ProjectedEdit edit) {
+            return new Edit(edit.projectedSong(), List.of(edit.line()), edit.walk());
         }
     }
 
-    public enum Verdict {
-        FITS,
-        EDITED_LINE_FULL,
-        OTHER_LINE_FULL
+    public sealed interface Verdict {
+
+        record Fits() implements Verdict {}
+
+        /** A line that the edit writes on has no room. */
+        record EditedLineFull(Line line) implements Verdict {}
+
+        /** A line that the edit does not write on has no room. */
+        record OtherLineFull() implements Verdict {}
     }
 
     private EditFitGate() {}
 
-    /**
-     * As {@link #judge(Edit, LyricMeasurement, BooleanSupplier)}, where the edited line fits when it
-     * fits as {@code edit} leaves it.
-     */
+    /** As {@link #judge(Edit, LyricMeasurement)}, for an edit of one line. */
     public static Verdict judge(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return judge(Edit.of(edit), lyricMeasurement, () -> MeasuredLine.from(edit, lyricMeasurement).fits());
+        return judge(Edit.of(edit), lyricMeasurement);
     }
 
     /**
@@ -90,33 +85,36 @@ public final class EditFitGate {
      * once the bracket records the edit, is what stamps the live notes for good and records the
      * stamps into the same undo step.
      *
-     * @param editedLinesFit the edit's fit check over its edited lines as the edit will leave them,
-     *                       evaluated exactly once, with every restamp in place. It shows nothing;
-     *                       the caller tells the user from the verdict
-     * @return {@link Verdict#EDITED_LINE_FULL} when {@code editedLinesFit} answers false;
-     *         otherwise {@link Verdict#OTHER_LINE_FULL} when another line that the edit changes has no
-     *         room, whether for an accidental or for the mark of a missing lyric; otherwise
-     *         {@link Verdict#FITS}
+     * @return {@link Verdict.EditedLineFull} with the first of {@link Edit#editedLines} that has no
+     *         room as the edit leaves it; otherwise {@link Verdict.OtherLineFull} when another line
+     *         that the edit changes has no room, whether for an accidental or for the mark of a
+     *         missing lyric; otherwise {@link Verdict.Fits}
      * @effects nothing is recorded. A refusal leaves every note, live and detached, in the state
-     *          it held on entry. {@link Verdict#FITS} leaves every live note as it was and leaves
-     *          each note in {@link Edit#detached} stamped as the projection decided, so a replacement
+     *          it held on entry. {@link Verdict.Fits} leaves every live note as it was and leaves
+     *          each detached note, one on no line, stamped as the projection decided, so a replacement
      *          or a pasted clone lands with a sounding alteration
-     * @invariant a live note — one not in {@link Edit#detached} — holds on return the state it held on
-     *            entry, whatever the verdict
+     * @invariant a live note — one on a line — holds on return the state it held on entry, whatever
+     *            the verdict
      */
-    public static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement, BooleanSupplier editedLinesFit) {
+    static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement) {
         try (var stamps = new ProvisionalStamps(edit.restamps())) {
-            if (!editedLinesFit.getAsBoolean()) {
-                return Verdict.EDITED_LINE_FULL;
+            for (var line : edit.editedLines()) {
+                if (!lineFits(edit.projectedSong(), line, lyricMeasurement)) {
+                    return new Verdict.EditedLineFull(line);
+                }
             }
 
             if (!otherLinesFit(edit, stamps, lyricMeasurement)) {
-                return Verdict.OTHER_LINE_FULL;
+                return new Verdict.OtherLineFull();
             }
 
-            stamps.release(edit.detached());
-            return Verdict.FITS;
+            stamps.releaseDetached();
+            return new Verdict.Fits();
         }
+    }
+
+    private static boolean lineFits(ProjectedSong projectedSong, Line line, LyricMeasurement lyricMeasurement) {
+        return MeasuredLine.from(projectedSong.projectedLine(line), lyricMeasurement).fits();
     }
 
     private static boolean otherLinesFit(Edit edit, ProvisionalStamps stamps, LyricMeasurement lyricMeasurement) {
@@ -135,7 +133,6 @@ public final class EditFitGate {
 
         edit.editedLines().forEach(changed::remove);
 
-        return changed.stream()
-            .allMatch(line -> MeasuredLine.from(projectedSong.projectedLine(line), lyricMeasurement).fits());
+        return changed.stream().allMatch(line -> lineFits(projectedSong, line, lyricMeasurement));
     }
 }
