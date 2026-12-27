@@ -546,10 +546,7 @@ public final class ScoreView
         return document.getActiveScript();
     }
 
-    /**
-     * The same instance until the song or the shown script changes, and a new one for a new
-     * document.
-     */
+    /** The current document's {@link SongDocument#getLintReport()}, so a new document gives a new instance. */
     public LintReport getLintReport() {
         return document.getLintReport();
     }

@@ -34,8 +34,7 @@ import songscribe.lint.Linter;
 import songscribe.undo.UndoHistory;
 
 /**
- * One open song, with everything that is true of it only while it is open: its file, its undo
- * history, its lint report and the script it is shown in.
+ * One open song, with everything that is true of it only while it is open.
  *
  * <p>EDT only, by contract; no synchronization.
  */
@@ -87,9 +86,6 @@ public final class SongDocument {
         return file;
     }
 
-    /**
-     * The document must have a file: {@link #getFile()} is not null.
-     */
     public File requireFile() {
         if (file == null) {
             throw RuntimeError.exit("the document has no file");
@@ -123,8 +119,8 @@ public final class SongDocument {
     }
 
     /**
-     * True on the first call for this document and false afterwards, so that the user is told one
-     * time that a line of the song is too long for the page.
+     * @return {@code true} on the first call for this document only, so that the user is told one
+     *     time that a line of the song is too long for the page
      */
     public boolean claimOverflowWarning() {
         if (overflowWarningShown) {

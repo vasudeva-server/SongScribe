@@ -23,9 +23,9 @@ is named for a type of the target. A unit test of the target goes in
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` holds steps 2 and 3 |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | in `findings-2.md` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `ui/component/ActivationGateTest` added; the e2e tests of *Target* are kept as they are; no test-only surface found |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -62,4 +62,4 @@ is named for a type of the target. A unit test of the target goes in
 
 ## Domain promises decided
 
-None yet.
+None: the pass wrote no promise about music.

@@ -30,17 +30,15 @@ import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.util.Debounce;
 
-// Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
-
 /**
- * Suppresses the mouse click that brings the application window to the foreground.
+ * Tells the application when it moves to the background and when it is back, and keeps the mouse
+ * press that brings it back from reaching the window. An overlay can hold presses back in the same
+ * way.
  *
- * <p>Also the single source of {@link ApplicationDidEnterBackgroundNotification} and
- * {@link ApplicationDidBecomeActiveNotification}, posted from {@link #appMovedToBackground()} and
- * {@link #becomeActive()}.
+ * <p>EDT only. Every other method can be called before {@link #install}.
  *
- * <p>{@link #armForOverlay()} raises the same glass pane for an unrelated reason, and posts
- * nothing. The two reasons are tracked separately and the pane is up while either holds.
+ * @invariant From {@link #install} on, the frame's glass pane takes every mouse press while the
+ *     application is in the background or an overlay is armed, and none otherwise.
  */
 public final class ActivationGate {
     private static final int CMD_TAB_DELAY_MS = 300;
@@ -67,7 +65,7 @@ public final class ActivationGate {
             }
         });
 
-        // Cmd+Tab case: deactivate the glass pane if no click arrives
+        // Cmd+Tab brings the application back with no press to end the background state.
         cmdTabDebounce = Debounce.rescheduling(CMD_TAB_DELAY_MS, this::becomeActive);
     }
 
@@ -79,7 +77,17 @@ public final class ActivationGate {
         updateGlassPane();
     }
 
+    /**
+     * @effects the application is in the background, and
+     *     {@link ApplicationDidEnterBackgroundNotification} is posted. It stays in the background
+     *     until the first press on the glass pane while no overlay is armed, or until a short delay
+     *     after a call of {@link #appRaisedToForeground()} that follows this one; then
+     *     {@link ApplicationDidBecomeActiveNotification} is posted.
+     */
     public void appMovedToBackground() {
+        // A raise still waiting out its delay would otherwise end this background state.
+        cmdTabDebounce.cancel();
+
         backgrounded = true;
         updateGlassPane();
 
@@ -89,6 +97,9 @@ public final class ActivationGate {
     /**
      * The caller must pair this with {@link #disarmForOverlay()} on every path that takes the
      * overlay down.
+     *
+     * @effects until then, a press on the glass pane does not end the background state, and posts
+     *     nothing
      */
     public void armForOverlay() {
         overlayArmed = true;
@@ -101,8 +112,13 @@ public final class ActivationGate {
     }
 
     /**
-     * Deactivation is on a timer so that keyboard-based activation (Cmd+Tab) works without
-     * suppressing the next click.
+     * Call this when the system reports that the application came to the foreground. The
+     * application can still be in the background when this returns, so that a click that brought
+     * it back does not act.
+     *
+     * @effects {@link ApplicationDidBecomeActiveNotification} is posted after a short delay, unless
+     *     a press on the glass pane posts it first. The delayed post does not happen if
+     *     {@link #appMovedToBackground()} is called before the delay ends.
      */
     public void appRaisedToForeground() {
         cmdTabDebounce.trigger();

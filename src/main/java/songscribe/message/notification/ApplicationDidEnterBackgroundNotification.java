@@ -23,8 +23,8 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * Posted by {@code songscribe.ui.component.ActivationGate} when the application moves to the
- * background. Pairs with {@link ApplicationDidBecomeActiveNotification}.
+ * The application moved to the background. {@link ApplicationDidBecomeActiveNotification} arrives
+ * when it is back.
  */
 public class ApplicationDidEnterBackgroundNotification extends Message {
 }

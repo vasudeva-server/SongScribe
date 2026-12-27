@@ -23,13 +23,12 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * Posted by {@code songscribe.ui.component.ActivationGate} once the reactivation glass pane
- * actually comes down and mouse events resume reaching the score.
+ * The application is back in the foreground, and mouse events reach the score again.
  *
  * <p>This is later than window activation, and until it, {@code Component.getMousePosition()}
- * beneath the glass pane returns null. A listener that needs an accurate mouse position must
- * react to this message rather than to window activation. Pairs with
- * {@link ApplicationDidEnterBackgroundNotification}.
+ * returns null in the window. A handler that needs the mouse position must react to this message
+ * rather than to window activation. It can arrive with no
+ * {@link ApplicationDidEnterBackgroundNotification} before it.
  */
 public class ApplicationDidBecomeActiveNotification extends Message {
 }
