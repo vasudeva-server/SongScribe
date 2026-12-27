@@ -522,7 +522,7 @@ the reason for it is still in hand.
 - **→ Pass 25p, Pass 25l.** Pass 26a added `e2e/ThemeChangeTest`.
   `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` (25p) and
   `testTheInsertionPointMessageLooksTheSameAfterAThemeChange` (25l) are untriaged.
-- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:316`) in
+- **→ Pass 26f4.** Pass 26a kept `UIUtils.spacingBorder(FlatLafKey<Insets>)` (`util/UIUtils.java:339`) in
   `UIUtils`, because Java cannot declare a member of `FlatLafKey<T>` for one `T` only.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
@@ -656,7 +656,7 @@ the reason for it is still in hand.
   between two windows of the app, except while `ActivationGate.backgrounded` is true, so that a refused paste is not
   cancelled by its own alert. No test covers it, because macOS takes the other path. It was not tried on
   another system.
-- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:253`) is the one rule for the left button, and asks
+- **→ Pass 26f4.** `UIUtils.isLeftClick` (`util/UIUtils.java:255`) is the one rule for the left button, and asks
   `MouseEvent.getButton()`. `SwingUtilities.isLeftMouseButton` also answers yes for a right press while the left
   button is down: do not go back to it.
 - **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
@@ -683,7 +683,7 @@ the reason for it is still in hand.
   shade, and `AppLookAndFeel.installedShade()` is the one read of the shade that the app shows. Pass 26f2 changed
   `PreferencesDialogTest.testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication` to read it through
   `e2e/AppearanceDriver`, and the test is untriaged.
-- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:232`) is public since pass 26f2, because the title bar of
+- **→ Pass 26f4.** `UIUtils.plainTextHtml` (`util/UIUtils.java:231`) is public since pass 26f2, because the title bar of
   `MainFrame` shows a file name in HTML. It is the one place that escapes text for HTML.
 - **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
   `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r),
@@ -706,6 +706,15 @@ the reason for it is still in hand.
   `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
 - **→ Pass 23d.** `ChevronMenuButton` stays a menu of `String` labels, with no type parameter for the item, because the
   chosen label is the value in `AnnotationDialog`, its only user.
+- **→ Pass 23d.** `KeyCellRenderer.createCombo()` and `BeatUnitCellRenderer.createCombo()` each build a complete combo
+  box: its items, its renderer and its colors. No other code can construct either renderer. A dialog only names the combo
+  and binds its selection. The colors of a cell that is not selected come from `ListCellLabel.unselectedColors`, and the
+  black on white of the key list is stated once, in `KeyCellRenderer.SCORE_COLORS`.
+- **→ Pass 23b, Pass 26f4.** No code reads `UIUtils.COMBO_DISPLAY_INDEX` (`util/UIUtils.java:104`). Only a Javadoc of
+  `OtherValueComboBox.EmptyValueRenderer` (`ui/dialog/OtherValueComboBox.java:273`) links it. Pass 23b decides whether that
+  Javadoc needs it, and the constant goes when it does not.
+- **→ Pass 26f4, Pass 25z.** `UIUtils.hexRgb` (`util/UIUtils.java:360`) is the one format of a color as `#rrggbb`.
+  `KeyCellRenderer` and the title bar of `MainFrame` read it.
 - **→ Pass 23g.** `TitleKind.editorSection()` answers a `SongSettingsDialog.Section`, and only `TitleComponent` reads it. A
   change to `Section` corrects `ui/component/score/TitleKind.java`. A `TitlePreview` starts with empty content, because
   `SongSettingsTitleTab` builds it before the properties that the content is computed from have a value.

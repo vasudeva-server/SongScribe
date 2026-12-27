@@ -11,14 +11,15 @@ reviewed.
   `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `NoteEntrySelection`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
-- `ui`: `Appearance`, `AppearanceManager`, `EditResult`, `FitRefusals`, `FlatLafKey`, `LocalizedMessage`, `Mode`,
-  `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `SystemShadeDetector`, `ViewScale`,
+- `ui`: `Appearance`, `AppearanceManager`, `EditResult`, `FitRefusals`, `FlatLafKey`, `KeyCellRenderer`, `KeyDisplay`,
+  `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`, `SystemShadeDetector`, `ViewScale`,
   `ViewScale.ZoomPercent`, `ZoomStop`, and `FlatLaf.properties`
 - `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `ChevronMenuButton`, `Columns`, `DigitsFilter`, `EditFilter`, `LinePlacement`,
+- `ui/component`: `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
+  `DigitsFilter`, `EditFilter`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SplitWordPrompt`, `StartupError`, `StartupErrorQueue`,
