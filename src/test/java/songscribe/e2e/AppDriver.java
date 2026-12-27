@@ -162,6 +162,18 @@ final class AppDriver {
         end run
         """;
 
+    /** The arguments are those of {@link #SELECT_APPLICATION_MENU_ITEM_SCRIPT}. */
+    private static final String READ_APPLICATION_MENU_ITEM_ENABLED_SCRIPT = """
+        on run argv
+            tell application "System Events"
+                tell (first process whose unix id is ((item 1 of argv) as integer))
+                    return enabled of (first menu item of menu 1 of menu bar item 2 of menu bar 1 ¬
+                        whose name starts with (item 2 of argv))
+                end tell
+            end tell
+        end run
+        """;
+
     /**
      * The argument is the process id. The panel is the front window, and its name field is in the
      * window or in its split view. The script does not search the whole panel, because a list of
@@ -712,6 +724,15 @@ final class AppDriver {
         bringToFront();
         runOsascript(SELECT_APPLICATION_MENU_ITEM_SCRIPT, PROCESS_ID, titlePrefix);
         pause();
+    }
+
+    /**
+     * Do not call it on the event thread, which the read needs.
+     *
+     * @param titlePrefix the start of the item's title, as in {@link #selectApplicationMenuItem}
+     */
+    boolean isApplicationMenuItemEnabled(String titlePrefix) {
+        return Boolean.parseBoolean(runOsascript(READ_APPLICATION_MENU_ITEM_ENABLED_SCRIPT, PROCESS_ID, titlePrefix));
     }
 
     /**

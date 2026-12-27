@@ -30,9 +30,9 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Every confirmed finding is fixed, and no fix is a workaround. **Changed:** AppKit is used only on the macOS main thread (`ObjC.onMainThread`); `SystemShadeDetector.watch()` joins the start and the read; the window title has one trigger for each event; missing command-line files and the real preferences folder get alerts; a name with `<` shows as it is; the window icon loads on Windows and Linux; the e2e appearance driver uses `Shade`. **User:** both alerts, and their texts. **Advisor:** main-thread work waits for its answer, through the run loop mode that FlatLaf also depends on. **Declined:** 26, a dead poll thread (only a broken precondition leads there); 27 and 28, test-only `OptionDialogs.setSuppressDialogs` and `SongScribe.logBanner` (row 30 owns them); 29, the mock song (no defect). |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Every confirmed finding is fixed, and no fix is a workaround. **Changed:** AppKit is used only on the macOS main thread (`ObjC.onMainThread`); `SystemShadeDetector.watch()` joins the start and the read; the window title has one trigger for each event; missing command-line files and the real preferences folder get alerts; a name with `<` shows as it is; the window icon loads on Windows and Linux; the e2e appearance driver uses `Shade`. **User:** both alerts, and their texts. **Advisor:** main-thread work waits for its answer, through the run loop mode that FlatLaf also depends on. **Declined:** 26, a dead poll thread (only a broken precondition leads there); 27 and 28, test-only `OptionDialogs.setSuppressDialogs` and `SongScribe.logBanner` (row 30 owns them); 29, the mock song (no defect). |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

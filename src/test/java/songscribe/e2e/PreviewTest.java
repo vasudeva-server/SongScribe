@@ -29,6 +29,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.JLabel;
 
 import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.timing.Condition;
+import org.assertj.swing.timing.Pause;
+import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,8 +50,10 @@ import songscribe.hit.HitTarget;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.StatusBar;
+import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -88,6 +93,9 @@ class PreviewTest extends E2ETest {
     /** The property that a label reports when its text changes. */
     private static final String TEXT_PROPERTY = "text";
 
+    /** Far longer than the rest after which the app hides the pointer. */
+    private static final int CURSOR_HIDE_TIMEOUT_MS = 3_000;
+
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
 
@@ -98,6 +106,33 @@ class PreviewTest extends E2ETest {
                 app.clickToolbarButton(action);
             }
         }
+    }
+
+    @Test
+    void testAPointerAtRestOverThePreviewIsHiddenUntilItMoves() {
+        score.newSong();
+        // Two places, so that the pointer moves wherever an earlier method left it.
+        hoverAt(FIRST_STEP);
+        hoverAt(MIDDLE_STAFF_LINE);
+
+        Pause.pause(new Condition("the pointer at rest is hidden") {
+            @Override
+            public boolean test() {
+                return isPointerHidden();
+            }
+        }, Timeout.timeout(CURSOR_HIDE_TIMEOUT_MS));
+
+        // No pause after this move, which would outlast the rest that hides the pointer again.
+        app.robot().moveMouse(score.insertionPoint(FIRST_LINE, SECOND_STEP));
+        app.robot().waitForIdle();
+
+        assertThat(isPointerHidden()).as("a move shows the pointer again").isFalse();
+    }
+
+    private boolean isPointerHidden() {
+        return AppDriver.readOnEventThread(() -> app.showingComponentsOf(LineOverlayComponent.class)
+            .stream()
+            .anyMatch(overlay -> overlay.getCursor() == UIUtils.HIDDEN_CURSOR));
     }
 
     @Test

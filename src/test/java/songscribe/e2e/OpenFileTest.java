@@ -141,6 +141,16 @@ class OpenFileTest extends E2ETest {
             .isEqualTo(Strings.get(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
     }
 
+    @Test
+    void testAFileThatNoLongerExistsShowsTheFileNotFoundAlertAndTheOpenSongStays(@TempDir Path directory) {
+        score.newSong(directory.resolve("open.musicxml").toFile());
+
+        var missingFile = directory.resolve("missing.musicxml").toFile();
+
+        assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
+            .isEqualTo(Strings.get(Strings.ERROR_FILE_NOT_FOUND, missingFile.getName()));
+    }
+
     /**
      * Opens {@code refusedFile} over the open song, checks that the file-error alert appears and
      * closes, and that the open song stays current and unmodified.

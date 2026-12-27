@@ -198,6 +198,11 @@ tasks.withType<JavaCompile>().configureEach {
     }
 }
 
+// TitleBarTest waits for macOS to end a change of full screen, which only com.apple.eawt reports.
+tasks.named<JavaCompile>("compileTestJava") {
+    options.compilerArgs.addAll(listOf("--add-exports", "java.desktop/com.apple.eawt=ALL-UNNAMED"))
+}
+
 // -- JAR configuration --
 
 tasks.named<Jar>("jar") {
@@ -319,6 +324,7 @@ val e2eTest = tasks.register<Test>("e2eTest") {
     description = "Runs e2e tests"
     group = "verification"
     applyCommonTestConfig()
+    jvmArgs("--add-exports", "java.desktop/com.apple.eawt=ALL-UNNAMED")
     include("**/e2e/**")
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
