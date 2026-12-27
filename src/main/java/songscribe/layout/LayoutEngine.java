@@ -20,22 +20,14 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import songscribe.dom.Beam;
-import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.engraving.BeamMetrics;
-import songscribe.engraving.StemMetrics;
 import songscribe.layout.stacking.DisplacedDecorations;
 import songscribe.layout.stacking.VerticalStackingCalculator;
-import songscribe.util.LogUtils;
 
 /**
  * Lays out one staff line. Layout always gives a result, also for a line whose content does not fit
@@ -43,24 +35,9 @@ import songscribe.util.LogUtils;
  */
 public class LayoutEngine {
 
-    private static final Logger LOG = LoggerFactory.getLogger(LayoutEngine.class);
-
-    // Not the drawn beam thickness (that is BeamMetrics.BEAM_THICKNESS_SS) — only
-    // the base the raster-thickening factor scales.
-    static final double BEAM_DEPTH_SS = 0.4;
-
-    // The raster-thickening factor's bounds: an angled beam's depth grows by 3.3% to 8.8%.
-    private static final double MIN_BEAM_THICKENING_FACTOR = 1.033;
-    private static final double MAX_BEAM_THICKENING_FACTOR = 1.088;
-
-    private static final double MIN_STEM_SS = StemMetrics.STEM_LENGTH_SS;
-
-    private static final String STEM_LOG_FORMAT = "%.3f";
-
     private final LyricMeasurement lyricMeasurement;
 
     private final ElementColumnBuilder columnBuilder;
-    private final VerticalStackingCalculator verticalCalculator = new VerticalStackingCalculator();
 
     public LayoutEngine(LyricMeasurement lyricMeasurement) {
         this.lyricMeasurement = lyricMeasurement;
@@ -93,15 +70,14 @@ public class LayoutEngine {
     NudgedLine horizontalNudges(Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         return holdingBeamDirections(line, () -> {
             var placed = placeHorizontally(line, enteringLyricMark);
-            var lyricLayout = buildLyricLayout(placed.placement(), lyricMeasurement, enteringLyricMark);
+            var lyricLayout = buildLyricLayout(placed.placement(), lyricMeasurement);
 
             return new NudgedLine(placed.nudges(), lyricLayout.markIntoNextLine());
         });
     }
 
     /**
-     * @param committed        a result of {@link #layout}, whose line holds the elements that it laid out
-     * @param enteringLyricMark the mark that {@code committed} was laid out with
+     * @param committed a result of {@link #layout}, whose line holds the elements that it laid out
      * @invariant each element stands {@link ColumnDisplacement#shiftSsAt} of its index right of its X in
      *     {@code committed}
      * @invariant the heights are those of {@code committed}, and each mark has the Y, the rise and the
@@ -110,46 +86,31 @@ public class LayoutEngine {
      *     columns
      * @invariant the song's tempo mark and the credits stand where they stand in {@code committed}
      */
-    public static LayoutResult displaced(
-        LayoutResult committed, ColumnDisplacement displacement, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
-
+    public static LayoutResult displaced(LayoutResult committed, ColumnDisplacement displacement) {
         return holdingBeamDirections(
             committed.lineColumns().line(),
-            () -> displacedHoldingBeamDirections(committed, displacement, enteringLyricMark));
+            () -> displacedHoldingBeamDirections(committed, displacement));
     }
 
     private static LayoutResult displacedHoldingBeamDirections(
-        LayoutResult committed, ColumnDisplacement displacement, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        LayoutResult committed, ColumnDisplacement displacement) {
 
-        var builder = LayoutResult.builder(
-            committed.lyricMeasurement(), committed.placement().displacedBy(displacement));
+        return layOutMarks(
+            committed.placement().displacedBy(displacement),
+            committed.lyricMeasurement(),
+            builder -> {
+                moveBeams(committed, builder);
+                DisplacedDecorations.place(committed, displacement, builder);
 
-        moveBeams(committed, builder);
-
-        return layOutMarks(builder, enteringLyricMark, () -> {
-            DisplacedDecorations.place(committed, displacement, builder);
-
-            return committed.heights();
-        });
+                return committed.heights();
+            });
     }
 
-    /** A second scoring could tilt a beam in another way, so each keeps the Y of its two ends. */
     private static void moveBeams(LayoutResult committed, LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
 
         for (var beam : lineColumns.line().spanRegistry().findSpans(Beam.class)) {
-            var committedLayout = committed.requireBeamLayout(beam);
-            var direction = committedLayout.direction();
-            var committedLine = committedLayout.line();
-            var ends = BeamEnds.of(beam);
-            var committedFootprint = ends.inkFootprint(direction, committed);
-            var footprint = ends.inkFootprint(direction, lineColumns);
-
-            var leftYSs = committedLine.yAtSs(committedFootprint.xSs());
-            var riseSs = committedLine.yAtSs(committedFootprint.rightXSs()) - leftYSs;
-            var beamLine = new LayoutResult.BeamLine(footprint.xSs(), leftYSs, riseSs / footprint.widthSs());
-
-            builder.putBeamLayout(beam, beamLayoutOn(beamLine, beam, committedLayout.thickeningSs(), lineColumns));
+            builder.putBeamLayout(beam, BeamLayout.moved(beam, committed, lineColumns));
         }
     }
 
@@ -170,42 +131,40 @@ public class LayoutEngine {
 
     private LayoutResult layoutHoldingBeamDirections(
         Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
-        // The columns stand at their final X, so everything below can read them.
-        var builder = LayoutResult.builder(
-            lyricMeasurement, placeHorizontally(line, enteringLyricMark).placement());
+        return layOutMarks(
+            placeHorizontally(line, enteringLyricMark).placement(),
+            lyricMeasurement,
+            builder -> {
+                calculateBeams(builder);
 
-        calculateBeams(builder);
-
-        return layOutMarks(builder, enteringLyricMark, () -> verticalCalculator.calculate(builder));
+                return VerticalStackingCalculator.calculate(builder);
+            });
     }
 
     /**
-     * @param builder          holds the beam layouts
-     * @param placeDecorations writes the stacked decorations and answers the heights of the line; it can
-     *                         read the stems, the ties and the slides
+     * @param placeBeamsAndDecorations writes the beam layouts and the stacked decorations and answers the
+     *                                 heights of the line; it can read the unbeamed stems, the ties and
+     *                                 the slides
      */
     private static LayoutResult layOutMarks(
-        LayoutResult.Builder builder,
-        LyricLayoutBuilder.EnteringMark enteringLyricMark,
-        Supplier<LayoutResult.LineHeights> placeDecorations) {
+        HorizontalPlacement placement,
+        LyricMeasurement lyricMeasurement,
+        Function<LayoutResult.Builder, LayoutResult.LineHeights> placeBeamsAndDecorations) {
 
-        var placement = builder.placement();
+        var builder = LayoutResult.builder(lyricMeasurement, placement);
         var tieLimits = LineCrossingLimits.forTies(
             placement.staffHeader(), placement.lineColumns(), placement.cautionaryPlacement());
 
         calculateUnbeamedStems(builder);
         calculateTies(builder, tieLimits);
         calculateSlides(builder);
-        var heights = placeDecorations.get();
+        var heights = placeBeamsAndDecorations.apply(builder);
 
-        return builder.build(
-            buildLyricLayout(placement, builder.lyricMeasurement(), enteringLyricMark), heights);
+        return builder.build(buildLyricLayout(placement, lyricMeasurement), heights);
     }
 
     private static LyricLayoutBuilder.Result buildLyricLayout(
-        HorizontalPlacement placement,
-        LyricMeasurement lyricMeasurement,
-        LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        HorizontalPlacement placement, LyricMeasurement lyricMeasurement) {
 
         var lineColumns = placement.lineColumns();
         var lyricLimits = LineCrossingLimits.forLyrics(
@@ -214,7 +173,7 @@ public class LayoutEngine {
         return LyricLayoutBuilder.build(
             lineColumns.columns(),
             lyricMeasurement.metrics().widths(),
-            new LyricLayoutBuilder.LineEdges(enteringLyricMark, lyricLimits));
+            new LyricLayoutBuilder.LineEdges(placement.enteringLyricMark(), lyricLimits));
     }
 
     private static void calculateBeams(LayoutResult.Builder builder) {
@@ -222,118 +181,8 @@ public class LayoutEngine {
         var beams = lineColumns.line().spanRegistry().findSpans(Beam.class);
 
         for (var beam : beams) {
-            var members = beam.members();
-            var memberCount = members.size();
-            var stemDirection = beam.direction();
-
-            // Only members are stems here, so a grace note's pitch never tilts the beam, skews
-            // the concaveness test, or dilutes the forced fraction.
-            var stemInputs = new ArrayList<BeamScoring.StemInput>(memberCount);
-
-            for (var i = 0; i < memberCount; i++) {
-                var element = members.get(i).note();
-                var staffPosition = element.getStaffPosition();
-                var forced = element.stemCountsAsForcedInBeam();
-
-                stemInputs.add(new BeamScoring.StemInput(
-                    lineColumns.stemCenterXSs(element, stemDirection),
-                    staffPosition,
-                    element.getType().beamCount(),
-                    forced));
-
-                if (LogUtils.isTracingBeams(LOG)) {
-                    LOG.debug(
-                        "  scoring input [{}] {} sp={} dir={} beams={} forced={}",
-                        i,
-                        element.getType(),
-                        staffPosition,
-                        element.direction(),
-                        element.getType().beamCount(),
-                        forced);
-                }
-            }
-
-            if (LogUtils.isTracingBeams(LOG)) {
-                LOG.debug(
-                    "--- beam elements {}..{} ---",
-                    beam.requireAnchorElementIndex(),
-                    beam.requireEndElementIndex());
-            }
-
-            var solvedBeam = BeamScoring.solve(stemInputs, stemDirection);
-
-            // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
-            // the beam's outer edge at its left end; slope is Y-down per X.
-            var startYSs = -solvedBeam.leftYUpSs() + stemDirection.ySign() * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
-            var slope = -solvedBeam.slopeYUp();
-
-            // Beam thickening: angled beams appear thinner due to raster aliasing.
-            // Compensate by increasing BEAM_DEPTH_SS proportionally to 1/cos(angle),
-            // clamped to the thickening factor's bounds.
-            var angle = Math.atan(slope);
-            var factor = Math.clamp(
-                1.0 / Math.cos(angle), MIN_BEAM_THICKENING_FACTOR, MAX_BEAM_THICKENING_FACTOR);
-            var thickeningSs = BEAM_DEPTH_SS * (factor - 1.0);
-            var beamLine = new LayoutResult.BeamLine(solvedBeam.leftEndXSs(), startYSs, slope);
-
-            builder.putBeamLayout(beam, beamLayoutOn(beamLine, beam, thickeningSs, lineColumns));
+            builder.putBeamLayout(beam, BeamLayout.scored(beam, lineColumns));
         }
-    }
-
-    /**
-     * @param beamLine     of {@code beam}, over {@code lineColumns}
-     * @param thickeningSs as {@link LayoutResult.BeamLayout#thickeningSs}
-     */
-    private static LayoutResult.BeamLayout beamLayoutOn(
-        LayoutResult.BeamLine beamLine, Beam beam, double thickeningSs, LineColumns lineColumns) {
-
-        var stemDirection = beam.direction();
-        var members = beam.members();
-        var stemLayouts = new HashMap<NoteElement, LayoutResult.StemLayout>();
-
-        // Only members run to the beam: a grace note's stem stops at its own length, so
-        // it is left to calculateUnbeamedStems rather than measured here.
-        for (var i = 0; i < members.size(); i++) {
-            var member = members.get(i);
-            var element = member.note();
-            var geometry = computeBeamElementGeometry(element, lineColumns, stemDirection, beamLine);
-
-            var elementYSs = geometry.elementYSs();
-            var beamYSs = geometry.beamYSs();
-            var stemLenSs = geometry.stemLenSs();
-
-            // How far back French beaming pulls the drawn stem. Resolved here rather
-            // than in NoteRenderer so the per-paint path stays a field read.
-            var frenchShorteningLevels = member.frenchShortening();
-
-            if (LogUtils.isTracingBeams(LOG)) {
-                LOG.debug(
-                    "  stem [{}] {} sp={} dir={} elementY={} beamY={} stemLen={} "
-                        + "(natural={}) french={}",
-                    i,
-                    element.getType(),
-                    element.getStaffPosition(),
-                    element.direction(),
-                    String.format(STEM_LOG_FORMAT, elementYSs),
-                    String.format(STEM_LOG_FORMAT, beamYSs),
-                    String.format(STEM_LOG_FORMAT, stemLenSs),
-                    String.format(STEM_LOG_FORMAT, MIN_STEM_SS),
-                    frenchShorteningLevels);
-            }
-
-            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, frenchShorteningLevels));
-        }
-
-        return new LayoutResult.BeamLayout(beamLine, stemDirection, thickeningSs, stemLayouts);
-    }
-
-    private static BeamElementGeometry computeBeamElementGeometry(
-        NoteElement element, LineColumns lineColumns,
-        Direction stemDirection, LayoutResult.BeamLine beamLine) {
-        var elementYSs = element.getStaffPosition().toSs();
-        var beamYSs = beamLine.yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
-        var stemLenSs = stemDirection.isUp() ? (elementYSs - beamYSs) : (beamYSs - elementYSs);
-        return new BeamElementGeometry(elementYSs, beamYSs, stemLenSs);
     }
 
     /** A grace note inside a beam's span belongs here too: its column is never beamed. */
@@ -373,17 +222,11 @@ public class LayoutEngine {
                 continue;
             }
 
-            var slideLayout = SlideLayout.of(
-                line, i, index -> lineColumns.require(line.getElement(index)).getXSs());
+            var slideLayout = SlideLayout.of(lineColumns, i);
 
             if (slideLayout != null) {
                 builder.putSlideLayout(note, slideLayout);
             }
         }
     }
-
-    private record BeamElementGeometry(
-        double elementYSs,
-        double beamYSs,
-        double stemLenSs) {}
 }

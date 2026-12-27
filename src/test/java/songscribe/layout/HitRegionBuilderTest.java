@@ -239,7 +239,7 @@ class HitRegionBuilderTest extends UnitTest {
 
     /** What a click at {@code xSs} finds, halfway through the thickness of a single beam. */
     private static @Nullable HitTarget hitOnBeam(
-        LayoutResult layout, LayoutResult.BeamLayout beamLayout, double xSs) {
+        LayoutResult layout, BeamLayout beamLayout, double xSs) {
 
         var ySs = (beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, xSs) + beamLayout.innerEdgeYSs(BeamLevel.EIGHTH, xSs)) / 2;
 

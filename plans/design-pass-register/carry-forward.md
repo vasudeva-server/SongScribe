@@ -403,9 +403,6 @@ the reason for it is still in hand.
   another display, or a main display changed while the app runs, is not life-size. The score view
   decides whether its scale follows the screen that holds its window, as MuseScore's does
   (`QScreen::physicalDotsPerInch` of the window's screen).
-- **→ Pass 18q.** `LineColumns.displacedBy` constructs copies from placed columns, and is not a writer of a
-  column's X. Keep it a construction, outside the placing operation `HorizontalPlacement.of`. The shift is in
-  the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
 - **→ Pass 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`PreviewPlacement.onElementXSs`, `layout/PreviewPlacement.java`;
@@ -437,40 +434,6 @@ the reason for it is still in hand.
   is untriaged: its subject is the click that replaces the barline of a cautionary.
 - **→ Pass 23e.** Pass 18h added the double-click on a cautionary to `e2e/KeyChangeTest` and changed
   `e2e/KeyChangeDriver`; the changes are untriaged.
-- **→ Pass 18q.** `StemGeometry.computeBaseStem`, `unbeamedStemLengthSs` and `stemCenterXSs`
-  require a note whose type has a stem, as `NoteElement.stemmedNotehead()` states. A note with no stem
-  must not reach them: `ElementColumn.Extents`, `LayoutEngine.calculateUnbeamedStems` and
-  `NoteRenderer.renderNoteHead` (before `renderStem` and `ElementFrame.stemLayoutOf`) check for a stem,
-  `StemGeometry.flagBBoxLocalSs` checks for a flag, and the beam code of `LayoutEngine` and `BeamEnds` passes only
-  members of a beam.
-  Do not add a `StemmedNoteElement` subtype to carry the fact: which types have a stem would then be stated
-  by the element type and again by the class that its factory builds, and every `isNoteWithStem()` check
-  would stay, as an `instanceof`.
-- **→ Pass 18q.** `LayoutEngine` holds beam, stem and slide work together. The placing work is in
-  `HorizontalPlacement.of`, the one operation that solves, pins and nudges the columns of a line; no other production code writes
-  `ElementColumn.setSpacedXSs`. Inside it, the cautionary is placed twice on purpose: the first place only gives the
-  nudges the limits of the ties, and the second stands on the final X. With one place, before the nudges, a last note
-  that is nudged right on a line that is too full would be under the accidentals. The computation of a tie is
-  `TieLayout.of`, and `calculateTies` keeps only the loop.
-- **→ Pass 18q.** `LayoutEngine` has two entry points, `layout` and `displaced`, that share the tie, slide,
-  unbeamed stem and lyric passes and the operation that makes a `BeamLayout` from a `BeamLine`. Keep them
-  shared when the class is divided. `horizontalNudges`, which limits the sideways offsets of a file at the load,
-  uses the same lyric pass (`buildLyricLayout`), because the limit of a melisma needs the mark that the line
-  before hands on, and the lyrics of a line alone do not always say that a melisma enters it.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` and `layOutInSong` for the test
-  classes of `layout` that need a laid-out line. Pass 18h
-  added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test
-  helpers; every list of bar types stays in `dom/StaffElementFactory`. Its
-  `narrowestSongToFit`, `committedLineFits` and `assertAcceptedExactlyWhereTheLineLeftFits` drive no
-  engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionPlacementTest`,
-  `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`, `PreviewPlacementTest`,
-  `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`).
-- **→ Pass 18q.** `layout/MeasuredLine` measures and solves a line as an edit will leave it, without `LayoutEngine`.
-  A change in `LayoutEngine` of where a column stands must reach `MeasuredLine` and `layout/InsertionPlacement` too,
-  or an edit that the fit check accepts overfills its line, and a preview stands where its element does not land.
-  `InsertionPlacement` promises the place of the inserted element only while the elements in front of it stay
-  where they are. A hairpin between dynamics can move them: with *mf* on the first note of a two-note crescendo and
-  *ff* on the note after it, a crotchet in front of the *ff* lands 0.73 staff space right of its preview.
 - **→ Pass 25l, Pass 25r.** `layout/LayoutElementMemo` is the one holder of a measured place, for one layout and
   one element. `PreviewElementOverlay` and `InsertionMarkerOverlay` each hold one of `layout/PreviewPlacement`, and
   `ui/edit/GraceEntry` holds one of `layout/InsertionPlacement`. Add no other cache of a place, in `LayoutHitTester` or in
@@ -594,24 +557,11 @@ the reason for it is still in hand.
 - **→ Pass 25l.** `InsertionMarkerOverlay` (`ui/component/score/InsertionMarkerOverlay.java:86-89`) adds staff
   positions to `LineComponent.getMiddleLineYSs()` by hand. It holds no `LineInvariants`, which owns that conversion
   for the renderers.
-- **→ Pass 18q, Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
+- **→ Pass 25e.** `Key.AccidentalRun` (`dom/Key.java:171`) is the one model of a drawn key
   signature: each sign with its X from the left edge of the run, and the width of the run. `KeySignatureExtent` is
   deleted. Walk no list of signs to add up a width or an X, and store no pair of keys to ask for them again.
 - **→ Pass 25r.** `e2e/LineOverlayTest.testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem` was added by pass
   19e and is untriaged.
-- **→ Pass 18q.** `DecorationLayouts.Builder.applyUserOffsets` stays a call apart from `build`.
-  `VerticalStackingCalculator.calculate` needs the shifted layouts for the height of the line before the table is
-  built, and the marks of a displaced line already stand where their offsets put them, so a `build` that applied the
-  offsets would shift them twice. `VerticalStackingCalculator.calculate` returns the heights of the line as one
-  `LayoutResult.LineHeights`, which `LayoutResult.Builder.build` takes. Add no setter for a height to the builder.
-- **→ Pass 18q.** `LayoutResult.Builder` stays the one object that the passes of a layout write and that later passes
-  read. Pass 18m introduced no type for the result of each pass, because the order of the passes belongs to
-  `LayoutEngine`. Decide there whether the order needs a type.
-- **→ Pass 18q.** `LayoutResult.StemLayout` stores the tip of the stem and no end at the notehead, which is the
-  staff position of the note. Nobody proved that `BeamScoring` never leaves a beam past the notehead of a member, so
-  do not store the two ends in a `VerticalBand`, which refuses that order.
-- **→ Pass 18q.** Pass 19d changed `layout/BeamLayoutTest` and `layout/DisplacedLayoutTest`.
-  `BeamLayoutTest` also tests `LayoutResult.BeamLayout.stemInsetSs`. Both are untriaged.
 - **→ Pass 25r, Pass 25s.** Measure the ink of text with `TextMeasurement.inkBounds`,
   never with `getVisualBounds` of a glyph vector, which rounds to 1/64 of a unit.
   `RecordingGraphics2D.drawGlyphVector` records the rounded outline. That is correct only while a preview records
@@ -626,7 +576,6 @@ the reason for it is still in hand.
   the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
   `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
-- **→ Pass 18q.** Pass 18m changed `layout/DisplacedLayoutTest` and `layout/BeamLayoutTest`. Both are untriaged.
 - **→ Pass 25r, Pass 25s.** Pass 18m added
   `e2e/PreviewTest.testAClickOnANoteThatAnOffsetMovedAnotherNotePastReplacesThatNote`, and to
   `e2e/ScoreMarkSelectionTest` the two tests of a click between a mark and what it clears. All are untriaged. The
@@ -667,12 +616,6 @@ the reason for it is still in hand.
   syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
   scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
-- **→ Pass 18q.** `VerticalStackingCalculator` is the only class that runs the tiers of the stacking, and its `calculate` owns
-  their order: the stackers, their constructors and their steps are package-private in `layout/stacking`. Its one caller is
-  `LayoutEngine.layoutHoldingBeamDirections` (`layout/LayoutEngine.java:179`). `StackingContext` is deleted: each stacker
-  takes the `LayoutResult.Builder`, reads its columns, stem layouts, tie layouts and staff header, and writes its decoration
-  layouts. So the builder must hold the staff header, the stems and the ties before `calculate` runs. Pass 18n refused a
-  context that hides the builder, because it would hand out the same mutable table and refuse no wrong call.
 - **→ Pass 26f11, Pass 25p.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays` (26f11),
   and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` (25p) to `e2e/PlaybackDriver` (26f11). All are untriaged.
 - **→ Pass 23g.** `AttributionRenderer.renderAtOrigin` is static, and draws the attribution preview of

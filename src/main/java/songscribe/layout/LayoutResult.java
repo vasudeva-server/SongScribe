@@ -30,8 +30,6 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
-import songscribe.dom.BeamLevel;
-import songscribe.dom.Direction;
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
@@ -40,7 +38,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
-import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.Staff;
 import songscribe.error.RuntimeError;
 
@@ -415,68 +412,6 @@ public final class LayoutResult {
         public static StemLayout unbeamed(NoteElement note) {
             return new StemLayout(
                 note.getStaffPosition().toSs() + StemGeometry.unbeamedStemTipYSs(note), 0);
-        }
-    }
-
-    /**
-     * The drawn geometry of one beam group, in layout space.
-     *
-     * @param direction  The direction every stem of the group points ({@link Beam#direction()})
-     * @param thickeningSs Extra thickness, in staff spaces, that an angled beam needs to look as thick
-     *                   as a level one.
-     */
-    public record BeamLayout(
-        BeamLine line,
-        Direction direction,
-        double thickeningSs,
-        Map<NoteElement, StemLayout> stems) {
-
-        private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
-
-        /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the stem tips */
-        public double outerEdgeYSs(BeamLevel level, double xSs) {
-            // The primary beam sits on the stem tip; each level further in steps one translation
-            // toward the noteheads.
-            var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
-
-            return line.yAtSs(xSs)
-                + direction.opposite().ySign() * translationsFromTip * BeamMetrics.beamTranslationSs(thickeningSs);
-        }
-
-        /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the note heads */
-        public double innerEdgeYSs(BeamLevel level, double xSs) {
-            return outerEdgeYSs(level, xSs) + depthSs();
-        }
-
-        /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
-        private double depthSs() {
-            return direction.opposite().ySign() * (BeamMetrics.BEAM_THICKNESS_SS + thickeningSs);
-        }
-
-        /**
-         * A stem drawn this far short of its tip ends at the center of the beam that lies
-         * {@link StemLayout#frenchShorteningLevels} levels in from the primary one, at any
-         * thickening, so it does not show past the outer edge of an angled beam.
-         *
-         * @param stem the layout of a member of this beam
-         */
-        public double stemInsetSs(StemLayout stem) {
-            return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
-                + stem.frenchShorteningLevels() * BeamMetrics.beamTranslationSs(thickeningSs);
-        }
-    }
-
-    /**
-     * The outer edge of a beam group's outermost beam: a straight line. Each member's stem ends on it at
-     * the stem's center.
-     *
-     * @param originXSs the beam's left end, the outer edge of its first stem
-     * @param slope     the change of Y per unit of X
-     */
-    public record BeamLine(double originXSs, double originYSs, double slope) {
-
-        public double yAtSs(double xSs) {
-            return originYSs + slope * (xSs - originXSs);
         }
     }
 

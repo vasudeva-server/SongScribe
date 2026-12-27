@@ -79,6 +79,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.TempoSongs.SLOWER_BPM;
 import static songscribe.dom.TempoSongs.tempoChange;
+import static songscribe.layout.LayoutEngine.displaced;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.layOut;
@@ -325,10 +326,6 @@ class DisplacedLayoutTest extends UnitTest {
         assertThat(layout.xSs() + layout.widthSs())
             .as("the right tip")
             .isCloseTo(committedLayout.xSs() + committedLayout.widthSs() + SHIFT_SS, within(TOLERANCE_SS));
-    }
-
-    private static LayoutResult displaced(LayoutResult committed, ColumnDisplacement displacement) {
-        return LayoutEngine.displaced(committed, displacement, LyricLayoutBuilder.EnteringMark.NONE);
     }
 
     /** Moves every element after the first, and leaves a pinned bar in place. */

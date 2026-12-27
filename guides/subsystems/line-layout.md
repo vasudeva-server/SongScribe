@@ -11,6 +11,7 @@ Read `LayoutEngine` first.
 - `LineEndAnchor`
 - `StaffFit`
 - `BeamScoring`
+- `BeamLayout`
 - `HorizontalNudges`
 - `HorizontalPlacement`
 - `ColumnDisplacement`

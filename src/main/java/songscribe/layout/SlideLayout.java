@@ -22,11 +22,9 @@ package songscribe.layout;
 
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
-import java.util.function.IntToDoubleFunction;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.smufl.SMuFLGlyph;
@@ -38,25 +36,28 @@ import songscribe.smufl.SMuFLMetadata;
 public sealed interface SlideLayout {
 
     /**
-     * @param noteIndex    the index of a note
-     * @param elementXSsAt the X, in layout space, of the element at an index of {@code line}
+     * @param columns   the placed columns of a line
+     * @param noteIndex the index, in that line, of a note
      * @return null when the note has no slide, or when its glissando is too short to draw or leads to
      *     no note
      */
-    static @Nullable SlideLayout of(Line line, int noteIndex, IntToDoubleFunction elementXSsAt) {
+    static @Nullable SlideLayout of(LineColumns columns, int noteIndex) {
+        var line = columns.line();
+
         return switch (line.noteAt(noteIndex).getSlide()) {
             case null -> null;
-            case FALL -> Fall.after(anchorsAt(line, noteIndex, elementXSsAt));
+            case FALL -> Fall.after(anchorsAt(columns, noteIndex));
             case GLISSANDO -> line.glissandoTargetAt(noteIndex) == null
                 ? null
-                : anchorsAt(line, noteIndex, elementXSsAt)
-                    .glissandoTo(anchorsAt(line, noteIndex + 1, elementXSsAt));
+                : anchorsAt(columns, noteIndex).glissandoTo(anchorsAt(columns, noteIndex + 1));
         };
     }
 
-    private static NoteAnchors anchorsAt(Line line, int noteIndex, IntToDoubleFunction elementXSsAt) {
-        return NoteAnchors.of(
-            line.noteAt(noteIndex), elementXSsAt.applyAsDouble(noteIndex), Beaming.of(line, noteIndex));
+    private static NoteAnchors anchorsAt(LineColumns columns, int noteIndex) {
+        var line = columns.line();
+        var note = line.noteAt(noteIndex);
+
+        return NoteAnchors.of(note, columns.require(note).getXSs(), Beaming.of(line, noteIndex));
     }
 
     /**

@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -47,13 +46,13 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
  * The beam line and the stems that {@link LayoutEngine} lays out for a beamed group, and where a stem
- * that is drawn short ends on a given beam, which the test makes by hand.
+ * that is drawn short ends on that beam.
  *
  * <p>Corpus of the flat groups: the beam position LilyPond 2.26 reports ({@code Beam.positions}) for
  * the same notes: the center of the outer beam, in staff spaces, Y up from the middle staff line. A
  * group of equal noteheads gets the same position at any stem spacing, so LilyPond's spacing does
  * not have to match SongScribe's. Unequal beam counts do not change that, because the scorer sizes
- * every stem by the group's largest beam count. A {@link LayoutResult.BeamLine} is the
+ * every stem by the group's largest beam count. A {@link BeamLayout.BeamLine} is the
  * outer edge of that beam, Y down.
  */
 class BeamLayoutTest extends UnitTest {
@@ -62,13 +61,6 @@ class BeamLayoutTest extends UnitTest {
 
     /** Farther than the whole group is wide, so that a note moved by it passes every other note. */
     private static final double CROSSING_NUDGE_SS = 100.0;
-
-    /** A beam that is angled, and so thickened, with a stem away from its left end. */
-    private static final double BEAM_SLOPE = 0.25;
-
-    private static final double BEAM_THICKENING_SS = 0.05;
-
-    private static final double STEM_X_SS = 3.0;
 
     /**
      * @param notes             the group, in line order; a supplier, because each test lays out its
@@ -159,27 +151,29 @@ class BeamLayoutTest extends UnitTest {
     }
 
     /** A stem that French beaming stops {@code level} beam levels in from the primary one. */
-    private record InsetCase(Direction direction, BeamLevel level) {}
+    private record InsetCase(SlopedGroupCase group, BeamLevel level) {}
 
     static Stream<InsetCase> insetCases() {
-        return Stream.of(Direction.values())
-            .flatMap(direction -> Stream.of(BeamLevel.values())
-                .map(level -> new InsetCase(direction, level)));
+        return slopedGroupCases()
+            .flatMap(group -> Stream.of(BeamLevel.values())
+                .map(level -> new InsetCase(group, level)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("insetCases")
     void testAStemDrawnShortByItsInsetEndsAtTheCenterOfItsInnermostBeam(InsetCase testCase) {
-        var layout = new LayoutResult.BeamLayout(
-            new LayoutResult.BeamLine(0, 0, BEAM_SLOPE), testCase.direction(), BEAM_THICKENING_SS, Map.of());
+        var notes = testCase.group().notes().get();
+        var laidOut = LaidOutGroup.of(notes);
+        var layout = laidOut.beam();
+        var stemXSs = laidOut.stemCenterXSs(notes.getLast());
         var levelsIn = testCase.level().number() - BeamLevel.EIGHTH.number();
         var stem = new LayoutResult.StemLayout(0, levelsIn);
-        var towardNoteheads = testCase.direction().opposite().ySign();
+        var towardNoteheads = layout.direction().opposite().ySign();
 
-        var drawnEndYSs = layout.line().yAtSs(STEM_X_SS) + towardNoteheads * layout.stemInsetSs(stem);
+        var drawnEndYSs = layout.line().yAtSs(stemXSs) + towardNoteheads * layout.stemInsetSs(stem);
 
         var level = testCase.level();
-        var centerYSs = (layout.outerEdgeYSs(level, STEM_X_SS) + layout.innerEdgeYSs(level, STEM_X_SS)) / 2;
+        var centerYSs = (layout.outerEdgeYSs(level, stemXSs) + layout.innerEdgeYSs(level, stemXSs)) / 2;
         assertThat(drawnEndYSs).isCloseTo(centerYSs, within(TOLERANCE_SS));
     }
 
@@ -215,7 +209,7 @@ class BeamLayoutTest extends UnitTest {
         }
     }
 
-    private record LaidOutGroup(LayoutResult result, LayoutResult.BeamLayout beam) {
+    private record LaidOutGroup(LayoutResult result, BeamLayout beam) {
 
         static LaidOutGroup of(List<NoteElement> notes) {
             var line = beamedSong(notes).getLine(0);

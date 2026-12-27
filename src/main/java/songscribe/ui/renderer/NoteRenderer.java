@@ -31,6 +31,7 @@ import songscribe.dom.NoteElement;
 import songscribe.engraving.LedgerLine;
 import songscribe.engraving.StemMetrics;
 import songscribe.layout.AccidentalGeometry;
+import songscribe.layout.BeamLayout;
 import songscribe.layout.Beaming;
 import songscribe.layout.DotGeometry;
 import songscribe.layout.LayoutResult;
@@ -98,7 +99,7 @@ public final class NoteRenderer {
         Graphics2D g2,
         NoteElement note,
         LayoutResult.StemLayout stemLayout,
-        LayoutResult.@Nullable BeamLayout beamLayout
+        @Nullable BeamLayout beamLayout
     ) {
         var upper = note.direction().isUp();
         var geom = StemGeometry.computeBaseStem(note);

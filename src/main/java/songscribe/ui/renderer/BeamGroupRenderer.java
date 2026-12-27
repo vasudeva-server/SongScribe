@@ -33,6 +33,7 @@ import songscribe.dom.BeamLevel;
 import songscribe.engraving.BeamMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BeamEnds;
+import songscribe.layout.BeamLayout;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.util.ClipScope;
@@ -120,7 +121,7 @@ public final class BeamGroupRenderer {
         Graphics2D g2,
         LayoutResult layoutResult,
         List<Beam.Member> members,
-        LayoutResult.BeamLayout beamLayout,
+        BeamLayout beamLayout,
         Color color
     ) {
 

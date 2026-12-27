@@ -36,6 +36,8 @@ import songscribe.layout.StaffExtents;
  */
 public class VerticalStackingCalculator {
 
+    private VerticalStackingCalculator() {}
+
     /**
      * @param builder lays out a line that is in its song, and holds the beam, stem and tie layouts of
      *                the line and no decoration layout
@@ -57,7 +59,7 @@ public class VerticalStackingCalculator {
      * @invariant the credits do not stand clear of a key sign, only of a mark that stands higher to
      *     clear one
      */
-    public LayoutResult.LineHeights calculate(LayoutResult.Builder builder) {
+    public static LayoutResult.LineHeights calculate(LayoutResult.Builder builder) {
         var lineColumns = builder.lineColumns();
 
         var noteAttachedExtents = new StaffExtents();

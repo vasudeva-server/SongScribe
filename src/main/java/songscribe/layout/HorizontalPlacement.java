@@ -31,13 +31,15 @@ import songscribe.dom.StaffElement;
  *                            there, whatever the gap before it; {@code null} when the gaps place every
  *                            element, as they do on each line that overflows the staff
  * @param cautionaryPlacement {@code null} when the line draws none
+ * @param enteringLyricMark   the mark into this line that it was placed with
  */
 record HorizontalPlacement(
     LineColumns lineColumns,
     StaffHeader staffHeader,
     StaffFit staffFit,
     @Nullable StaffElement pinnedElement,
-    CautionaryKeySignature.@Nullable Placement cautionaryPlacement) {
+    CautionaryKeySignature.@Nullable Placement cautionaryPlacement,
+    LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
     /**
      * A placement that spacing made.
@@ -86,7 +88,8 @@ record HorizontalPlacement(
             staffHeader,
             spacedLine.staffFit(),
             spacedLine.pinnedElement(),
-            spacedLine.placeCautionary(lineColumns));
+            spacedLine.placeCautionary(lineColumns),
+            enteringLyricMark);
 
         return new Placed(placement, nudges);
     }
@@ -94,7 +97,12 @@ record HorizontalPlacement(
     /** @return a new placement, with columns of its own; everything else stays where it is */
     HorizontalPlacement displacedBy(ColumnDisplacement displacement) {
         return new HorizontalPlacement(
-            lineColumns.displacedBy(displacement), staffHeader, staffFit, pinnedElement, cautionaryPlacement);
+            lineColumns.displacedBy(displacement),
+            staffHeader,
+            staffFit,
+            pinnedElement,
+            cautionaryPlacement,
+            enteringLyricMark);
     }
 
     private static SpacedLine space(LineColumns lineColumns) {

@@ -866,7 +866,7 @@ public class LineComponent extends ScoreComponent
             return stored.displaced();
         }
 
-        var displaced = LayoutEngine.displaced(committed, displacement, enteringLyricMark);
+        var displaced = LayoutEngine.displaced(committed, displacement);
         displacedLayout = new DisplacedLayout(committed, displacement, displaced);
 
         return displaced;

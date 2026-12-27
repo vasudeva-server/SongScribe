@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
+import songscribe.layout.BeamLayout;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.stacking.NoteAttachedStacker;
@@ -50,7 +51,7 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
     LayoutResult.StemLayout stemLayoutOf(NoteElement note, LineInvariants invariants);
 
     /** @return the layout of the beam that joins the element, or {@code null} when none does */
-    LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants);
+    @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants);
 
     /**
      * Sets on {@code g2} the color to draw {@code part} of the element in. A preview leaves the color
@@ -81,7 +82,7 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         }
 
         @Override
-        public LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
+        public @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
             var beam = invariants.line().spanRegistry().findBeamJoining(elementIndex);
 
             return beam == null ? null : invariants.layoutResult().requireBeamLayout(beam);
@@ -117,7 +118,7 @@ public sealed interface ElementFrame permits ElementFrame.InLine, ElementFrame.P
         }
 
         @Override
-        public LayoutResult.@Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
+        public @Nullable BeamLayout joiningBeamLayout(LineInvariants invariants) {
             return null;
         }
 

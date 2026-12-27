@@ -235,7 +235,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | *Independent.* It takes every system of row 18. |
+| 18q | Layout engine | `layout`: `LayoutEngine` | 🔄 | Layout | *Independent.* It takes every system of row 18. |
 | 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23b because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25e + 26f6 | List cells and key display | `ui/component`: `BaseLabel`, `DurationListCellRenderer`; `ui`: `KeyDisplay`, `KeyCellRenderer` | ⏳ | Components | *Independent.* `DurationListCellRenderer` and `KeyDisplay` read `BravuraFont`. The label of each cell renderer extends `BaseLabel`. Above row 23b because the mark dialogs read `DurationListCellRenderer`, and `KeyChangeDialog` reads `KeyCellRenderer`. |
