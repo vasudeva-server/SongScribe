@@ -191,14 +191,13 @@ public final class LayoutResult {
     }
 
     /**
-     * The greatest index at which an element can be inserted on the line: the index of the bar that
-     * closes it, which is the terminal or a bar in front of a cautionary key signature, or the element
-     * count when no bar does.
+     * The greatest index at which an element can be inserted on the line: the index of the
+     * line-closing bar, or the element count when the line has none.
      */
     int lastInsertionIndex() {
         var line = lineColumns().line();
 
-        // Nothing is inserted behind the bar that closes the line, on a line that overflows the staff
+        // Nothing is inserted behind the line-closing bar, on a line that overflows the staff
         // either, so this does not ask whether the layout pins the bar.
         return cautionaryPlacement() instanceof CautionaryKeySignature.Placement.AccidentalsOnly
             ? line.elementCount() - 1

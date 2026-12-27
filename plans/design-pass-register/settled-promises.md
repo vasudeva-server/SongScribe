@@ -138,6 +138,9 @@ when the user changes the decision.
 - During the preview of a grace note's host, every mark follows its notes as they slide right. Each end of a
   beam, tie, tuplet bracket, trill, ending, hairpin, lyric hyphen or lyric extender moves with its own note,
   so a mark that spans the insertion point stretches.
+- During that preview, each note after the grace note slides by one distance, the distance that the next note
+  moves. The grace note and the notes in front of it stay still. On a line with crowded lyrics the notes can
+  move again when the host lands, and the user left this as it is.
 - When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
   Messages panel reports it with the reason "Its two notes sound the same pitch."
 - A fall starts 0.4 staff space right of its note's head, or of its last dot. LilyPond's 0.5 is too wide.

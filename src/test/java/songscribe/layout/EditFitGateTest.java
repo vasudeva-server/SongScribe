@@ -74,8 +74,8 @@ import static songscribe.layout.LineLayouts.substitutionAt;
  * {@link EditFitGate#judge}'s promise: a refusal leaves every note — live and detached —
  * exactly as it was, and an acceptance leaves live notes exactly as they were too, stamping only
  * the notes not yet on any line, which nothing else will stamp before the caller inserts them. An
- * edit that changes another line is accepted exactly where that line then fits, and one that leaves
- * it as it was is accepted however full it is. An edit of the only line of a song is accepted exactly
+ * edit that changes another line is accepted exactly where that line then fits, a refusal names the
+ * line that has no room, and an edit that leaves the other line as it was is accepted however full it is. An edit of the only line of a song is accepted exactly
  * where the line that it leaves fits.
  */
 class EditFitGateTest extends UnitTest {
@@ -224,21 +224,43 @@ class EditFitGateTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineBreakCases")
-    void testANoteThatBreaksWhatRunsOntoTheNextLineIsAcceptedExactlyWhereThatLineThenFits(LineBreakCase testCase) {
-        var lineWidthsSs = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS);
+    void testARefusalNamesTheLineThatHasNoRoom(LineBreakCase testCase) {
+        record VerdictAt(double lineWidthSs, EditFitGate.Verdict verdict, EditFitGate.Verdict expected) {}
 
-        assertAcceptedExactlyWhereTheLineLeftFits(lineWidthsSs, () -> {
-            var songBefore = testCase.newSong().get();
-            var songLeft = testCase.newSong().get();
-            var edit = appending(songBefore.getLine(EDITED_LINE), StaffElementFactory.note(F));
-            var editedLine = songLeft.getLine(EDITED_LINE);
-            songLeft.withModification(
-                () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
+        var verdicts = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS)
+            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
+                var songBefore = testCase.newSong().get();
+                var songLeft = testCase.newSong().get();
+                var lineBefore = songBefore.getLine(EDITED_LINE);
+                var editedLine = songLeft.getLine(EDITED_LINE);
+                var edit = appending(lineBefore, StaffElementFactory.note(F));
+                songLeft.withModification(
+                    () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
 
-            return new EditOutcome(
-                EditFitGate.judge(edit, LYRIC_MEASUREMENT) instanceof EditFitGate.Verdict.Fits,
-                committedLineFits(songLeft.getLine(EDITED_LINE)) && committedLineFits(songLeft.getLine(OTHER_LINE)));
-        });
+                EditFitGate.Verdict expected;
+
+                if (!committedLineFits(editedLine)) {
+                    expected = new EditFitGate.Verdict.EditedLineFull(lineBefore);
+                } else if (!committedLineFits(songLeft.getLine(OTHER_LINE))) {
+                    expected = new EditFitGate.Verdict.OtherLineFull();
+                } else {
+                    expected = new EditFitGate.Verdict.Fits();
+                }
+
+                return new VerdictAt(lineWidthSs, EditFitGate.judge(edit, LYRIC_MEASUREMENT), expected);
+            }))
+            .toList();
+
+        assertThat(verdicts).allSatisfy(measured ->
+            assertThat(measured.verdict())
+                .as("at a line width of %s ss", measured.lineWidthSs())
+                .isEqualTo(measured.expected()));
+        assertThat(verdicts)
+            .as("the widths measured include one where only the next line is too full and one where both lines fit")
+            .anySatisfy(measured ->
+                assertThat(measured.expected()).isInstanceOf(EditFitGate.Verdict.OtherLineFull.class))
+            .anySatisfy(measured ->
+                assertThat(measured.expected()).isInstanceOf(EditFitGate.Verdict.Fits.class));
     }
 
     /**

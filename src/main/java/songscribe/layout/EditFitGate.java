@@ -32,11 +32,7 @@ import songscribe.dom.ProvisionalStamps;
 
 /**
  * The fit gate for an edit that is checked before it is made: answers whether every line that the
- * edit changes still fits, with the accidentals and the lyrics that the edit leaves, and guarantees
- * that a refusal leaves every note exactly as it was.
- *
- * <p>The gate is called before the edit's modification bracket opens; the live notes it stamped are
- * put back before it returns, so the song's own chain walk finds them as they stood.
+ * edit changes still fits, with the accidentals and the lyrics that the edit leaves.
  *
  * <p>An accidental chain, a word, a melisma and a tie cross line breaks, so an edit can change a line
  * that it does not write on. Such a line is measured as the edit leaves it, and only when the
@@ -78,18 +74,15 @@ public final class EditFitGate {
     private EditFitGate() {}
 
     /**
-     * Call before the edit's modification bracket opens. The edit's own walk, run by the song
-     * once the bracket records the edit, is what stamps the live notes for good and records the
-     * stamps into the same undo step.
+     * Call before the edit's modification bracket opens, so that a refusal records nothing.
      *
      * @return {@link Verdict.EditedLineFull} with the line that the edit is made on when it has no
      *         room as the edit leaves it; otherwise {@link Verdict.OtherLineFull} when another line
      *         that the edit changes has no room, whether for an accidental or for the mark of a
      *         missing lyric; otherwise {@link Verdict.Fits}
-     * @effects nothing is recorded. A refusal leaves every note, live and detached, in the state
-     *          it held on entry. {@link Verdict.Fits} leaves every live note as it was and leaves
-     *          each detached note, one on no line, stamped as the projection decided, so a replacement
-     *          or a pasted clone lands with a sounding alteration
+     * @effects nothing is recorded. A refusal leaves each detached note, one on no line, in the
+     *          state it held on entry. {@link Verdict.Fits} leaves it stamped as the projection
+     *          decided, so a replacement or a pasted clone lands with a sounding alteration
      * @invariant a live note — one on a line — holds on return the state it held on entry, whatever
      *            the verdict
      */

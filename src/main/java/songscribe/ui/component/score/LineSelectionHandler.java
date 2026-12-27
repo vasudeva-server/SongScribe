@@ -91,8 +91,9 @@ class LineSelectionHandler {
     }
 
     /**
-     * {@code null} when no drag is in progress or the line's layout went stale under it. Kept in
-     * staff spaces so a zoom mid-drag re-renders the band over the same music.
+     * {@code null} when no drag is in progress, when the line has no layout, or when the line
+     * holds nothing that a drag can select. Kept in staff spaces so a zoom mid-drag re-renders the
+     * band over the same music.
      */
     SweepRange.@Nullable Band getSelectionBand() {
         if (!(bandState instanceof BandState.Dragging drag)) {

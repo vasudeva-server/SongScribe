@@ -26,7 +26,7 @@ import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedLine;
 
-/** A line measured as an edit will leave it, ready for the solve that the committed layout runs. */
+/** A line measured as an edit will leave it. */
 public final class MeasuredLine {
 
     private final Line line;

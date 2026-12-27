@@ -20,14 +20,12 @@
 
 package songscribe.layout;
 
-import java.util.List;
-
 import songscribe.dom.KeyEdit;
 import songscribe.dom.ProjectedLine;
 
 /**
- * Answers "will this key change still fit?" for the key-editing UI, so an edit that cannot be
- * drawn is refused <em>before</em> it is written to the model.
+ * Answers "will this key change still fit?", so an edit that cannot be drawn is refused
+ * <em>before</em> it is written to the model.
  * <p>
  * The answer is for the whole edit: every line it changes. An edit this accepts is one the layout
  * can always place.

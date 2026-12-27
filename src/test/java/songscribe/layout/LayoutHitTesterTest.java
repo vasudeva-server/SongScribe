@@ -20,6 +20,8 @@
 
 package songscribe.layout;
 
+import java.util.Objects;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
@@ -30,18 +32,24 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElementFactory;
+import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineNotLastInItsSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.dottedCrotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.quaverWithFall;
 
 class LayoutHitTesterTest extends UnitTest {
 
@@ -136,7 +144,21 @@ class LayoutHitTesterTest extends UnitTest {
             draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE));
         }).getLine(0);
 
+        var dottedNote = dottedCrotchet();
+        var flaggedNote = quaver(NOTE_POSITION, new Stem.Forced(Direction.UP));
+        var noteWithFall = quaverWithFall(NOTE_POSITION, new Stem.Forced(Direction.DOWN));
+
         return Stream.of(
+            overAMark("over the dot of a note", dottedNote,
+                noteXSs -> noteXSs + DotGeometry.dotsRightExtentSs(dottedNote, Beaming.UNBEAMED)),
+            overAMark("over the flag of a note", flaggedNote,
+                noteXSs -> noteXSs
+                    + Objects.requireNonNull(StemGeometry.flagBBoxLocalSs(flaggedNote, Beaming.UNBEAMED)).rightSs()),
+            overAMark("over the fall of a note", noteWithFall,
+                noteXSs -> SlideLayout.Fall
+                    .after(SlideLayout.NoteAnchors.of(noteWithFall, noteXSs, Beaming.UNBEAMED))
+                    .inkRectSs()
+                    .getMaxX()),
             new PointerCase("left of the first element", twoNotes,
                 columns -> column(columns, 0).getXSs() - BESIDE_SS, new PreviewSlot.Beside(0), 0),
             new PointerCase("over an element", twoNotes,
@@ -154,6 +176,18 @@ class LayoutHitTesterTest extends UnitTest {
             new PointerCase("on a line with no elements",
                 () -> lineNotLastInItsSong(draft -> {}),
                 columns -> 0, new PreviewSlot.Beside(0), 0));
+    }
+
+    /**
+     * The pointer just inside the right edge of a mark of {@code note}, alone on its line.
+     *
+     * @param markRightXSs the right edge of the mark, from the X of the note's column
+     */
+    private static PointerCase overAMark(String description, NoteElement note, DoubleUnaryOperator markRightXSs) {
+        return new PointerCase(description,
+            () -> lineNotLastInItsSong(draft -> draft.append(note)),
+            columns -> markRightXSs.applyAsDouble(column(columns, 0).getXSs()) - BESIDE_SS,
+            new PreviewSlot.OnElement(0), 0);
     }
 
     @ParameterizedTest(name = "{0}")

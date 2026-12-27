@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -83,12 +84,6 @@ class PreviewPlacementTest extends UnitTest {
 
     private static final int FULL_LINE_NOTE_COUNT = 4;
 
-    /** Farther than the distance between two neighboring notes on a line with room to spare. */
-    private static final double PAST_THE_NEXT_NOTE_SS = 10.0;
-
-    /** Moves a grace note so near its main note that the two overlap, which spacing alone never does. */
-    private static final double ONTO_THE_MAIN_NOTE_SS = 2.6;
-
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     /** Makes a "?" far wider than a notehead. */
@@ -118,17 +113,17 @@ class PreviewPlacementTest extends UnitTest {
         }
     }
 
-    /**
-     * Every type that may be inserted after the last element of a line, and a note with an
-     * accidental.
-     */
     static Stream<AppendedCase> appendedCases() {
         var line = lineNotLastInItsSong(draft -> draft.append(crotchet()));
-        var end = line.effectiveElementCount();
 
+        return appendedCasesAt(line, line.effectiveElementCount());
+    }
+
+    /** Every type that may be appended to {@code line} at {@code index}, and a note with an accidental. */
+    private static Stream<AppendedCase> appendedCasesAt(Line line, int index) {
         var types = Stream.of(ElementType.values())
             .filter(type -> !NEVER_APPENDED.contains(type))
-            .filter(type -> line.canInsertRunAt(end, List.of(elementOf(type))))
+            .filter(type -> line.canInsertRunAt(index, List.of(elementOf(type))))
             .map(type -> new AppendedCase(type.name(), () -> atAppendedPosition(type)));
 
         return Stream.concat(types, Stream.of(new AppendedCase(
@@ -156,23 +151,28 @@ class PreviewPlacementTest extends UnitTest {
         assertAppendedLandsWherePreviewed(lineNotLastInItsSong(draft -> draft.append(noteBefore)), crotchet());
     }
 
-    static Stream<Arguments> appendedCasesBeforeACautionary() {
-        return Stream.of(LineEnd.BARLINE_OF_A_CAUTIONARY, LineEnd.BARLINE_BEFORE_A_CAUTIONARY)
-            .flatMap(lineEnd -> appendedCases().map(appendedCase -> arguments(lineEnd, appendedCase)));
+    static Stream<Arguments> appendedCasesAtEachLineEnd() {
+        return Stream.of(LineEnd.values()).flatMap(lineEnd -> {
+            var line = lineEnd.song().getLine(0);
+
+            return appendedCasesAt(line, insertionIndexPastTheLine(line))
+                .map(appendedCase -> arguments(lineEnd, appendedCase));
+        });
     }
 
     @ParameterizedTest(name = "{0}: {1}")
-    @MethodSource("appendedCasesBeforeACautionary")
-    void testAnElementAppendedToALineBeforeACautionaryLandsWhereItsPreviewIs(
+    @MethodSource("appendedCasesAtEachLineEnd")
+    void testAnElementAppendedToALineLandsWhereItsPreviewIsHoweverTheLineEnds(
         LineEnd lineEnd, AppendedCase appendedCase) {
 
         var line = lineEnd.song().getLine(0);
-        var lastElement = LineLayouts.lastElementOf(line);
+        var index = insertionIndexPastTheLine(line);
+        var endingElement = index < line.elementCount() ? line.getElement(index) : null;
 
         assertAppendedLandsWherePreviewed(line, appendedCase.newElement().get());
 
-        if (lineEnd == LineEnd.BARLINE_BEFORE_A_CAUTIONARY) {
-            assertThat(LineLayouts.lastElementOf(line)).as("the bar still ends the line").isSameAs(lastElement);
+        if (endingElement != null) {
+            assertThat(LineLayouts.lastElementOf(line)).as("the bar still ends the line").isSameAs(endingElement);
         }
     }
 
@@ -416,7 +416,6 @@ class PreviewPlacementTest extends UnitTest {
     void testAPreviewOfABarOverTheBarThatClosesAnOverfullLineIsCenteredOnThatBar(LineLayouts.ClosedLine closedLine) {
         var line = closedLine.overfull();
         var layout = LineLayouts.layOut(line);
-        var closingIndex = line.elementCount() - 1;
         var closingBarCenterSs = lastElementCenterXSs(layout, line);
         var previews = StaffElementFactory.barTypes()
             .map(StaffElementFactory::elementOf)
@@ -442,6 +441,53 @@ class PreviewPlacementTest extends UnitTest {
         line.getSong().withModification(() -> line.insertRun(0, List.of(preview)));
 
         assertThat(previewXSs).isCloseTo(LineLayouts.layOut(line).getElementXSs(preview), within(TOLERANCE_SS));
+    }
+
+    /** A line with no element in front of its line-closing bar, if it has one. */
+    private record BareLineCase(String description, Supplier<Line> line) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<BareLineCase> bareLineCases() {
+        return Stream.of(
+            new BareLineCase("no elements", () -> lineNotLastInItsSong(draft -> {})),
+            new BareLineCase(
+                "only the final double barline",
+                () -> buildSong(draft -> draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE))).getLine(0)),
+            new BareLineCase(
+                "only a double barline in front of a cautionary",
+                () -> buildSong(
+                    draft -> draft.append(crotchet()),
+                    draft -> draft.append(elementOf(ElementType.DOUBLE_BARLINE)),
+                    PreviewPlacementTest::changeKey).getLine(1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("bareLineCases")
+    void testAPreviewBesideTheElementsOfABareLineStandsWhereTheElementLands(BareLineCase bareLineCase) {
+        var line = bareLineCase.line().get();
+        var preview = crotchet();
+        var placement = new PreviewPlacement(LineLayouts.layOut(line), preview);
+        var previewXSsByIndex = IntStream.rangeClosed(0, line.elementCount())
+            .mapToDouble(index -> placement.previewXSs(new PreviewSlot.Beside(index)))
+            .toArray();
+        var markerXSsByIndex = IntStream.rangeClosed(0, line.elementCount())
+            .mapToDouble(placement::insertionMarkerXSs)
+            .toArray();
+
+        line.getSong().withModification(() -> line.insertRun(0, List.of(preview)));
+
+        var landedXSs = LineLayouts.layOut(line).getElementXSs(preview);
+
+        assertThat(previewXSsByIndex)
+            .as("the preview at each index")
+            .containsOnly(new double[] {landedXSs}, within(TOLERANCE_SS));
+        assertThat(markerXSsByIndex)
+            .as("the insertion marker at each index")
+            .containsOnly(new double[] {landedXSs}, within(TOLERANCE_SS));
     }
 
     @Test

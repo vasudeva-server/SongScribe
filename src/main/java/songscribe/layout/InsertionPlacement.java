@@ -28,8 +28,7 @@ import songscribe.dom.ProvisionalStamps;
 import songscribe.dom.StaffElement;
 
 /**
- * Where one inserted element goes on its line, and whether the line then fits, measured without a
- * relayout.
+ * Where one inserted element goes on its line, and whether the line then fits.
  * <p>
  * Pure measurement: the line and the elements of the edit are left as they were. The verdict is that
  * of the committed layout, so an edit that {@linkplain #fits() fits} always lays out. It does not fit
@@ -56,10 +55,11 @@ public final class InsertionPlacement {
      * @param index  at or before the line's effective end
      * @invariant on a line with room to spare, {@link #xSs()} is the X that the committed layout gives
      *     the inserted element, for as long as the elements in front of it stay where they are
-     * @invariant on a line with room to spare, {@link #shiftForSubsequentElementsSs()} is how far the
-     *     committed layout moves each element behind the inserted one that it does not
-     *     {@linkplain LayoutResult#isPinnedAtStaffEnd pin at the end of the staff}, for as long as the
-     *     elements in front of the inserted one stay where they are
+     * @invariant on a line with room to spare, {@link #shiftForSubsequentElementsSs()} is how far to the
+     *     right the committed layout moves the element directly behind the inserted one, for as long as
+     *     the elements in front of the inserted one stay where they are. It is 0 when that element would
+     *     move left, when the layout {@linkplain LayoutResult#isPinnedAtStaffEnd pins} it at the end of
+     *     the staff, and when there is none. The elements farther right can move by another distance
      */
     public static InsertionPlacement of(LayoutResult layout, int index, StaffElement element) {
         var line = layout.lineColumns().line();
@@ -127,7 +127,7 @@ public final class InsertionPlacement {
     }
 
     /**
-     * How far the elements behind the inserted one move to the right, under the condition that
+     * How far the element directly behind the inserted one moves to the right, under the condition that
      * {@link #of} states; never negative.
      */
     public double shiftForSubsequentElementsSs() {

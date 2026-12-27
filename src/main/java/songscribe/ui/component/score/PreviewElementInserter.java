@@ -85,15 +85,13 @@ final class PreviewElementInserter {
             return null;
         }
 
-        // Belt-and-braces: block clicks that would try to insert past the auto-maintained
-        // terminal. trackMouse already clears the preview at these positions.
-        var click = new PreviewClick(line, hover, previewElement);
-
-        if (PreviewElementManager.isPositionBlockedByTerminal(line, click.insertionIndex(), click.overElement())) {
+        // Belt-and-braces: block a click on a terminal that the preview element cannot replace.
+        // trackMouse already clears the preview there.
+        if (PreviewElementManager.isPositionBlockedByTerminal(line, hover.slot())) {
             return null;
         }
 
-        return click;
+        return new PreviewClick(line, hover, previewElement);
     }
 
     /**
@@ -129,8 +127,7 @@ final class PreviewElementInserter {
             }
         }
 
-        if (PreviewElementManager.isBreathMarkInsertionBlocked(
-                previewElement, insertionIndex, line, overElement)) {
+        if (PreviewElementManager.isBreathMarkInsertionBlocked(previewElement, line, hover.slot())) {
             return;
         }
 
@@ -323,14 +320,7 @@ final class PreviewElementInserter {
         );
     }
 
-    /**
-     * Shows the line-full error when the edited line, or another line that the edit changes, has no
-     * room. Mutates no live note; on true, the elements of the edit that are on no line are left
-     * stamped as the walk decided, and the song's own walk stamps the live notes once the bracket
-     * closes.
-     *
-     * @param edit not made yet
-     */
+    /** @param edit not made yet */
     private static boolean fits(
         LineComponent lc, ProjectedEdit edit, FitRefusals.EditedLineFullAlert editedLineFull) {
 

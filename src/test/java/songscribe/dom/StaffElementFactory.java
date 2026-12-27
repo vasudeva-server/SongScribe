@@ -246,6 +246,13 @@ public final class StaffElementFactory {
         return (NoteElement) ElementType.DEMI_SEMIQUAVER.newInstance();
     }
 
+    public static NoteElement dottedCrotchet() {
+        var note = crotchet();
+        note.setDots(Dots.ONE);
+
+        return note;
+    }
+
     public static NoteElement dottedQuaver() {
         var note = quaver();
         note.setDots(Dots.ONE);

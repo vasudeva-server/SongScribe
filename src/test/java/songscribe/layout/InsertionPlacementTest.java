@@ -219,7 +219,7 @@ class InsertionPlacementTest extends UnitTest {
     }
 
     @Test
-    void testTheElementsBehindAnInsertedNoteMoveByTheShift() {
+    void testTheElementDirectlyBehindAnInsertedNoteMovesByTheShift() {
         var line = buildSong(draft -> {
             draft.append(crotchet());
             draft.append(crotchet());

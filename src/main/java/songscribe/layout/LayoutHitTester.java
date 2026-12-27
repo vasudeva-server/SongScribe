@@ -96,25 +96,28 @@ public final class LayoutHitTester {
     }
 
     /**
-     * The bar that closes a line is the terminal, or a bar in front of a cautionary key signature.
-     *
      * @return the index of the element under {@code mouseXSs}, as {@link #previewSlotAt} defines it; 0
      *     left of the first element; between two elements, the index of the second one; right of the
-     *     last element in front of the bar that closes the line, the index of that bar, or the element
-     *     count when no bar closes the line
-     * @invariant the index is never past the bar that closes the line
+     *     last element in front of the line-closing bar, the index of that bar, or the element
+     *     count when the line has no line-closing bar
+     * @invariant the index is never past the line-closing bar
      */
     public int findInsertionIndex(double mouseXSs) {
+        var elementAtX = findElementAtXSs(mouseXSs);
+
+        if (elementAtX != null && elementAtX < layoutResult.lastInsertionIndex()) {
+            return elementAtX;
+        }
+
+        return insertionIndexOffElements(mouseXSs);
+    }
+
+    /** @param mouseXSs an X that is over no element in front of the line-closing bar */
+    private int insertionIndexOffElements(double mouseXSs) {
         var lastInsertionIndex = layoutResult.lastInsertionIndex();
 
         if (lastInsertionIndex == 0) {
             return 0;
-        }
-
-        var elementAtX = findElementAtXSs(mouseXSs);
-
-        if (elementAtX != null && elementAtX < lastInsertionIndex) {
-            return elementAtX;
         }
 
         var firstColumn = layoutResult.requireElementColumn(line.getElement(0));
@@ -159,7 +162,7 @@ public final class LayoutHitTester {
         var elementIndex = findElementAtXSs(mouseXSs);
 
         return elementIndex == null
-            ? new PreviewSlot.Beside(findInsertionIndex(mouseXSs))
+            ? new PreviewSlot.Beside(insertionIndexOffElements(mouseXSs))
             : new PreviewSlot.OnElement(elementIndex);
     }
 

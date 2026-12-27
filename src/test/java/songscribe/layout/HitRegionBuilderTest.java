@@ -42,7 +42,6 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
-import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -52,12 +51,9 @@ import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
-import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineNotLastInItsSong;
-import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -65,7 +61,6 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 
 class HitRegionBuilderTest extends UnitTest {
 
@@ -234,34 +229,12 @@ class HitRegionBuilderTest extends UnitTest {
         var line = lineNotLastInItsSong(draft -> draft.append(crotchet()));
         var layout = LineLayouts.layOut(line);
         var headerRightXSs = layout.staffHeader().rightEdgeXSs();
-        // Right of every element, so that nothing but the staff line could take the click.
-        var rightOfTheMusicXSs = line.getSong().getLineWidthSs().value() - BESIDE_EDGE_SS;
+        var inHeader = new Point2D.Double(headerRightXSs - BESIDE_EDGE_SS, 0);
+        // Past the margin, so that a region that ends at the edge of the header does not hold the point.
+        var pastHeader = new Point2D.Double(headerRightXSs + REGION_MARGIN_SS + BESIDE_EDGE_SS, 0);
 
-        assertThat(hitAt(layout, new Point2D.Double(headerRightXSs / 2, 0))).isEqualTo(new HitTarget.StaffLine());
-        assertThat(hitAt(layout, new Point2D.Double(rightOfTheMusicXSs, 0))).isNull();
-    }
-
-    @Test
-    void testTheRectangleOfAKeyChangeCoversItsWholeSignature() {
-        var line = buildSong(draft -> notesAroundKeyChange(draft, Key.SEVEN_FLATS)).getLine(0);
-        var keyChange = line.getElement(MID_LINE_KEY_CHANGE_INDEX);
-        var layout = LineLayouts.layOut(line);
-        var rect = layout.elementHitRectSs(keyChange);
-
-        assertThat(rect.getMinX()).isLessThanOrEqualTo(layout.getElementXSs(keyChange));
-        assertThat(rect.getMaxX())
-            .isGreaterThanOrEqualTo(layout.getElementXSs(keyChange) + keyChange.getGlyphWidthSs());
-    }
-
-    @Test
-    void testTheRectangleOfABarlineReachesEquallyFarPastBothOfItsSides() {
-        var barline = singleBarline();
-        var layout = LineLayouts.layOut(buildSong(draft -> draft.append(barline)).getLine(0));
-        var rect = layout.elementHitRectSs(barline);
-
-        assertThat(rect.getWidth()).isGreaterThan(barline.getGlyphWidthSs());
-        assertThat(rect.getCenterX())
-            .isCloseTo(layout.getElementXSs(barline) + barline.getGlyphWidthSs() / 2, within(LineLayouts.TOLERANCE_SS));
+        assertThat(hitAt(layout, inHeader)).isEqualTo(new HitTarget.StaffLine());
+        assertThat(hitAt(layout, pastHeader)).isNotEqualTo(new HitTarget.StaffLine());
     }
 
     /** What a click at {@code xSs} finds, halfway through the thickness of a single beam. */

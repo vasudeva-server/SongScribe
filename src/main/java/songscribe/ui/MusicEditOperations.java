@@ -261,10 +261,11 @@ public final class MusicEditOperations {
 
         // One call for the whole batch, because the claims accumulate: a check of each note alone
         // would accept a batch that overruns the line.
+        var write = new ElementWrite.SetSlide(slide);
         var standIns = new TreeMap<Integer, StaffElement>();
 
         for (var index : addedIndices) {
-            standIns.put(index, new ElementWrite.SetSlide(slide).applied(line.noteAt(index)));
+            standIns.put(index, write.applied(line.noteAt(index)));
         }
 
         var verdict = EditFitGate.judge(ProjectedEdit.substituting(line, standIns), lyricMeasurement);
@@ -277,7 +278,7 @@ public final class MusicEditOperations {
 
         song.withModification(OpNames.addSlideName(slide), () -> {
             for (var index : addedIndices) {
-                line.write(line.noteAt(index), new ElementWrite.SetSlide(slide));
+                line.write(line.noteAt(index), write);
             }
         });
 

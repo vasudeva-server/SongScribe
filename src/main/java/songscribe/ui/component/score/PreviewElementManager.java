@@ -541,7 +541,7 @@ public final class PreviewElementManager {
 
         // Suppress preview over the song's auto-maintained terminal (unless the
         // active preview element can legally replace it — exemption in isPositionBlockedByTerminal).
-        if (isPositionBlockedByTerminal(line, xIndex, onElement)) {
+        if (isPositionBlockedByTerminal(line, slot)) {
             return takeDown();
         }
 
@@ -563,7 +563,7 @@ public final class PreviewElementManager {
         // handleClick ignores the click. The red "will be replaced" highlight is separately
         // suppressed for breath marks in getHoveredElementLocation, so the slot stays on the
         // element: a click reads it to tell a replacement from an insertion.
-        var breathMarkBlocked = isBreathMarkInsertionBlocked(element, xIndex, line, onElement);
+        var breathMarkBlocked = isBreathMarkInsertionBlocked(element, line, slot);
 
         // Some elements may never be replaced by clicking through them with another element —
         // a grace note, a key change, the barline a key change sits behind — and a barline may
@@ -669,44 +669,33 @@ public final class PreviewElementManager {
         hidePreviewElement();
     }
 
-    static boolean isPositionBlockedByTerminal(Line line, int xIndex, boolean xMatchesElement) {
-        var elementCount = line.elementCount();
-
-        if (elementCount == 0) {
+    static boolean isPositionBlockedByTerminal(Line line, PreviewSlot slot) {
+        if (!(slot instanceof PreviewSlot.OnElement onElement) || !line.isTerminalAt(onElement.elementIndex())) {
             return false;
         }
 
-        var lastIdx = elementCount - 1;
+        // Mouse is directly on the terminal. Lift the block when the active preview
+        // element can legally replace it; otherwise keep it blocked.
+        var element = previewElement;
 
-        if (!line.isTerminalAt(lastIdx)) {
-            return false;
+        if (element == null) {
+            return true;
         }
 
-        if (xMatchesElement && xIndex == lastIdx) {
-            // Mouse is directly on the terminal. Lift the block when the active preview
-            // element can legally replace it; otherwise keep it blocked.
-            var element = previewElement;
-
-            if (element == null) {
-                return true;
-            }
-
-            var terminalType = element.getType().terminalType();
-            return terminalType == null || !line.getSong().canReplaceTerminal(terminalType);
-        }
-
-        // Mouse is at the append slot immediately after the terminal — always blocked.
-        return xIndex == elementCount;
+        var terminalType = element.getType().terminalType();
+        return terminalType == null || !line.getSong().canReplaceTerminal(terminalType);
     }
 
     static boolean isBreathMarkInsertionBlocked(
-        @Nullable StaffElement element, int xIndex, Line line, boolean overExistingElement
+        @Nullable StaffElement element, Line line, PreviewSlot slot
     ) {
         if (element == null || !element.getType().isBreathMark()) {
             return false;
         }
 
-        return overExistingElement || !line.canLeadRunAt(xIndex) || line.hasGlissandoInto(xIndex);
+        var xIndex = slot.index();
+
+        return slot instanceof PreviewSlot.OnElement || !line.canLeadRunAt(xIndex) || line.hasGlissandoInto(xIndex);
     }
 
     static boolean shouldHandlePreviewElement(LineComponent lc) {

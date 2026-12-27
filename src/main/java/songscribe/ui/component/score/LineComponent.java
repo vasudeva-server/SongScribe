@@ -907,7 +907,10 @@ public class LineComponent extends ScoreComponent
         return selectionHandler;
     }
 
-    /** {@code null} when no drag is in progress. */
+    /**
+     * {@code null} when no drag is in progress, when the line has no layout, or when the line
+     * holds nothing that a drag can select.
+     */
     SweepRange.@Nullable Band getSelectionBand() {
         return selectionHandler.getSelectionBand();
     }

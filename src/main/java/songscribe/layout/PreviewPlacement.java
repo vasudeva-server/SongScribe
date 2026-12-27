@@ -28,7 +28,7 @@ import songscribe.dom.StaffElement;
 /**
  * Where the preview of an element, or an insertion marker for it, is drawn against a finished
  * {@link LayoutResult}. Use it only while the line holds the elements that the result lays out. A
- * measurement of the element is held, so a change of the element in place needs a new instance.
+ * change of the element in place needs a new instance.
  */
 public final class PreviewPlacement {
 
@@ -57,21 +57,21 @@ public final class PreviewPlacement {
      * <p>
      * A preview {@linkplain PreviewSlot.Beside beside the elements} stands in one of these places:
      * <ul>
-     * <li>on a line with no element in front of the bar that closes it, where the committed layout puts
+     * <li>on a line with no element in front of the line-closing bar, where the committed layout puts
      *     the element, whatever the index;</li>
      * <li>before the first element, left of it;</li>
      * <li>between two elements, centered in the room from the right side of the first one's glyph to
      *     the origin of the second one;</li>
-     * <li>after the last element of a line that has room to spare, where the committed layout puts
-     *     the element, for as long as the elements in front of it stay where they are;</li>
-     * <li>after the last element of a line where the element does not fit, centered in the room
-     *     between the last element and the barline that closes the line, or the end of the staff when
-     *     no barline closes it.</li>
+     * <li>after the last element, where the committed layout puts the element, for as long as the
+     *     elements in front of it stay where they are;</li>
+     * <li>after the last element, when the element would there reach past the barline where the room
+     *     ends, or past the end of the staff when no barline ends it: centered in the room between
+     *     the last element and that barline or that end.</li>
      * </ul>
-     * The barline that closes a line is the bar that ends the song, a bar in front of a cautionary key
-     * signature, or the barline that a cautionary draws. An insertion index past the bar that closes
-     * the line counts as after the last element in front of that bar. A bar takes the place of the
-     * barline that a cautionary draws, so the room for a bar goes on to the end of the staff.
+     * The barline where the room ends is the line-closing bar, or the barline that a cautionary
+     * draws. An insertion index past the line-closing bar counts as after the last element in front
+     * of it. A bar takes the place of the barline that a cautionary draws, so the room for a bar goes
+     * on to the end of the staff.
      *
      * @return the X of the preview element's origin
      */
@@ -116,8 +116,8 @@ public final class PreviewPlacement {
     }
 
     private double besideElementsXSs(int insertionIndex) {
-        // The bar that closes the line is no neighbor for spacing the preview, however far it stands
-        // from the music.
+        // The line-closing bar is no neighbor for spacing the preview, however far it stands from the
+        // music.
         var lastInsertionIndex = layoutResult.lastInsertionIndex();
 
         if (lastInsertionIndex == 0) {
@@ -154,7 +154,6 @@ public final class PreviewPlacement {
         return centeredBehindSs(prevColumn, currColumn.getXSs());
     }
 
-    /** The placement of the element at the last insertion index, the only index that is measured. */
     private InsertionPlacement appendedPlacement() {
         var placement = appended;
 
@@ -166,7 +165,7 @@ public final class PreviewPlacement {
         return placement;
     }
 
-    /** @return the X of the barline that closes the line, or of the staff's right margin */
+    /** @return the X of the barline where the room ends, or of the staff's right margin */
     private double endOfInsertionRoomXSs() {
         var lastInsertionIndex = layoutResult.lastInsertionIndex();
 
