@@ -32,8 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 
 /**
- * When Paste is offered, what a paste asks or refuses before it changes the song, and that a paste
- * cancelled between a press and its release changes nothing.
+ * When Paste is offered, what a paste asks or refuses before it changes the song, that a switch to
+ * another application cancels a waiting paste, and that a paste cancelled between a press and its
+ * release changes nothing.
  */
 class PasteTest extends E2ETest {
 
@@ -158,6 +159,24 @@ class PasteTest extends E2ETest {
         assertThat(score.elementsOf(ScoreDriver.FIRST_LINE)).as("the release enters no note")
             .isEqualTo(elementsBefore);
         undo.assertUnmodified(cleanTitle, "after the release");
+    }
+
+    @Test
+    void testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+
+        try {
+            score.startPaste();
+            assertThat(score.isPlacementPending()).as("the paste waits for its place").isTrue();
+
+            app.switchToOtherApplicationAndBack();
+
+            assertThat(score.isPlacementPending()).as("the switch cancels the paste").isFalse();
+        } finally {
+            score.cancelPendingPlacement();
+        }
     }
 
     @Test

@@ -77,7 +77,7 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * the mouse does not move after the click that makes the change. After a zoom from the keyboard, it
  * stands where the pointer is on the zoomed staff. After a dialog or the About window closes, it
  * stands where the pointer is, although the score heard nothing of the pointer while the window was
- * up.
+ * up. It also stands there when the application comes back from another one with no click.
  */
 class PreviewTest extends E2ETest {
 
@@ -377,6 +377,18 @@ class PreviewTest extends E2ETest {
         assertThat(dialogs.isShowing(dialog)).as("the dialog closes").isFalse();
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview stands where the pointer is now")
+            .isEqualTo(THIRD_STEP);
+    }
+
+    @Test
+    void testThePreviewStandsUnderThePointerAfterTheApplicationComesBackWithoutAClick() {
+        score.newSong();
+        hoverAt(THIRD_STEP);
+
+        app.switchToOtherApplicationAndBack();
+
+        assertThat(requirePreviewHover().staffPosition())
+            .as("the preview stands where the pointer is")
             .isEqualTo(THIRD_STEP);
     }
 

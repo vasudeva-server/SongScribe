@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -27,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.timing.Condition;
@@ -96,6 +98,25 @@ class OpenFileTest extends E2ETest {
         app.openFile(legacyFile);
 
         assertThat(app.currentFile()).as("a save cannot write over the legacy file").isNull();
+    }
+
+    @Test
+    void testTheWarningThatALineDoesNotFitShowsOneTimeForASong() {
+        var fixture = SongFixture.OVERFULL_LINE;
+        score.loadFixture(fixture);
+        dialogs.dismissOverflowWarning();
+        var elementsBefore = score.elementCount(ScoreDriver.FIRST_LINE);
+
+        // The line still overflows after this, so its new layout would warn again. The wide syllable
+        // can push the second note out of the view, so the selection goes there by key.
+        score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.pause();
+
+        assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the note is deleted")
+            .isLessThan(elementsBefore);
+        assertThat(dialogs.showingAlerts()).as("no second warning shows").isEmpty();
     }
 
     @Test

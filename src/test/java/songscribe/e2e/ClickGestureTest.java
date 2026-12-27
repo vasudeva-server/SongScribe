@@ -43,6 +43,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.DialogGeometry;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,6 +63,9 @@ class ClickGestureTest extends E2ETest {
     private static final KeyStroke ESCAPE = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
 
     private static final int DOUBLE_CLICK = 2;
+
+    /** Room for what a window holds below its bottom buttons. */
+    private static final int SPACE_BELOW_LOW_POINT = 100;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -182,16 +186,38 @@ class ClickGestureTest extends E2ETest {
         Supplier<? extends AbstractContainerFixture<?, ?, ?>> openWindow) {
 
         enterOneNote();
-        var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
-        var window = openWindow.get();
 
         try {
-            dialogs.moveWindowToPutButtonAt(dialogs.cancelButton(window), point);
+            moveMainWindowToPutLowOnScreen(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+            var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+            var window = openWindow.get();
 
-            assertFirstClickClosesAndSecondEntersANote(window, point);
+            try {
+                dialogs.moveWindowToPutButtonAt(dialogs.cancelButton(window), point);
+
+                assertFirstClickClosesAndSecondEntersANote(window, point);
+            } finally {
+                dialogs.cancelIfShowing(window);
+            }
         } finally {
-            dialogs.cancelIfShowing(window);
+            app.restoreWindow();
         }
+    }
+
+    /**
+     * Moves the main window down until the point is near the bottom of the screen. The system keeps
+     * the title bar of a window below the menu bar, so a tall window can put its bottom buttons only
+     * at a point that is low enough.
+     */
+    private void moveMainWindowToPutLowOnScreen(Point screenPoint) {
+        GuiActionRunner.execute(() -> {
+            var frame = MainFrame.getInstance();
+            var usable = AppDriver.usableScreenBounds(frame.getGraphicsConfiguration());
+            var down = (int) usable.getMaxY() - SPACE_BELOW_LOW_POINT - screenPoint.y;
+            frame.setLocation(frame.getX(), frame.getY() + down);
+        });
+        app.robot().waitForIdle();
+        app.pause();
     }
 
     /** The gesture must forget this entry, so a test of that proves nothing without it. */
