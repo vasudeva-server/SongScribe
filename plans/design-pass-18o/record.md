@@ -42,9 +42,9 @@ The register's *Notes* cell of the row states: the pass takes the preview placem
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `PreviewPlacementTest` holds the preview cases that were in `LayoutHitTesterTest`, and `InsertionPlacementTest` is `InsertionSpacingCalculatorTest` renamed. The triage state that *Findings claimed* gives the old classes applies to them |
 | 6 Coverage and mutation | ✅ | n/a | — | Mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | Review result: 21 findings confirmed and fixed, 4 declined. Code: `isPositionBlockedByTerminal` and `isBreathMarkInsertionBlocked` take a `PreviewSlot`, `applySlides` makes one `SetSlide` for the check and the edit, and a mouse move searches the line once. Contracts: *line-closing bar* is defined in `guides/concepts/horizontal-spacing.md`, and `InsertionPlacement.shiftForSubsequentElementsSs` promises the move of the next element only. The user declined the change that places each later note of the grace note preview where it lands, so on a line with crowded lyrics the notes can move again when the host lands (in *Settled promises*). The advisor confirmed the four declined findings: the two room checks for a host, the two plain ends of `SweepRange`, the line in the refusal, and the order of the stamps in `InsertionPlacement`. New tests: `LayoutResultTest`, and rows in the preview, hit, fit and lyric tests, which have not run |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | For the report: the user declined the change that places each later note of the grace note preview where it lands, so on a line with crowded lyrics the notes can move again when the host lands (in *Settled promises*). The advisor confirmed the four declined findings |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed

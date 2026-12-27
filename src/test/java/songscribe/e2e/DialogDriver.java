@@ -152,6 +152,16 @@ final class DialogDriver {
         app.robot().waitForIdle();
     }
 
+    /**
+     * The warning is modal, so a click on the score or the toolbar does nothing until it is
+     * dismissed. A song with a line that overflows shows it once, at its first layout.
+     */
+    void dismissOverflowWarning() {
+        var alert = awaitAlert();
+        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_LINES_DO_NOT_FIT));
+        dismissAlert(alert);
+    }
+
     String messageOf(JOptionPaneFixture alert) {
         return String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage()));
     }

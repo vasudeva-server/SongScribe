@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.Strings;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +78,22 @@ class SelectionActionStatesTest extends E2ETest {
         assertThat(app.isMenuItemChecked(Actions.DOUBLE_DOT_ACTION))
             .as("the double dot is lit after the refusal")
             .isFalse();
+        assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
+    }
+
+    @Test
+    void testAFallOnALineWithNoRoomForItShowsAnAlertAndAddsNothing() {
+        var fixture = SongFixture.OVERFULL_LINE;
+        score.loadFixture(fixture);
+        dialogs.dismissOverflowWarning();
+        score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
+
+        var optionPane = dialogs.awaitAlertFromMenu(Actions.FALL_ACTION);
+        optionPane.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_FALL));
+        dialogs.dismissAlert(optionPane);
+        app.pause();
+
+        assertThat(app.isMenuItemChecked(Actions.FALL_ACTION)).as("the fall is lit after the refusal").isFalse();
         assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
     }
 

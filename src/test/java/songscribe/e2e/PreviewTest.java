@@ -99,6 +99,7 @@ class PreviewTest extends E2ETest {
 
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
+    private final DialogDriver dialogs = new DialogDriver(app);
 
     @AfterEach
     void turnTheDotAndTheSignOff() {
@@ -134,6 +135,27 @@ class PreviewTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> app.showingComponentsOf(LineOverlayComponent.class)
             .stream()
             .anyMatch(overlay -> overlay.getCursor() == UIUtils.HIDDEN_CURSOR));
+    }
+
+    @Test
+    void testAClickOnALineWithNoRoomShowsAnAlertAndEntersNothing() {
+        score.loadFixture(SongFixture.OVERFULL_LINE);
+        dialogs.dismissOverflowWarning();
+        score.enterEditMode();
+        var filled = score.elementsOf(FIRST_LINE);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+
+        app.clickAt(score.insertionPointBefore(
+            SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+        var alert = dialogs.awaitAlert();
+        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_INSERT_ERROR));
+        dialogs.dismissAlert(alert);
+        app.pause();
+
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the refused note is not entered")
+            .containsExactlyElementsOf(filled);
+        assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
     }
 
     @Test

@@ -215,6 +215,14 @@ enum SongFixture {
     OPEN_REPEAT_ABOVE_MANY_LINES("open-repeat-above-many-lines", Map.of()),
 
     /**
+     * Two quarter notes on one line, the first with a syllable so wide that the line overflows, so
+     * no edit that adds ink to the line fits. A load shows the overflow warning.
+     */
+    OVERFULL_LINE("overfull-line", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1))),
+
+    /**
      * Four lines. The first is in C. The second is in A♭, and holds C, D♭, a barline, a key change
      * to D♭, E♭ and F. The third inherits D♭, and holds E♭, F, a barline, a key change to C and six
      * notes. The fourth inherits C.

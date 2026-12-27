@@ -68,6 +68,22 @@ class KeyChangeTest extends E2ETest {
     private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
 
     @Test
+    void testAKeyThatALineHasNoRoomForShowsAnAlertAndWritesNothing() {
+        score.loadFixture(SongFixture.OVERFULL_LINE);
+        dialogs.dismissOverflowWarning();
+        var lineKey = keys.ownKeyOf(ScoreDriver.FIRST_LINE);
+
+        var dialog = keys.openOnHeader(ScoreDriver.FIRST_LINE);
+        KeyChangeDriver.choose(dialog, UNUSED_KEY);
+        dialogs.dismissAlert(dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)));
+
+        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(keys.ownKeyOf(ScoreDriver.FIRST_LINE)).as("nothing is written").isEqualTo(lineKey);
+        dialogs.pressCancel(dialog);
+        assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
+    }
+
+    @Test
     void testDeletingALineRemovesTheKeyChangeItStrandsAndOneUndoRestoresBoth() {
         score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 

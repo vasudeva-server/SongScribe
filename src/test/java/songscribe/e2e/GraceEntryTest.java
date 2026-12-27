@@ -436,6 +436,29 @@ class GraceEntryTest extends E2ETest {
     }
 
     @Test
+    void testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing() {
+        score.loadFixture(SongFixture.OVERFULL_LINE);
+        dialogs.dismissOverflowWarning();
+        score.enterEditMode();
+        var filled = score.elementsOf(FIRST_LINE);
+        var undoLabel = undo.undoLabel();
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPointBefore(
+            SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+        var optionPane = dialogs.awaitAlert();
+        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_NO_ROOM));
+        dialogs.dismissAlert(optionPane);
+        app.pause();
+
+        assertThat(score.isGraceEntryInProgress()).as("the refused press starts no grace entry").isFalse();
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the refused grace note is not entered")
+            .containsExactlyElementsOf(filled);
+        assertThat(undo.undoLabel()).as("the refused grace note leaves no undo step").isEqualTo(undoLabel);
+    }
+
+    @Test
     void testAPlacedHostFormsAPairAndTheToolbarShowsTheQuarterNote() {
         score.newSong();
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
