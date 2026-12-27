@@ -67,11 +67,28 @@ class LeafDrawingTest extends E2ETest {
             assertInkIsInside(PixelCapture.capture(cell), "the item of the key " + key);
         }
 
-        var durations = AppDriver.readOnEventThread(DurationListCellRenderer::new);
-        var cell = AppDriver.readOnEventThread(() -> sized(
-            durations.getListCellRendererComponent(new JList<>(), BeatUnit.CROTCHET, 0, false, false)));
+        var durations = AppDriver.readOnEventThread(
+            () -> DurationListCellRenderer.createCombo().getRenderer());
 
-        assertInkIsInside(PixelCapture.capture(cell), "the item of the quarter note");
+        for (var duration : BeatUnit.values()) {
+            var cell = AppDriver.readOnEventThread(() -> sized(
+                durations.getListCellRendererComponent(new JList<>(), duration, 0, false, false)));
+            var image = PixelCapture.capture(cell);
+            var item = "the item of the beat unit " + duration;
+
+            assertInkIsInside(image, item);
+            assertRightColumnIsBackground(image, item);
+        }
+    }
+
+    private static void assertRightColumnIsBackground(BufferedImage image, String item) {
+        var background = image.getRGB(0, 0);
+
+        for (var y = 0; y < image.getHeight(); y++) {
+            assertThat(image.getRGB(image.getWidth() - 1, y))
+                .as("the right column of %s", item)
+                .isEqualTo(background);
+        }
     }
 
     private static Component sized(Component component) {

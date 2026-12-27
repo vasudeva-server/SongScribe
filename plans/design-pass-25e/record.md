@@ -16,9 +16,9 @@ Tests: no unit test class names a type of the target.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers steps 2 and 3 |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `UIUtils.hexRgb` is the one format of a color as `#rrggbb` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `testTheGlyphsOfTheKeyAndBeatUnitItemsAreNotCutOff` is rewritten to cover each beat unit and is not run: step 8 runs it. No unit test: the names of the keys are a table |
+| 6 Coverage and mutation | ✅ | n/a | — | No coverage run: the target has no unit test class. The preferred width of the beat unit cell now holds the widest note, so step 8 looks at the beat unit combos of the tempo and beat change dialogs |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

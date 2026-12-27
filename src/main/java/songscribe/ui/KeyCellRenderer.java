@@ -44,8 +44,7 @@ import songscribe.ui.component.BaseLabel;
 import songscribe.util.UIUtils;
 
 /**
- * Renders a key-signature combo or list entry: a MusescoreIcon glyph beside
- * the key's display name.
+ * The renderer of a key combo item: the key signature beside the name of its key.
  */
 public final class KeyCellRenderer implements ListCellRenderer<Key> {
 
@@ -54,6 +53,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
     private static final Font FONT = MusescoreIconFont.font()
         .deriveFont(FONT_SIZE_PT);
 
+    /** A key signature is shown as on the page, in every theme. */
     private static final BaseLabel.CellColors SCORE_COLORS =
         new BaseLabel.CellColors(Color.WHITE, Color.BLACK);
 
@@ -77,6 +77,10 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
         KeyLabel.CELL_CACHE.forEach((key, content) -> cells.put(key, new KeyLabel(content)));
     }
 
+    /**
+     * The renderer of the combo must not be replaced: the colors of the combo are chosen to match
+     * the rows that this renderer paints.
+     */
     public static JComboBox<Key> createCombo() {
         var combo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
         combo.setRenderer(new KeyCellRenderer());

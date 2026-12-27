@@ -59,9 +59,9 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
     public BeatChangeDialog(MainFrame mainFrame, DialogOps<? extends @Nullable BeatChange, BeatChange> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_BEAT_CHANGE_TITLE), ops);
 
-        var durationCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
+        var durationCombo = DurationListCellRenderer.createCombo();
         durationCombo.setName(DURATION_COMBO);
-        var beatCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
+        var beatCombo = DurationListCellRenderer.createCombo();
         duration = Controls.selectedItem(durationCombo);
         beat = Controls.selectedItem(beatCombo);
 

@@ -32,6 +32,10 @@ import songscribe.util.UIUtils;
 import static java.awt.font.TextAttribute.FONT;
 import static java.awt.font.TextAttribute.TRACKING;
 
+/**
+ * The name of a key as a list shows it: the tonic of its major key, and its count of flats or
+ * sharps.
+ */
 public final class KeyDisplay {
 
     private static final char FLAT_GLYPH = SMuFLGlyph.CSYM_ACCIDENTAL_FLAT.codepoint();

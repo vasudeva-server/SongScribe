@@ -91,7 +91,7 @@ class TempoSection extends JPanel {
      * @param fileNames    resource file names from which to load description values
      */
     TempoSection(Consumer<OtherValueComboBox> promptOpener, Bindings bindings, List<String> fileNames) {
-        tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
+        tempoTypeCombo = DurationListCellRenderer.createCombo();
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
 

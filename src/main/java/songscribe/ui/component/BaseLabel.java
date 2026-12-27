@@ -24,19 +24,22 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 
 /**
- * Base JLabel for custom combo box / list cell renderers. Handles
- * selection background painting that FlatLaf cannot apply when a
- * non-standard font is used for the cell content.
+ * The base of a list cell that paints itself: in the selection colors of its list when it is
+ * selected, and otherwise in the colors of its list, unless a subclass gives others.
  */
-public class BaseLabel extends JLabel {
+public abstract class BaseLabel extends JLabel {
 
-    /** The colors of a list cell. */
+    /** The background and foreground of a list cell. */
     public record CellColors(Color background, Color foreground) {}
 
-    public BaseLabel() {
+    protected BaseLabel() {
         setOpaque(true);
     }
 
+    /**
+     * Must be called each time the cell is handed out, also for a cell that already had these
+     * colors: a combo box overwrites the colors of the cell that it paints as its closed value.
+     */
     public final void applySelectionColors(JList<?> list, boolean isSelected) {
         var colors = isSelected
             ? new CellColors(list.getSelectionBackground(), list.getSelectionForeground())
