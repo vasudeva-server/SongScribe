@@ -70,6 +70,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
     public static final String ALIGN_LEFT_RADIO = "align-left-radio";
     public static final String ALIGN_RIGHT_RADIO = "align-right-radio";
+    public static final String ABOVE_STAFF_RADIO = "above-staff-radio";
     public static final String BELOW_STAFF_RADIO = "below-staff-radio";
     public static final String TEXT_AREA = "text-area";
     public static final String PRESETS_BUTTON = "presets-button";
@@ -113,6 +114,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         });
 
         var aboveRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_ABOVE_STAFF));
+        aboveRadio.setName(ABOVE_STAFF_RADIO);
         var belowRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_BELOW_STAFF));
         belowRadio.setName(BELOW_STAFF_RADIO);
         placement = Controls.radioGroup(Direction.class, direction -> switch (direction) {

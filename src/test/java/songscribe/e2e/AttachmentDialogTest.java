@@ -64,17 +64,18 @@ import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
  * Each is opened from the menu on a fixture that loads clean. Only a commit that changes the value
  * writes: it adds exactly one undo step and marks the document modified. OK on a tempo change that
  * restates the song's tempo is refused with an alert that gives the reason, keeps the dialog open and
- * leaves the song unchanged.Cancel after a change on the two dialogs that define a beat changes nothing in
- * the song, so no triplet goes and the Messages panel gains no row. The Tempo Change and Beat Change
- * commands follow the mark of the selected note at once: a note holds at most one of the two marks,
- * so the mark it holds disables the command for the other.
+ * leaves the song unchanged. Cancel after a change on the two dialogs that define a beat changes
+ * nothing in the song, so no triplet goes and the Messages panel gains no row. The Tempo Change and
+ * Beat Change commands follow the mark of the selected note at once: a note holds at most one of the
+ * two marks, so the mark it holds disables the command for the other.
  * <p>
  * An annotation that a document placed by hand keeps its user offset when its text is changed in the
  * annotation dialog; that the offset survives a save and a load is unit-tested in
  * {@code MusicXmlAnnotationTest}. An annotation put below the staff moves the next line down to make
  * room for it, and two lines typed in the dialog are kept as two lines; where the layout places the
  * annotation is unit-tested in {@code AnnotationPlacementTest}. Enter in the text of a one-line
- * annotation accepts the dialog.
+ * annotation accepts the dialog. OK after two typed lines are moved above the staff, where an
+ * annotation holds one line, saves only the line that shows.
  */
 class AttachmentDialogTest extends E2ETest {
 
@@ -353,6 +354,23 @@ class AttachmentDialogTest extends E2ETest {
         var saved = attachments.valueAt(ANNOTATION, note);
         assertThat(saved).isInstanceOf(Annotation.class);
         assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE, SECOND_TYPED_LINE);
+    }
+
+    @Test
+    void testOkAfterTwoLinesAreMovedAboveTheStaffSavesOnlyTheLineThatShows() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var dialog = attachments.openDialog(ANNOTATION, note);
+        dialog.radioButton(AnnotationDialog.BELOW_STAFF_RADIO).click();
+        dialog.textBox(AnnotationDialog.TEXT_AREA).setText(FIRST_TYPED_LINE + "\n" + SECOND_TYPED_LINE);
+        dialog.radioButton(AnnotationDialog.ABOVE_STAFF_RADIO).click();
+        dialog.textBox(AnnotationDialog.TEXT_AREA).requireText(FIRST_TYPED_LINE);
+        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
+        var saved = attachments.valueAt(ANNOTATION, note);
+        assertThat(saved).isInstanceOf(Annotation.class);
+        assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE);
     }
 
     @Test
