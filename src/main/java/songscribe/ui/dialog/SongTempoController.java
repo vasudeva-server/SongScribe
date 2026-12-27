@@ -39,7 +39,7 @@ public final class SongTempoController extends DialogController<Tempo, Tempo> {
 
     public static void edit(MainFrame mainFrame, Song song) {
         new TempoDialog(mainFrame, TempoDialog.Subject.SONG, new SongTempoController(song).ops())
-            .setVisible(true);
+            .show();
     }
 
     @Override

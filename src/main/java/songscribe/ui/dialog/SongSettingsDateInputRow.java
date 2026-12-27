@@ -196,21 +196,9 @@ final class SongSettingsDateInputRow {
      * @param yearLabel the year field's label, already sized by the caller
      */
     void addTo(JComponent panel, JLabel yearLabel) {
-        BaseDialog.addLabeledField(panel, yearLabel, yearField);
-
-        BaseDialog.addLabeledField(
-            panel,
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_MONTH),
-            monthCombo,
-            BaseDialog.LabelPosition.LEFT
-        );
-
-        BaseDialog.addLabeledField(
-            panel,
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_DAY),
-            dayCombo,
-            BaseDialog.LabelPosition.LEFT
-        );
+        panel.add(LabeledField.beside(yearLabel, yearField));
+        panel.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_MONTH), monthCombo));
+        panel.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_DAY), dayCombo));
     }
 
     void setDate(PartialDate date) {

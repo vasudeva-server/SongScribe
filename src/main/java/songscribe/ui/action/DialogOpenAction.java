@@ -59,7 +59,7 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
      * non-modal dialog from putting a second window beside the first.
      */
     public void open() {
-        open(dialog -> dialog.setVisible(true));
+        open(BaseDialog::show);
     }
 
     /**
@@ -78,9 +78,8 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
         openDialog = dialog;
         show.accept(dialog);
 
-        // A modal show returns only once the window is gone, and a show cancelled by getData()
-        // never put one up. Either way the dialog is spent, so let go of it rather than hold a
-        // disposed instance until the next opening.
+        // A modal show returns only once the window is gone. The dialog is then spent, so let go
+        // of it rather than hold a disposed instance until the next opening.
         if (!dialog.isShowing()) {
             openDialog = null;
         }

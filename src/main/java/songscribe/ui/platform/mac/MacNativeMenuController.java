@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
+import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction.AppMenuAction;
 
@@ -63,7 +64,7 @@ public class MacNativeMenuController {
 
     @Handler()
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification notification) {
-        var enabled = !notification.isVisible();
+        var enabled = notification.dialogs() == Dialogs.NONE_ON_SCREEN;
 
         ObjC.onMainThread(() -> {
             var setEnabled = ObjC.selector("setEnabled:");

@@ -24,10 +24,6 @@ the reason for it is still in hand.
   switches on `stub()`, and its `NONE` arm throws the same. A type that hands a caller a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove
   both arms.
-- **→ Pass 23a.** `ui/dialog/ResolutionDialog.form` is orphaned: no
-  `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
-  file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
-  the entire rewrite.
 - **→ Pass 25r.** The overlays, held by `PreviewOverlayRegistry`, and the preview state,
   held by `PreviewElementManager`, are process-global. Move the ownership of the overlays onto
   `OverlayHost` or `ScoreView`, so that a discarded view takes its overlays with
@@ -226,15 +222,14 @@ the reason for it is still in hand.
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
-  `ui/playback/PlaybackController` (row 26f11), `ui/dialog/BaseDialog`'s visible-dialog counter
-  (row 23a), `ui/action/Actions` (row 24j), `ui/component/score/PreviewElementManager` (row 25r)
-  and `MainFrame`'s `InstanceHolder` (row 25z). `dom/Song` builds its own `EditSession`
+  `ui/playback/PlaybackController` (row 26f11), `ui/action/Actions` (row 24j), `ui/component/score/PreviewElementManager` (row 25r)
+  and `MainFrame`'s `InstanceHolder` (row 25z). `ui/dialog/VisibleDialogs` is already an object,
+  which `MainFrame` builds, so its constructor takes the `MessageCenter` here. `dom/Song` builds its own `EditSession`
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 23a, Pass 24j, Pass 25r, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
-  the message bus (see the **→ Pass 28e** entry on the bus as an object): `BaseDialog`'s
-  visible-dialog counter (23a), `Actions` (24j), `PreviewElementManager` (25r), `MainFrame`'s `InstanceHolder` (25z),
+- **→ Pass 24j, Pass 25r, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
+  the message bus (see the **→ Pass 28e** entry on the bus as an object): `Actions` (24j), `PreviewElementManager` (25r), `MainFrame`'s `InstanceHolder` (25z),
   `PlaybackController` (26f11). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
@@ -344,10 +339,6 @@ the reason for it is still in hand.
   `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere` (26f9).
 - **→ Pass 24a.** `UIAction` observes `PLAY_WITH_REPEATS` through its own `Bindings`
   (`ui/action/UIAction.java:292`, `:316`), and disposes it when its subscription ends (`:327`).
-- **→ Pass 23a.** `DialogGeometry` is a public record in `ui/dialog`, and the value of
-  `PrefsKey.DIALOG_GEOMETRY`. `prefs/PrefsKey.DialogGeometriesKind` (`prefs/PrefsKey.java:298`) converts it, so
-  `DialogGeometryStore` holds no state and no JSON name. The preference is keyed by the simple name of the
-  dialog class.
 - **→ Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
   `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
   refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the

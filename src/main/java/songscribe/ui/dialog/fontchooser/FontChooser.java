@@ -35,8 +35,7 @@ import com.uber.nullaway.annotations.Initializer;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.dialog.BaseDialog;
-import songscribe.ui.dialog.BaseDialog.LabelPosition;
+import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.listeners.FamilyListSelectionListener;
 import songscribe.ui.dialog.fontchooser.listeners.SizeListSelectionListener;
 import songscribe.ui.dialog.fontchooser.listeners.StyleListSelectionListener;
@@ -162,18 +161,18 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.insets = new Insets(0, 0, gap, 0);
 
         var familyColumn = createColumn();
-        BaseDialog.addLabeledField(familyColumn, Strings.get(Strings.LABEL_FONT_FAMILY), familyPane, LabelPosition.TOP);
+        familyColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_FAMILY), familyPane));
         gbc.weightx = 1.0;
         add(familyColumn, gbc);
 
         var styleColumn = createColumn();
-        BaseDialog.addLabeledField(styleColumn, Strings.get(Strings.LABEL_FONT_STYLE), stylePane, LabelPosition.TOP);
+        styleColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_STYLE), stylePane));
         gbc.weightx = 0;
         gbc.insets = new Insets(0, gap, gap, 0);
         add(styleColumn, gbc);
 
         var sizeColumn = createColumn();
-        BaseDialog.addLabeledField(sizeColumn, Strings.get(Strings.LABEL_FONT_SIZE), sizePane, LabelPosition.TOP);
+        sizeColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_SIZE), sizePane));
         add(sizeColumn, gbc);
 
         gbc.gridy = 1;
@@ -182,7 +181,7 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.weighty = 0;
         gbc.insets = new Insets(0, 0, 0, 0);
         var previewColumn = createColumn();
-        BaseDialog.addLabeledField(previewColumn, Strings.get(Strings.LABEL_FONT_PREVIEW), previewPane, LabelPosition.TOP);
+        previewColumn.add(LabeledField.stacked(Strings.get(Strings.LABEL_FONT_PREVIEW), previewPane));
         add(previewColumn, gbc);
     }
 

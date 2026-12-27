@@ -110,7 +110,7 @@ final class FontSettingRow {
         var buttons = new JPanel();
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
         buttons.add(chooseButton);
-        BaseDialog.addLargeSeparator(buttons);
+        buttons.add(Gap.LARGE.horizontal());
         buttons.add(resetButton);
 
         constraints.gridx = 2;

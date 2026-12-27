@@ -37,7 +37,6 @@ import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Set;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -115,8 +114,6 @@ public final class AboutDialog extends JDialog {
         setFocusableWindowState(false);
         setBackground(FlatLafKey.SPLASH_WINDOW_BACKGROUND.get());
 
-        var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();
-
         var divider = new JPanel();
         divider.setBackground(Color.LIGHT_GRAY);
         divider.setPreferredSize(new Dimension(0, 1));
@@ -136,9 +133,9 @@ public final class AboutDialog extends JDialog {
         extras.setLayout(new BoxLayout(extras, BoxLayout.Y_AXIS));
         extras.setOpaque(false);
         extras.setAlignmentX(Component.LEFT_ALIGNMENT);
-        extras.add(Box.createVerticalStrut(gap));
+        extras.add(Gap.LARGE.vertical());
         extras.add(divider);
-        extras.add(Box.createVerticalStrut(gap));
+        extras.add(Gap.LARGE.vertical());
         extras.add(linksRow);
 
         var content = SplashWindow.createContentPanel(extras);

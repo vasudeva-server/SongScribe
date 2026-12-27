@@ -21,10 +21,33 @@ package songscribe.ui.dialog;
 
 import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
+import javax.swing.JDialog;
 
 import org.jspecify.annotations.Nullable;
+
+import songscribe.util.UIUtils;
 
 /**
  * @param size null for a dialog that is not resizable
  */
-public record DialogGeometry(Point location, @Nullable Dimension size) {}
+public record DialogGeometry(Point location, @Nullable Dimension size) {
+
+    static DialogGeometry of(JDialog window) {
+        var size = window.isResizable() ? window.getSize() : null;
+        return new DialogGeometry(window.getLocation(), size);
+    }
+
+    void applyTo(JDialog window) {
+        if (window.isResizable() && size != null) {
+            var packedSize = window.getSize();
+            var width = Math.max(packedSize.width, size.width);
+            var height = Math.max(packedSize.height, size.height);
+            var bounds = new Rectangle(location, new Dimension(width, height));
+            window.setBounds(UIUtils.clampToScreen(bounds));
+        } else {
+            var bounds = new Rectangle(location, window.getSize());
+            window.setLocation(UIUtils.clampToScreen(bounds).getLocation());
+        }
+    }
+}

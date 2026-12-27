@@ -78,7 +78,7 @@ public class TempoDialog extends MarkDialog<Tempo> {
         );
 
         return combo -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(combo).ops())
-            .setVisible(true);
+            .show();
     }
 
     @Override

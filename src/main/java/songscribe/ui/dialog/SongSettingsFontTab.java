@@ -91,8 +91,6 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         dialogBindings.bind(Widgets.labelText(lyricsFontLabel), lyricsFont, FontSettingRow::describe);
         dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFont, DocumentFont::resolve);
         dialogBindings.bind(Widgets.labelText(annotationFontLabel), annotationFont, FontSettingRow::describe);
-
-        build();
     }
 
     @Override
@@ -101,7 +99,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
 
         var previewPadding = FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING.get();
 
-        var lyricsSection = new BaseDialog.TitledSection(
+        var lyricsSection = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION)
         );
         lyricsSection.add(FontSettingRow.create(
@@ -116,14 +114,14 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
                 )
             )
         ));
-        BaseDialog.addLargeSeparator(lyricsSection);
+        lyricsSection.add(Gap.LARGE.vertical());
         lyricsSection.add(SongSettingsLayout.createPreviewWrapper(lyricsFontPreview, previewPadding));
         UIUtils.setFlexibleWidth(lyricsSection);
         add(lyricsSection);
 
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
 
-        var annotationSection = new BaseDialog.TitledSection(
+        var annotationSection = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ANNOTATION)
         );
         annotationSection.add(FontSettingRow.create(
@@ -138,7 +136,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
                 )
             )
         ));
-        BaseDialog.addLargeSeparator(annotationSection);
+        annotationSection.add(Gap.LARGE.vertical());
         annotationSection.add(SongSettingsLayout.createPreviewWrapper(annotationFontPreview, previewPadding));
         UIUtils.setFlexibleWidth(annotationSection);
         add(annotationSection);

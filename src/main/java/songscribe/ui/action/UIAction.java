@@ -59,7 +59,6 @@ import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.playback.MidiController;
@@ -602,7 +601,7 @@ public class UIAction extends AbstractAction {
     }
 
     private boolean enableFromDialogVisibility() {
-        return !hasFlag(Flag.OPENS_DIALOG) || !BaseDialog.isAnyDialogVisible();
+        return !hasFlag(Flag.OPENS_DIALOG) || !getMainFrame().visibleDialogs().any();
     }
 
     @Handler(priority = HandlerPriority.MEDIUM)

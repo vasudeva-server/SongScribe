@@ -38,11 +38,11 @@ final class DialogGeometryStore {
     /**
      * @return null if no geometry is saved for the dialog
      */
-    static @Nullable DialogGeometry load(Class<?> dialogClass) {
+    static @Nullable DialogGeometry load(Class<? extends BaseDialog> dialogClass) {
         return Prefs.get(PrefsKey.DIALOG_GEOMETRY).get(dialogClass.getSimpleName());
     }
 
-    static void save(Class<?> dialogClass, DialogGeometry geometry) {
+    static void save(Class<? extends BaseDialog> dialogClass, DialogGeometry geometry) {
         var geometries = new HashMap<>(Prefs.get(PrefsKey.DIALOG_GEOMETRY));
         geometries.put(dialogClass.getSimpleName(), geometry);
         Prefs.put(PrefsKey.DIALOG_GEOMETRY, geometries);

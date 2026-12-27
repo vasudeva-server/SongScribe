@@ -191,16 +191,14 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         dialogBindings.bind(Widgets.labelText(titleFontLabel), titleFont, FontSettingRow::describe);
         dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFont, DocumentFont::resolve);
         dialogBindings.bind(Widgets.labelText(subtitleFontLabel), subtitleFont, FontSettingRow::describe);
-
-        build();
     }
 
     @Override
     protected void initContents() {
         add(createTitleSection());
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
         add(createSubtitleSection());
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
 
         // The background must match the page color so createPreviewSection's matte
         // border bleeds correctly into the section border.
@@ -274,25 +272,19 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     private JPanel createTitleSection() {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_TITLE_OF_SONG)
         );
-        BaseDialog.addScrolledFieldRow(
-            section,
+        section.add(LabeledField.scrolled(
             new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SONG_TITLE)),
             titleField
-        );
+        ));
 
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
 
-        BaseDialog.addLabeledField(
-            section,
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_NUMBER),
-            numberField,
-            BaseDialog.LabelPosition.LEFT
-        );
+        section.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_NUMBER), numberField));
 
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
 
         section.add(FontSettingRow.create(
             getMainFrame(),
@@ -307,7 +299,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
             )
         ));
 
-        BaseDialog.addLargeSeparator(section);
+        section.add(Gap.LARGE.vertical());
         section.add(createTakePanel());
 
         UIUtils.setFlexibleWidth(section);
@@ -315,17 +307,16 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     private JPanel createSubtitleSection() {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_SUBTITLE)
         );
 
-        BaseDialog.addFilledFieldRow(
-            section,
+        section.add(LabeledField.filled(
             new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SUBTITLE)),
             subtitleField
-        );
+        ));
 
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
         section.add(FontSettingRow.create(
             getMainFrame(),
             new FontSettingRow.Spec(

@@ -21,16 +21,11 @@ package songscribe.ui.dialog;
 
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.InputEvent;
@@ -39,28 +34,13 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.ListSelectionModel;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.border.AbstractBorder;
-import javax.swing.border.Border;
-import javax.swing.border.TitledBorder;
 
-import com.formdev.flatlaf.FlatClientProperties;
-import org.intellij.lang.annotations.MagicConstant;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.binding.Bindings;
@@ -69,11 +49,8 @@ import songscribe.binding.ValueProperty;
 import songscribe.checks.RequiresTestName;
 import songscribe.checks.TestNames;
 import songscribe.lifecycle.Disposable;
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ThemeAwareMatteBorder;
 import songscribe.util.UIUtils;
 
 /**
@@ -89,51 +66,22 @@ import songscribe.util.UIUtils;
  * point to a non-modal dialog goes through.
  *
  * <p><strong>A non-modal dialog stays reachable after its opener returns</strong> through the
- * anonymous {@link WindowAdapter}s {@link #setVisible} registers, which the {@link JDialog}
+ * anonymous {@link WindowAdapter}s that {@link #show} registers, which the {@link JDialog}
  * holds. Removing them without an equivalent reference would make the dialog collectible
  * mid-use.
  *
  * <h2>Lifecycle</h2>
  *
- * <p>{@link #setVisible setVisible(false)} calls {@link #dispose()}, as does a show abandoned
- * before the window reached the screen. An instance is not reusable afterwards.
+ * <p>{@link #close()} calls {@link #dispose()}. An instance is not reusable afterwards.
  */
 @RequiresTestName
 public abstract class BaseDialog implements Disposable {
 
     public static final String TAB_LIST = "tab-list";
 
-    public enum LabelPosition {
-        LEFT,
-        TOP,
-    }
-
-    private enum GapSize {
-        NORMAL(
-            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP,
-            FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP
-        ),
-        LARGE(
-            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP,
-            FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP
-        );
-
-        private final FlatLafKey<Integer> horizontalKey;
-        private final FlatLafKey<Integer> verticalKey;
-
-        GapSize(FlatLafKey<Integer> horizontalKey, FlatLafKey<Integer> verticalKey) {
-            this.horizontalKey = horizontalKey;
-            this.verticalKey = verticalKey;
-        }
-    }
-
-    private static int visibleDialogCount = 0;
-
     private final MainFrame mainFrame;
-    protected final String dialogTitle;
-    protected final Modality modality;
+    private final JDialog dialog;
     protected final JPanel contentPanel = new JPanel(new BorderLayout());
-    private final List<Tab> tabs = new ArrayList<>();
     private final Bindings bindings = new Bindings();
 
     // The conditions every one of which must hold for this dialog's values to be
@@ -146,44 +94,19 @@ public abstract class BaseDialog implements Disposable {
     protected final ObservableValue<Boolean> valid =
         bindings.computed(() -> validityConditions.get().stream().allMatch(ObservableValue::get));
 
-    private @Nullable Tab requestedTab = null;
-
-    private @Nullable JComponent requestedFocus = null;
-
-    // Declaration order matters: buildTabbedContent() reads tabListModel, tabList,
-    // tabCards, and tabContentArea, so they must be initialized before tabbedContent.
-    private final DefaultListModel<String> tabListModel = new DefaultListModel<>();
-    private final JList<String> tabList = buildTabList();
-    private final JPanel tabCards = new JPanel(new CardLayout());
-    // The column to the right of the full-height sidebar: holds the tab cards and,
-    // for a StandardDialog, its button panel — so the sidebar spans the full dialog
-    // height while the buttons sit only under the content (macOS System Settings look).
-    private final JPanel tabContentArea = new JPanel(new BorderLayout());
-    private final JComponent tabbedContent = buildTabbedContent();
-    private boolean hasSidebar;
+    private @Nullable TabbedContent tabbedContent = null;
 
     private @Nullable Component savedFocusOwner;
 
-    private boolean disposed = false;
-
     private final RepackHold repackHold = new RepackHold();
 
-    @SuppressWarnings("NullAway.Init")
-    private JDialog dialog;
-
-    /**
-     * Answers false rather than throwing for a dialog that was never built.
-     */
     public boolean isShowing() {
-        //noinspection ConstantValue — deferred-init field, genuinely null before first show
-        return dialog != null && dialog.isShowing();
+        return dialog.isShowing();
     }
 
     public void toFront() {
-        if (isShowing()) {
-            dialog.toFront();
-            dialog.requestFocus();
-        }
+        dialog.toFront();
+        dialog.requestFocus();
     }
 
     /**
@@ -203,117 +126,37 @@ public abstract class BaseDialog implements Disposable {
         validityConditions.set(List.copyOf(conditions));
     }
 
-    /**
-     * Idempotent: {@code setVisible(false)} is reachable from both the OK/Cancel path and
-     * {@code windowClosing}.
-     */
     @Override
     public void dispose() {
-        if (disposed) {
-            return;
-        }
-
-        disposed = true;
         bindings.dispose();
         Toolkit.getDefaultToolkit().removeAWTEventListener(repackHold);
     }
 
-    protected BaseDialog(MainFrame mainFrame, String title) {
-        this(mainFrame, title, Modality.MODAL);
-    }
-
     protected BaseDialog(MainFrame mainFrame, String title, Modality modality) {
         this.mainFrame = mainFrame;
-        dialogTitle = title;
-        this.modality = modality;
-    }
 
-    public static boolean isAnyDialogVisible() {
-        return visibleDialogCount > 0;
-    }
-
-    private static void incrementVisibleDialogCount() {
-        visibleDialogCount++;
-
-        if (visibleDialogCount == 1) {
-            MessageCenter.post(new DialogVisibilityDidChangeNotification(true));
-        }
-    }
-
-    private static void decrementVisibleDialogCount() {
-        visibleDialogCount--;
-
-        if (visibleDialogCount == 0) {
-            MessageCenter.post(new DialogVisibilityDidChangeNotification(false));
-        }
+        // Owned even when modeless. An unowned window carries no menu bar, so the menus
+        // go away for as long as it is frontmost. The cost of ownership is that AWT keeps
+        // an owned window above its owner for as long as it exists, so a modeless dialog
+        // cannot be pushed behind the score — that is the lesser of the two.
+        dialog = new JDialog(mainFrame, title, modality.isModal());
     }
 
     protected Container getButtonPanelContainer() {
-        return hasSidebar ? tabContentArea : contentPanel;
-    }
-
-    private JList<String> buildTabList() {
-        var list = new JList<>(tabListModel) {
-            @Override
-            public void updateUI() {
-                // Fired from JComponent's ctor (via setUI) BEFORE our init runs —
-                // reference no instance fields; the static lookup is safe.
-                super.updateUI();
-                setBackground(FlatLafKey.DIALOG_SIDEBAR_BACKGROUND.get());
-            }
-        };
-        list.setName(TAB_LIST);
-        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setOpaque(true);
-        list.setFixedCellHeight(FlatLafKey.DIALOG_LIST_CELL_HEIGHT.get());
-        list.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_SIDEBAR_PADDING));
-        list.putClientProperty(
-            FlatClientProperties.STYLE,
-            "selectionArc: " + FlatLafKey.DIALOG_LIST_SELECTION_ARC.get()
-        );
-        return list;
-    }
-
-    private JComponent buildTabbedContent() {
-        var sidebar = new SidebarPanel(tabList);
-
-        tabContentArea.add(tabCards, BorderLayout.CENTER);
-
-        var composite = new JPanel(new BorderLayout());
-        composite.add(sidebar, BorderLayout.WEST);
-        composite.add(tabContentArea, BorderLayout.CENTER);
-
-        tabList.addListSelectionListener(event -> {
-            if (event.getValueIsAdjusting()) {
-                return;
-            }
-
-            selectTab(tabList.getSelectedIndex());
-        });
-
-        return composite;
+        return tabbedContent != null ? tabbedContent.buttonRowContainer() : contentPanel;
     }
 
     /**
      * The container for a tabbed dialog. Never build a {@code JTabbedPane} instead: the tab
      * lifecycle callbacks fire from this container's selection listener.
      */
-    protected JComponent createTabbedContent() {
-        hasSidebar = true;
-        return tabbedContent;
+    protected JComponent createTabbedContent(Tab first, Tab... rest) {
+        var content = new TabbedContent(first, rest);
+        tabbedContent = content;
+        return content.component();
     }
 
-    protected void registerTab(Tab tab) {
-        tabs.add(tab);
-    }
-
-    protected void addTab(Tab tab) {
-        tabCards.add(tab, String.valueOf(tabs.size()));
-        tabListModel.addElement(tab.getTitle());
-        registerTab(tab);
-    }
-
-    private record ShowRequest(int tabIndex, @Nullable JComponent focus) {}
+    private record ShowRequest(Tab tab, @Nullable JComponent focus) {}
 
     /**
      * {@code focus} holds the caret, or the platform's default first focusable control when it
@@ -321,389 +164,138 @@ public abstract class BaseDialog implements Disposable {
      * {@link Tab#getInitialFocus} instead.
      */
     protected void showTab(Tab tab, @Nullable JComponent focus) {
-        requestedTab = tab;
-        requestedFocus = focus;
-        setVisible(true);
-    }
-
-    /**
-     * Read at the very start of the show, before anything that can abort it, or a cancelled show
-     * would leave the request to survive into an unrelated later open.
-     */
-    private ShowRequest consumeShowRequest() {
-        var tab = requestedTab;
-        var focus = requestedFocus;
-        requestedTab = null;
-        requestedFocus = null;
-
-        if (tab == null) {
-            return new ShowRequest(0, focus);
-        }
-
-        var index = tabs.indexOf(tab);
-
-        return index < 0 ? new ShowRequest(0, null) : new ShowRequest(index, focus);
-    }
-
-    /**
-     * Null when none names one. Without a sidebar every tab is on screen, so the first that
-     * names a control wins.
-     */
-    @Nullable
-    private JComponent shownTabInitialFocus(int shownTabIndex) {
-        if (hasSidebar) {
-            return shownTabIndex < tabs.size() ? tabs.get(shownTabIndex).getInitialFocus() : null;
-        }
-
-        for (var tab : tabs) {
-            var focus = tab.getInitialFocus();
-
-            if (focus != null) {
-                return focus;
-            }
-        }
-
-        return null;
+        open(new ShowRequest(tab, focus));
     }
 
     /**
      * Posted because {@link JComponent#requestFocusInWindow} is a no-op while the window is not
-     * showing, and a modal {@code setVisible(true)} blocks.
+     * showing, and showing a modal window blocks.
      */
-    private static void requestFocusLater(@Nullable JComponent component) {
+    static void requestFocusLater(@Nullable JComponent component) {
         if (component != null) {
             SwingUtilities.invokeLater(component::requestFocusInWindow);
         }
     }
 
-    /**
-     * A no-op {@code setSelectedIndex} fires no event, so {@link #selectTab} is driven directly.
-     */
-    private void selectInitialTab(int index) {
-        if (tabList.getSelectedIndex() == index) {
-            selectTab(index);
-        } else {
-            tabList.setSelectedIndex(index);
-        }
+    public final void show() {
+        open(null);
     }
 
-    /*
-     * Selection / lifecycle flow
-     *
-     * setVisible(true) with no sidebar fires tabWillShow on ALL tabs and applies the content
-     * padding. With a sidebar it selects the tab consumeShowRequest() names — the one
-     * requested through showTab, otherwise the first — consumed at the very start of the show,
-     * before anything that can abort it: if the list is already on that index, selectTab(index)
-     * is called directly, because a no-op setSelectedIndex fires no event; otherwise
-     * setSelectedIndex(index) drives the ListSelectionListener, which returns early while
-     * valueIsAdjusting and otherwise calls selectTab(idx).
-     *
-     * The same request carries the control to put the caret in. Failing one, the shown tab's
-     * own getInitialFocus() supplies it. Either way requestFocusLater queues the request, so
-     * it lands once the window is actually up.
-     *
-     * selectTab(index) returns immediately for a negative index. Otherwise, for each registered
-     * tab t at position i it calls t.tabWillShow() when i == index and t.tabWillHide() otherwise
-     * — so hide fires on ALL others, including already-hidden ones — then shows the matching
-     * CardLayout card, named String.valueOf(index).
-     *
-     * setVisible(false) fires tabWillHide on ALL tabs (unchanged).
-     *
-     * INVARIANT (append-only): tabs-list index  ==  list-model index  ==  CardLayout card name (String.valueOf(index)).
-     *   addTab only appends, keeping all three in lockstep. Removing/reordering a tab would break card lookup silently.
-     * NOTE: selectTab(0) at initial show fires tabWillHide on the non-selected tabs (unified show+hide path).
-     *   Hides are idempotent for the current tabs.
+    /**
+     * For content that depends on a subclass's overrides, which a constructor cannot add. It runs
+     * once, before the window is packed.
      */
-    private void selectTab(int index) {
-        if (index < 0) {
-            return;
-        }
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void willShow() {}
 
-        for (var i = 0; i < tabs.size(); i++) {
-            var tab = tabs.get(i);
+    private void open(@Nullable ShowRequest request) {
+        willShow();
 
-            if (i == index) {
-                tab.tabWillShow();
-            } else {
-                tab.tabWillHide();
+        dialog.setName(TestNames.of(getClass()));
+        dialog.setResizable(isResizable());
+        dialog.addWindowListener(
+            new WindowAdapter() {
+                @Override
+                public void windowClosing(WindowEvent e) {
+                    close();
+                }
             }
-        }
-
-        ((CardLayout) tabCards.getLayout()).show(tabCards, String.valueOf(index));
-
-        // A tab appears either because the dialog is opening or because the user switched
-        // to it. The show path handles the first case; here the window is already up and
-        // that path has come and gone, so honor the tab's own leading control now. Read
-        // after the card swap above, or the control is not yet displayable.
-        if (isShowing()) {
-            requestFocusLater(shownTabInitialFocus(index));
-        }
-    }
-
-    public static void addLabeledField(
-        JComponent container,
-        String labelText,
-        JComponent field,
-        LabelPosition labelPosition
-    ) {
-        if (labelPosition == LabelPosition.LEFT) {
-            addLabeledField(container, new JLabel(labelText), field);
-        } else {
-            var label = new JLabel(labelText);
-            label.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            var indent = FlatLafKey.DIALOG_LABEL_INDENT.get();
-            label.setBorder(BorderFactory.createEmptyBorder(0, indent, 0, 0));
-            field.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            // Stack label above field in a dedicated panel rather than adding both directly to
-            // container: container's layout manager is the caller's choice (BorderLayout,
-            // BoxLayout, ...) and only BoxLayout-style managers stack bare children this way.
-            var panel = new JPanel();
-            panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-            panel.setAlignmentX(Component.LEFT_ALIGNMENT);
-            panel.add(label);
-            panel.add(field);
-            container.add(panel);
-        }
-    }
-
-    /**
-     * Takes a pre-built label so the caller can column-align it before it is laid out.
-     */
-    public static void addLabeledField(JComponent container, JLabel label, JComponent field) {
-        var panel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(), 0)
         );
-        panel.setBorder(BorderFactory.createEmptyBorder());
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        dialog.addWindowFocusListener(
+            new WindowAdapter() {
+                @Override
+                public void windowLostFocus(WindowEvent e) {
+                    savedFocusOwner = dialog.getFocusOwner();
 
-        label.setLabelFor(field);
-        panel.add(label);
-        panel.add(field);
-        container.add(panel);
-    }
+                    if (tabbedContent != null) {
+                        tabbedContent.windowDidLoseFocus();
+                    }
+                }
 
-    /**
-     * For a field taller than one row, use {@link #addScrolledFieldRow} instead.
-     *
-     * @param label the row's label, already aligned or width-matched by the caller
-     */
-    public static void addFilledFieldRow(JComponent container, JLabel label, JComponent field) {
-        label.setLabelFor(field);
-        container.add(filledRow(label, field));
-    }
+                @Override
+                public void windowGainedFocus(WindowEvent e) {
+                    if (savedFocusOwner != null) {
+                        savedFocusOwner.requestFocusInWindow();
+                        savedFocusOwner = null;
+                    }
+                }
+            }
+        );
 
-    /**
-     * A pass that also writes the label's geometry must run after this.
-     *
-     * @param label the row's label, already aligned or width-matched by the caller
-     */
-    public static void addScrolledFieldRow(JComponent container, JLabel label, JComponent field) {
-        var scroll = new JScrollPane(field);
+        UIUtils.addStandardDialogKeyBindings(dialog);
 
-        // BorderLayout.WEST stretches a label to the full height of the field beside it,
-        // which would center the text against the middle of a multi-row field. Top-align
-        // it and nudge it down onto the first text line, past the scroll pane's border and
-        // the field's own top inset.
-        label.setVerticalAlignment(SwingConstants.TOP);
-        label.setBorder(BorderFactory.createEmptyBorder(
-            scroll.getInsets().top + field.getInsets().top, 0, 0, 0
-        ));
+        dialog.setContentPane(contentPanel);
 
-        // The field, not the scroll pane: a viewport takes no focus and no caret.
-        label.setLabelFor(field);
-        container.add(filledRow(label, scroll));
-    }
+        var defaultButton = getDefaultButton();
 
-    private static JPanel filledRow(JLabel label, JComponent filler) {
-        var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
-        var row = new JPanel(new BorderLayout(horizontalGap, 0));
+        if (defaultButton != null) {
+            dialog.getRootPane().setDefaultButton(defaultButton);
+        }
 
-        // Carry the leading gap on the row rather than the label so the label's width
-        // stays exactly the shared column width, matching the leading inset
-        // addLabeledField's FlowLayout gives a neighbouring row.
-        row.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        getData();
 
-        row.add(label, BorderLayout.WEST);
-        row.add(filler, BorderLayout.CENTER);
+        // The caller asked for this control on this particular open, so it outranks the
+        // shown tab's standing choice of leading control.
+        var initialFocus = request == null ? null : request.focus();
+        var content = tabbedContent;
 
-        return row;
-    }
-
-    public static void addSeparator(JComponent container) {
-        addSeparator(container, GapSize.NORMAL);
-    }
-
-    public static void addLargeSeparator(JComponent container) {
-        addSeparator(container, GapSize.LARGE);
-    }
-
-    public static void addSectionSeparator(JComponent container) {
-        container.add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
-    }
-
-    private static void addSeparator(JComponent container, GapSize size) {
-        if (container.getLayout() instanceof BoxLayout boxLayout
-                && boxLayout.getAxis() == BoxLayout.X_AXIS) {
-            container.add(Box.createHorizontalStrut(size.horizontalKey.get()));
+        if (content == null) {
+            getPaddedComponent().setBorder(UIUtils.spacingBorder(getStandardPaddingKey()));
         } else {
-            container.add(Box.createVerticalStrut(size.verticalKey.get()));
+            var tab = request == null ? content.firstTab() : request.tab();
+            content.select(tab);
+
+            if (initialFocus == null) {
+                initialFocus = content.initialFocus(tab);
+            }
+        }
+
+        dialog.pack();
+        pinSizeToPreferred();
+
+        var geometry = DialogGeometryStore.load(getClass());
+
+        if (geometry != null) {
+            geometry.applyTo(dialog);
+        } else {
+            UIUtils.positionDialog(dialog, mainFrame);
+        }
+
+        // Force layout commitment before showing to prevent flash on first display
+        dialog.validate();
+
+        mainFrame.visibleDialogs().shown();
+
+        requestFocusLater(initialFocus);
+        Toolkit.getDefaultToolkit().addAWTEventListener(repackHold, AWTEvent.MOUSE_EVENT_MASK);
+
+        try {
+            dialog.setVisible(true);
+        } catch (Exception e) {
+            tearDown();
+            throw e;
         }
     }
 
-    /**
-     * <strong>An instance is not reusable after a close.</strong> {@code setVisible(false)}
-     * ends this dialog's life, as does a show abandoned before the window reached the screen.
-     */
-    public void setVisible(boolean visible) {
-        if (visible) {
-            // Consumed before anything can abort the show, so a request that never reached
-            // the screen cannot survive into a later open.
-            var showRequest = consumeShowRequest();
-
-            // Owned even when modeless. An unowned window carries no menu bar, so the menus
-            // go away for as long as it is frontmost. The cost of ownership is that AWT keeps
-            // an owned window above its owner for as long as it exists, so a modeless dialog
-            // cannot be pushed behind the score — that is the lesser of the two.
-            dialog = new JDialog(mainFrame, dialogTitle, modality.isModal());
-            dialog.setName(TestNames.of(getClass()));
-            dialog.setResizable(isResizable());
-            dialog.addWindowListener(
-                new WindowAdapter() {
-                    @Override
-                    public void windowClosing(WindowEvent e) {
-                        if (isClosable()) {
-                            setVisible(false);
-                        }
-                    }
-                }
-            );
-            dialog.addWindowFocusListener(
-                new WindowAdapter() {
-                    @Override
-                    public void windowLostFocus(WindowEvent e) {
-                        savedFocusOwner = dialog.getFocusOwner();
-
-                        for (var tab : tabs) {
-                            tab.windowDidLoseFocus();
-                        }
-                    }
-
-                    @Override
-                    public void windowGainedFocus(WindowEvent e) {
-                        if (savedFocusOwner != null) {
-                            savedFocusOwner.requestFocusInWindow();
-                            savedFocusOwner = null;
-                        }
-                    }
-                }
-            );
-
-            UIUtils.addStandardDialogKeyBindings(dialog);
-
-            dialog.setContentPane(contentPanel);
-
-            var defaultButton = getDefaultButton();
-
-            if (defaultButton != null) {
-                dialog.getRootPane().setDefaultButton(defaultButton);
+    protected final void close() {
+        try {
+            if (tabbedContent != null) {
+                tabbedContent.tabsWillHide();
             }
 
-            if (!getData()) {
-                // The window never reached the screen, so the close path that would
-                // normally retire this instance is never reached — retire it here.
-                dialog.dispose();
-                dispose();
-                return;
-            }
-
-            if (hasSidebar) {
-                selectInitialTab(showRequest.tabIndex());
-            } else {
-                for (var tab : tabs) {
-                    tab.tabWillShow();
-                }
-            }
-
-            // The caller asked for this control on this particular open, so it outranks the
-            // shown tab's standing choice of leading control.
-            var initialFocus = showRequest.focus() != null
-                ? showRequest.focus()
-                : shownTabInitialFocus(showRequest.tabIndex());
-
-            if (!hasSidebar) {
-                getPaddedComponent().setBorder(UIUtils.spacingBorder(getStandardPaddingKey()));
-            }
-
-            dialog.pack();
-            pinSizeToPreferred();
-
-            var geometry = DialogGeometryStore.load(getClass());
-
-            if (geometry != null) {
-                applyGeometry(geometry);
-            } else {
-                UIUtils.positionDialog(dialog, mainFrame);
-            }
-
-            // Force layout commitment before showing to prevent flash on first display
-            dialog.validate();
-
-            incrementVisibleDialogCount();
-
-            requestFocusLater(initialFocus);
-            Toolkit.getDefaultToolkit().addAWTEventListener(repackHold, AWTEvent.MOUSE_EVENT_MASK);
-
-            try {
-                dialog.setVisible(true);
-            } catch (Exception e) {
-                // Dispose before decrementing, for the same reason as the close path below:
-                // decrementVisibleDialogCount() posts DialogVisibilityDidChangeNotification(false),
-                // which handlers read as "the dialog window is gone".
-                dialog.dispose();
-                decrementVisibleDialogCount();
-                dispose();
-                throw e;
-            }
-        } else {
-            try {
-                for (var tab : tabs) {
-                    tab.tabWillHide();
-                }
-
-                var location = dialog.getLocation();
-                var size = isResizable() ? dialog.getSize() : null;
-                DialogGeometryStore.save(getClass(), new DialogGeometry(location, size));
-            } finally {
-                // Dispose first: decrementVisibleDialogCount() posts DialogVisibilityDidChangeNotification(false),
-                // which handlers rely on to mean the dialog is actually gone (e.g. Component.getMousePosition()
-                // on a component the dialog was covering only returns a real value once disposal has removed
-                // the dialog window) — posting before dispose() would have them react while it is still showing.
-                dialog.dispose();
-                decrementVisibleDialogCount();
-
-                // Last, so a handler reacting to DialogVisibilityDidChangeNotification(false)
-                // sees a fully torn-down window rather than one mid-teardown.
-                dispose();
-            }
+            DialogGeometryStore.save(getClass(), DialogGeometry.of(dialog));
+        } finally {
+            tearDown();
         }
     }
 
-    private void applyGeometry(DialogGeometry geometry) {
-        var size = geometry.size();
-
-        if (isResizable() && size != null) {
-            var packedSize = dialog.getSize();
-            var width = Math.max(packedSize.width, size.width);
-            var height = Math.max(packedSize.height, size.height);
-            var bounds = new Rectangle(geometry.location(), new Dimension(width, height));
-            dialog.setBounds(UIUtils.clampToScreen(bounds));
-        } else {
-            var bounds = new Rectangle(geometry.location(), dialog.getSize());
-            dialog.setLocation(UIUtils.clampToScreen(bounds).getLocation());
-        }
+    private void tearDown() {
+        // The window goes first: handlers of DialogVisibilityDidChangeNotification rely on the
+        // dialog being gone (Component.getMousePosition() on a component that the dialog covered
+        // returns a real value only once the window is removed).
+        dialog.dispose();
+        mainFrame.visibleDialogs().hidden();
+        dispose();
     }
 
     /**
@@ -725,10 +317,6 @@ public abstract class BaseDialog implements Disposable {
         return 0;
     }
 
-    protected boolean isClosable() {
-        return true;
-    }
-
     /**
      * The component that gets the standard padding in a dialog with no sidebar. Showing the dialog
      * replaces the border of this component.
@@ -743,13 +331,6 @@ public abstract class BaseDialog implements Disposable {
 
     protected boolean hasButtons() {
         return false;
-    }
-
-    /**
-     * {@code null} if the dialog is not currently visible.
-     */
-    public @Nullable JDialog getWindow() {
-        return dialog;
     }
 
     /**
@@ -772,8 +353,8 @@ public abstract class BaseDialog implements Disposable {
      * a press still ends in a click on the control it started on.
      */
     protected void repackToContent() {
-        // Null until the first show: content-population code (document listeners on a
-        // tab's fields, say) can run before the dialog is ever constructed.
+        // The window is not up while the dialog is built and filled, and content-population code
+        // (document listeners on a tab's fields, say) calls this then.
         if (!isShowing() || repackHold.deferWhileButtonDown()) {
             return;
         }
@@ -794,39 +375,8 @@ public abstract class BaseDialog implements Disposable {
         return mainFrame;
     }
 
-    /**
-     * Call {@code super.getData()} to run tab iteration; subclasses with no registered tabs may
-     * override without it.
-     */
-    protected boolean getData() {
-        for (var tab : tabs) {
-            if (!tab.getData()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static final class SidebarPanel extends JPanel {
-        private SidebarPanel(JComponent tabList) {
-            super(new BorderLayout());
-            setOpaque(true);
-
-            setBorder(new ThemeAwareMatteBorder(
-                Set.of(ThemeAwareMatteBorder.Side.RIGHT), FlatLafKey.DIALOG_SIDEBAR_BORDER_COLOR
-            ));
-            add(tabList, BorderLayout.CENTER);
-        }
-
-        @Override
-        public void updateUI() {
-            // Fired from JComponent's ctor (via setUI) BEFORE our init runs —
-            // reference no instance fields; the static lookup is safe.
-            super.updateUI();
-            setBackground(UIManager.getColor("TabbedPane.background"));
-        }
-    }
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void getData() {}
 
     /**
      * Holds a repack while a mouse button is down. A repack moves the controls, so
@@ -879,9 +429,6 @@ public abstract class BaseDialog implements Disposable {
      * A rule that spans tabs cannot be checked from inside one, and a commit split across tabs is
      * several undo steps for one edit. See {@link StandardDialog}.
      *
-     * <p><strong>A subclass constructor ends with {@code build()}</strong>, which the framework
-     * cannot call for it; a tab that omits it comes up empty.
-     *
      * <p><strong>A button inside a tab is a plain {@code JButton}, never a
      * {@code UIAction}</strong>: a {@code UIAction} registers with the message bus in its
      * constructor and needs an owner to release it, and a tab has no disposal point beyond the
@@ -933,7 +480,7 @@ public abstract class BaseDialog implements Disposable {
             BaseDialog.this.repackToContent();
         }
 
-        protected void build() {
+        final void build() {
             initContents();
 
             constraints.gridx = 0;
@@ -945,9 +492,8 @@ public abstract class BaseDialog implements Disposable {
 
         protected abstract void initContents();
 
-        @SuppressWarnings("SameReturnValue")
-        protected boolean getData() {
-            return true;
+        protected final void addSectionGap() {
+            add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
         }
 
         protected void tabWillShow() {}
@@ -969,78 +515,6 @@ public abstract class BaseDialog implements Disposable {
         public Component add(Component comp) {
             add(comp, constraints);
             return comp;
-        }
-    }
-
-    protected static class TitledSection extends JPanel {
-
-        public TitledSection(String title) {
-            this(title, BoxLayout.Y_AXIS);
-        }
-
-        public TitledSection(
-            String title,
-            @MagicConstant(
-                intValues = { BoxLayout.X_AXIS, BoxLayout.Y_AXIS }
-            ) int axis
-        ) {
-            setLayout(new BoxLayout(this, axis));
-            setBorder(new StandardTitledBorder(title));
-            setAlignmentX(Component.LEFT_ALIGNMENT);
-        }
-    }
-
-    /** The titled border of a section of a dialog. */
-    protected static class StandardTitledBorder extends TitledBorder {
-
-        private Insets insets = FlatLafKey.DIALOG_TITLED_BORDER_PADDING.get();
-        private final int labelIndent = FlatLafKey.DIALOG_LABEL_INDENT.get();
-
-        public StandardTitledBorder(String title) {
-            super(title);
-        }
-
-        public void setInsets(Insets insets) {
-            this.insets = new Insets(insets.top, insets.left, insets.bottom, insets.right);
-        }
-
-        @Override
-        public Border getBorder() {
-            var textInset = FlatLafKey.DIALOG_TITLED_BORDER_TEXT_INSET.get();
-            return new LeftAdjustedBorder(super.getBorder(), textInset - labelIndent);
-        }
-
-        @Override
-        public Insets getBorderInsets(Component c, Insets insets) {
-            insets.left = this.insets.left;
-            insets.right = this.insets.right;
-            insets.top = this.insets.top;
-            insets.bottom = this.insets.bottom;
-            return insets;
-        }
-
-        /** A border that paints as another one does, with a left inset of its own. */
-        private static class LeftAdjustedBorder extends AbstractBorder {
-
-            private final Border delegate;
-            private final int adjustedLeft;
-
-            LeftAdjustedBorder(Border delegate, int adjustedLeft) {
-                this.delegate = delegate;
-                this.adjustedLeft = adjustedLeft;
-            }
-
-            @Override
-            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-                delegate.paintBorder(c, g, x, y, width, height);
-            }
-
-            @Override
-            public Insets getBorderInsets(Component c, Insets insets) {
-                var delegateInsets = delegate.getBorderInsets(c);
-                insets.set(delegateInsets.top, adjustedLeft, delegateInsets.bottom, delegateInsets.right);
-                return insets;
-            }
         }
     }
 

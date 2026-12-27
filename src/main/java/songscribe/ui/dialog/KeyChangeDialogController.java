@@ -76,7 +76,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     private static void open(MainFrame mainFrame, KeyChangeSite site) {
         var score = mainFrame.getScoreView();
         var controller = new KeyChangeDialogController(site, score.getLyricMeasurement());
-        new KeyChangeDialog(mainFrame, controller.ops()).setVisible(true);
+        new KeyChangeDialog(mainFrame, controller.ops()).show();
     }
 
     /**

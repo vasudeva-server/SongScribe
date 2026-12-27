@@ -61,7 +61,7 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
     public static Font showDialog(MainFrame mainFrame, Font initialFont) {
         var controller = new FontDialogController(initialFont);
         var dialog = new FontDialog(mainFrame, controller.ops());
-        dialog.setVisible(true);
+        dialog.show();
         return controller.getSelectedFont();
     }
 

@@ -136,7 +136,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
             return false;
         }
 
-        dialog.setVisible(true);
+        dialog.show();
         return true;
     }
 
@@ -166,7 +166,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
             return;
         }
 
-        dialogFactory.apply(mainFrame, target).setVisible(true);
+        dialogFactory.apply(mainFrame, target).show();
     }
 
     /**

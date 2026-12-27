@@ -119,10 +119,7 @@ public class PreferencesDialog extends BaseDialog {
     public PreferencesDialog(MainFrame mainFrame) {
         super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE), Modality.MODELESS);
 
-        var tabbedContent = createTabbedContent();
-        addTab(new GeneralTab());
-        addTab(new PlayTab());
-        addTab(new InstrumentsTab());
+        var tabbedContent = createTabbedContent(new GeneralTab(), new PlayTab(), new InstrumentsTab());
 
         contentPanel.add(BorderLayout.CENTER, tabbedContent);
     }
@@ -168,7 +165,6 @@ public class PreferencesDialog extends BaseDialog {
 
         GeneralTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_GENERAL));
-            build();
         }
 
         @Override
@@ -185,9 +181,9 @@ public class PreferencesDialog extends BaseDialog {
             openMostRecentRadio.setName(OPEN_MOST_RECENT_RADIO);
 
             add(createPageSizeAndUnitsRow());
-            addSectionSeparator(this);
+            addSectionGap();
             add(createAppearanceSection());
-            addSectionSeparator(this);
+            addSectionGap();
             add(createStartupActionSection());
 
             bindings().bindBidirectional(
@@ -238,7 +234,7 @@ public class PreferencesDialog extends BaseDialog {
         private JPanel createPageSizeSection() {
             var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_PAGE_SIZE));
             section.add(letterRadio);
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(a4Radio);
             return section;
         }
@@ -248,7 +244,7 @@ public class PreferencesDialog extends BaseDialog {
                 Strings.get(Strings.LABEL_PREFS_SECTION_MEASUREMENT_UNITS)
             );
             section.add(inchesRadio);
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(centimetersRadio);
             return section;
         }
@@ -278,11 +274,11 @@ public class PreferencesDialog extends BaseDialog {
         private JPanel createStartupActionSection() {
             var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_STARTUP_ACTION));
             section.add(new JLabel(Strings.get(Strings.LABEL_PREFS_STARTUP_ACTION_PROMPT)));
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(doNothingRadio);
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(showFileChooserRadio);
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(openMostRecentRadio);
             return section;
         }
@@ -301,7 +297,7 @@ public class PreferencesDialog extends BaseDialog {
             });
             radio.setAlignmentX(Component.CENTER_ALIGNMENT);
             panel.add(iconLabel);
-            panel.add(Box.createVerticalStrut(FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP.get()));
+            panel.add(Gap.NORMAL.vertical());
             panel.add(radio);
             return panel;
         }
@@ -322,7 +318,6 @@ public class PreferencesDialog extends BaseDialog {
 
         PlayTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_PLAY));
-            build();
         }
 
         @Override
@@ -334,7 +329,7 @@ public class PreferencesDialog extends BaseDialog {
             tempoSlider.setName(TEMPO_SLIDER);
 
             add(createFeedbackSection());
-            addSectionSeparator(this);
+            addSectionGap();
             add(createPlaybackSection());
 
             bindings().bindBidirectional(
@@ -369,7 +364,7 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             section.add(playInsertingNoteCheck);
-            addSeparator(section);
+            section.add(Gap.NORMAL.vertical());
             section.add(playSelectedNoteCheck);
 
             return section;
@@ -377,11 +372,9 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createPlaybackSection() {
             var section = new TitledSection(
-                Strings.get(Strings.LABEL_PREFS_SECTION_PLAYBACK)
+                Strings.get(Strings.LABEL_PREFS_SECTION_PLAYBACK),
+                FlatLafKey.DIALOG_PREFERENCES_PLAY_PLAYBACK_PADDING.get()
             );
-
-            var border = (StandardTitledBorder) section.getBorder();
-            border.setInsets(FlatLafKey.DIALOG_PREFERENCES_PLAY_PLAYBACK_PADDING.get());
 
             addSliderRow(section, Strings.LABEL_PREFS_PLAYBACK_DURATION, durationSlider);
             addSliderRow(section, Strings.LABEL_PREFS_PLAYBACK_VOLUME, volumeSlider);
@@ -399,7 +392,7 @@ public class PreferencesDialog extends BaseDialog {
                 section.add(Box.createVerticalStrut(gap));
             }
 
-            addLabeledField(section, Strings.get(labelKey), slider, LabelPosition.TOP);
+            section.add(LabeledField.stacked(Strings.get(labelKey), slider));
         }
 
     }
@@ -468,7 +461,6 @@ public class PreferencesDialog extends BaseDialog {
 
         InstrumentsTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_INSTRUMENTS));
-            build();
         }
 
         @Override
@@ -526,8 +518,7 @@ public class PreferencesDialog extends BaseDialog {
             var scaleButtonRow = new JPanel();
             scaleButtonRow.setLayout(new BoxLayout(scaleButtonRow, BoxLayout.X_AXIS));
             scaleButtonRow.add(scaleButton);
-            var extraGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get();
-            scaleButtonRow.add(Box.createHorizontalStrut(extraGap));
+            scaleButtonRow.add(Gap.LARGE.horizontal());
             scaleButtonRow.add(scaleLabel);
 
             gc.gridx = 1;

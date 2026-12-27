@@ -60,7 +60,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
         keysCombo.setName(KEYS_COMBO);
         selectedKey = Controls.selectedItem(keysCombo);
 
-        addLabeledField(contentPanel, Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo, LabelPosition.TOP);
+        contentPanel.add(LabeledField.stacked(Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo));
         keysCombo.setRenderer(new KeyCellRenderer());
         UIUtils.forceLightModeCombo(keysCombo);
 

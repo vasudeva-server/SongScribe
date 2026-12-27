@@ -47,6 +47,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
+import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
@@ -237,7 +238,7 @@ public final class PreviewElementManager {
      */
     @Handler
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification message) {
-        if (message.isVisible()) {
+        if (message.dialogs() == Dialogs.ON_SCREEN) {
             return;
         }
 

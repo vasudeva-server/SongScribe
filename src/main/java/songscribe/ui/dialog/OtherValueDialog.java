@@ -55,7 +55,7 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
         normalizer = prompt.normalizer();
 
         field.setName(VALUE_FIELD);
-        addLabeledField(contentPanel, prompt.label(), field, LabelPosition.TOP);
+        contentPanel.add(LabeledField.stacked(prompt.label(), field));
         requireValid(bindings().computed(() -> !normalizedText().isEmpty()));
     }
 

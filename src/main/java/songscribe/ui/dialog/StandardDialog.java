@@ -80,7 +80,6 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     protected final JButton okButton;
     protected final JButton cancelButton;
     private final DialogOps<? extends I, ? super O> ops;
-    private boolean buttonPanelAttached = false;
 
     protected StandardDialog(MainFrame mainFrame, String title, DialogOps<? extends I, ? super O> ops) {
         super(mainFrame, title, Modality.MODAL);
@@ -92,7 +91,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
             // traversal that a mouse click performs, so the focused field's
             // InputVerifier is never consulted. Run it explicitly first.
             if (verifyFocusedField() && commitOnOk()) {
-                setVisible(false);
+                close();
             }
         });
 
@@ -103,7 +102,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         bindings().bind(Widgets.enabled(okButton), valid);
 
         cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
-        cancelButton.addActionListener(_ -> setVisible(false));
+        cancelButton.addActionListener(_ -> close());
         dismissWithoutVerifying(cancelButton);
 
         buttonPanel.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_BUTTON_PANEL_PADDING));
@@ -118,7 +117,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
             var removeButton = new JButton(Strings.get(Strings.LABEL_BUTTON_REMOVE));
             removeButton.addActionListener(_ -> {
                 if (remove.get() == AfterCommit.CLOSE) {
-                    setVisible(false);
+                    close();
                 }
             });
             dismissWithoutVerifying(removeButton);
@@ -162,13 +161,8 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
     }
 
     @Override
-    public void setVisible(boolean visible) {
-        if (visible && !buttonPanelAttached) {
-            getButtonPanelContainer().add(buttonPanel, modifyButtonPanel());
-            buttonPanelAttached = true;
-        }
-
-        super.setVisible(visible);
+    protected final void willShow() {
+        getButtonPanelContainer().add(buttonPanel, modifyButtonPanel());
     }
 
     /**
@@ -176,13 +170,8 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
      * read once per opening, from the document as it stands at that moment.
      */
     @Override
-    protected final boolean getData() {
-        if (!super.getData()) {
-            return false;
-        }
-
+    protected final void getData() {
         populate(ops.read().get());
-        return true;
     }
 
     /**

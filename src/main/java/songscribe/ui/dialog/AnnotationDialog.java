@@ -24,7 +24,6 @@ import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -123,14 +122,14 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
         var alignmentSection = new TitledSection(Strings.get(Strings.DIALOG_ANNOTATION_ALIGNMENT));
         alignmentSection.add(leftRadio);
-        addSeparator(alignmentSection);
+        alignmentSection.add(Gap.NORMAL.vertical());
         alignmentSection.add(centerRadio);
-        addSeparator(alignmentSection);
+        alignmentSection.add(Gap.NORMAL.vertical());
         alignmentSection.add(rightRadio);
 
         var verticalSection = new TitledSection(Strings.get(Strings.DIALOG_ANNOTATION_VERTICAL));
         verticalSection.add(aboveRadio);
-        addSeparator(verticalSection);
+        verticalSection.add(Gap.NORMAL.vertical());
         verticalSection.add(belowRadio);
 
         alignmentSection.setAlignmentY(Component.TOP_ALIGNMENT);
@@ -140,8 +139,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         sectionRow.setLayout(new BoxLayout(sectionRow, BoxLayout.X_AXIS));
         sectionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         sectionRow.add(alignmentSection);
-        sectionRow.add(Box.createHorizontalStrut(
-            FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP.get()));
+        sectionRow.add(Gap.LARGE.horizontal());
         sectionRow.add(verticalSection);
 
         var annotationLabel = new JLabel(Strings.get(Strings.LABEL_ANNOTATION));
@@ -158,8 +156,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         var content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.add(annotationRow);
-        content.add(Box.createVerticalStrut(
-            FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get()));
+        content.add(Gap.LARGE.vertical());
         content.add(sectionRow);
 
         contentPanel.add(BorderLayout.CENTER, content);

@@ -90,10 +90,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettingsOutput> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_SONG_SETTINGS_TITLE), ops);
 
-        var tabbedContent = createTabbedContent();
-        addTab(titleTab);
-        addTab(attributionTab);
-        addTab(fontTab);
+        var tabbedContent = createTabbedContent(titleTab, attributionTab, fontTab);
 
         contentPanel.add(BorderLayout.CENTER, tabbedContent);
     }

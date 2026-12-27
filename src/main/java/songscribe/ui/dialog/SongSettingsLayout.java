@@ -35,7 +35,7 @@ final class SongSettingsLayout {
     private SongSettingsLayout() {}
 
     static JPanel createPreviewSection(JComponent preview) {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_PREVIEW)
         );
         var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();

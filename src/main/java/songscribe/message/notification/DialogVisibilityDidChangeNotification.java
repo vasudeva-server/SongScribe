@@ -24,13 +24,18 @@ import songscribe.message.Message;
 
 public class DialogVisibilityDidChangeNotification extends Message {
 
-    private final boolean isVisible;
-
-    public DialogVisibilityDidChangeNotification(boolean isVisible) {
-        this.isVisible = isVisible;
+    public enum Dialogs {
+        ON_SCREEN,
+        NONE_ON_SCREEN,
     }
 
-    public boolean isVisible() {
-        return isVisible;
+    private final Dialogs dialogs;
+
+    public DialogVisibilityDidChangeNotification(Dialogs dialogs) {
+        this.dialogs = dialogs;
+    }
+
+    public Dialogs dialogs() {
+        return dialogs;
     }
 }

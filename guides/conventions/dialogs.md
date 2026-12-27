@@ -30,8 +30,7 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 
 ### Tabs
 
-- End a `Tab` subclass constructor with `build()`.
-- Pass the title to `super(title)` in the `Tab` constructor and not at the `addTab()` call site.
+- Pass the title to `super(title)` in the `Tab` constructor and not at the `createTabbedContent()` call site.
 - Apply constraints through the tab's own `add`, never a `GridBagConstraints`, and declare at most one expanding component per tab.
 - Reach the dialog from a tab only through `bindings()`, `getMainFrame()` for parenting, the re-pack, and `requireValid`; a tab does not hold its dialog.
 - Use a plain `JButton` with a listener in a tab, never a `UIAction`.

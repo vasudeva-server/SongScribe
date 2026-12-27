@@ -227,29 +227,27 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // Registering the effect after the binding keeps the binding's settling write
         // from re-packing a dialog that is not yet shown.
         dialogBindings.onNotify(previewState, this::repackToContent);
-
-        build();
     }
 
     @Override
     protected void initContents() {
         add(createWordsSection());
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
         add(createMusicSection());
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
         add(createFontsSection());
-        BaseDialog.addSectionSeparator(this);
+        addSectionGap();
 
         var previewRow = new SongSettingsLayout.PreviewRow(attributionPreview);
         add(SongSettingsLayout.createPreviewSection(previewRow));
     }
 
     private static void addHorizontalDivider(JComponent container) {
-        BaseDialog.addLargeSeparator(container);
+        container.add(Gap.LARGE.vertical());
         var separator = new JSeparator();
         separator.setAlignmentX(Component.LEFT_ALIGNMENT);
         container.add(separator);
-        BaseDialog.addLargeSeparator(container);
+        container.add(Gap.LARGE.vertical());
     }
 
     private static JPanel createSourceRow(JLabel label, JComboBox<?> combo) {
@@ -264,18 +262,18 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     private JPanel createWordsSection() {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
         );
 
         var labels = columnLabels(
             new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE));
-        BaseDialog.addScrolledFieldRow(section, labels.first(), lyricistField);
-        BaseDialog.addSeparator(section);
+        section.add(LabeledField.scrolled(labels.first(), lyricistField));
+        section.add(Gap.NORMAL.vertical());
 
         var sourceRow = createSourceRow(labels.second(), lyricsSourceCombo);
-        BaseDialog.addLargeSeparator(sourceRow);
-        BaseDialog.addLargeSeparator(sourceRow);
+        sourceRow.add(Gap.LARGE.vertical());
+        sourceRow.add(Gap.LARGE.vertical());
         sourceRow.add(differentDateCheckbox);
         section.add(sourceRow);
 
@@ -297,7 +295,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     private JPanel createMusicSection() {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.ATTRIBUTION_ROLE_MUSIC)
         );
 
@@ -323,12 +321,12 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // content vertically.
         composerRow.add(arrangementCheck, BorderLayout.EAST);
         section.add(composerRow);
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
         section.add(createSourceRow(sourceLabels.second(), musicSourceCombo));
 
         translationRow.setLayout(new BoxLayout(translationRow, BoxLayout.Y_AXIS));
         translationRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        BaseDialog.addSeparator(translationRow);
+        translationRow.add(Gap.NORMAL.vertical());
         unofficialTranslationCheck.setAlignmentX(Component.LEFT_ALIGNMENT);
         translationRow.add(unofficialTranslationCheck);
         section.add(translationRow);
@@ -344,16 +342,16 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         musicDate.addTo(datePanel, dateLabels.first());
 
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
 
-        BaseDialog.addLabeledField(section, dateLabels.second(), placeField);
+        section.add(LabeledField.beside(dateLabels.second(), placeField));
 
         UIUtils.setFlexibleWidth(section);
         return section;
     }
 
     private JPanel createFontsSection() {
-        var section = new BaseDialog.TitledSection(
+        var section = new TitledSection(
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS)
         );
 
@@ -376,7 +374,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             )
         ));
 
-        BaseDialog.addSeparator(section);
+        section.add(Gap.NORMAL.vertical());
 
         section.add(FontSettingRow.create(
             mainFrame,

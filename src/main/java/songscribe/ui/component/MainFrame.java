@@ -90,6 +90,7 @@ import songscribe.ui.action.SaveAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
 import songscribe.ui.dialog.PropertiesStateStore;
+import songscribe.ui.dialog.VisibleDialogs;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
@@ -126,6 +127,8 @@ public class MainFrame extends JFrame {
     private JLabel titleBarLabel = null;
 
     private final ReportPanel reportPanel = new ReportPanel(this);
+
+    private final VisibleDialogs visibleDialogs = new VisibleDialogs();
 
     // Never disposed: the frame lives for the process.
     private final Bindings bindings = new Bindings();
@@ -852,6 +855,10 @@ public class MainFrame extends JFrame {
 
     public MusicEditOperations getMusicEditOperations() {
         return scoreView.getMusicEditOperations();
+    }
+
+    public VisibleDialogs visibleDialogs() {
+        return visibleDialogs;
     }
 
     String getDisplayName() {
