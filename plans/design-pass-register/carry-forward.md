@@ -419,7 +419,7 @@ the reason for it is still in hand.
   the spaced X, because `HairpinEndpoints.footprint` compares the spaced X with the drawn one.
 - **→ Pass 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
-  itself (`LayoutHitTester.onHoveredElementXSs`, `layout/LayoutHitTester.java:217`;
+  itself (`PreviewPlacement.onElementXSs`, `layout/PreviewPlacement.java`;
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
   `ElementFrame.Preview.joiningBeamLayout` answers none), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
@@ -468,18 +468,48 @@ the reason for it is still in hand.
   shared when the class is divided. `horizontalNudges`, which limits the sideways offsets of a file at the load,
   uses the same lyric pass (`buildLyricLayout`), because the limit of a melisma needs the mark that the line
   before hands on, and the lyrics of a line alone do not always say that a melisma enters it.
-- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` and `layOutInSong` for twenty-one test
-  classes (`AnnotationPlacementTest`, `BeamLayoutTest`, `CautionaryKeySignatureTest`,
-  `DisplacedLayoutTest`, `ElementColumnTest`, `EndingInkRectTest`, `HitRegionBuilderTest`, `HorizontalNudgesTest`,
-  `HorizontalSpacingCalculatorTest`, `InsertionSpacingCalculatorTest`, `KeySignatureClearanceTest`, `LayoutEngineTest`,
-  `LayoutHitTesterTest`, `LineCrossingLimitsTest`, `LyricRowGeometryTest`, `MovedMarkHeightTest`, `NoteOffsetReadTest`,
-  `PreviewArticulationTest`, `StaffHeaderTest`, `StemGeometryTest`, `TieLayoutTest`). Pass 18h
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` through `layOut` and `layOutInSong` for the test
+  classes of `layout` that need a laid-out line. Pass 18h
   added `ClosedLine`, `linesClosedByABar`, `atOverfullWidth` and `barTypesBeforeTheSongsEnd` to the test
   helpers; every list of bar types stays in `dom/StaffElementFactory`. Its
   `narrowestSongToFit`, `committedLineFits` and `assertAcceptedExactlyWhereTheLineLeftFits` drive no
-  engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionSpacingCalculatorTest`,
-  `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`,
-  `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`) and `LayoutHitTesterTest`.
+  engine: they serve the fit tests (`CautionaryKeySignatureTest`, `EditFitGateTest`, `InsertionPlacementTest`,
+  `KeyEditFitCalculatorTest`, `LyricEditFitCalculatorTest`, `MeasuredLineTest`, `PreviewPlacementTest`,
+  `KeyChangeDialogControllerTest`, `SongSettingsControllerTest`).
+- **→ Pass 18q.** `layout/MeasuredLine` measures and solves a line as an edit will leave it, without `LayoutEngine`.
+  A change in `LayoutEngine` of where a column stands must reach `MeasuredLine` and `layout/InsertionPlacement` too,
+  or an edit that the fit check accepts overfills its line, and a preview stands where its element does not land.
+  `InsertionPlacement` promises the place of the inserted element only while the elements in front of it stay
+  where they are. A hairpin between dynamics can move them: with *mf* on the first note of a two-note crescendo and
+  *ff* on the note after it, a crotchet in front of the *ff* lands 0.73 staff space right of its preview.
+- **→ Pass 25l, Pass 25r.** `layout/LayoutElementMemo` is the one holder of a measured place, for one layout and
+  one element. `PreviewElementOverlay` and `InsertionMarkerOverlay` each hold one of `layout/PreviewPlacement`, and
+  `ui/edit/GraceEntry` holds one of `layout/InsertionPlacement`. Add no other cache of a place, in `LayoutHitTester` or in
+  `LayoutResult`. A change of the preview element in place must reach the overlays as a change that calls
+  `RecordedInkOverlay.markInkStale()`, never as a move alone, or the held place is stale. An override of `markInkStale()` calls
+  super. `PreviewElementOverlay` places its element in the layout that its preview holds, not in the current
+  layout of the line. `InsertionMarkerOverlay` never invalidates, because nothing changes its crotchet.
+- **→ Pass 25r.** `layout/PreviewSlot` names where a preview is: `OnElement` or `Beside`. `LayoutHitTester.previewSlotAt`
+  answers it one time for each mouse event, and `PreviewElementManager` stores it in the hover, so the click changes the
+  element that the preview is drawn on. Do not search for the element again at a click or in an overlay.
+  The slot belongs to the layout of the last mouse event. `PreviewElementManager.reanchorPreviewElement` must therefore drop
+  the hover before its `validate()`, which places the overlays on the new layout.
+  The press on a grace note asks for no room check of its own: the check in `PreviewElementInserter` is the only one.
+- **→ Pass 25r, Pass 25s.** `LineComponent.mouseMoved` and `PreviewElementManager.placeUnderPointer` both decide whether
+  the line under the pointer shows a preview. A new condition in one must be in the other.
+- **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
+  and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
+- **→ Pass 23e.** `KeyEditFitCalculator.Verdict` stays an enum of four beside `EditFitGate.Verdict`. Its `OTHER_LINE_FULL`
+  is another line of the same key edit, and `EditFitGate.OtherLineFull` is a line that the edit does not write on, so
+  one type would make the controller choose the message itself. `KeyChangeDialogController.commit` must build the
+  same edit that `validate` judged.
+- **→ Pass 23e, Pass 24e, Pass 25r.** Pass 18o added four e2e tests of an edit on a line with no room:
+  `KeyChangeTest.testAKeyThatALineHasNoRoomForShowsAnAlertAndWritesNothing` (23e),
+  `SelectionActionStatesTest.testAFallOnALineWithNoRoomForItShowsAnAlertAndAddsNothing` (24e),
+  `PreviewTest.testAClickOnALineWithNoRoomShowsAnAlertAndEntersNothing` and
+  `GraceEntryTest.testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing` (25r). All are untriaged. Each opens
+  the fixture `overfull-line.musicxml`, which shows a modal warning when it opens, so a test on it calls
+  `DialogDriver.dismissOverflowWarning` first.
 - **→ Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and

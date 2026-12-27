@@ -7,6 +7,9 @@ Read `HorizontalSpacingCalculator` first.
 - `HorizontalSpacingCalculator`
 - `HorizontalPlacement`
 - `InsertionPlacement`
+- `PreviewPlacement`
+- `PreviewSlot`
+- `LayoutElementMemo`
 - `EditFitGate`
 - `ElementColumn`
 - `ElementColumnBuilder`

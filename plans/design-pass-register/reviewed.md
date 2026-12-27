@@ -48,7 +48,9 @@ reviewed.
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
   `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
-  `LintMarkGeometry`
+  `LintMarkGeometry`, `EditFitGate`, `HitRegionBuilder`, `InsertionPlacement`, `KeyEditFitCalculator`,
+  `LayoutElementMemo`, `LayoutHitTester`, `LyricEditFitCalculator`, `MeasuredLine`, `PreviewPlacement`, `PreviewSlot`,
+  `SweepRange`, `SweepRange.Band`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`

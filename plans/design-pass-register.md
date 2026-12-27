@@ -219,8 +219,8 @@ was split belongs to its parts: each part's pass takes the findings about its ty
 
 **A merge joins the numbers; it never drops one.** The *#* cell of a row that holds
 several systems holds each of their numbers, joined with ` + `, as in
-`18o + 18p`. The first number names the pass: `/design-pass 18o`, with its
-record in `plans/design-pass-18o/`. Any number of the cell resolves to the row, in a
+`23d + 23e`. The first number names the pass: `/design-pass 23d`, with its
+record in `plans/design-pass-23d/`. Any number of the cell resolves to the row, in a
 command and in a *Notes* cell, and the pass claims the findings of `carry-forward.md`
 that are tagged with any of them. A split of such a row deals its numbers out to the
 new rows, and suffixes a number only where its own system splits.
@@ -235,8 +235,7 @@ table, never up the numbers.
 | #  | System | Where | Status | Lane | Notes |
 |----|---|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | - | Skip this. |
-| 18o + 18p | Edit placement and hit resolution | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `EditFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator`, `HitRegionBuilder`, `LayoutHitTester`, `SweepRange`, `ElementHitGeometry` | 🔄 | Layout | *Independent.* The pass takes the preview placement out of `LayoutHitTester` and puts it with the edit placement. |
-| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | After 18o + 18p: it takes every system of row 18. |
+| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | Layout | *Independent.* It takes every system of row 18. |
 | 26f4 | UI utilities | `util`: `UIUtils` | ⏳ | Platform | *Independent.* It reads `AppearanceManager` (26f3), `BravuraFont` and `SourceSans3Font` (28d). Above row 23a because the UI rows read it throughout. *Up the table:* `UIAction` (24a). |
 | 26f5 | Tooltip UI | `ui`: `ScreenScaleToolTipUI` | - | - | Skip this. |
 | 25e + 26f6 | List cells and key display | `ui/component`: `BaseLabel`, `DurationListCellRenderer`; `ui`: `KeyDisplay`, `KeyCellRenderer` | ⏳ | Components | *Independent.* `DurationListCellRenderer` and `KeyDisplay` read `BravuraFont`. The label of each cell renderer extends `BaseLabel`. Above row 23a because the mark dialogs read `DurationListCellRenderer`, and `KeyChangeDialog` reads `KeyCellRenderer`. |
