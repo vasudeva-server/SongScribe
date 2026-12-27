@@ -56,10 +56,8 @@ public class LayoutEngine {
     }
 
     /**
-     * What {@link #layout} gives for the same line and the same entering mark.
-     *
-     * @param nudges               the nudges of the columns
-     * @param lyricMarkIntoNextLine the next line's entering mark
+     * The nudges of a line's columns and the next line's entering mark, equal to those of the {@link #layout} of
+     * the same line and the same entering mark.
      */
     record NudgedLine(HorizontalNudges nudges, LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {}
 
@@ -185,7 +183,6 @@ public class LayoutEngine {
         }
     }
 
-    /** A grace note inside a beam's span belongs here too: its column is never beamed. */
     private static void calculateUnbeamedStems(LayoutResult.Builder builder) {
         for (var col : builder.lineColumns().columns()) {
             if (!(col.getElement() instanceof NoteElement element)

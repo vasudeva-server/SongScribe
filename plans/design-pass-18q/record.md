@@ -4,7 +4,8 @@ Run by `/design-pass 18q` — register row `18q`, *Layout engine*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: `src/main/java/songscribe/layout/LayoutEngine.java`. Tests:
+**Target.** Production: `src/main/java/songscribe/layout/LayoutEngine.java`,
+`src/main/java/songscribe/layout/BeamLayout.java`. Tests:
 `src/test/java/songscribe/layout/LayoutEngineTest.java`,
 `src/test/java/songscribe/layout/BeamLayoutTest.java`,
 `src/test/java/songscribe/layout/DisplacedLayoutTest.java`,
@@ -15,9 +16,9 @@ Run by `/design-pass 18q` — register row `18q`, *Layout engine*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -122,14 +123,11 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 4.** The Javadoc of `BeamLayout.thickeningSs` says that an angled beam needs it, and the
-  comment on the thickening factor's bounds in `layout/BeamLayout.java` says the same. The clamp in
-  `BeamLayout.thickeningSsAt` has a lower bound of `MIN_BEAM_THICKENING_FACTOR`, so a level beam is
-  thickened too. Commit `e15474224` made the clamp on purpose (*clamped to 3.3–8.8%*), so the behavior
-  is settled and the Javadoc is what is wrong.
-- **→ Step 4.** In `layout/BeamLayout.java`, the comments on `BEAM_DEPTH_SS` and on the two factor bounds
-  label constants, and the comments in `BeamLine.outerEdgeOf` and `thickeningSsAt` say what the next
-  lines do.
+- **→ Step 7.** Ask the user before the review starts: should a level beam be drawn thickened? A sloped
+  beam is drawn slightly thicker, so that it does not look thinner than a level one on screen. A level beam
+  is thickened too, by about 0.013 staff space (`BeamLayout.thickeningSsAt`). Commit e15474224, which
+  introduced the thickening, gave a level beam none. The answer is either that a level beam has the plain
+  beam thickness, or that it stays slightly thicker than that, as now.
 
 ## Domain promises decided
 

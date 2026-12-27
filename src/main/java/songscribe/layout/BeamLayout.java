@@ -39,11 +39,8 @@ public final class BeamLayout {
 
     private static final Logger LOG = LoggerFactory.getLogger(BeamLayout.class);
 
-    // Not the drawn beam thickness (that is BeamMetrics.BEAM_THICKNESS_SS) — only
-    // the base the raster-thickening factor scales.
-    private static final double BEAM_DEPTH_SS = 0.4;
+    private static final double THICKENING_BASE_SS = 0.4;
 
-    // The raster-thickening factor's bounds: an angled beam's depth grows by 3.3% to 8.8%.
     private static final double MIN_BEAM_THICKENING_FACTOR = 1.033;
     private static final double MAX_BEAM_THICKENING_FACTOR = 1.088;
 
@@ -65,7 +62,6 @@ public final class BeamLayout {
         this.stems = Map.copyOf(stems);
     }
 
-    /** The layout of {@code beam} as the scoring of its notes places it over {@code lineColumns}. */
     static BeamLayout scored(Beam beam, LineColumns lineColumns) {
         var members = beam.members();
         var memberCount = members.size();
@@ -111,8 +107,10 @@ public final class BeamLayout {
     }
 
     /**
-     * The layout of {@code beam} over displaced columns. A second scoring could tilt a beam in another
-     * way, so it keeps the Y of its two ends.
+     * Keeps the Y of the two ends and the thickening that {@code beam} has in {@code committed}. The ends
+     * stay because a second scoring could tilt the beam in another way. The thickening stays because one
+     * computed from the new slope would move the inner beams and the drawn stem ends vertically, which
+     * {@link LayoutEngine#displaced} forbids.
      *
      * @param committed a layout of the line of {@code beam}
      * @param displaced the columns of that layout, moved
@@ -128,20 +126,15 @@ public final class BeamLayout {
     }
 
     private static double thickeningSsAt(double slope) {
-        // Beam thickening: angled beams appear thinner due to raster aliasing.
-        // Compensate by increasing BEAM_DEPTH_SS proportionally to 1/cos(angle),
-        // clamped to the thickening factor's bounds.
+        // Raster aliasing makes an angled beam look thinner, by the cosine of its angle. The lower bound
+        // is above 1, so a level beam is thickened too.
         var angle = Math.atan(slope);
         var factor = Math.clamp(
             1.0 / Math.cos(angle), MIN_BEAM_THICKENING_FACTOR, MAX_BEAM_THICKENING_FACTOR);
 
-        return BEAM_DEPTH_SS * (factor - 1.0);
+        return THICKENING_BASE_SS * (factor - 1.0);
     }
 
-    /**
-     * @param beamLine     of {@code beam}, over {@code lineColumns}
-     * @param thickeningSs as {@link #thickeningSs}
-     */
     private static BeamLayout beamLayoutOn(
         BeamLine beamLine, Beam beam, double thickeningSs, LineColumns lineColumns) {
 
@@ -156,8 +149,7 @@ public final class BeamLayout {
             var element = member.note();
             var beamYSs = beamLine.yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
 
-            // How far back French beaming pulls the drawn stem. Resolved here rather
-            // than in NoteRenderer so the per-paint path stays a field read.
+            // Stored in the layout so that a paint only reads it.
             var frenchShorteningLevels = member.frenchShortening();
 
             if (LogUtils.isTracingBeams(LOG)) {
@@ -189,14 +181,6 @@ public final class BeamLayout {
     /** @return the direction every stem of the group points ({@link Beam#direction()}) */
     public Direction direction() {
         return direction;
-    }
-
-    /**
-     * @return extra thickness, in staff spaces, that an angled beam needs to look as thick as a level
-     *     one
-     */
-    public double thickeningSs() {
-        return thickeningSs;
     }
 
     /** @return the stem of each member of the group; unmodifiable */
@@ -250,14 +234,11 @@ public final class BeamLayout {
 
         /** @param stemDirection the one that {@code solvedBeam} was solved for */
         static BeamLine outerEdgeOf(BeamScoring.SolvedBeam solvedBeam, Direction stemDirection) {
-            // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
-            // the beam's outer edge at its left end; slope is Y-down per X.
             var startYSs = -solvedBeam.leftYUpSs() + stemDirection.ySign() * HALF_BEAM_THICKNESS_SS;
 
             return new BeamLine(solvedBeam.leftEndXSs(), startYSs, -solvedBeam.slopeYUp());
         }
 
-        /** The line that starts at the left end of {@code span} and has {@code heights} at its two ends. */
         static BeamLine through(Footprint span, EndHeights heights) {
             var riseSs = heights.rightYSs() - heights.leftYSs();
 

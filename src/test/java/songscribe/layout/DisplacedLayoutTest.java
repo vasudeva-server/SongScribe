@@ -44,6 +44,7 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Attachment;
 import songscribe.dom.Beam;
+import songscribe.dom.BeamLevel;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
@@ -91,6 +92,12 @@ class DisplacedLayoutTest extends UnitTest {
 
     private static final double SHIFT_SS = 2.0;
 
+    /**
+     * A steeper beam is thickened by more than the least amount, so a second computation of the thickening
+     * over moved columns gives another value.
+     */
+    private static final double STEEPEST_SLOPE_OF_THE_LEAST_THICKENING = 0.26;
+
     private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.7), new Ss(-0.4));
 
     private static final int LAST_MELISMA_INDEX = 2;
@@ -118,6 +125,23 @@ class DisplacedLayoutTest extends UnitTest {
                 : 0.0;
 
             return new VerticalPlace(layout.ySs(), layout.heightSs(), riseSs);
+        }
+    }
+
+    /** A laid-out line with a beam that starts on its first note. */
+    private record LaidOutBeam(Line line, LayoutResult committed, BeamLayout committedBeam, Beam beam) {
+
+        static LaidOutBeam of(Line line) {
+            var committed = layOut(line);
+            var beam = line.spanRegistry().findBeamAt(0);
+
+            assertThat(beam).as("the notes are beamed").isNotNull();
+
+            return new LaidOutBeam(line, committed, committed.requireBeamLayout(beam), beam);
+        }
+
+        LayoutResult displacedLayout() {
+            return displaced(committed, displacementOf(committed, line));
         }
     }
 
@@ -222,17 +246,14 @@ class DisplacedLayoutTest extends UnitTest {
 
     @Test
     void testABeamKeepsItsYAtItsTwoEnds() {
-        var line = beamedLine();
-        var committed = layOut(line);
-        var beam = line.spanRegistry().findBeamAt(0);
-
-        assertThat(beam).as("the notes are beamed").isNotNull();
-
-        var committedBeam = committed.requireBeamLayout(beam);
+        var laidOut = LaidOutBeam.of(beamedLine());
+        var committed = laidOut.committed();
+        var committedBeam = laidOut.committedBeam();
+        var beam = laidOut.beam();
 
         assertThat(committedBeam.line().slope()).as("the beam slopes").isNotZero();
 
-        var displaced = displaced(committed, displacementOf(committed, line));
+        var displaced = laidOut.displacedLayout();
         var displacedBeam = displaced.requireBeamLayout(beam);
         var direction = committedBeam.direction();
         var ends = BeamEnds.of(beam);
@@ -245,6 +266,27 @@ class DisplacedLayoutTest extends UnitTest {
         assertThat(displacedBeam.line().yAtSs(displacedFootprint.rightXSs()))
             .as("the right end")
             .isCloseTo(committedBeam.line().yAtSs(committedFootprint.rightXSs()), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testABeamKeepsItsThickening() {
+        var line = beamedSong(List.of(quaver(-4, Stem.AUTO), quaver(4, Stem.AUTO))).getLine(0);
+        var laidOut = LaidOutBeam.of(line);
+        var committedBeam = laidOut.committedBeam();
+
+        assertThat(Math.abs(committedBeam.line().slope()))
+            .as("the thickening of the beam depends on its slope")
+            .isGreaterThan(STEEPEST_SLOPE_OF_THE_LEAST_THICKENING);
+
+        var displacedBeam = laidOut.displacedLayout().requireBeamLayout(laidOut.beam());
+
+        assertThat(depthSs(displacedBeam)).isCloseTo(depthSs(committedBeam), within(TOLERANCE_SS));
+    }
+
+    private static double depthSs(BeamLayout beam) {
+        var xSs = beam.line().originXSs();
+
+        return beam.innerEdgeYSs(BeamLevel.EIGHTH, xSs) - beam.outerEdgeYSs(BeamLevel.EIGHTH, xSs);
     }
 
     private static Stream<Arguments> markedLinesAndShifts() {
