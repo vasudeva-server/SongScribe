@@ -108,6 +108,17 @@ class ZoomTest extends E2ETest {
     }
 
     @Test
+    void testANewDocumentStartsAtTheNaturalZoom() {
+        score.newSong();
+        score.zoomTo(ZoomStop.HIGHEST);
+        assertThat(zoomOfTheScore()).as("the zoom before the new document").isEqualTo(ZoomPercent.MAX);
+
+        score.newSong();
+
+        assertEveryControlShows(ZoomPercent.NATURAL);
+    }
+
+    @Test
     void testAWheelZoomKeepsTheNoteUnderThePointer() {
         score.loadFixture(SongFixture.MANY_LINES);
         score.zoomTo(STOP_BELOW_THE_HIGHEST);
@@ -157,6 +168,15 @@ class ZoomTest extends E2ETest {
             editor.getParent(), editor.getBounds(), score.viewport().getView()));
         assertThat(score.elementBoundsInView(note).getCenterX()).as("the center of the note, under which the editor is")
             .isBetween(editorBounds.getMinX(), editorBounds.getMaxX());
+
+        // The key of this shortcut is the one that ends a syllable with a hyphen.
+        var zoomedIn = zoomOfTheScore();
+        lyrics.pressEditorShortcut(Actions.ZOOM_OUT_ACTION);
+
+        assertThat(zoomOfTheScore()).as("the shortcut zooms out").isLessThan(zoomedIn);
+        assertThat(AppDriver.readOnEventThread(lyrics::activeEditor)).as("the same editor is open").isSameAs(editor);
+        var textAfterZoomOut = AppDriver.readOnEventThread(editor::getText);
+        assertThat(textAfterZoomOut).as("the typed text").isEqualTo(LyricEditorDriver.SYLLABLE);
 
         lyrics.closeEditor();
     }
