@@ -38,9 +38,11 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.playback.NoteFeedback;
 
 /**
- * Handles the pitch drag of a note head in SELECT mode, for every line of the score, so at most one
- * drag is open. A dragged note adopts whatever the song's chain walk decides is in force at the
- * staff position it lands on, once the drag ends.
+ * The pitch drag of a note head in SELECT mode. One instance serves every line of the score, so at
+ * most one drag is open.
+ *
+ * <p>While a drag is open the notes stand at positions that undo does not know about, so no command
+ * may act until {@link #end}.
  */
 public final class NoteDragHandler {
 
@@ -86,13 +88,7 @@ public final class NoteDragHandler {
         }
 
         private void follow(MouseEvent e) {
-            // Track mouse movement in screen-absolute pixels. Using a screen-Y delta instead of
-            // a component-local coordinate decouples the drag from any layout reflow — neither
-            // a change to aboveStaffSs (which shifts the staff within the line component) nor
-            // a reposition of the line component within its parent can perturb the mapping.
             var deltaYViewPx = e.getYOnScreen() - pressScreenYViewPx;
-            // The screen-Y delta is in view pixels; the view scale folds the zoom factor and the
-            // fixed document scale into a single conversion, so a drag tracks on-screen motion 1:1.
             var deltaYSs = grab.lineComponent().getViewScale().toSs(new ViewPx(deltaYViewPx)).value();
             // A count of half spaces travelled, not a position: the mouse has moved this far from
             // where it was pressed, which says nothing about where on the grid that lands.
@@ -117,18 +113,12 @@ public final class NoteDragHandler {
 
         private void finish() {
             if (moved) {
-                // The staff positions moved live during the drag and nothing else changed: commit
-                // records the moves, and the song decides the accidentals then — one bracket, one
-                // undo step.
                 shift.commit();
 
-                // Nothing sounds during the live drag itself; the grabbed note is played only now,
-                // once the song's chain walk run by commit has decided what it sounds.
+                // Played only after the commit, which decides what the note sounds.
                 NoteFeedback.SELECTED.play(grab.note());
             } else if (grab.pressSelection() == PressSelection.KEPT_RANGE) {
-                // Click without drag on a preserved selection — collapse to the clicked note.
-                // Use selectElementAtIndex (not selectAndPlayElement) so we don't re-play the note
-                // that was already played on press.
+                // Not selectAndPlayElement: the press already played the note.
                 var lineComponent = grab.lineComponent();
                 var noteIndex = lineComponent.getLine().getElementIndex(grab.note());
                 lineComponent.getSelectionHandler().selectElementAtIndex(noteIndex);
@@ -149,12 +139,9 @@ public final class NoteDragHandler {
     }
 
     /**
-     * A lyric outranks an element, so a press on lyric text is declined and text drawn over an
-     * element's rectangle cannot start a pitch drag.
-     * <p>
-     * The score does not play when this is called.
+     * The score must not be playing.
      *
-     * @param lineComponent the component that was pressed
+     * @return whether a drag opened; when false, nothing changed
      */
     boolean handlePress(LineComponent lineComponent, MouseEvent e, @Nullable HitTarget hitTarget) {
         var scoreView = lineComponent.getScoreView();
@@ -225,8 +212,9 @@ public final class NoteDragHandler {
     }
 
     /**
-     * Records the move as one undo step. Until then the notes stand at positions that undo does not
-     * know about.
+     * @effects Closes the open drag, if there is one. A move is recorded as
+     *     {@link ProvisionalPitchShift#commit} states, which can delete the dragged note from its
+     *     line.
      */
     public void end() {
         if (drag == null) {

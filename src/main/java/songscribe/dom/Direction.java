@@ -23,8 +23,8 @@ package songscribe.dom;
 import songscribe.engraving.StaffPosition;
 
 /**
- * The up-or-down sense shared by a stem, a tie's curve, and a tuplet bracket, and the side of the
- * staff that a mark is on: {@link #UP} above the staff, {@link #DOWN} below it.
+ * The up-or-down sense shared by a stem, a tie's curve, a tuplet bracket and a pitch move, and the
+ * side of the staff that a mark is on: {@link #UP} above the staff, {@link #DOWN} below it.
  */
 public enum Direction {
     UP,

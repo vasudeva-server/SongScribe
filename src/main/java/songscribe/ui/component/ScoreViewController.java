@@ -204,6 +204,7 @@ public final class ScoreViewController {
         }
     }
 
+    /** A range of elements must be selected. */
     public void shiftSelectionPitch(Direction direction) {
         if (refusesEditDuringPlayback()) {
             return;

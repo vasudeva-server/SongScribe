@@ -28,10 +28,10 @@ import songscribe.Strings;
 import songscribe.engraving.StaffPosition;
 
 /**
- * A pitch change that a drag shows before it is recorded.
+ * A pitch change that shows on its notes before it is recorded.
  *
  * <p>Until {@link #commit} the song holds staff positions that undo does not know about.
- * {@link #commit} is one undo step across every line of the group.
+ * {@link #commit} is one undo step across every line of the group, and ends the shift.
  */
 public final class ProvisionalPitchShift {
 
@@ -85,8 +85,8 @@ public final class ProvisionalPitchShift {
      * Records nothing, and leaves every accidental state as it is.
      *
      * @param delta a count of half spaces from each note's starting position, as
-     *     {@link StaffPosition#value()} counts; limited so that every note stays within
-     *     {@link StaffPosition#MIN} and {@link StaffPosition#MAX}
+     *     {@link StaffPosition#value()} counts; limited, as one distance for the whole group, so that
+     *     every note stays within {@link StaffPosition#MIN} and {@link StaffPosition#MAX}
      * @return whether the notes moved from where they stood before this call
      */
     public boolean moveBy(int delta) {
@@ -120,7 +120,9 @@ public final class ProvisionalPitchShift {
 
     /**
      * Every note adopts the accidental the song decides at its new staff position. A shift whose
-     * last {@link #moveBy} distance is zero records nothing and leaves no undo step.
+     * last {@link #moveBy} distance is zero records nothing and leaves no undo step. The same undo
+     * step can delete a grace note that the move leaves at the pitch of its host, so a moved note can
+     * be gone from its line.
      */
     public void commit() {
         if (appliedDelta == 0) {

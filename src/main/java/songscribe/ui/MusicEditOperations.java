@@ -47,6 +47,7 @@ import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
+import songscribe.engraving.StaffPosition;
 import songscribe.error.RuntimeError;
 import songscribe.layout.EditFitGate;
 import songscribe.layout.LyricMeasurement;
@@ -89,9 +90,13 @@ public final class MusicEditOperations {
     }
 
     /**
-     * Every note tied to a note in the range moves too, across lines. One undo restores them all.
-     * A moved note takes the accidental in force at its new staff position. A shift is never refused
-     * and never asks the user anything.
+     * A shift is never refused and never asks the user anything.
+     *
+     * @invariant Every note tied to a note in the range moves with the range, across lines.
+     * @effects The notes move one staff position in {@code direction}, and one undo restores them all. Each takes the
+     *     accidental in force at its new position. When one of them would pass
+     *     {@link StaffPosition#MIN} or {@link StaffPosition#MAX}, or the range holds no note, nothing
+     *     changes and there is no undo step.
      */
     public void shiftPitch(Direction direction) {
         var elementRange = requireSelectedRange();
