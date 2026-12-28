@@ -139,7 +139,8 @@ class MessagesPanelTest extends E2ETest {
         ZOOM("a zoom"),
         HIDE_PANEL("the panel is hidden and shown"),
         POINTER_LEAVES("the pointer leaves the list"),
-        APPLICATION_SWITCH("a switch to another application and back");
+        APPLICATION_SWITCH("a switch to another application and back"),
+        SCROLL("a scroll of the score");
 
         private final String description;
 
@@ -163,7 +164,33 @@ class MessagesPanelTest extends E2ETest {
             }
             case POINTER_LEAVES -> panel.movePointerOutOfTheList();
             case APPLICATION_SWITCH -> app.switchToOtherApplicationAndBack();
+            case SCROLL -> scrollFirstLineOutOfView();
         }
+    }
+
+    private void scrollFirstLineOutOfView() {
+        var line = score.lineBoundsInView(LINE);
+        score.scrollViewTo(new Point(0, line.y + line.height));
+
+        assertThat(score.viewRect().intersects(score.lineBoundsInView(LINE))).as("the scroll leaves the line out of view")
+            .isFalse();
+    }
+
+    private record LintRows(int repeat, int missingLyric) {
+
+        int first() {
+            return Math.min(repeat, missingLyric);
+        }
+
+        int second() {
+            return Math.max(repeat, missingLyric);
+        }
+    }
+
+    private LintRows repeatAndMissingLyricRows() {
+        return new LintRows(
+            panel.lintRowOf(MessagesPanelDriver::isRepeatMark),
+            panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -172,12 +199,9 @@ class MessagesPanelTest extends E2ETest {
         score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
-        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        var lyricRow = panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark);
-        var firstRow = Math.min(repeatRow, lyricRow);
-        var secondRow = Math.max(repeatRow, lyricRow);
-        var startRow = gesture.startsOnSecondRow ? secondRow : firstRow;
-        var targetRow = gesture.startsOnSecondRow ? firstRow : secondRow;
+        var rows = repeatAndMissingLyricRows();
+        var startRow = gesture.startsOnSecondRow ? rows.second() : rows.first();
+        var targetRow = gesture.startsOnSecondRow ? rows.first() : rows.second();
 
         panel.clickRow(startRow);
         perform(gesture, targetRow);
@@ -224,7 +248,7 @@ class MessagesPanelTest extends E2ETest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Dismissal.class)
     void testADismissalClearsTheSelectionAndHidesTheToolTip(Dismissal dismissal) {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
@@ -303,6 +327,37 @@ class MessagesPanelTest extends E2ETest {
 
         assertThat(panel.showingToolTipText()).as("a hover on the repeat shows what its row's tooltip shows")
             .isEqualTo(calloutText);
+    }
+
+    @Test
+    void testAHoverOntoAMarkDismissesTheToolTipOfTheSelectedRow() {
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        panel.showMessagesPanel();
+        score.enterSelectMode();
+
+        var rows = repeatAndMissingLyricRows();
+        panel.clickRow(rows.first());
+        panel.hoverUntilAToolTipShows(markScreenPoint(rows, rows.first()));
+        assertThat(panel.selectedRows()).as("the tooltip that shows is the hover tooltip").isEmpty();
+
+        // The key leaves the pointer on the score, so only the hover can then dismiss the row's tooltip.
+        pressListKey(KeyEvent.VK_DOWN);
+        assertSelectedWithItsToolTip(rows.second(), "Down");
+
+        var secondMark = markScreenPoint(rows, rows.second());
+        app.robot().moveMouse(secondMark);
+        app.pause();
+        assertThat(panel.selectedRows()).as("a hover onto a mark clears the selection").isEmpty();
+
+        panel.hoverUntilAToolTipShows(secondMark);
+        assertThat(panel.showingToolTipText()).as("only the hover tooltip of the second mark shows")
+            .isEqualTo(MessagesPanelDriver.toolTipTextOf(panel.findingOfRow(rows.second())));
+    }
+
+    private Point markScreenPoint(LintRows rows, int row) {
+        return row == rows.repeat()
+            ? score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT))
+            : panel.missingLyricScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.FIRST_NOTE));
     }
 
     @Test
@@ -411,6 +466,17 @@ class MessagesPanelTest extends E2ETest {
         assertThat(panel.changeRowCount()).as("the load reports no change, so only a finding can open the panel").isZero();
         assertThat(panel.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
         assertThat(panel.rowCount()).as("the panel lists a finding").isGreaterThan(panel.changeRowCount());
+    }
+
+    @Test
+    void testOpeningAFileThatLeavesNoRowHidesThePanel() throws Exception {
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        panel.showMessagesPanel();
+
+        app.openFile(Fixtures.file(SongFixture.BELOW_STAFF_ANNOTATION.fileName()));
+
+        assertThat(panel.rowCount()).as("the load leaves no row").isZero();
+        assertThat(panel.isMessagesPanelVisible()).as("opening the file hides the panel").isFalse();
     }
 
     @Test

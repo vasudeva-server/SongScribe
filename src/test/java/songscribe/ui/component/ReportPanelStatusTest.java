@@ -99,7 +99,7 @@ class ReportPanelStatusTest extends UnitTest {
     @MethodSource("nextEventCases")
     void testTheListedChangesLastUntilTheNextEditOrLoad(NextEventCase testCase) {
         // Made before the panel, which would also hear the edits that they are made from.
-        var song = cleanSong();
+        var song = songToEdit();
         SongWasEditedNotification edit;
         UndoHistory history;
 
@@ -119,11 +119,7 @@ class ReportPanelStatusTest extends UnitTest {
         assertThat(panel.status().get()).isEqualTo(testCase.expected());
     }
 
-    /**
-     * The song holds a rest and no note, because the missing-lyric rule reports every note sung on
-     * no syllable.
-     */
-    private static Song cleanSong() {
+    private static Song songToEdit() {
         return SongFactory.buildSong(line -> line.append(StaffElementFactory.crotchetRest()));
     }
 

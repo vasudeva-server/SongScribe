@@ -39,12 +39,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LintToolTipPlacementTest extends UnitTest {
 
-    private static final int USABLE_SCREEN_RIGHT_X = 1000;
+    private static final int USABLE_SCREEN_LEFT_X = 100;
 
-    private static final int USABLE_SCREEN_BOTTOM_Y = 800;
+    private static final int USABLE_SCREEN_TOP_Y = 50;
 
-    private static final UsableArea USABLE_SCREEN =
-        new UsableArea(new Rectangle(0, 0, USABLE_SCREEN_RIGHT_X, USABLE_SCREEN_BOTTOM_Y));
+    private static final int USABLE_SCREEN_WIDTH = 1000;
+
+    private static final int USABLE_SCREEN_HEIGHT = 800;
+
+    private static final int USABLE_SCREEN_RIGHT_X = USABLE_SCREEN_LEFT_X + USABLE_SCREEN_WIDTH;
+
+    private static final int USABLE_SCREEN_BOTTOM_Y = USABLE_SCREEN_TOP_Y + USABLE_SCREEN_HEIGHT;
+
+    private static final UsableArea USABLE_SCREEN = new UsableArea(
+        new Rectangle(USABLE_SCREEN_LEFT_X, USABLE_SCREEN_TOP_Y, USABLE_SCREEN_WIDTH, USABLE_SCREEN_HEIGHT));
 
     private static final Dimension TOOLTIP_SIZE = new Dimension(200, 50);
 
@@ -52,11 +60,15 @@ class LintToolTipPlacementTest extends UnitTest {
 
     private static final int ITEM_HEIGHT = 20;
 
+    private static final int INNER_ITEM_X_OFFSET = 400;
+
+    private static final int INNER_ITEM_Y_OFFSET = 100;
+
     /** The left side of an item well inside the usable screen. */
-    private static final int INNER_ITEM_X = 400;
+    private static final int INNER_ITEM_X = USABLE_SCREEN_LEFT_X + INNER_ITEM_X_OFFSET;
 
     /** The top of an item well inside the usable screen. */
-    private static final int INNER_ITEM_Y = 100;
+    private static final int INNER_ITEM_Y = USABLE_SCREEN_TOP_Y + INNER_ITEM_Y_OFFSET;
 
     /** The top of an item whose tooltip, placed below it, ends exactly at the screen's bottom. */
     private static final int FITS_EXACTLY_ITEM_Y = USABLE_SCREEN_BOTTOM_Y - TOOLTIP_SIZE.height - ITEM_HEIGHT;

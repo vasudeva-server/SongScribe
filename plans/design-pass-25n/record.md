@@ -31,7 +31,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | no domain promise to list |
 | 5 Tests and test-only surface | ✅ | n/a | — | every test class of *Target* and the driver triaged; no test-only surface. `MessagesPanelTest.testADismissalClearsTheSelectionAndHidesTheToolTip` is new (compiled, not run): step 8 runs it |
 | 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; no mutation run |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result: 4 test findings, all fixed, none declined, no advisor decision, no workaround. The placement test uses a screen that does not start at (0, 0). `MessagesPanelTest` gained a scroll case of `Dismissal`, a hover test and a test of a load that hides the panel. `ReportPanelStatusTest.cleanSong` is now `songToEdit`. The e2e tests are compiled and not run |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
