@@ -21,7 +21,7 @@ Run by `/design-pass 26f9` — register row `26f9`, *Menus*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result: Windows and Linux had no way to open About, so a Help menu that holds it comes last there (the user's decision in GitHub issue #227). A stored recent file with a path that is not absolute is left out. The rules of the recent-files list are contracts of `RecentDocuments`, tested there, and `RecentDocumentsManagerTest` is deleted. `MacNativeMenuController` asks the JDK object with `respondsToSelector:` before each private message, and no run of the app confirmed this yet. The advisor moved the name of the title label to `ComponentNames`, and confirmed three declined findings: the place of the rule in `NotationMenu`, the public `RecentDocuments.MAX_SIZE`, and no precondition on `MacNativeMenuController.install`. No fix is a workaround, and no finding is open. The new and changed tests did not run yet. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

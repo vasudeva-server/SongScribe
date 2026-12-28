@@ -21,6 +21,8 @@ package songscribe.ui.menu;
 
 import javax.swing.JMenuBar;
 
+import com.formdev.flatlaf.util.SystemInfo;
+
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 
@@ -34,5 +36,9 @@ public final class MainMenuBar extends JMenuBar {
         add(new EditMenu(actions));
         add(new NotationMenu(actions));
         add(new WindowMenu(actions));
+
+        if (!SystemInfo.isMacOS) {
+            add(new HelpMenu(actions));
+        }
     }
 }

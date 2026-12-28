@@ -21,13 +21,12 @@ package songscribe.prefs;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import songscribe.binding.ObservableValue;
 import songscribe.binding.StoredProperty;
 
 /**
- * The documents that the user used last, newest first. They are kept from one run to the next.
+ * Keeps the {@link RecentDocuments} from one run to the next.
  *
  * <p>EDT-only, as {@link Prefs} is.
  */
@@ -45,26 +44,16 @@ public final class RecentDocumentsManager {
         return RECENT_FILES.get();
     }
 
-    /**
-     * @effects {@code document} is first in the list, as an absolute and normalized path, and the
-     *          list holds that path once
-     * @effects the list holds at most {@value RecentDocuments#MAX_SIZE} documents: the oldest are
-     *          dropped
-     */
     public static void add(Path document) {
         RECENT_FILES.set(getRecents().withNewest(document));
     }
 
-    /**
-     * @effects the list does not hold the absolute and normalized form of {@code document}, and
-     *          the other documents keep their order
-     */
     public static void remove(Path document) {
         RECENT_FILES.set(getRecents().without(document));
     }
 
     public static void clear() {
-        RECENT_FILES.set(new RecentDocuments(List.of()));
+        RECENT_FILES.set(RecentDocuments.NONE);
     }
 
     public static void forgetMissingFiles() {

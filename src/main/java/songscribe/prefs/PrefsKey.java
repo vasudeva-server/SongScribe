@@ -81,11 +81,11 @@ public final class PrefsKey<T> {
     public static final PrefsKey<PlaybackVolume> PLAYBACK_VOLUME =
         choice("playbackVolume", PlaybackVolume.PERCENT_100);
     /**
-     * A stored text that is no path is left out, as is a path that {@link RecentDocuments} does not
-     * keep. A list with an item that is not text, a number or a yes/no value reads as the default.
+     * A stored text that is not an absolute path is left out. A list with an item that is not text,
+     * a number or a yes/no value reads as the default.
      */
     static final PrefsKey<RecentDocuments> RECENT_FILES =
-        register("recentFiles", new RecentDocumentsKind(), new RecentDocuments(List.of()));
+        register("recentFiles", new RecentDocumentsKind(), RecentDocuments.NONE);
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 
@@ -280,7 +280,11 @@ public final class PrefsKey<T> {
                 }
 
                 try {
-                    paths.add(Path.of(item.getAsString()));
+                    var path = Path.of(item.getAsString());
+
+                    if (path.isAbsolute()) {
+                        paths.add(path);
+                    }
                 } catch (InvalidPathException e) {
                     // The other documents of the list are still of use.
                 }

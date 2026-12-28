@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -243,12 +244,17 @@ class PrefsStoreTest extends UnitTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "{\"firstRun\": ", "not JSON", "[1]", "3"})
-    void testAFileThatHoldsNoJsonObjectLeavesEveryKeyAtItsDefault(String content) throws IOException {
+    void testAFileThatHoldsNoJsonObjectLeavesEveryKeyAtItsDefaultAndIsReplacedAtTheNextWrite(String content)
+        throws IOException {
         Files.writeString(prefsFile(), content, StandardCharsets.UTF_8);
 
         var store = store();
 
         PrefsKey.all().forEach(key -> requireDefault(store, key));
+
+        store.put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
+
+        assertThat(store().get(PrefsKey.MESSAGES_PANEL_WIDTH)).isEqualTo(FIRST_WIDTH);
     }
 
     @Test
@@ -265,10 +271,17 @@ class PrefsStoreTest extends UnitTest {
     }
 
     @Test
-    void testTheFileHoldsTheDefaultOfAPreferenceThatWasNotPut() throws IOException {
+    void testTheFileHoldsTheDefaultOfEveryPreferenceThatWasNotPut() throws IOException {
         store().put(PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH);
 
-        assertThat(written().get(PrefsKey.PAGE_SIZE.storedName())).isEqualTo(PrefsKey.PAGE_SIZE.encodedDefault());
+        var written = written();
+
+        for (var key : PrefsKey.all()) {
+            if (key != PrefsKey.MESSAGES_PANEL_WIDTH) {
+                var name = key.storedName();
+                assertThat(written.get(name)).as(name).isEqualTo(key.encodedDefault());
+            }
+        }
     }
 
     static Stream<KeptCase<?>> keptCases() {
@@ -331,12 +344,19 @@ class PrefsStoreTest extends UnitTest {
     }
 
     @Test
-    void testAListOfTextReadsAsItsPathsInOrderWithoutTheTextThatIsNoPath() throws IOException {
-        var store = storeHolding(
-            PrefsKey.RECENT_FILES, JsonParser.parseString("[\"first\", \"\\u0000\", \"second\"]"));
+    void testAListOfTextReadsAsItsAbsolutePathsInOrderWithoutTheOtherText() throws IOException {
+        var first = Path.of("first").toAbsolutePath();
+        var second = Path.of("second").toAbsolutePath();
+        var stored = new JsonArray();
+        stored.add(first.toString());
+        stored.add("\0");
+        stored.add("");
+        stored.add("relative");
+        stored.add(second.toString());
 
-        assertThat(store.get(PrefsKey.RECENT_FILES).paths())
-            .containsExactly(Path.of("first").toAbsolutePath(), Path.of("second").toAbsolutePath());
+        var store = storeHolding(PrefsKey.RECENT_FILES, stored);
+
+        assertThat(store.get(PrefsKey.RECENT_FILES).paths()).containsExactly(first, second);
     }
 
     @Test

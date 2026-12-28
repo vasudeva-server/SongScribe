@@ -83,11 +83,11 @@ public class MacNativeMenuController {
 
         // The items come from the delegate, not from the menu: the JDK takes the Settings item
         // out of the menu while it is disabled.
-        var delegate = ObjC.msgSend(ObjC.objcClass(DELEGATE_CLASS), ObjC.selector("sharedDelegate"));
+        var delegate = sendPrivate(ObjC.objcClass(DELEGATE_CLASS), "sharedDelegate");
         var items = new ArrayList<MemorySegment>();
 
         for (var property : DELEGATE_ITEM_PROPERTIES) {
-            var item = ObjC.msgSend(delegate, ObjC.selector(property));
+            var item = sendPrivate(delegate, property);
 
             if (item.address() == 0) {
                 LOG.warn("The application delegate has no '{}' item — it will not be managed", property);
@@ -100,5 +100,14 @@ public class MacNativeMenuController {
         }
 
         return items;
+    }
+
+    /** @return nil when the receiver is nil or does not respond to the message */
+    private static MemorySegment sendPrivate(MemorySegment receiver, String message) {
+        var selector = ObjC.selector(message);
+
+        // Another JDK can lack a private message, and a message that its receiver does not know
+        // raises a native exception that Java cannot catch.
+        return ObjC.respondsTo(receiver, selector) ? ObjC.msgSend(receiver, selector) : MemorySegment.NULL;
     }
 }

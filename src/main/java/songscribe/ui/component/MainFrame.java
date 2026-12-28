@@ -108,9 +108,6 @@ public class MainFrame extends JFrame {
 
     public static final int MIN_WINDOW_HEIGHT = 500;
 
-    /** The component name of the label that shows the title, where the app draws its own. */
-    public static final String TITLE_BAR_LABEL_NAME = "mainFrame.titleBarLabel";
-
     static final long MIN_SPLASH_DURATION_MS = 2_000;
     static final long MIDI_INIT_TIMEOUT_MS = 5_000;
 
@@ -652,7 +649,7 @@ public class MainFrame extends JFrame {
                     updateTitle();
                 }
             };
-            titleBarLabel.setName(TITLE_BAR_LABEL_NAME);
+            titleBarLabel.setName(ComponentNames.TITLE_BAR_LABEL);
             // macOS private system UI font for native title bar appearance
             titleBarLabel.setFont(new Font(".AppleSystemUIFont", Font.BOLD, MAC_TITLE_FONT_SIZE));
 

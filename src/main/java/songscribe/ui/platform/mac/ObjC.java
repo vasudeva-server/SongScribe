@@ -85,6 +85,8 @@ final class ObjC {
 
     private static final MethodHandle MSG_SEND_RET_LONG;
 
+    private static final MethodHandle MSG_SEND_SELECTOR_RET_BOOL;
+
     private static final MethodHandle MSG_SEND_RET_RECT;
 
     private static final MethodHandle AUTORELEASE_POOL_PUSH;
@@ -126,6 +128,9 @@ final class ObjC {
             FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
         MSG_SEND_RET_LONG = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        MSG_SEND_SELECTOR_RET_BOOL = downcall("objc_msgSend",
+            FunctionDescriptor.of(
+                ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         AUTORELEASE_POOL_PUSH = downcall("objc_autoreleasePoolPush",
             FunctionDescriptor.of(ValueLayout.ADDRESS));
         AUTORELEASE_POOL_POP = downcall("objc_autoreleasePoolPop",
@@ -399,6 +404,18 @@ final class ObjC {
         }
     }
 
+    /** @return {@code false} when the receiver is nil */
+    static boolean respondsTo(MemorySegment receiver, Selector selector) {
+        try {
+            var responds = (byte) MSG_SEND_SELECTOR_RET_BOOL.invoke(
+                receiver, selector("respondsToSelector:").address, selector.address);
+
+            return responds != 0;
+        } catch (Throwable t) {
+            throw asRuntime("respondsToSelector:", t);
+        }
+    }
+
     /** @return {@code null} when the receiver is nil */
     static @Nullable NsRect msgSendRect(MemorySegment receiver, Selector selector) {
         if (receiver.address() == 0) {
@@ -480,7 +497,7 @@ final class ObjC {
     }
 
     /**
-     * Runs {@code work} on the main thread of macOS, inside an autorelease pool, and waits for it.
+     * Returns after {@code work} has run. {@code work} runs inside an autorelease pool.
      * Callable from any thread. What {@code work} throws is thrown here, on the calling thread.
      * {@code work} must return Java values or retained objects, never an object that it
      * autoreleased, and must not wait for the event dispatch thread.

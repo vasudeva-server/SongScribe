@@ -21,7 +21,9 @@
 package songscribe.prefs;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RecentDocumentsTest extends UnitTest {
 
     private static final Path HOME = Path.of(System.getProperty("user.home"));
+
+    private static final Path FIRST = Path.of("first").toAbsolutePath();
+    private static final Path SECOND = Path.of("second").toAbsolutePath();
+    private static final Path THIRD = Path.of("third").toAbsolutePath();
+
+    /** A relative path with a detour, which names the same file as {@link #FIRST}. */
+    private static final Path FIRST_BY_ANOTHER_ROUTE = Path.of("folder", "..", "first");
+
+    /** Paths with a folder that is named as the home folder is shown, or a name that looks like a label. */
+    private static final List<Path> DIFFICULT_PATHS = List.of(
+        HOME.resolve("Hymn.musicxml"),
+        HOME.resolve("songs/Hymn.musicxml"),
+        Path.of("/~/Hymn.musicxml"),
+        Path.of("/a/~/Hymn.musicxml"),
+        Path.of("/a/~/songs/Hymn.musicxml"),
+        Path.of("/Hymn.musicxml"),
+        Path.of("/a/Hymn.musicxml — ~"),
+        Path.of("/a/Hymn.musicxml — songs")
+    );
 
     private record LabelCase(String description, List<Path> paths, List<String> expectedLabels) {
 
@@ -108,6 +129,51 @@ class RecentDocumentsTest extends UnitTest {
         );
     }
 
+    static Stream<List<Path>> pairsAndGroupsOfThreeDifficultPaths() {
+        var groups = new ArrayList<List<Path>>();
+        var count = DIFFICULT_PATHS.size();
+
+        for (var i = 0; i < count; i++) {
+            for (var j = i + 1; j < count; j++) {
+                var pair = List.of(DIFFICULT_PATHS.get(i), DIFFICULT_PATHS.get(j));
+                groups.add(pair);
+
+                for (var k = j + 1; k < count; k++) {
+                    groups.add(List.of(pair.getFirst(), pair.getLast(), DIFFICULT_PATHS.get(k)));
+                }
+            }
+        }
+
+        return groups.stream();
+    }
+
+    @Test
+    void testADocumentAddedAgainMovesToTheFrontAndIsListedOnce() {
+        var documents = new RecentDocuments(List.of(SECOND, FIRST));
+
+        assertThat(documents.withNewest(FIRST_BY_ANOTHER_ROUTE).paths()).containsExactly(FIRST, SECOND);
+    }
+
+    @Test
+    void testTheOldestDocumentIsDroppedPastTheLimit() {
+        var full = IntStream.range(0, RecentDocuments.MAX_SIZE)
+            .mapToObj(number -> Path.of("song" + number).toAbsolutePath())
+            .toList();
+
+        var expected = new ArrayList<>(full);
+        expected.removeLast();
+        expected.addFirst(FIRST);
+
+        assertThat(new RecentDocuments(full).withNewest(FIRST).paths()).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void testRemovingADocumentByAnotherRouteKeepsTheOthersInOrder() {
+        var documents = new RecentDocuments(List.of(SECOND, FIRST, THIRD));
+
+        assertThat(documents.without(FIRST_BY_ANOTHER_ROUTE).paths()).containsExactly(SECOND, THIRD);
+    }
+
     /** Only an edited preferences file holds such a path. */
     @Test
     void testAPathWithNoFileNameIsLeftOut() {
@@ -120,7 +186,13 @@ class RecentDocumentsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("labelCases")
-    void testLabelsHaveTheFewestFolderNamesThatMakeThemDiffer(LabelCase testCase) {
+    void testFilesOfOneNameShowTheFewestFolderNamesThatTellThemApart(LabelCase testCase) {
         assertThat(new RecentDocuments(testCase.paths()).labels()).isEqualTo(testCase.expectedLabels());
+    }
+
+    @ParameterizedTest
+    @MethodSource("pairsAndGroupsOfThreeDifficultPaths")
+    void testDifferentFilesGetDifferentLabels(List<Path> paths) {
+        assertThat(new RecentDocuments(paths).labels()).hasSameSizeAs(paths).doesNotHaveDuplicates();
     }
 }

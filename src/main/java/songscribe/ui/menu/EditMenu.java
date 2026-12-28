@@ -54,7 +54,7 @@ final class EditMenu extends JMenu {
     }
 
     private static JMenu createLineMenu(Actions actions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_SONG_LINE));
+        var menu = new JMenu(Strings.get(Strings.MENU_EDIT_INSERT_LINE));
         menu.add(actions.addLineAction);
         menu.add(actions.insertLineBeforeAction);
         menu.add(actions.insertLineAfterAction);

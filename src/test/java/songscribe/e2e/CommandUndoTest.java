@@ -371,7 +371,7 @@ class CommandUndoTest extends E2ETest {
     void testUndoNamesTheCommandThatEditedTheSongAndNamesNothingInTheNextSong() {
         score.newSong();
 
-        var addLine = Strings.get(Strings.MENU_SONG_LINE_AT_END);
+        var addLine = Strings.get(Strings.MENU_EDIT_INSERT_LINE_AT_END);
         app.clickMenuItem(addLine, item -> addLine.equals(item.getText()));
 
         assertThat(undoCommandText()).as("after the command")

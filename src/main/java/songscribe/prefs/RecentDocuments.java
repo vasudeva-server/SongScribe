@@ -39,6 +39,8 @@ public record RecentDocuments(List<Path> paths) {
     /** The largest number of documents that the list of recent documents holds. */
     public static final int MAX_SIZE = 10;
 
+    static final RecentDocuments NONE = new RecentDocuments(List.of());
+
     public RecentDocuments {
         paths = paths.stream()
             .map(RecentDocuments::absoluteNormalized)
@@ -48,6 +50,12 @@ public record RecentDocuments(List<Path> paths) {
             .toList();
     }
 
+    /**
+     * @param document can be relative or have {@code .} and {@code ..} in it, and it then names the
+     *                 same document as its absolute and normalized form
+     * @return a list in which {@code document} is first and is listed once. The others keep their
+     *         order, and the oldest are dropped past {@value #MAX_SIZE}.
+     */
     RecentDocuments withNewest(Path document) {
         var newest = new ArrayList<>(paths);
         newest.addFirst(document);
@@ -55,6 +63,11 @@ public record RecentDocuments(List<Path> paths) {
         return new RecentDocuments(newest);
     }
 
+    /**
+     * @param document can be relative or have {@code .} and {@code ..} in it, and it then names the
+     *                 same document as its absolute and normalized form
+     * @return a list that does not hold {@code document}. The others keep their order.
+     */
     RecentDocuments without(Path document) {
         var remaining = new ArrayList<>(paths);
         remaining.remove(absoluteNormalized(document));
@@ -63,10 +76,11 @@ public record RecentDocuments(List<Path> paths) {
     }
 
     /**
-     * A label is the file name alone, or the name, " — " and the last names of its folder. Each
-     * label starts as the name alone. While files have the same label, every file that has the
-     * name of one of them gets one more folder name. A folder with no more names than that is
-     * given as its whole path, with the home folder as {@code ~}.
+     * A label is the file name alone, or the name, " — " and the last names of its folder. Files
+     * with the same name show the same number of folder names: the smallest number that tells them
+     * apart, which is none for a name that only one file has. They show more only when a label would
+     * equal that of a file with another name. A folder that has no more names than the number to
+     * show is given as its whole path, with the home folder as {@code ~}.
      *
      * @return the labels, in the order of the paths
      * @invariant Different files get different labels.

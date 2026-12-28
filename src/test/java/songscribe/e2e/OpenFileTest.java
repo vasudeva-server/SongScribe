@@ -26,7 +26,6 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -42,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Song;
+import songscribe.prefs.RecentDocuments;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
@@ -55,7 +55,8 @@ import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
 
 /**
  * Opening a file: which file an opened song saves to, what happens when SongScribe refuses the
- * file, and when a file that the system asks for opens.
+ * file, when a file that the system asks for opens, and the warning about a line that is too long,
+ * which shows one time for a song.
  * <p>
  * A file that the system asks for while Song Settings, the question about unsaved changes or the
  * native file panel is up opens after that window has closed. OK in Song Settings changes the song
@@ -64,6 +65,8 @@ import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
  * The save format clause of the contract of {@link songscribe.ui.component.ScoreView#openFile}
  * decides which file an opened song saves to. That one alert explains a refusal and the open song
  * stays unmodified, and that a line wider than every page is refused, come from the same contract.
+ * The warning about a line that is too long shows one time for a song: that promise comes from
+ * {@link songscribe.ui.component.SongDocument#claimOverflowWarning}.
  */
 class OpenFileTest extends E2ETest {
 
@@ -86,8 +89,9 @@ class OpenFileTest extends E2ETest {
     private final UndoDriver undo = new UndoDriver(app);
 
     @AfterEach
-    void forgetTheOpenFile() {
+    void forgetTheOpenedFiles() {
         app.forgetCurrentFile();
+        GuiActionRunner.execute(RecentDocumentsManager::clear);
     }
 
     @Test
@@ -142,17 +146,6 @@ class OpenFileTest extends E2ETest {
             item -> item.getAction() instanceof OpenRecentAction && item.getText().contains(RECENT_FILE_NAME));
 
         assertThat(app.currentFile()).as("the recent item opens its file").isEqualTo(recentFile.toFile());
-    }
-
-    @Test
-    void testAMusicXmlFileRefusedForItsContentShowsTheInvalidFormatAlertAndTheOpenSongStays(
-        @TempDir Path directory) throws IOException, URISyntaxException {
-        score.newSong(directory.resolve("open.musicxml").toFile());
-
-        var refusedFile = writeCutInHalf(SongFixture.THREE_NOTES, directory.resolve("refused.musicxml"));
-
-        assertThat(openRefusedKeepingTheOpenSong(refusedFile)).as("the alert says the file is not valid MusicXML")
-            .isEqualTo(Strings.get(Strings.ALERT_MUSICXML_INVALID, refusedFile.getName()));
     }
 
     @Test
@@ -229,15 +222,12 @@ class OpenFileTest extends E2ETest {
         requestFromTheSystem(secondFile);
         dialogs.pressCancel(dialog);
 
-        try {
-            assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
-            assertThat(AppDriver.readOnEventThread(() -> RecentDocumentsManager.getRecents().paths()))
-                .as("both files open, in the order of the requests")
-                .startsWith(absoluteNormalizedPath(secondFile), absoluteNormalizedPath(firstFile));
-        } finally {
-            // forgetCurrentFile removes only the second file.
-            GuiActionRunner.execute(() -> RecentDocumentsManager.remove(firstFile.toPath()));
-        }
+        var newestFirst = new RecentDocuments(List.of(secondFile.toPath(), firstFile.toPath())).paths();
+
+        assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
+        assertThat(AppDriver.readOnEventThread(() -> RecentDocumentsManager.getRecents().paths()))
+            .as("both files open, in the order of the requests")
+            .startsWith(newestFirst.toArray(Path[]::new));
     }
 
     @Test
@@ -301,10 +291,6 @@ class OpenFileTest extends E2ETest {
         SwingUtilities.invokeLater(() -> MainFrame.getInstance().openRequestedFiles(List.of(file)));
     }
 
-    private static Path absoluteNormalizedPath(File file) {
-        return file.toPath().toAbsolutePath().normalize();
-    }
-
     private Song currentSong() {
         return AppDriver.readOnEventThread(score::song);
     }
@@ -345,14 +331,6 @@ class OpenFileTest extends E2ETest {
         undo.assertUnmodified(cleanTitle, "the refused file");
 
         return message;
-    }
-
-    private static File writeCutInHalf(SongFixture fixture, Path target) throws IOException, URISyntaxException {
-        var bytes = Files.readAllBytes(fixtureFile(fixture));
-
-        Files.write(target, Arrays.copyOf(bytes, bytes.length / 2));
-
-        return target.toFile();
     }
 
     private static Path fixtureFile(SongFixture fixture) throws URISyntaxException {

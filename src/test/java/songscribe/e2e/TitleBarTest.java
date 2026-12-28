@@ -35,6 +35,7 @@ import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.Test;
 
+import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.platform.mac.MacWindowControls;
 
@@ -79,7 +80,7 @@ class TitleBarTest extends E2ETest {
         var frame = app.window().target();
 
         return AppDriver.readOnEventThread(() -> app.robot().finder()
-            .findByName(frame, MainFrame.TITLE_BAR_LABEL_NAME, JLabel.class, true)
+            .findByName(frame, ComponentNames.TITLE_BAR_LABEL, JLabel.class, true)
             .getInsets().left);
     }
 

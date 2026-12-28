@@ -491,7 +491,8 @@ when the user changes the decision.
 **The menus and the toolbars**
 
 - On Windows and Linux the File, Edit, Notation and Window menus are at the top of the main window, with Quit in
-  File and Preferences in Edit.
+  File and Preferences in Edit. A Help menu comes last, with About in it (GitHub issue #227). On macOS, About is only
+  in the application menu.
 - The accidental group of the toolbar has four buttons: double flat, flat, natural and sharp. The double sharp
   is only in the Accidental menu and on its shortcut.
 

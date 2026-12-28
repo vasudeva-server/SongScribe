@@ -65,9 +65,9 @@ public final class InsertLineAction extends UIAction {
 
     private static String getName(LinePlacement placement) {
         return Strings.get(switch (placement) {
-            case ADD_AT_END -> Strings.MENU_SONG_LINE_AT_END;
-            case INSERT_BEFORE -> Strings.MENU_SONG_LINE_BEFORE;
-            case INSERT_AFTER -> Strings.MENU_SONG_LINE_AFTER;
+            case ADD_AT_END -> Strings.MENU_EDIT_INSERT_LINE_AT_END;
+            case INSERT_BEFORE -> Strings.MENU_EDIT_INSERT_LINE_BEFORE;
+            case INSERT_AFTER -> Strings.MENU_EDIT_INSERT_LINE_AFTER;
         });
     }
 
