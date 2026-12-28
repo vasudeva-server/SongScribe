@@ -27,7 +27,6 @@ import javax.swing.SwingUtilities;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
-import songscribe.dom.ViewPx;
 import songscribe.layout.LayoutHitTester;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
@@ -165,7 +164,7 @@ public final class InsertionPointMode {
 
         SwingUtilities.convertPointFromScreen(mousePosition, lineComponent);
 
-        updateTarget(placement, lineComponent, new ViewPx(mousePosition.x));
+        updateTarget(placement, lineComponent, lineComponent.layoutXSs(mousePosition.x));
     }
 
     /** Does nothing when no placement is pending. */
@@ -197,7 +196,7 @@ public final class InsertionPointMode {
             return false;
         }
 
-        updateTarget(placement, lineComponent, new ViewPx(e.getX()));
+        updateTarget(placement, lineComponent, lineComponent.layoutXSs(e.getX()));
         return true;
     }
 
@@ -227,7 +226,7 @@ public final class InsertionPointMode {
             return;
         }
 
-        updateTarget(placement, lineComponent, new ViewPx(e.getX()));
+        updateTarget(placement, lineComponent, lineComponent.layoutXSs(e.getX()));
 
         if (placement.target != null) {
             EntryGesture.take();
@@ -266,10 +265,9 @@ public final class InsertionPointMode {
         insertionMarkerOverlay.clearTarget();
     }
 
-    private void updateTarget(PendingPlacement placement, LineComponent lineComponent, ViewPx mouseX) {
+    private void updateTarget(PendingPlacement placement, LineComponent lineComponent, double mouseXSs) {
         var line = lineComponent.getLine();
         var layoutResult = lineComponent.requireLayoutResult();
-        var mouseXSs = lineComponent.getScoreView().getViewScale().toSs(mouseX).value();
 
         // Nothing can be inserted into the staff header or past the staff's right edge,
         // whatever is being placed, so outside that span there is no insertion point to show.

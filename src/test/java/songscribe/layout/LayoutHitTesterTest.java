@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -41,8 +42,12 @@ import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.lineNotLastInItsSong;
+import static songscribe.dom.SongFactory.noteLine;
+import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.dottedCrotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
@@ -199,6 +204,50 @@ class LayoutHitTesterTest extends UnitTest {
 
         assertThat(tester.previewSlotAt(mouseXSs)).isEqualTo(pointerCase.slot());
         assertThat(tester.findInsertionIndex(mouseXSs)).isEqualTo(pointerCase.insertionIndex());
+    }
+
+    /** @param target {@code null} when no key can be edited at {@code mouseXSs} */
+    private record KeyEditCase(
+        String description, LayoutResult layout, double mouseXSs, @Nullable KeyEditTarget target) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<KeyEditCase> keyEditCases() {
+        var song = buildSong(
+            noteLine(Key.NO_ACCIDENTALS),
+            draft -> notesAroundKeyChange(draft, Key.FIVE_FLATS),
+            noteLine(Key.TWO_SHARPS));
+        var line = song.getLine(1);
+        var layout = LineLayouts.layOut(line);
+        var keyChange = keyChangeAt(line, MID_LINE_KEY_CHANGE_INDEX);
+        var keyChangeColumn = layout.requireElementColumn(keyChange);
+        var cautionary = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
+            layout.cautionaryPlacement());
+
+        return Stream.of(
+            new KeyEditCase("in the header of a line with no key of its own", layout,
+                layout.staffHeader().clefXSs(), new KeyEditTarget.LineKey(line)),
+            new KeyEditCase("on a key change inside the line", layout,
+                (keyChangeColumn.getXSs() + keyChangeColumn.getRightEdgeXSs()) / 2,
+                new KeyEditTarget.MidLine(keyChange)),
+            new KeyEditCase("on the accidentals of the cautionary", layout,
+                cautionary.accidentalsXSs() + cautionary.run().widthSs() / 2,
+                new KeyEditTarget.LineKey(song.getLine(2))),
+            new KeyEditCase("on the barline that the cautionary draws", layout,
+                cautionary.barLineXSs() + BESIDE_SS, null),
+            new KeyEditCase("on a note", layout,
+                column(layout.lineColumns(), 0).getNoteheadCenterXSs(), null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyEditCases")
+    void testThePointerEditsTheKeyOfItsPlaceAndNoneOffEveryKey(KeyEditCase keyEditCase) {
+        assertThat(new LayoutHitTester(keyEditCase.layout()).hitTestKeyEdit(keyEditCase.mouseXSs()))
+            .isEqualTo(keyEditCase.target());
     }
 
     private static ElementColumn column(LineColumns columns, int index) {

@@ -592,6 +592,6 @@ public final class GraceEntry {
     }
 
     private static double mouseXSs(Unpaired grace, MouseEvent e) {
-        return grace.component().getScoreView().getViewScale().toSs(new ViewPx(e.getX())).value();
+        return grace.component().layoutXSs(e.getX());
     }
 }

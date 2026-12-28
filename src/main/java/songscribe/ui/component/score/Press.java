@@ -29,6 +29,9 @@ import songscribe.dom.StaffElement;
  */
 public sealed interface Press {
 
+    /** The line does not act on the press, so nothing acts on its click. */
+    record Refused() implements Press { }
+
     /** The press places a grace note, or is refused as one. */
     record GraceNote() implements Press { }
 

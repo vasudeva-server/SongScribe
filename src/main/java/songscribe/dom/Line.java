@@ -952,12 +952,17 @@ public final class Line implements LyricRun<Line>, EditableRun {
     }
 
     /**
-     * Asked when the caller does not know whether the element is on this line;
-     * {@link #getElementIndex} assumes it is.
+     * Asked when the caller does not know whether the element is on this line, as
+     * {@link #findElementIndex} is; {@link #getElementIndex} assumes it is.
      */
     @Override
     public boolean contains(StaffElement element) {
         return element.getParentLine() == this;
+    }
+
+    /** @return {@code null} when {@code element} is not on this line */
+    public @Nullable Integer findElementIndex(StaffElement element) {
+        return contains(element) ? getElementIndex(element) : null;
     }
 
     /** @param element an element on this line */

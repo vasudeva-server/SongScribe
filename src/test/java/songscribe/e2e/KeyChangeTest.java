@@ -47,12 +47,13 @@ import songscribe.ui.dialog.KeyChangeDialog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The Key Change dialog's combo, its popup, and its commit through each gesture that opens it, and
- * the edits that move a key and leave a mid-line key change restating the key already in effect:
- * deleting a line, pasting a key change, and each commit of the dialog. Each such edit removes the
- * stranded key change with the barline in front of it, and one Undo restores what the edit removed.
- * Which keys count as a change is unit-tested in {@code KeyChangeSiteTest}; which key changes a move
- * strands in {@code KeyChangeStrandingTest}.
+ * The Key Change dialog's combo, its popup, and its commit from a line's header, from a mid-line key
+ * change and at a new position, and the edits that move a key and leave a mid-line key change
+ * restating the key already in effect: deleting a line, pasting a key change, and each commit of the
+ * dialog. Each such edit removes the stranded key change with the barline in front of it, and one
+ * Undo restores what the edit removed. Which key a place on a line edits is unit-tested in
+ * {@code LayoutHitTesterTest}; which keys count as a change in {@code KeyChangeSiteTest}; which key
+ * changes a move strands in {@code KeyChangeStrandingTest}.
  */
 class KeyChangeTest extends E2ETest {
 
@@ -308,17 +309,6 @@ class KeyChangeTest extends E2ETest {
             .as("a line's header shows its own key")
             .isEqualTo(keys.ownKeyOf(ScoreDriver.SECOND_LINE));
         dialogs.pressCancel(header);
-    }
-
-    @Test
-    void testTheDialogOpensOnTheNextLinesKeyFromTheCautionaryAtALinesEnd() {
-        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
-
-        var cautionary = keys.openOnCautionary(ScoreDriver.FIRST_LINE);
-        assertThat(KeyChangeDriver.shownKey(cautionary))
-            .as("the cautionary at the end of a line shows the next line's own key")
-            .isEqualTo(keys.ownKeyOf(ScoreDriver.SECOND_LINE));
-        dialogs.pressCancel(cautionary);
     }
 
     @Test

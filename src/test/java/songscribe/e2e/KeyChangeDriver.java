@@ -31,7 +31,7 @@ import songscribe.dom.Key;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 /**
- * Drives the Key Change dialog through each of its gestures, and reads the keys of the song's lines.
+ * Opens and drives the Key Change dialog, and reads the keys of the song's lines.
  */
 final class KeyChangeDriver {
 
@@ -50,10 +50,6 @@ final class KeyChangeDriver {
 
     DialogFixture openOnHeader(int lineIndex) {
         return doubleClickToOpen(score.staffHeaderPoint(lineIndex));
-    }
-
-    DialogFixture openOnCautionary(int lineIndex) {
-        return doubleClickToOpen(score.cautionaryPoint(lineIndex));
     }
 
     DialogFixture openOnKeyChange(ElementLocation location) {

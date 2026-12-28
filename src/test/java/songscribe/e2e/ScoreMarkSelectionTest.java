@@ -376,7 +376,8 @@ class ScoreMarkSelectionTest extends E2ETest {
         var target = hitRegions.selectDecoration(testCase.lineIndex(), testCase.target().apply(hitRegions));
 
         assertThat(hitRegions.selectedTarget()).as("the click selects the mark").isEqualTo(target);
-        assertThat(hasSelectionColor(testCase.lineIndex())).as("the mark is drawn selected").isTrue();
+        assertThat(hasSelectionColor(testCase.lineIndex(), hitRegions.boundsInLine(testCase.lineIndex(), target)))
+            .as("the mark's own box is drawn selected").isTrue();
     }
 
     @Test

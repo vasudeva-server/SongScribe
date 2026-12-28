@@ -97,7 +97,7 @@ public class LineComponent extends ScoreComponent
 
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
-    private Press press = new Press.Plain();
+    private Press press = new Press.Refused();
 
     private final LineSelectionHandler selectionHandler = new LineSelectionHandler(this);
 
@@ -121,14 +121,10 @@ public class LineComponent extends ScoreComponent
         this.lineIndex = lineIndex;
         setName(ComponentNames.line(lineIndex));
 
-        // This listener must be added before the tooltip manager registers below, and the order
-        // must stay: Swing calls motion listeners in the order they were added, so mouseMoved
-        // stores the mark under the pointer (in linePointer) before the manager's listener asks
-        // the tooltip methods, which read it.
         addMouseMotionListener(this);
 
-        // getToolTipText(MouseEvent) answers per point, so no tooltip text is set; registering
-        // is what makes the tooltip manager ask. It must stay after addMouseMotionListener above.
+        // getToolTipText(MouseEvent) answers per point, so no tooltip text is set; registering is
+        // what makes the tooltip manager ask.
         ToolTipManager.sharedInstance().registerComponent(this);
         ToolTip.keepOpenWhileHovered(this);
     }
@@ -284,7 +280,11 @@ public class LineComponent extends ScoreComponent
         return getViewScale().toSs(new ViewPx(viewPx)).value();
     }
 
-    double layoutXSs(int xViewPx) {
+    /**
+     * @param xViewPx an X in this component, such as that of a mouse event
+     * @return the same X in the coordinates of the line's layout
+     */
+    public double layoutXSs(int xViewPx) {
         return toSs(xViewPx);
     }
 
@@ -308,7 +308,8 @@ public class LineComponent extends ScoreComponent
         var previewManager = getScoreView().getPreviewManager();
         previewManager.pointerDidMove(e);
 
-        // Before every early return: the tooltip methods read the mark stored here in every mode.
+        // Before every early return: the lookup posts LintMarkWasHoveredNotification in every mode,
+        // also while a grace note entry or a placement consumes the move.
         linePointer.lookUp(e.getPoint());
 
         if (getGraceEntry().mouseMoved(this, e)) {
@@ -362,7 +363,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        if (selectionHandler.isDragging() || selectionHandler.isSelectionActive(e)) {
+        if (selectionHandler.isDragging() || selectionHandler.maySelect(e)) {
             selectionHandler.handleDrag(e);
         }
     }
@@ -379,14 +380,14 @@ public class LineComponent extends ScoreComponent
         }
 
         switch (press) {
+            case Press.Refused _ -> { }
             case Press.GraceNote _ -> {
                 // The press did all the work. The platform can still send a click for it.
             }
             case Press.Host _ -> getGraceEntry().mouseClicked(this, e);
             case Press.Placement _ -> getInsertionPointMode().mouseClicked(this, e);
             case Press.Ordinary ordinary -> {
-                // An interaction in progress here started after the press, or the press came while
-                // the score played, so the click is not for it.
+                // An interaction in progress here started after the press, so the click is not for it.
                 if (!getGraceEntry().isInProgress() && !getInsertionPointMode().isInProgress()) {
                     clickedOrdinarily(e, ordinary);
                 }
@@ -395,7 +396,7 @@ public class LineComponent extends ScoreComponent
     }
 
     private void clickedOrdinarily(MouseEvent e, Press.Ordinary ordinary) {
-        var clickHit = hitTest(e.getPoint());
+        var clickHit = linePointer.targetAt(e.getPoint());
 
         if (isLyricOrMissingLyric(clickHit)) {
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
@@ -420,18 +421,18 @@ public class LineComponent extends ScoreComponent
         // of which keys happen to be down, so shift+double-click on a selectable element opens
         // its editor exactly like a plain double-click would.
         //
-        // isSelectionActive gates only the three that act on notation. It requires SELECT mode —
+        // maySelect gates only the three that act on notation. It requires SELECT mode —
         // a plain double-click in SELECT mode, or one in EDIT mode only once handlePress has
         // already switched permanently to SELECT, which Alt does anywhere and a plain click does
         // on the staff lines in the clef/key signature column.
         if (UIUtils.isLeftDoubleClick(e)) {
-            // Outside the isSelectionActive test on purpose, so the gesture works in EDIT mode as well as
+            // Outside the maySelect test on purpose, so the gesture works in EDIT mode as well as
             // SELECT.
             if (editDoubleClickedSongMark(clickHit)) {
                 return;
             }
 
-            if (selectionHandler.isSelectionActive(e)) {
+            if (selectionHandler.maySelect(e)) {
                 if (!e.isShiftDown() && editLyricOnDoubleClickedElement(clickHit, ordinary)) {
                     return;
                 }
@@ -483,11 +484,9 @@ public class LineComponent extends ScoreComponent
         // The press already hit-tested this point for every element the drag handler
         // admits; only the cases it declines (a rest, say) still need the resolved hit.
         // The commit at the release can delete the dragged note from the line.
-        Integer hitIndex;
+        var hitIndex = ordinary instanceof Press.NoteDrag(var note) ? line.findElementIndex(note) : null;
 
-        if (ordinary instanceof Press.NoteDrag(var note) && line.contains(note)) {
-            hitIndex = line.getElementIndex(note);
-        } else {
+        if (hitIndex == null) {
             hitIndex = elementIndexOf(clickHit, line);
         }
 
@@ -561,7 +560,7 @@ public class LineComponent extends ScoreComponent
         // comes before the grace note entry and the placement, because a press during playback is
         // for neither, even when playback stops before its click.
         if (getScoreView().playback().isPlaying()) {
-            return new Press.Plain();
+            return new Press.Refused();
         }
 
         // After a window closes over a pointer at rest, no move arrives before the press, so the
@@ -589,7 +588,7 @@ public class LineComponent extends ScoreComponent
         //
         // Every decision below reads this one result, so no two of them can disagree about what was
         // pressed.
-        var pressHit = hitTest(e.getPoint());
+        var pressHit = linePointer.targetAt(e.getPoint());
 
         if (getScoreView().getMode() == Mode.EDIT
             && (e.isAltDown() || pressHit instanceof HitTarget.StaffLine)) {
@@ -614,7 +613,7 @@ public class LineComponent extends ScoreComponent
             return noteDrag;
         }
 
-        if (selectionHandler.isSelectionActive(e)) {
+        if (selectionHandler.maySelect(e)) {
             return selectionHandler.handlePress(e, pressHit);
         }
 

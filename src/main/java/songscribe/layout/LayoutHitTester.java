@@ -40,8 +40,10 @@ public final class LayoutHitTester {
     }
 
     /**
-     * @return {@code null} when {@code mouseXSs} is on no key. The cautionary at the end of a line
-     *     answers the key of the <em>next</em> line, because that is the change it draws.
+     * @return in the header of the line, the key of that line, whether or not the line has a key of its
+     *     own; on a key change inside the line, that key change; on the accidentals of the cautionary
+     *     at the end of the line, the key of the <em>next</em> line, because that is the change it
+     *     draws; {@code null} everywhere else, the barline in front of the cautionary included
      */
     public @Nullable KeyEditTarget hitTestKeyEdit(double mouseXSs) {
         var headerLine = hitTestHeaderKeyEdit(mouseXSs);
@@ -62,8 +64,6 @@ public final class LayoutHitTester {
     }
 
     /**
-     * Every line's header is a target, whether or not the line holds a key of its own.
-     *
      * @return the line that this result lays out; {@code null} when {@code mouseXSs} falls outside
      *         the header
      */

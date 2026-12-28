@@ -21,8 +21,8 @@ drivers are `HitRegionDriver.java` and `ScoreDriver.java`. `GraceEntryTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
-| 8a Suite gate | ⏳ | n/a | — | e2e not run since: `HitRegionDriver.hitPixelsOnEventThread` changed, and `spanMarkCases` of `ScoreMarkSelectionTest` gained the glissando row. |
+| 7 Review | ⏳ | n/a | — | Review complete, 13 findings fixed. Changed: `Line.findElementIndex` answers null for an element that left the line; `Press.Refused` is the press during playback; `LineComponent.layoutXSs` is public and the one conversion of the mouse's X; `isSelectionActive` is `maySelect`; the key that a double-click edits has a unit test, and the e2e test of the cautionary is deleted. The advisor declined four: the second hit map of `HitRegionDriver`, the comment on `LinePointer.lookUp`, the stored values of `LinePointer`, and a unit test for `LinePointer`. No workaround, no open finding, no decision of the user. |
+| 8a Suite gate | ⏳ | n/a | — | e2e not run since: `HitRegionDriver.hitPixelsOnEventThread` changed, and `spanMarkCases` of `ScoreMarkSelectionTest` gained the glissando row. Step 7 changed the color check of `testAClickOnAMarkThatSpansNotesSelectsItAndDrawsItSelected`, and added a unit test to `LayoutHitTesterTest`; neither has run. |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
@@ -235,6 +235,12 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
+
+- **→ Pass 25v.** `LinePointer.lookUp` (`ui/component/score/LinePointer.java`) posts `LintMarkWasHoveredNotification`
+  one time when the pointer enters a lint mark. This is a rule across calls: a post on every move would make
+  `LintCalloutController.lintMarkWasHovered` (`ui/component/score/LintCalloutController.java:90`) dismiss an open callout
+  on each move inside the mark. No test states it. The pass that owns the notification decides whether it needs one. Add
+  this to the entry of that notification in `carry-forward.md`.
 
 ## Domain promises decided
 

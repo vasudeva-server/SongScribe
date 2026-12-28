@@ -260,11 +260,10 @@ public final class SelectionCoordinator {
 
                 // The index has to be derived here because the caller supplied only the element.
                 // Callers that already hold the index use isElementSelected directly, which
-                // skips this scan. An insertion preview is in no line, and its index lookup would
-                // throw.
-                yield range != null
-                    && range.line().contains(element)
-                    && range.showsAsSelected(range.line().getElementIndex(element));
+                // skips this scan. An insertion preview is in no line, so it has no index and is
+                // not selected.
+                var elementIndex = range == null ? null : range.line().findElementIndex(element);
+                yield range != null && elementIndex != null && range.showsAsSelected(elementIndex);
             }
 
             case HitTarget.StaffLine _ -> isLineSelected();

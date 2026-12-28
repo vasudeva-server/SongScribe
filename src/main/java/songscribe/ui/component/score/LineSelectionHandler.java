@@ -220,7 +220,7 @@ class LineSelectionHandler {
 
     /** @return whether the click belongs to selection, so that it inserts nothing */
     boolean handleClick(MouseEvent e, Press.Ordinary press) {
-        if (!isSelectionActive(e)) {
+        if (!maySelect(e)) {
             return false;
         }
 
@@ -230,9 +230,13 @@ class LineSelectionHandler {
             && e.isShiftDown()
             && scoreView.getSelectionCoordinator().getRange() != null) {
 
-            var elementIndex = lineComponent.getLine().getElementIndex(target);
-            scoreView.extendSelectionTo(elementIndex);
-            playSelectionFeedback(elementIndex);
+            // A keyboard command such as Redo can remove the element between the press and its click.
+            var elementIndex = lineComponent.getLine().findElementIndex(target);
+
+            if (elementIndex != null) {
+                scoreView.extendSelectionTo(elementIndex);
+                playSelectionFeedback(elementIndex);
+            }
         }
 
         return true;
@@ -253,7 +257,7 @@ class LineSelectionHandler {
         }
     }
 
-    boolean isSelectionActive(MouseEvent e) {
+    boolean maySelect(MouseEvent e) {
         // A press is refused while the score plays, but playback can start between a press and the
         // drag that follows it.
         return !lineComponent.getScoreView().playback().isPlaying()

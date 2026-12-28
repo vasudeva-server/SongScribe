@@ -45,9 +45,8 @@ import songscribe.ui.component.score.LineComponent;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Drives the marks of a line through their hit regions: finds the region of an attachment, an
- * articulation, a slide, a tie, a beam, a tuplet, a trill, an ending, a lyric or a song mark, and selects the mark
- * with a click. A song mark, such as the song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
+ * Selects the marks of a line through their hit regions. A song mark, such as the song's tempo, has
+ * its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
 
@@ -213,12 +212,11 @@ final class HitRegionDriver {
         var hits = new ArrayList<Point>();
 
         for (var y = 0; y < lineComponent.getHeight(); y++) {
-            // Each pixel is converted to the layout space as LineComponent converts the point of a
-            // mouse event.
+            // The Y is converted to the layout space as LineComponent converts that of a mouse event.
             var ySs = lineComponent.getMiddleLine().toLayoutYSs(y / pixelsPerSs);
 
             for (var x = 0; x < lineComponent.getWidth(); x++) {
-                var xSs = x / pixelsPerSs;
+                var xSs = lineComponent.layoutXSs(x);
 
                 if (target.equals(registry.hitTest(new Point2D.Double(xSs, ySs)))) {
                     hits.add(new Point(x, y));

@@ -132,7 +132,7 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     /** A laid-out line with a beam that starts on its first note. */
-    private record LaidOutBeam(Line line, LayoutResult committed, BeamLayout committedBeam, Beam beam) {
+    private record LaidOutBeam(LayoutResult committed, BeamLayout committedBeam, Beam beam) {
 
         static LaidOutBeam of(Line line) {
             var committed = layOut(line);
@@ -140,7 +140,7 @@ class DisplacedLayoutTest extends UnitTest {
 
             assertThat(beam).as("the notes are beamed").isNotNull();
 
-            return new LaidOutBeam(line, committed, committed.requireBeamLayout(beam), beam);
+            return new LaidOutBeam(committed, committed.requireBeamLayout(beam), beam);
         }
 
         LayoutResult displacedLayout() {
@@ -439,8 +439,7 @@ class DisplacedLayoutTest extends UnitTest {
                 .as("the next syllable cuts the committed line")
                 .isLessThan(committed.requireElementColumn(lastNote).getNoteheadRightEdgeXSs() - TOLERANCE_SS);
 
-            var displaced = displaced(
-                committed, new ColumnDisplacement(SYLLABLE_AFTER_MELISMA_INDEX, line.elementCount(), shiftSs));
+            var displaced = displaced(committed, committed.displacementFrom(SYLLABLE_AFTER_MELISMA_INDEX, shiftSs));
 
             return new MelismaEnds(
                 melismaEndXSs(displaced),
