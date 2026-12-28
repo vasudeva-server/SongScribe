@@ -49,6 +49,7 @@ import songscribe.message.notification.CommandAvailabilityDidChangeNotification;
 import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.ToolTip;
+import songscribe.ui.VisibleDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -541,7 +542,7 @@ public abstract class UIAction extends AbstractAction {
     }
 
     private boolean enableFromDialogVisibility() {
-        return !hasFlag(Flag.OPENS_DIALOG) || !getMainFrame().visibleDialogs().any();
+        return !hasFlag(Flag.OPENS_DIALOG) || !VisibleDialogs.any();
     }
 
     private boolean enableFromGraceEntry() {

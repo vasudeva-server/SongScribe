@@ -119,8 +119,6 @@ class PreferencesDialogTest extends E2ETest {
     /** A test that clicks another instrument needs a second row. */
     private static final int MIN_INSTRUMENT_COUNT = 2;
 
-    private static final String SETTINGS_ITEM_PREFIX = "Settings";
-
     @BeforeEach
     void rememberPreferences() {
         restorers = AppDriver.readOnEventThread(
@@ -203,15 +201,15 @@ class PreferencesDialogTest extends E2ETest {
     void testTheSettingsMenuItemIsDimmedWhileTheWindowIsOpen() {
         score.newSong();
 
-        app.selectApplicationMenuItem(SETTINGS_ITEM_PREFIX);
+        app.selectApplicationMenuItem(DialogDriver.SETTINGS_ITEM_PREFIX);
         var dialog = dialogs.awaitDialog(PreferencesDialog.class);
 
-        assertThat(app.isApplicationMenuItemEnabled(SETTINGS_ITEM_PREFIX)).as("dimmed under the window").isFalse();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.SETTINGS_ITEM_PREFIX)).as("dimmed under the window").isFalse();
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
 
-        assertThat(app.isApplicationMenuItemEnabled(SETTINGS_ITEM_PREFIX)).as("enabled after the window").isTrue();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.SETTINGS_ITEM_PREFIX)).as("enabled after the window").isTrue();
     }
 
     @Test

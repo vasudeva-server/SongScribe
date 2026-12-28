@@ -36,7 +36,6 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.component.SongDocument;
-import songscribe.ui.dialog.VisibleDialogs;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -78,7 +77,6 @@ public final class MockEnvHelper {
         when(mockFrame.getRootPane()).thenReturn(mock(JRootPane.class, RETURNS_DEEP_STUBS));
         when(mockFrame.getScoreView()).thenReturn(mockScore);
         when(mockScore.playback()).thenReturn(new PlaybackController(mockScore));
-        when(mockFrame.visibleDialogs()).thenReturn(new VisibleDialogs());
         when(mockFrame.getScoreViewController()).thenReturn(mockCtrl);
         when(mockFrame.getMusicEditOperations()).thenReturn(mock(MusicEditOperations.class));
         when(mockScore.getSelectionCoordinator()).thenReturn(mockCoordinator);

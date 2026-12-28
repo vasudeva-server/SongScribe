@@ -68,6 +68,9 @@ final class DialogDriver {
     /** macOS follows it with the name of the process, which differs in a test run. */
     static final String ABOUT_ITEM_PREFIX = "About ";
 
+    /** macOS ends the title of the item with an ellipsis. */
+    static final String SETTINGS_ITEM_PREFIX = "Settings";
+
     private static final int DIALOG_TIMEOUT_MS = 10_000;
 
     private final AppDriver app;

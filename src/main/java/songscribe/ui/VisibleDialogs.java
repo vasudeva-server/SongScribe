@@ -17,33 +17,40 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.ui.dialog;
+package songscribe.ui;
 
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
+import songscribe.ui.dialog.BaseDialog;
 
 /**
- * The count of the open dialogs that extend {@link BaseDialog}. It posts
- * {@link DialogVisibilityDidChangeNotification} when the first one opens and when the last one
- * closes.
+ * The count of the modal windows that are up: each {@link BaseDialog} and each alert of
+ * {@link OptionDialogs}. It posts {@link DialogVisibilityDidChangeNotification} when the first one
+ * opens and when the last one closes. The count is of the process, because a modal window blocks
+ * the whole application and an alert can show before there is a main window. Use it on the event
+ * thread only.
  */
 public final class VisibleDialogs {
 
+    private static final VisibleDialogs INSTANCE = new VisibleDialogs();
+
     private int count = 0;
 
+    private VisibleDialogs() {}
+
     /**
-     * @return whether a dialog is open
+     * @return whether a modal window is up
      */
-    public boolean any() {
-        return count > 0;
+    public static boolean any() {
+        return INSTANCE.count > 0;
     }
 
-    Membership newMembership() {
-        return new Membership();
+    public static Membership newMembership() {
+        return INSTANCE.new Membership();
     }
 
-    /** The place of one dialog in the count. */
+    /** The place of one modal window in the count. */
     public final class Membership {
 
         private boolean isOpen = false;
@@ -59,7 +66,7 @@ public final class VisibleDialogs {
          *     {@link Dialogs#ON_SCREEN} when {@link #any()} was false, and nothing otherwise.
          *     {@link #any()} already gives the new answer when a handler receives the notification
          */
-        void open() {
+        public void open() {
             if (isOpen) {
                 return;
             }
@@ -81,7 +88,7 @@ public final class VisibleDialogs {
          *     otherwise. {@link #any()} already gives the new answer when a handler receives the
          *     notification
          */
-        void close() {
+        public void close() {
             if (!isOpen) {
                 return;
             }

@@ -128,10 +128,11 @@ the reason for it is still in hand.
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
-  `MainFrame`'s `InstanceHolder` (row 25z). `ui/OptionDialogs` is static and posts too
-  (`ui/OptionDialogs.java:189`). `ui/component/score/PreviewElementManager` is an object that `ScoreView`
-  builds, so `ScoreView` hands the `MessageCenter` to its constructor here. `ui/dialog/VisibleDialogs` is already an object,
-  which `MainFrame` builds, so its constructor takes the `MessageCenter` here.
+  `MainFrame`'s `InstanceHolder` (row 25z). `ui/component/score/PreviewElementManager` is an object that `ScoreView`
+  builds, so `ScoreView` hands the `MessageCenter` to its constructor here. `ui/VisibleDialogs` posts, and it is a
+  singleton that the static `ui/OptionDialogs` and `ui/dialog/BaseDialog` use, so it has no constructor call to hand
+  the instance through: it must receive the `MessageCenter` of `SongScribe.main`, also for an alert that shows before
+  `MainFrame` exists.
   `ui/playback/PlaybackController` is an object that `ScoreView` builds, so `ScoreView` hands the
   `MessageCenter` to its constructor here. `dom/Song` builds its own `EditSession`
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler

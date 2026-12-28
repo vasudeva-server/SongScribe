@@ -32,8 +32,8 @@ import songscribe.ui.component.MainFrame;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The About item of the native application menu shows the About window, and is disabled while a
- * dialog is open.
+ * The About item of the native application menu shows the About window. It is disabled while a
+ * dialog is open, and it and the Settings item are disabled while an alert is open.
  */
 class AboutDialogTest extends E2ETest {
 
@@ -77,6 +77,26 @@ class AboutDialogTest extends E2ETest {
 
         assertThat(app.isApplicationMenuItemEnabled(DialogDriver.ABOUT_ITEM_PREFIX))
             .as("enabled after the dialog")
+            .isTrue();
+    }
+
+    @Test
+    void testTheAboutAndSettingsItemsAreDisabledWhileAnAlertIsOpen() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+
+        var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
+        var aboutUnderAlert = app.isApplicationMenuItemEnabled(DialogDriver.ABOUT_ITEM_PREFIX);
+        var settingsUnderAlert = app.isApplicationMenuItemEnabled(DialogDriver.SETTINGS_ITEM_PREFIX);
+        dialogs.dismissAlert(alert);
+        app.robot().waitForIdle();
+
+        assertThat(aboutUnderAlert).as("About under an alert").isFalse();
+        assertThat(settingsUnderAlert).as("Settings under an alert").isFalse();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.ABOUT_ITEM_PREFIX))
+            .as("About after the alert")
+            .isTrue();
+        assertThat(app.isApplicationMenuItemEnabled(DialogDriver.SETTINGS_ITEM_PREFIX))
+            .as("Settings after the alert")
             .isTrue();
     }
 }

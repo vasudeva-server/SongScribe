@@ -34,7 +34,6 @@ import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.PromptDidCloseNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.ScoreView;
@@ -89,8 +88,8 @@ public final class PreviewFollower {
     }
 
     /**
-     * A blocking dialog delivers no mouse-moved events to the score, so the tracked state is
-     * stale when it closes.
+     * A modal window delivers no mouse-moved events to the score, so the tracked state is stale
+     * when it closes.
      */
     @Handler
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification message) {
@@ -98,15 +97,6 @@ public final class PreviewFollower {
             return;
         }
 
-        refreshAfterWindowClose();
-    }
-
-    @Handler
-    public void promptDidClose(PromptDidCloseNotification message) {
-        refreshAfterWindowClose();
-    }
-
-    private void refreshAfterWindowClose() {
         // Later, because work that follows the close in the same event, such as the edit that a
         // prompt confirms or the end of a paste, places the preview by the other lookup, which can
         // still find the closed window and take the preview down.

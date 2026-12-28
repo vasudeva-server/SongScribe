@@ -20,15 +20,15 @@
 
 package songscribe.message.notification;
 
-/** Whether any dialog that extends {@code BaseDialog} is on screen has changed. */
+/** Whether any modal window, a {@code BaseDialog} or an alert, is on screen has changed. */
 public final class DialogVisibilityDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
-    /** Whether any dialog that extends {@code BaseDialog} is on screen. */
+    /** Whether any modal window is on screen. */
     public enum Dialogs {
-        /** The first dialog is opening; its window is not up yet. */
+        /** The first modal window is opening; it is not up yet. */
         ON_SCREEN,
 
-        /** The window of the last dialog is gone. */
+        /** The last modal window is gone. */
         NONE_ON_SCREEN,
     }
 

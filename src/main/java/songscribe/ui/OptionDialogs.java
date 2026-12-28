@@ -38,8 +38,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.PromptDidCloseNotification;
 
 /**
  * The alerts of the application, which the user acknowledges, and its choice dialogs, which the
@@ -184,9 +182,15 @@ public final class OptionDialogs {
 
         DialogWindows.addCloseKeys(dialog);
         DialogWindows.position(dialog, owner);
-        dialog.setVisible(true);
-        dialog.dispose();
-        MessageCenter.post(new PromptDidCloseNotification());
+        var membership = VisibleDialogs.newMembership();
+        membership.open();
+
+        try {
+            dialog.setVisible(true);
+        } finally {
+            dialog.dispose();
+            membership.close();
+        }
     }
 
     /**

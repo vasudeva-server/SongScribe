@@ -92,7 +92,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
-import songscribe.ui.dialog.VisibleDialogs;
+import songscribe.ui.VisibleDialogs;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.menu.MainMenuBar;
 import songscribe.ui.platform.mac.MacNativeMenuController;
@@ -132,8 +132,6 @@ public class MainFrame extends JFrame {
     private JLabel titleBarLabel = null;
 
     private final ReportPanel reportPanel = new ReportPanel(this);
-
-    private final VisibleDialogs visibleDialogs = new VisibleDialogs();
 
     private final OpenRequests openRequests = new OpenRequests(this::openFirstOf);
 
@@ -599,7 +597,7 @@ public class MainFrame extends JFrame {
      * is dimmed, and a modal window still lets that request run.
      */
     private void performFromApplicationMenu(UIAction action) {
-        if (!visibleDialogs.any()) {
+        if (!VisibleDialogs.any()) {
             action.perform(this);
         }
     }
@@ -947,10 +945,6 @@ public class MainFrame extends JFrame {
 
     public PlaybackActions playbackActions() {
         return playbackActions;
-    }
-
-    public VisibleDialogs visibleDialogs() {
-        return visibleDialogs;
     }
 
     String getDisplayName() {

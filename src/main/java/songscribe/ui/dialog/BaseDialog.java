@@ -48,6 +48,7 @@ import songscribe.lifecycle.Disposable;
 import songscribe.ui.DialogWindows;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
+import songscribe.ui.VisibleDialogs;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -87,7 +88,7 @@ public abstract class BaseDialog implements Disposable {
 
     protected BaseDialog(MainFrame mainFrame, String title) {
         this.mainFrame = mainFrame;
-        membership = mainFrame.visibleDialogs().newMembership();
+        membership = VisibleDialogs.newMembership();
 
         // Owned, because an unowned window carries no menu bar, so the menus would go away
         // while it is in front.

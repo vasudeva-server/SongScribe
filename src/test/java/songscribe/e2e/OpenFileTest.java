@@ -149,6 +149,24 @@ class OpenFileTest extends E2ETest {
     }
 
     @Test
+    void testClearMenuInOpenRecentLeavesOnlyTheDisabledPlaceholder(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        app.openFile(copyOf(SongFixture.THREE_NOTES, directory.resolve(RECENT_FILE_NAME + ".musicxml")));
+
+        app.clickMenuItem(AppDriver.actions().clearRecentsAction);
+        app.robot().waitForIdle();
+
+        var placeholder = Strings.get(Strings.MENU_FILE_NO_RECENT_DOCUMENTS);
+        assertThat(app.isMenuItemEnabled(placeholder, item -> placeholder.equals(item.getText())))
+            .as("the menu holds the placeholder, disabled")
+            .isFalse();
+        assertThat(AppDriver.readOnEventThread(() -> RecentDocumentsManager.getRecents().paths()))
+            .as("the list is empty")
+            .isEmpty();
+    }
+
+    @Test
     void testAFileWithNoNamedSoftwareShowsTheForeignSoftwareAlertAndTheOpenSongStays(@TempDir Path directory)
         throws IOException, URISyntaxException {
         score.newSong(directory.resolve("open.musicxml").toFile());

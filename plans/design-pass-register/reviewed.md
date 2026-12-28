@@ -25,7 +25,7 @@ reviewed.
   `ZoomStopAction`, `ZoomWindowAction`
 - `ui`: `Appearance`, `AppearanceManager`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
-  `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and
+  `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `VisibleDialogs`, `ZoomStop`, and
   `FlatLaf.properties`
 - `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`, `PinchGesture`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
@@ -46,7 +46,7 @@ reviewed.
   `SongSettingsPreviewPadding`, `SongSettingsPreviewRow`, `SongSettingsPreviewSection`, `SongSettingsTitleTab`,
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
-  `ValidationFailure`, `VisibleDialogs`
+  `ValidationFailure`
 - `ui/component/score`: `AcceptedInsertion`, `BalancedWrap`, `EntryGesture`, `GraceGlissandoPreviewOverlay`,
   `InsertionMarkerOverlay`, `LineComponent`, `LineOverlayComponent`, `LinePointer`, `LineRenderer`, `LineSelectionHandler`,
   `LintCallout`, `LintCalloutController`, `LintMarkHit`, `LintToolTipPlacement`,
@@ -88,7 +88,7 @@ reviewed.
   `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
   `LintMarkWasHoveredNotification`, `MidiAvailabilityDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `MouseInputDidBecomeAvailableNotification`, `PlaybackStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
-  `PromptDidCloseNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
+  `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,

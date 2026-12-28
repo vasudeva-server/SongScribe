@@ -18,12 +18,14 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.dialog;
+package songscribe.ui;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import net.engio.mbassy.listener.Handler;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
@@ -37,73 +39,66 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VisibleDialogsTest extends UnitTest {
 
     private static final class RecordingListener {
-        private final VisibleDialogs visibleDialogs;
         private final List<Dialogs> received = new ArrayList<>();
         private final List<Boolean> anyAtDelivery = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
-        private RecordingListener(VisibleDialogs visibleDialogs) {
-            this.visibleDialogs = visibleDialogs;
-        }
-
         @Handler
         void onDialogVisibilityDidChange(DialogVisibilityDidChangeNotification notification) {
             received.add(notification.dialogs());
-            anyAtDelivery.add(visibleDialogs.any());
+            anyAtDelivery.add(VisibleDialogs.any());
         }
+    }
+
+    private final VisibleDialogs.Membership first = VisibleDialogs.newMembership();
+    private final VisibleDialogs.Membership second = VisibleDialogs.newMembership();
+    private RecordingListener listener;
+
+    @BeforeEach
+    void listen() {
+        listener = new RecordingListener();
+    }
+
+    @AfterEach
+    void leaveNoWindowCounted() {
+        listener.subscription.dispose();
+        first.close();
+        second.close();
     }
 
     @Test
     void testOnlyTheFirstDialogToAppearAndTheLastToGoArePosted() {
-        var dialogs = new VisibleDialogs();
-        var listener = new RecordingListener(dialogs);
-        var first = dialogs.newMembership();
-        var second = dialogs.newMembership();
+        assertThat(VisibleDialogs.any()).isFalse();
 
-        try {
-            assertThat(dialogs.any()).isFalse();
+        first.open();
+        second.open();
+        assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
+        assertThat(listener.anyAtDelivery).containsExactly(true);
 
-            first.open();
-            second.open();
-            assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
-            assertThat(listener.anyAtDelivery).containsExactly(true);
+        first.close();
+        assertThat(VisibleDialogs.any()).isTrue();
+        assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
 
-            first.close();
-            assertThat(dialogs.any()).isTrue();
-            assertThat(listener.received).containsExactly(Dialogs.ON_SCREEN);
+        second.close();
+        assertThat(VisibleDialogs.any()).isFalse();
+        assertThat(listener.received)
+            .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN);
+        assertThat(listener.anyAtDelivery).containsExactly(true, false);
 
-            second.close();
-            assertThat(dialogs.any()).isFalse();
-            assertThat(listener.received)
-                .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN);
-            assertThat(listener.anyAtDelivery).containsExactly(true, false);
-
-            first.open();
-            assertThat(listener.received)
-                .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN, Dialogs.ON_SCREEN);
-        } finally {
-            listener.subscription.dispose();
-        }
+        first.open();
+        assertThat(listener.received)
+            .containsExactly(Dialogs.ON_SCREEN, Dialogs.NONE_ON_SCREEN, Dialogs.ON_SCREEN);
     }
 
     @Test
     void testASecondCloseOfOneDialogLeavesTheOtherCounted() {
-        var dialogs = new VisibleDialogs();
-        var listener = new RecordingListener(dialogs);
-        var first = dialogs.newMembership();
-        var second = dialogs.newMembership();
+        first.open();
+        second.open();
+        first.close();
+        listener.received.clear();
 
-        try {
-            first.open();
-            second.open();
-            first.close();
-            listener.received.clear();
-
-            first.close();
-            assertThat(listener.received).isEmpty();
-            assertThat(dialogs.any()).isTrue();
-        } finally {
-            listener.subscription.dispose();
-        }
+        first.close();
+        assertThat(listener.received).isEmpty();
+        assertThat(VisibleDialogs.any()).isTrue();
     }
 }

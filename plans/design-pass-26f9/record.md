@@ -22,8 +22,8 @@ Run by `/design-pass 26f9` — register row `26f9`, *Menus*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ✅ | n/a | — | Result: Windows and Linux had no way to open About, so a Help menu that holds it comes last there (the user's decision in GitHub issue #227). A stored recent file with a path that is not absolute is left out. The rules of the recent-files list are contracts of `RecentDocuments`, tested there, and `RecentDocumentsManagerTest` is deleted. `MacNativeMenuController` asks the JDK object with `respondsToSelector:` before each private message, and no run of the app confirmed this yet. The advisor moved the name of the title label to `ComponentNames`, and confirmed three declined findings: the place of the rule in `NotationMenu`, the public `RecentDocuments.MAX_SIZE`, and no precondition on `MacNativeMenuController.install`. No fix is a workaround, and no finding is open. The new and changed tests did not run yet. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. `AboutDialogTest.testTheAboutAndSettingsItemsAreDisabledWhileAnAlertIsOpen`: revision 1 (a singleton `songscribe.ui.VisibleDialogs` counts every modal window of `BaseDialog` and `OptionDialogs`). |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -118,10 +118,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- Not established: whether the About and Settings items of the macOS application menu can be used while a
-  `JOptionPane` alert is up. Only a `BaseDialog` posts `DialogVisibilityDidChangeNotification`
-  (`ui/dialog/VisibleDialogs.java:71`, `:93`), and `MainFrame.performFromApplicationMenu` checks only those.
-  A run of the app shows it.
 
 ## Domain promises decided
 
