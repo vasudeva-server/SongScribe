@@ -208,7 +208,7 @@ the reason for it is still in hand.
   (`:382`): `ScoreView.processKeyEvent` (`:387`) for each key, and `UIAction.actionPerformed`
   (`ui/action/UIAction.java:536`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
-  ends the drag, records the move and asks whether to save. The user was told of this exception, and did not confirm it.
+  ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
 - **→ Pass 25k, Pass 25q, Pass 25s, Pass 26f11.** These e2e tests of pass 23h are untriaged:
   `PitchMoveSignsTest.testACommandDuringADragDoesNothingAndTheDragGoesOn` and
   `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q),

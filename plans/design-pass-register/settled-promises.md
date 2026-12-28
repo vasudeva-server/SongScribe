@@ -414,7 +414,8 @@ when the user changes the decision.
 **Dragging notes**
 
 - While the user holds the mouse button in a drag of notes, a command does nothing, from the keyboard, the menus or the
-  toolbar. The drag goes on, and commands act again after the release.
+  toolbar. The drag goes on, and commands act again after the release. A quit is the exception, Cmd+Q and the close
+  button of the window included: it ends the drag, records the move and asks whether to save.
 - While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
   The song decides them once, at the release.
 
