@@ -25,11 +25,10 @@ import java.nio.file.Path;
 import songscribe.lifecycle.Disposable;
 import songscribe.ui.component.MainFrame;
 
-public class OpenRecentAction extends UIAction implements Disposable {
+public final class OpenRecentAction extends UIAction implements Disposable {
 
     private final Path path;
 
-    @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
     public OpenRecentAction(MainFrame mainFrame, String label, Path path) {
         super(
             mainFrame,

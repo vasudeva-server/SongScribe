@@ -19,13 +19,11 @@
  */
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
-public final class AnnotationAction extends UIAction {
+public final class AnnotationAction extends AttachmentOpenAction {
 
     public static AnnotationAction createAction(MainFrame mainFrame) {
         return new AnnotationAction(mainFrame);
@@ -37,20 +35,12 @@ public final class AnnotationAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_ANNOTATION))
                 .withCommand("annotation")
                 .withTooltip(Strings.get(Strings.ACTION_ANNOTATION_TOOLTIP)),
-            AvailabilityRules.DEFAULT
-                .requiring(SelectionRequirement.SINGLE)
-                .onSelectedLine(LineRule.DISABLES)
-                .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT, Flag.OPENS_DIALOG)
+            AttachmentDialogController::editAnnotationOnSelection
         );
     }
 
     @Override
     protected boolean enableFromOwnRule() {
         return getScoreView().getSelectionCoordinator().selectionCanCarryAnnotation();
-    }
-
-    @Override
-    protected void performAction(ActionEvent e) {
-        AttachmentDialogController.editAnnotationOnSelection(getMainFrame());
     }
 }

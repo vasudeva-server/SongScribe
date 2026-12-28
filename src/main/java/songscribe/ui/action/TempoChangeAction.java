@@ -19,13 +19,11 @@
  */
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
-public final class TempoChangeAction extends UIAction {
+public final class TempoChangeAction extends AttachmentOpenAction {
 
     public static TempoChangeAction createAction(MainFrame mainFrame) {
         return new TempoChangeAction(mainFrame);
@@ -37,25 +35,13 @@ public final class TempoChangeAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_TEMPO_CHANGE))
                 .withCommand("tempo-change")
                 .withTooltip(Strings.get(Strings.ACTION_TEMPO_CHANGE_TOOLTIP)),
-            AvailabilityRules.DEFAULT
-                .requiring(SelectionRequirement.SINGLE)
-                .onSelectedLine(LineRule.DISABLES)
-                .and(
-                    Flag.DISABLE_WHEN_BAR_SELECTED,
-                    Flag.DISABLE_WHEN_PLAYING,
-                    Flag.DISABLE_WHEN_EDITING_TEXT,
-                    Flag.OPENS_DIALOG
-                )
+            AttachmentDialogController::editTempoChangeOnSelection,
+            Flag.DISABLE_WHEN_BAR_SELECTED
         );
     }
 
     @Override
     protected boolean enableFromOwnRule() {
         return getMusicEditOperations().canChangeTempo();
-    }
-
-    @Override
-    protected void performAction(ActionEvent e) {
-        AttachmentDialogController.editTempoChangeOnSelection(getMainFrame());
     }
 }

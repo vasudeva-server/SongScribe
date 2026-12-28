@@ -34,6 +34,9 @@ import songscribe.ui.component.MainFrame;
  */
 public final class ZoomWindowAction extends UIAction {
 
+    // Changes the window only; the document is untouched.
+    static final AvailabilityRules WINDOW_RULES = AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY);
+
     public static ZoomWindowAction createAction(MainFrame mainFrame) {
         return new ZoomWindowAction(mainFrame);
     }
@@ -46,8 +49,7 @@ public final class ZoomWindowAction extends UIAction {
                 .withAccelerator(
                     KeyStroke.getKeyStroke(KeyEvent.VK_Z, UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK)
                 ),
-            // Changes the window only; the document is untouched.
-            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
+            WINDOW_RULES
         );
     }
 

@@ -31,22 +31,25 @@ import songscribe.Strings;
 import songscribe.lifecycle.Shutdown;
 import songscribe.ui.component.MainFrame;
 
-public class QuitAction extends UIAction {
+public final class QuitAction extends UIAction {
 
-    public static final String NAME = SystemInfo.isMacOS ? Strings.get(Strings.ACTION_FILE_QUIT) : Strings.get(Strings.ACTION_FILE_EXIT);
+    public static QuitAction createQuitAction(MainFrame mainFrame) {
+        return new QuitAction(mainFrame, quitPresentation());
+    }
 
-    public static QuitAction createAction(MainFrame mainFrame) {
-        return new QuitAction(mainFrame);
+    public static QuitAction createCloseWindowAction(MainFrame mainFrame) {
+        return new QuitAction(mainFrame, ActionPresentation.named(Strings.get(Strings.ACTION_FILE_CLOSE)));
     }
 
     // Not ENABLED_DURING_GRACE_ENTRY: shutdown ends a grace note entry, which removes the grace note that
     // waits for its host, even when the user then cancels the shutdown.
-    protected QuitAction(MainFrame mainFrame) {
-        super(mainFrame, presentation(), AvailabilityRules.DEFAULT);
+    private QuitAction(MainFrame mainFrame, ActionPresentation presentation) {
+        super(mainFrame, presentation, AvailabilityRules.DEFAULT);
     }
 
-    private static ActionPresentation presentation() {
-        var presentation = ActionPresentation.named(NAME).withCommand("quit");
+    private static ActionPresentation quitPresentation() {
+        var name = Strings.get(SystemInfo.isMacOS ? Strings.ACTION_FILE_QUIT : Strings.ACTION_FILE_EXIT);
+        var presentation = ActionPresentation.named(name).withCommand("quit");
 
         // On macOS, the system sets the accelerator for the Quit menu item
         if (SystemInfo.isMacOS) {

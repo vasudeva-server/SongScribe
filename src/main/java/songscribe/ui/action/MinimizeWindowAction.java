@@ -20,7 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
@@ -41,14 +40,12 @@ public final class MinimizeWindowAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_MINIMIZE))
                 .withCommand("window-minimize")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK)),
-            // Changes the window only; the document is untouched.
-            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
+            ZoomWindowAction.WINDOW_RULES
         );
     }
 
     @Override
     protected void performAction(ActionEvent e) {
-        var mainFrame = getMainFrame();
-        mainFrame.setExtendedState(mainFrame.getExtendedState() | Frame.ICONIFIED);
+        getMainFrame().minimize();
     }
 }

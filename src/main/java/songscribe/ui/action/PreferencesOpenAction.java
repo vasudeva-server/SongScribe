@@ -24,13 +24,17 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 
-public class PreferencesOpenAction
+public final class PreferencesOpenAction
     extends DialogOpenAction<PreferencesDialog>
     implements UIAction.AppMenuAction {
 
     private static final String NATIVE_MENU_TITLE = "Settings";
 
-    public PreferencesOpenAction(MainFrame mainFrame) {
+    public static PreferencesOpenAction createAction(MainFrame mainFrame) {
+        return new PreferencesOpenAction(mainFrame);
+    }
+
+    private PreferencesOpenAction(MainFrame mainFrame) {
         // A preference change re-lays the score out without moving an element to another index,
         // so a grace note entry keeps going underneath the dialog.
         super(

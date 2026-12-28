@@ -791,6 +791,10 @@ public class MainFrame extends JFrame {
             owner != null && SwingUtilities.isDescendingFrom(owner, scoreView.getScrollPane()));
     }
 
+    public void minimize() {
+        setExtendedState(getExtendedState() | Frame.ICONIFIED);
+    }
+
     public void toggleZoom() {
         var isZoomed = (getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
         setExtendedState(isZoomed ? Frame.NORMAL : Frame.MAXIMIZED_BOTH);

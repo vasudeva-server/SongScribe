@@ -86,6 +86,10 @@ public final class SongDocument {
         return file;
     }
 
+    public boolean canRevertToSaved() {
+        return file != null && undoHistory.isModified();
+    }
+
     public File requireFile() {
         if (file == null) {
             throw RuntimeError.exit("the document has no file");

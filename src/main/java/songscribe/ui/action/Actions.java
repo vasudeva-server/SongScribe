@@ -283,11 +283,11 @@ public final class Actions {
         );
 
         FERMATA_ACTION = register(FermataAction.createAction(mainFrame));
-        PREFERENCES_ACTION = register(new PreferencesOpenAction(mainFrame));
+        PREFERENCES_ACTION = register(PreferencesOpenAction.createAction(mainFrame));
         SONG_SETTINGS_ACTION = register(SongSettingsOpenAction.createAction(mainFrame));
         ABOUT_ACTION = register(AboutOpenAction.createAction(mainFrame));
         PRINT_ACTION = register(PrintAction.createAction(mainFrame));
-        QUIT_ACTION = register(QuitAction.createAction(mainFrame));
+        QUIT_ACTION = register(QuitAction.createQuitAction(mainFrame));
         CLEAR_RECENTS_ACTION = register(ClearRecentsAction.createAction(mainFrame));
 
         UNDO_ACTION = register(UndoAction.createAction(mainFrame));

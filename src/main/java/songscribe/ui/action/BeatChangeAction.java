@@ -19,13 +19,11 @@
  */
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
-public final class BeatChangeAction extends UIAction {
+public final class BeatChangeAction extends AttachmentOpenAction {
 
     public static BeatChangeAction createAction(MainFrame mainFrame) {
         return new BeatChangeAction(mainFrame);
@@ -35,25 +33,13 @@ public final class BeatChangeAction extends UIAction {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_BEAT_CHANGE)).withCommand("beat-change"),
-            AvailabilityRules.DEFAULT
-                .requiring(SelectionRequirement.SINGLE)
-                .onSelectedLine(LineRule.DISABLES)
-                .and(
-                    Flag.DISABLE_WHEN_PLAYING,
-                    Flag.DISABLE_WHEN_EDITING_TEXT,
-                    Flag.DISABLE_WHEN_BAR_SELECTED,
-                    Flag.OPENS_DIALOG
-                )
+            AttachmentDialogController::editBeatChangeOnSelection,
+            Flag.DISABLE_WHEN_BAR_SELECTED
         );
     }
 
     @Override
     protected boolean enableFromOwnRule() {
         return getMusicEditOperations().canChangeBeat();
-    }
-
-    @Override
-    protected void performAction(ActionEvent e) {
-        AttachmentDialogController.editBeatChangeOnSelection(getMainFrame());
     }
 }

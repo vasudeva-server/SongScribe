@@ -43,8 +43,7 @@ public final class RevertToSavedAction extends UIAction {
 
     @Override
     protected boolean enableFromOwnRule() {
-        var document = getScoreView().getDocument();
-        return document.getFile() != null && document.getUndoHistory().isModified();
+        return getScoreView().getDocument().canRevertToSaved();
     }
 
     // Two reasons the inherited song-change handlers are not enough, so do not narrow this to

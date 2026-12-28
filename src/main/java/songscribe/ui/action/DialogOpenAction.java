@@ -29,11 +29,11 @@ import songscribe.ui.dialog.BaseDialog;
 /**
  * An action that builds a dialog for each opening, because a dialog serves one.
  */
-public class DialogOpenAction<T extends BaseDialog> extends UIAction {
+public abstract class DialogOpenAction<T extends BaseDialog> extends UIAction {
 
     private final Function<? super MainFrame, ? extends T> dialogFactory;
 
-    public DialogOpenAction(
+    protected DialogOpenAction(
         MainFrame mainFrame,
         ActionPresentation presentation,
         Function<? super MainFrame, ? extends T> dialogFactory,

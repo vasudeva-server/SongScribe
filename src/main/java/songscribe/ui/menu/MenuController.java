@@ -46,11 +46,11 @@ import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.CloseWindowAction;
 import songscribe.ui.action.InsertLineAction;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
+import songscribe.ui.action.QuitAction;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
@@ -125,7 +125,7 @@ public class MenuController {
         openRecentMenu = new JMenu(Strings.get(Strings.MENU_FILE_OPEN_RECENT));
         rebuildOpenRecentMenu();
         menu.add(openRecentMenu);
-        menu.add(evaluated(CloseWindowAction.createAction(mainFrame)));
+        menu.add(evaluated(QuitAction.createCloseWindowAction(mainFrame)));
 
         menu.addSeparator();
 

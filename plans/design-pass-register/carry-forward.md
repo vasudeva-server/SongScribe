@@ -43,7 +43,7 @@ the reason for it is still in hand.
   layout alone places the overlays on a zoom (`validateTree`), and `fitLyricEditorToZoom` (`:775`) moves the
   lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
   `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
-- **→ Pass 24f, Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
+- **→ Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
   (`ui/action/Actions.java:344`). `ZoomAction` holds one function that gives the next stop, and exits with an error
   when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
   (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
@@ -313,7 +313,7 @@ the reason for it is still in hand.
   `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
   sealed result for the save, because a caller that ignores a returned value compiles and would go on to
   `document.markSavedTo`.
-- **→ Pass 24g (File commands), and pass 25z for `MainFrame`.** Except for the files that the command line
+- **→ Pass 25z, for `MainFrame`.** Except for the files that the command line
   names, no code asks whether a file exists before it opens it. The command line asks, because which file opens
   depends on it: `MainFrame` separates the missing files, `ScoreView.reportMissingFiles`
   (`ui/component/ScoreView.java:352`) shows one alert for them, and the first file that exists opens. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
@@ -626,23 +626,15 @@ the reason for it is still in hand.
   `testThePreviewStandsUnderThePointerAfterAClickOnTheMainWindowClosesTheAboutWindow` (25r);
   `OpenFileTest.testTheWarningThatALineDoesNotFitShowsOneTimeForASong` (25s); and
   `PasteTest.testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace` (25v).
-- **→ Pass 24f.** `AnnotationAction` (`ui/action/AnnotationAction.java:50`), `BeatChangeAction` and `TempoChangeAction`
-  (`ui/action/TempoChangeAction.java:55`) each call one static opener of `AttachmentDialogController`
-  (`editAnnotationOnSelection`, `editBeatChangeOnSelection`, `editTempoChangeOnSelection`). The opener reads
-  `SelectionCoordinator.requireSingleSelectedElement`, which stops the app when no single element is selected. So each
-  action must keep `SelectionRequirement.SINGLE` and `LineRule.DISABLES` in its rules. The openers stay on
-  `AttachmentDialogController`: do not move one to the controller of its mark, because the lookup of the selection is
-  one rule for the three.
-- **→ Pass 24f, Pass 25s.** `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way
+- **→ Pass 25s.** `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way
   in for a double-click on a part of the header. It asks the enabled state of the command, opens nothing when that is off, and
   answers whether it opened the dialog. So `ScoreComponent.clicked` and `TitleComponent.openEditor` state no condition,
   and `LineComponent.editDoubleClickedSongMark` (25s) answers what `openAt` answers. Add no condition beside a mouse
   handler. `LineComponent.clicked` keeps its playback check, for the editors, the other dialogs and the insertion. The
   factory of the action (24f) reads the song and the active script and gives them to `SongSettingsController`, which holds
   no `MainFrame`.
-- **→ Pass 24f, Pass 26f11.** Pass 23g added `e2e/GraceEntryTest.testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog`
-  (24f) and `e2e/PlaybackTest.testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog` (26f11). Both are untriaged: their
-  subject is the refusal of `SongSettingsOpenAction.openAt`.
+- **→ Pass 26f11.** Pass 23g added `e2e/PlaybackTest.testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog`, which is
+  untriaged: its subject is the refusal of `SongSettingsOpenAction.openAt`.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did

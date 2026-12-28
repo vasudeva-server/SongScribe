@@ -57,9 +57,7 @@ public final class ZoomStopAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.percentValue()))
                 .withCommand("zoom-level-" + shortcut.percentValue())
                 .withAccelerator(KeyStroke.getKeyStroke(shortcut.virtualKey(), UIUtils.MENU_SHORTCUT_MASK)),
-            // Changes the view only, so a host preview and a pending placement keep their place on
-            // the line.
-            AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY, Flag.ENABLED_DURING_PLACEMENT)
+            ZoomAction.ZOOM_RULES
         );
 
         zoomStop = shortcut.zoomStop();
