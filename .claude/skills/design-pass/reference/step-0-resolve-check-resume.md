@@ -1,9 +1,9 @@
 ## Step 0: Resolve, check, resume
 
-`$ARGUMENTS` is `[<row> | next] [check-passed]`. Both parts are optional.
+`$ARGUMENTS` is `[<row> | next [<count>]] [check-passed]`. Each part is optional.
 
-**`next` only shows a row, and runs no pass.** *The `next` argument* below states
-what it does. Read that section first, and nothing else of the skill applies.
+**`next` only shows rows, and runs no pass.** A number after it is a count, and never
+a row. *The `next` argument* below states what it does. Read that section first, and nothing else of the skill applies.
 
 `<row>` is a **row number in the register**, `plans/design-pass-register.md`
 — `0`, `7`, `18`, or a suffixed row a split produced, `14a`. Nothing else is a
@@ -81,17 +81,32 @@ stop.
 
 ### The `next` argument
 
-**`next` shows the row that an invocation with no row number takes, and stops.**
-Find the row as *With no row number* above states, with the open passes listed as
-*Open passes* states. Then show:
+**`next <count>` shows the next rows that can run at the same time, and stops.** The
+count is 1 when none is given, and 3 at most. For a larger count, use 3 and say so. For
+a count that is not a whole number of 1 or more, state the form of the argument, and
+stop.
+
+**Find the rows one at a time**, with the open passes listed as *Open passes* states:
+
+1. The first row is the one that an invocation with no row number takes, as *With no
+   row number* above states.
+2. Count each row that you found as an open pass in its lane. The next row is then the
+   first ⏳ row in table order that is free beside all the open passes and that you did
+   not find already.
+3. Repeat item 2 until you have `count` rows, or no row is free.
+
+The rows that you found can all run at the same time, and beside each pass that is open
+now. Show for each one, in the order found:
 
 - the row as the register's table holds it: its number, *System*, *Where*, *Lane*
   and *Notes*;
-- whether an invocation resumes it or starts it;
-- each row above it that is not free, with the open pass or the rule that holds
-  that row back.
+- whether an invocation resumes it or starts it.
 
-**End with the command that runs the row**, alone in a code block tagged `text`,
+Then show each ⏳ row above the last of them that is not one of them, with the open pass,
+the row found or the rule that holds it back. Where fewer than `count` rows were found,
+say how many, and name for each remaining lane what holds back its first row.
+
+**End with the command that runs each row**, each alone in a code block tagged `text`,
 so that the user can copy it. Leave out the `/` at its start:
 
 ```text
@@ -102,7 +117,7 @@ Where no row is free, or no ⏳ row is left, say what items 3 and 4 of that list
 state, and show no command.
 
 **Change nothing.** Make no record, no worktree and no session, claim nothing from
-the register, and do not ask whether to start the row. `next` with `check-passed`
+the register, and do not ask whether to start a row. `next` with `check-passed`
 ignores `check-passed`.
 
 ### The `check-passed` argument

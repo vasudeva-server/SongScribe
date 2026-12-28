@@ -1,7 +1,7 @@
 ---
 name: design-pass
 description: Run the design pass over one system by register row. Use only when the user asks for a design pass, or when the first prompt of the session names this skill.
-argument-hint: "[row | next] [check-passed]"
+argument-hint: "[row | next [count]] [check-passed]"
 model: opus
 effort: medium
 ---
