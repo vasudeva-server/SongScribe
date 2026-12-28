@@ -25,9 +25,10 @@ import java.util.List;
 import songscribe.message.mutation.Mutation;
 
 /**
- * Keeps text dynamics out from under hairpins, after an edit and in a load.
+ * Keeps out of a span the mark that it cannot hold, after an edit and in a load: a text dynamic
+ * between the ends of a hairpin, and a fermata inside a tuplet.
  */
-final class HairpinDynamicRule implements ModificationRule {
+final class SpanAttachmentRule implements ModificationRule {
 
     /**
      * {@inheritDoc}
@@ -37,24 +38,37 @@ final class HairpinDynamicRule implements ModificationRule {
      *     has a text dynamic
      * @effects reports each dynamic removed, with
      *     {@link ChangeReason.General#DYNAMIC_INSIDE_HAIRPIN}
+     * @effects afterwards, no element of a tuplet on a line that {@code batch} touched, its two
+     *     ends included, has a fermata
+     * @effects reports each fermata removed, with
+     *     {@link ChangeReason.General#FERMATA_INSIDE_TUPLET}
      */
     @Override
     public void apply(Song song, List<Mutation> batch) {
         for (var line : ModificationRule.touchedLines(song, batch)) {
-            removeDynamicsUnderHairpins(song, line);
+            removeForbiddenAttachments(song, line);
         }
     }
 
     /**
-     * A modification bracket is open on {@code song}, or {@code song} is in a load. Each dynamic
+     * A modification bracket is open on {@code song}, or {@code song} is in a load. Each attachment
      * removed is reported.
      */
-    static void removeDynamicsUnderHairpins(Song song, Line line) {
-        for (var hairpin : line.spanRegistry().findSpans(Hairpin.class)) {
-            for (var dynamic : hairpin.removeInteriorDynamics()) {
-                song.report(RecordedChange.attachmentRemoved(
-                    line, dynamic, ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN));
-            }
+    static void removeForbiddenAttachments(Song song, Line line) {
+        var spans = line.spanRegistry();
+
+        for (var hairpin : spans.findSpans(Hairpin.class)) {
+            report(song, line, hairpin.removeInteriorDynamics(), ChangeReason.General.DYNAMIC_INSIDE_HAIRPIN);
+        }
+
+        for (var tuplet : spans.findSpans(Tuplet.class)) {
+            report(song, line, tuplet.removeFermatas(), ChangeReason.General.FERMATA_INSIDE_TUPLET);
+        }
+    }
+
+    private static void report(Song song, Line line, List<Attachment> removed, ChangeReason reason) {
+        for (var attachment : removed) {
+            song.report(RecordedChange.attachmentRemoved(line, attachment, reason));
         }
     }
 }

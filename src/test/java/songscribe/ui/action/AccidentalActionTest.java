@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -40,45 +39,69 @@ import static songscribe.dom.SongFactory.compactSong;
 /**
  * {@link AccidentalAction#matchesElement} and {@link AccidentalAction#canToggle} against the
  * table in {@link AccidentalAction}'s class Javadoc, for every {@link ChainType} the note the
- * action reads can be in, crossed with every {@link Accidental} the action can be.
+ * action reads can be in, crossed with every {@link Accidental} the action can be, in a key that
+ * leaves the note's pitch class alone and in one that alters it.
  */
 class AccidentalActionTest extends UnitTest {
 
     private static final int F = 3;
     private static final int OTHER = 4;
 
-    /** The key's alteration for every note this fixture builds — {@code k} in the class Javadoc. */
-    private static final Accidental KEY_ALTERATION = Accidental.NATURAL;
-
-    /** One note's chain state, ready to ask both {@code matchesElement} and {@code canToggle} about. */
-    private record StateFixture(ChainType type, Line line, NoteElement note, int index, Accidental sounding) {
+    /**
+     * A key to build the states in, with {@code alteration} — {@code k} in the class Javadoc — for
+     * F, and {@code cancelCode}, the compact-notation code that writes that alteration.
+     */
+    private record KeyCase(Key key, Accidental alteration, String cancelCode) {
         @Override
         public String toString() {
-            return type.toString();
+            return key.toString();
+        }
+    }
+
+    /** One note's chain state, ready to ask both {@code matchesElement} and {@code canToggle} about. */
+    private record StateFixture(KeyCase keyCase, Line line, int index, Accidental sounding) {
+        NoteElement note() {
+            return (NoteElement) line.getElement(index);
+        }
+
+        ChainType type() {
+            return note().chainedAccidental().type();
+        }
+
+        @Override
+        public String toString() {
+            return keyCase + " " + type();
         }
     }
 
     private record ActionCase(StateFixture state, Accidental actionAccidental) {
         @Override
         public String toString() {
-            return state.type() + " x " + actionAccidental;
+            return state + " x " + actionAccidental;
         }
+    }
+
+    static Stream<KeyCase> keyCases() {
+        return Stream.of(
+            new KeyCase(Key.NO_ACCIDENTALS, Accidental.NATURAL, "n"),
+            new KeyCase(Key.TWO_SHARPS, Accidental.SHARP, "s"));
     }
 
     /**
      * One line carrying a note in each of the five chain states, built fresh so no test mutates a
      * shared line another test then reads.
      */
-    private static List<StateFixture> states() {
-        var song = compactSong(Key.NO_ACCIDENTALS, F + " " + F + "f " + OTHER + " " + F + " " + F + " " + F + "n");
-        var line = song.getLine(0);
+    private static List<StateFixture> states(KeyCase keyCase) {
+        var notation = F + " " + F + "f " + OTHER + " " + F + " " + F + " " + F + keyCase.cancelCode();
+        var line = compactSong(keyCase.key(), notation).getLine(0);
+        var alteration = keyCase.alteration();
 
         return List.of(
-            new StateFixture(ChainType.IN_KEY, line, (NoteElement) line.getElement(0), 0, Accidental.NATURAL),
-            new StateFixture(ChainType.ANCHOR, line, (NoteElement) line.getElement(1), 1, Accidental.FLAT),
-            new StateFixture(ChainType.REPETITION, line, (NoteElement) line.getElement(3), 3, Accidental.FLAT),
-            new StateFixture(ChainType.IMPLICIT, line, (NoteElement) line.getElement(4), 4, Accidental.FLAT),
-            new StateFixture(ChainType.CANCEL, line, (NoteElement) line.getElement(5), 5, Accidental.NATURAL));
+            new StateFixture(keyCase, line, 0, alteration),
+            new StateFixture(keyCase, line, 1, Accidental.FLAT),
+            new StateFixture(keyCase, line, 3, Accidental.FLAT),
+            new StateFixture(keyCase, line, 4, Accidental.FLAT),
+            new StateFixture(keyCase, line, 5, alteration));
     }
 
     /** The action that writes {@code accidental}, built against a fresh mock environment. */
@@ -95,13 +118,15 @@ class AccidentalActionTest extends UnitTest {
     }
 
     static Stream<ActionCase> cases() {
-        return states().stream()
+        return keyCases()
+            .flatMap(keyCase -> states(keyCase).stream())
             .flatMap(state -> Stream.of(Accidental.values()).map(accidental -> new ActionCase(state, accidental)));
     }
 
-    @Test
-    void testTheStatesCoverEveryChainType() {
-        assertThat(states().stream().map(StateFixture::type)).containsExactlyInAnyOrder(ChainType.values());
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keyCases")
+    void testTheStatesCoverEveryChainType(KeyCase keyCase) {
+        assertThat(states(keyCase).stream().map(StateFixture::type)).containsExactlyInAnyOrder(ChainType.values());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -131,7 +156,7 @@ class AccidentalActionTest extends UnitTest {
     /** {@code a != k} for {@link ChainType#IN_KEY} and {@link ChainType#ANCHOR}; {@code a != s} otherwise. */
     private static boolean expectedCanToggle(StateFixture state, Accidental actionAccidental) {
         return switch (state.type()) {
-            case IN_KEY, ANCHOR -> actionAccidental != KEY_ALTERATION;
+            case IN_KEY, ANCHOR -> actionAccidental != state.keyCase().alteration();
             case REPETITION, IMPLICIT, CANCEL -> actionAccidental != state.sounding();
         };
     }

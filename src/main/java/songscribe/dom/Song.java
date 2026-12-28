@@ -502,10 +502,10 @@ public final class Song {
     }
 
     /**
+     * Call it only when {@link #canReplaceTerminal canReplaceTerminal(incomingType)}.
+     *
      * @effects the song ends with a barline of {@code incomingType}, which carries the annotation
      *     of the barline it replaces, with its horizontal offset
-     * @effects nothing changes, and nothing is recorded, when the song already ends with a barline
-     *     of {@code incomingType}
      */
     public void replaceTerminal(TerminalType incomingType) {
         terminal.replaceTerminal(incomingType);

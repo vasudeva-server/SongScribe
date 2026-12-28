@@ -192,8 +192,9 @@ public final class SongLoad {
          *       or on a last element it replaces, is judged by the span sweep and reported.</li>
          *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
          *       first is removed and can leave a barline first.</li>
-         *   <li>The dynamics under a hairpin are removed after every stage that removes or replaces
-         *       an element, because such a change can move the ends of a hairpin.</li>
+         *   <li>The dynamics under a hairpin and the fermatas inside a tuplet are removed after every
+         *       stage that removes or replaces an element, because such a change can move the ends of
+         *       a hairpin or remove a tuplet, and a fermata stays when its tuplet is gone.</li>
          *   <li>The metronome marks are settled after every stage that removes an element, because a
          *       removal can leave a mark on the song's first element. The speeds are judged there and
          *       not before, because a mark that a repair removes is no reason to refuse the file.</li>
@@ -211,7 +212,7 @@ public final class SongLoad {
             SongStartRule.removeLeadingBars(song);
 
             for (var line : song.getLines()) {
-                HairpinDynamicRule.removeDynamicsUnderHairpins(song, line);
+                SpanAttachmentRule.removeForbiddenAttachments(song, line);
             }
 
             var outOfRange = MetronomeMarks.settle(song);

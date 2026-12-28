@@ -7,7 +7,7 @@ Read `Hairpin` first.
 - `Hairpin`
 - `PendingHairpin`
 - `HairpinAction`
-- `HairpinDynamicRule`
+- `SpanAttachmentRule`
 - `HairpinEndpoints`
 - `HairpinMetrics`
 - `HairpinShape`

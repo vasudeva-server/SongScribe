@@ -30,9 +30,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * An edit to one line's elements that has not happened yet: the elements it removes from the
  * line, the elements it puts in their place, and the key the line starts in once it lands.
  *
- * <p>The key the line starts in is part of the edit because an edit can move it
- * ({@link #movingLineKeyTo}).
- *
  * <p>Built before the edit and read before it commits: the removed elements and the projected
  * song are taken from the song when this is built.
  */

@@ -25,10 +25,12 @@ import java.util.List;
 import javax.swing.JToggleButton;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -56,7 +58,7 @@ class ActionReflectorTest extends UnitTest {
 
     /** Lit for a selection of rests only. It chooses rest mode, and changes no selected element. */
     private static final class RestDescribingAction extends ToggleUIAction
-        implements UIAction.EntryChooser<StaffElement> {
+        implements UIAction.EntryChooser<StaffElement>, UIAction.SelectionApplicable<StaffElement> {
 
         private RestDescribingAction(MainFrame mainFrame) {
             super(mainFrame, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
@@ -73,10 +75,13 @@ class ActionReflectorTest extends UnitTest {
         }
 
         @Override
+        public SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle) {
+            return null;
+        }
+
+        @Override
         protected void applySelectedState(ActionEvent e) {
-            if (getScoreView().getSelectionCoordinator().getSelectedElementRange() == null) {
-                choose();
-            }
+            SelectionActionApplier.applyToSelectionOrChoose(getScoreView(), this);
         }
 
         @Override
@@ -98,7 +103,6 @@ class ActionReflectorTest extends UnitTest {
     @BeforeEach
     void setUp() {
         var env = MockEnvHelper.setupMockEnv();
-        EditModeManager.getEntryState().reset();
         action = new RestDescribingAction(env.frame());
         action.updateEnabledState();
         button = new JToggleButton(action);
@@ -109,6 +113,12 @@ class ActionReflectorTest extends UnitTest {
         var reflector = new ActionReflector(coordinator, () -> reflectedActions);
         when(env.score().getActionReflector()).thenReturn(reflector);
         lineOfNotes = lineOf(crotchet(), crotchet());
+    }
+
+    /** The entry state lives for the process, so other test classes read it too. */
+    @AfterEach
+    void resetEntryState() {
+        EditModeManager.getEntryState().reset();
     }
 
     private void select(@Nullable Selection selection) {

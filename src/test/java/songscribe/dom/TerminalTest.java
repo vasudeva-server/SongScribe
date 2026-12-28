@@ -33,12 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.AnnotatedTerminals.annotatedTerminal;
 import static songscribe.dom.AnnotatedTerminals.assertKeepsTheAnnotation;
 import static songscribe.dom.SongFactory.songOfLines;
-import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * {@link Song#replaceTerminal} turns the song's terminal into the other terminal type and keeps its
- * annotation; the terminal type that the song already ends with is not a replacement.
+ * annotation.
  * {@link Song#insertEmptyLine} at the end of a song moves the song's terminal to the new line, with
  * its type, its annotation and the hand-placed offsets of the annotation.
  */
@@ -70,17 +69,6 @@ class TerminalTest extends UnitTest {
         assertThat(replaced.getType()).isEqualTo(replacement.incoming().elementType());
         assertKeepsTheAnnotation(replaced);
         assertThat(elements).hasSize(2);
-    }
-
-    @ParameterizedTest
-    @EnumSource(TerminalType.class)
-    void testReplacingTheTerminalWithItsOwnTypeChangesNothing(TerminalType current) {
-        var song = songOfLines(List.of(crotchet(), bar(current.elementType())));
-        var terminal = song.getLine(0).getElements().getLast();
-
-        song.withModification(() -> song.replaceTerminal(current));
-
-        assertThat(song.getLine(0).getElements().getLast()).isSameAs(terminal);
     }
 
     @ParameterizedTest

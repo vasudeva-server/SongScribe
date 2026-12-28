@@ -28,8 +28,7 @@ import songscribe.engraving.StaffPosition;
  *
  * <p><b>Position invariant.</b> A key change element is never the element at index 0 of a
  * line, and is always immediately preceded by an element whose {@link ElementType#isBarLine()}
- * or {@link ElementType#isRepeat()} is true. A key change belongs at the head of a measure,
- * and every path that can create one keeps it there.
+ * or {@link ElementType#isRepeat()} is true. A key change belongs at the head of a measure.
  */
 public final class KeyChangeElement extends StaffElement {
 
@@ -48,12 +47,6 @@ public final class KeyChangeElement extends StaffElement {
         return copy;
     }
 
-    /**
-     * Copies the key this element establishes, so an in-place restore undoes a key edit.
-     *
-     * @param source the key change whose key to take; always a {@code KeyChangeElement},
-     *               because a copy names an element of the same class
-     */
     @Override
     protected void copySubtypeStateFrom(StaffElement source) {
         key = ((KeyChangeElement) source).key;

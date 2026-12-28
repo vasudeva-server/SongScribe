@@ -87,8 +87,9 @@ final class PreviewElementInserter {
             return null;
         }
 
-        // Belt-and-braces: block a click on a terminal that the preview element cannot replace.
-        // trackMouse already clears the preview there.
+        // The branch of handleClick for the terminal relies on this rejection of a click on a
+        // terminal that the preview element cannot replace. trackMouse already clears the preview
+        // there.
         if (PreviewElementManager.isPositionBlockedByTerminal(line, hover.slot())) {
             return null;
         }
@@ -112,7 +113,6 @@ final class PreviewElementInserter {
         var previewElement = click.previewElement();
         var insertionIndex = click.insertionIndex();
         var overElement = click.overElement();
-        var song = line.getSong();
 
         if (previewElement.getType().isGraceNote()) {
             return;
@@ -120,24 +120,19 @@ final class PreviewElementInserter {
 
         var opLabel = OpNames.addName(previewElement.getType());
 
-        // A direct click on the terminal replaces it, when the active preview element can legally
-        // take that place. This bypasses the normal insertion path entirely.
-        if (overElement && isDirectClickOnTerminal(line, insertionIndex)) {
-            var terminalType = previewElement.getType().terminalType();
+        // A direct click on the terminal replaces it. This bypasses the normal insertion path
+        // entirely.
+        if (overElement && line.isTerminalAt(insertionIndex)) {
+            var replacement =
+                StaffElement.convertedFrom(previewElement.getType(), line.getElement(insertionIndex));
+            var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement)));
 
-            if (terminalType != null && song.canReplaceTerminal(terminalType)) {
-                var replacement =
-                    StaffElement.convertedFrom(previewElement.getType(), line.getElement(insertionIndex));
-                var edit = ProjectedEdit.substituting(
-                    line, new TreeMap<>(Map.of(insertionIndex, replacement)));
-
-                if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
-                    return;
-                }
-
-                editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
+            if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
                 return;
             }
+
+            editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
+            return;
         }
 
         if (PreviewElementManager.isBreathMarkInsertionBlocked(previewElement, line, hover.slot())) {
@@ -338,9 +333,5 @@ final class PreviewElementInserter {
 
         return FitRefusals.fitsOrTellsUser(
             EditFitGate.judge(edit, lc.getLyricMeasurement()), null, editedLineFull);
-    }
-
-    private static boolean isDirectClickOnTerminal(Line line, int xIndex) {
-        return line.isTerminalAt(xIndex);
     }
 }

@@ -690,7 +690,10 @@ public final class ScoreView
         return getMode() == Mode.SELECT;
     }
 
-    /** Records the mode alone. {@link ScoreViewController#setMode} is the change of mode. */
+    /**
+     * Change the mode with {@link ScoreViewController#setMode}: a mode recorded here alone leaves the preview note
+     * and the mode controls showing the old mode.
+     */
     void setMode(Mode mode) {
         viewState.setMode(mode);
     }

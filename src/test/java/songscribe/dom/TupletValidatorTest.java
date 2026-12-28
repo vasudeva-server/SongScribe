@@ -58,10 +58,10 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * it fails. A ratio a file stated is echoed when the span's elements and its value agree with it,
  * and needs no conventional span.
  *
- * <p>The ratio, the fermata, the end that is not a note or a rest (a grace note is neither), the
- * pitched-note count, the conventional span and the redundancy test hold under both strictnesses.
- * The tempo change or beat change after the first element, and the bar or breath mark inside the
- * span, hold under {@link Strictness#STRICT} only.
+ * <p>The ratio, the end that is not a note or a rest (a grace note is neither), the pitched-note
+ * count, the conventional span and the redundancy test hold under both strictnesses. The tempo
+ * change or beat change after the first element, and the bar or breath mark inside the span, hold
+ * under {@link Strictness#STRICT} only. A fermata inside the span changes no verdict.
  */
 class TupletValidatorTest extends UnitTest {
 
@@ -161,8 +161,7 @@ class TupletValidatorTest extends UnitTest {
                 () -> notesFor(TupletGrade.SEPTUPLET, StaffElementFactory::demiSemiquaver), TupletGrade.SEPTUPLET,
                 valid(ratioOf(FOUR_NORMAL_NOTES, NoteValue.THIRTY_SECOND))),
             derivedUnderBoth("a fermata inside the span",
-                TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET,
-                invalid(TupletValidator.Reason.FERMATA)),
+                TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
             derivedUnderBoth("three crotchet rests hold no note",
                 () -> List.of(crotchetRest(), crotchetRest(), crotchetRest()),
                 TupletGrade.TRIPLET, invalid(TupletValidator.Reason.ONLY_RESTS)),
@@ -217,7 +216,7 @@ class TupletValidatorTest extends UnitTest {
                 valid(TRIPLET_OF_QUAVERS)),
             statedUnderBoth("a stated ratio over a fermata",
                 TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET, TRIPLET_OF_QUAVERS,
-                invalid(TupletValidator.Reason.FERMATA)),
+                valid(TRIPLET_OF_QUAVERS)),
             statedUnderBoth("a stated ratio over a span of grace notes, which holds no time",
                 () -> List.of(graceQuaver(), graceQuaver()), TupletGrade.TRIPLET, TRIPLET_OF_QUAVERS,
                 invalid(TupletValidator.Reason.EMPTY_SPAN)),

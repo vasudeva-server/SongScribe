@@ -26,8 +26,8 @@ import songscribe.smufl.SMuFLGlyph;
  * A breath mark: a non-sounding element drawn as one glyph at a seat of its own, with nothing
  * an editor can add to it.
  *
- * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a plain
- * glyph and for no other, which is what makes its narrowing of the appearance sound.
+ * <p>Its type has a plain glyph appearance, and every element whose type has one is a
+ * {@code BreathMarkElement}.
  */
 public final class BreathMarkElement extends StaffElement {
 

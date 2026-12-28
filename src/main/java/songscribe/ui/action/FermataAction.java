@@ -59,4 +59,10 @@ public final class FermataAction extends NoteOnlyAction {
             ? new ElementWrite.PutAttachment(new FermataAttachment())
             : new ElementWrite.RemoveAttachment(AttachmentKind.FERMATA);
     }
+
+    @Override
+    protected boolean enableFromOwnRule() {
+        var selection = getScoreView().getSelectionCoordinator().requireRange();
+        return selection.line().spanRegistry().findTupletAt(selection.range().begin()) == null;
+    }
 }

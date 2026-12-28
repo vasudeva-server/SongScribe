@@ -36,9 +36,9 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ✅ | n/a | — | `e2e/DynamicReplacesDynamicTest` changed and has not run |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Reviewed, 32 fixes made, none open and none a workaround. By the user's decision the app changed: a fermata may not be placed inside a tuplet, and where the two meet the tuplet stays and the fermata goes (`SpanAttachmentRule`, before `HairpinDynamicRule`). The other fixes change comments, tests and small duplications. The advisor kept the contract tags of `ElementWrite` and cut one clause. `DynamicReplacesDynamicTest` is deleted, because a unit test covers it. The fixes are compiled, and no test has run on them. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

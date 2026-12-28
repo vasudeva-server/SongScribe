@@ -39,6 +39,7 @@ import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.beamOverAll;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
@@ -178,7 +179,13 @@ class BeamTest extends UnitTest {
             insertionRemoval("inserting a rest inside it", StaffElementFactory::crotchetRest),
             insertionRemoval("inserting a barline inside it", StaffElementFactory::singleBarline),
             insertionRemoval("inserting a breath mark inside it", StaffElementFactory::breathMark),
-            insertionRemoval("inserting a key change inside it", () -> keyChange(Key.ONE_SHARP))
+            insertionRemoval("inserting a key change inside it", () -> keyChange(Key.ONE_SHARP)),
+            new RemovalCase("inserting a rest at the index of the last note",
+                line -> line.addElement(END_INDEX, crotchetRest()),
+                ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE),
+            new RemovalCase("replacing the first note with a grace note",
+                line -> line.setElement(ANCHOR_INDEX, graceQuaver()),
+                ChangeReason.General.BEAM_NOT_BEAMABLE)
         );
     }
 
@@ -196,7 +203,11 @@ class BeamTest extends UnitTest {
                 line -> line.addElement(INTERIOR_INDEX, graceQuaver())),
             new KeptCase("modifying a member",
                 line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
-                    new ElementWrite.SetDots(Dots.ONE)))
+                    new ElementWrite.SetDots(Dots.ONE))),
+            new KeptCase("inserting a rest at the index of the first note",
+                line -> line.addElement(ANCHOR_INDEX, crotchetRest())),
+            new KeptCase("inserting a rest directly after the last note",
+                line -> line.addElement(OUTSIDE_INDEX, crotchetRest()))
         );
     }
 

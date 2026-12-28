@@ -171,6 +171,39 @@ class ProjectedEditTest extends UnitTest {
             .toList();
     }
 
+    private record TerminalSubstitutionCase(TerminalType current, TerminalType incoming) {}
+
+    static Stream<TerminalSubstitutionCase> terminalSubstitutionCases() {
+        return Stream.of(TerminalType.values())
+            .flatMap(current -> Stream.of(TerminalType.values())
+                .filter(incoming -> incoming != current)
+                .map(incoming -> new TerminalSubstitutionCase(current, incoming)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("terminalSubstitutionCases")
+    void testASubstitutedFinalBarEndsTheProjectedLineAsItEndsTheRealOne(TerminalSubstitutionCase testCase) {
+        var terminal = testCase.current().newElement();
+        var song = songOfLines(List.of(crotchet(), terminal));
+        var line = song.getLine(0);
+        var newBar = testCase.incoming().elementReplacing(terminal);
+        var newElements = new TreeMap<Integer, StaffElement>();
+        newElements.put(line.elementCount() - 1, newBar);
+
+        var projectedLine = ProjectedEdit.substituting(line, newElements).projectedLine();
+
+        song.withModification(() -> line.replace(new ElementChange.Replacement(line, newElements)));
+
+        assertThat(projectedLine.getElement(projectedLine.elementCount() - 1)).isSameAs(newBar);
+        assertThat(typesOf(projectedLine)).isEqualTo(typesOf(line));
+    }
+
+    private static List<ElementType> typesOf(StaffElementRun run) {
+        return IntStream.range(0, run.elementCount())
+            .mapToObj(index -> run.getElement(index).getType())
+            .toList();
+    }
+
     static Stream<LyricsCase> lyricsCases() {
         return Stream.of(
             new LyricsCase("a repeat inside a word", () -> insertionAtSecondNote(songWithWord(), repeatLeft())),

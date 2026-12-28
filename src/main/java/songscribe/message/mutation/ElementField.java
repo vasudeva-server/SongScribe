@@ -47,9 +47,9 @@ public enum ElementField {
     USER_X_OFFSET;
 
     /**
-     * A modification of this field changes how long the element sounds. A new field must be
-     * classified here, because a tuplet whose member changes its duration no longer fills its
-     * bracket and is removed.
+     * A modification of this field changes the element's written duration. A new field must be
+     * classified here, because a tuplet whose member changes its written duration no longer fills
+     * its bracket and is removed.
      */
     public boolean affectsDuration() {
         return switch (this) {

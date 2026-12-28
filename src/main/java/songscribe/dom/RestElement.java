@@ -26,8 +26,8 @@ import songscribe.smufl.SMuFLGlyph;
  * A rest: a non-sounding element drawn as one glyph at a seat of its own, followed by its
  * augmentation dots.
  *
- * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is dottable
- * and for no other, which is what makes the narrowing to that arm sound.
+ * <p>Its type has a dottable glyph appearance, and every element whose type has one is a
+ * {@code RestElement}.
  */
 public final class RestElement extends DottableElement {
 

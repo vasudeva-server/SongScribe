@@ -13,6 +13,7 @@ Read `LineSpans` first.
 - `Spanning`
 - `TupletValidator`
 - `EndingSectionRule`
+- `SpanAttachmentRule`
 - `SpanLoadPass`
 - `PendingSpan`
 - `LineJudgedPendingSpan`

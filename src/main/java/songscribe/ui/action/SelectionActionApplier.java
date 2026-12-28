@@ -80,7 +80,7 @@ public final class SelectionActionApplier {
         /**
          * One write to make to one element of the line.
          */
-        record PlannedWrite<E extends StaffElement>(E element, ElementWrite<? super E> write) {
+        record PlannedWrite<E extends StaffElement>(E element, int index, ElementWrite<? super E> write) {
 
             private StaffElement standIn() {
                 return write.applied(element);
@@ -96,19 +96,10 @@ public final class SelectionActionApplier {
 
             private final Line line;
             private final List<PlannedWrite<?>> writes;
-            private final SortedMap<Integer, StaffElement> standIns;
 
             private Writing(Line line, List<PlannedWrite<?>> writes) {
                 this.line = line;
                 this.writes = writes;
-
-                var standInsByIndex = new TreeMap<Integer, StaffElement>();
-
-                for (var write : writes) {
-                    standInsByIndex.put(line.getElementIndex(write.element()), write.standIn());
-                }
-
-                standIns = Collections.unmodifiableSortedMap(standInsByIndex);
             }
 
             /**
@@ -121,7 +112,13 @@ public final class SelectionActionApplier {
 
             @Override
             public SortedMap<Integer, StaffElement> standIns() {
-                return standIns;
+                var standInsByIndex = new TreeMap<Integer, StaffElement>();
+
+                for (var write : writes) {
+                    standInsByIndex.put(write.index(), write.standIn());
+                }
+
+                return Collections.unmodifiableSortedMap(standInsByIndex);
             }
 
             @Override
@@ -180,10 +177,11 @@ public final class SelectionActionApplier {
         var line = elementRange.line();
 
         if (action.widensColumn()) {
+            var standIns = plan.standIns();
             var verdict = EditFitGate.judge(
-                ProjectedEdit.substituting(line, plan.standIns()), score.getLyricMeasurement());
+                ProjectedEdit.substituting(line, standIns), score.getLyricMeasurement());
 
-            if (!FitRefusals.fitsOrTellsUser(verdict, score, editedLineFullAlert(plan, toggle))) {
+            if (!FitRefusals.fitsOrTellsUser(verdict, score, editedLineFullAlert(standIns, toggle))) {
                 return Outcome.REFUSED;
             }
         }
@@ -194,10 +192,13 @@ public final class SelectionActionApplier {
         };
     }
 
-    private static FitRefusals.EditedLineFullAlert editedLineFullAlert(Plan plan, UIAction.Toggle toggle) {
+    private static FitRefusals.EditedLineFullAlert editedLineFullAlert(
+        SortedMap<Integer, StaffElement> standIns,
+        UIAction.Toggle toggle) {
+
         return switch (toggle) {
             case APPLY -> FitRefusals.elementDoesNotFitAlert(
-                plan.standIns().sequencedValues().getFirst().getType().kind()
+                standIns.sequencedValues().getFirst().getType().kind()
             );
             case REMOVE -> new FitRefusals.EditedLineFullAlert(
                 Strings.ALERT_TITLE_LINE_TOO_FULL,

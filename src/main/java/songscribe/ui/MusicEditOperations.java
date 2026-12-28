@@ -304,6 +304,7 @@ public final class MusicEditOperations {
      * @effects the new tuplet replaces each tuplet that shares an element with the selection
      * @effects a tuplet that is exactly the selection is replaced without a report; each other one
      *     is reported with {@link songscribe.dom.ChangeReason.General#REPLACED}
+     * @effects each fermata on an element of the new tuplet is removed, without a report
      * @effects when the selection is exactly a tuplet of {@code grade}, nothing changes: this never
      *     deletes a tuplet
      */
@@ -339,6 +340,10 @@ public final class MusicEditOperations {
             }
 
             tuplet.addTo();
+
+            // Removed here, ahead of the rule that would report them: making a tuplet removes the
+            // fermatas inside it without a report.
+            tuplet.removeFermatas();
         });
     }
 

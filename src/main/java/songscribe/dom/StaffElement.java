@@ -138,8 +138,8 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * A leaf that adds a field must override this, or clone and undo replay quietly drop it and the
-     * notator sees the value the undone edit gave it.
+     * A subclass that adds a field must override this and call the inherited method, or clone and
+     * undo replay quietly drop a field and the notator sees the value the undone edit gave it.
      *
      * @param source an element of this element's own class
      */
@@ -272,8 +272,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * No effect when this element holds none of {@code kind}. Afterwards
-     * {@link #findAttachment findAttachment(kind)} returns {@code null}.
+     * No effect when this element holds none of {@code kind}.
      */
     void removeAttachment(AttachmentKind<?> kind) {
         attachments.remove(kind);
@@ -289,9 +288,9 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * The only place the two conditions are stated together: the type bears syllable text
-     * ({@link ElementType#bearsSyllableText()}), and this element is not the host of a paired
-     * grace note, whose syllable belongs to the grace note.
+     * An element can bear a syllable when its type bears syllable text
+     * ({@link ElementType#bearsSyllableText()}) and it is not the host of a paired grace note,
+     * whose syllable belongs to the grace note.
      *
      * @param predecessor {@code null} when this element is first in its line or run, which pairs
      *     it with no grace note
@@ -309,45 +308,30 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     /**
-     * Returns every lyric written on this element, keyed by its script.
-     *
-     * @return an unmodifiable copy in script order, which later writes to this element leave
-     *     unchanged
+     * An unmodifiable copy in script order, which later writes to this element leave unchanged.
      */
     public Map<Script, Lyric> getLyrics() {
         return Collections.unmodifiableMap(new EnumMap<>(lyrics));
     }
 
     /**
-     * Stores {@code lyric} as this element's lyric for {@code script}, replacing the one held for
-     * that script if there is one. Afterwards {@link #getLyricForScript getLyricForScript(script)}
-     * returns {@code lyric}.
-     *
-     * <p>Which combinations of text, extend and syllabic are legal is {@code Lyric}'s own
-     * content model, enforced by its records — a syllable always bears text, so
-     * an erased syllable is a {@link #removeLyricForScript} rather than a lyric stored here with
-     * blank text.
-     *
-     * @param script the script whose lyric is stored
-     * @param lyric the lyric to hold for {@code script}
+     * An erased syllable is a {@link #removeLyricForScript}, never a lyric with blank text.
      */
     void putLyric(Script script, Lyric lyric) {
         lyrics.put(script, lyric);
     }
 
     /**
-     * Removes this element's lyric for {@code script}. No effect when there is none.
-     * Afterwards {@link #getLyricForScript getLyricForScript(script)} returns {@code null}.
-     *
-     * @param script the script whose lyric is removed
+     * No effect when there is none.
      */
     void removeLyricForScript(Script script) {
         lyrics.remove(script);
     }
 
     /**
-     * @return this element when its type {@link ElementType#isDuration()}, else {@code null}, a grace
-     *     note included
+     * @return this element when its type {@link ElementType#isDuration()}; {@code null} for every
+     *     other element, a grace note among them, although a grace note is a
+     *     {@link DottableElement}
      */
     public @Nullable DottableElement asDurationElement() {
         return type.isDuration() && this instanceof DottableElement dottable ? dottable : null;
@@ -360,8 +344,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     /**
      * Returns the time this element sounds for in playback, in ticks: the
      * {@link #writtenDuration() written duration}, held longer when the element carries a
-     * fermata. The tuplet ratio and any articulation's shortening are not applied here; they are
-     * the track builder's, which reads this as the value they scale.
+     * fermata. The tuplet ratio and any articulation's shortening are not applied.
      *
      * @return the played duration in ticks, 0 for an element that occupies no time
      * @invariant equals {@link #writtenDuration()} when the element carries no

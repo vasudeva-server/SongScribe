@@ -99,8 +99,7 @@ enum SongFixture {
     DECORATED_NOTES("decorated-notes", Map.of(
         Place.FERMATA_NOTE, onFirstLine(0),
         Place.ACCENT_NOTE, onFirstLine(1),
-        Place.FALL_NOTE, onFirstLine(2),
-        Place.DYNAMIC_NOTE, onFirstLine(3))),
+        Place.FALL_NOTE, onFirstLine(2))),
 
     /**
      * Three notes. The song is number 7, titled "Morning light", with the subtitle "A song of

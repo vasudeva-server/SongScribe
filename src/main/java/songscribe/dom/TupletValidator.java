@@ -41,8 +41,8 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * eighths under a 3 into a sextuplet), and <em>M</em> is derived from <em>V</em> and the beat.
  *
  * <p>Written duration comes from {@link StaffElement#writtenDuration()}, never
- * {@code getDuration()}, which inflates a fermata; a span with a fermata is excluded outright, so
- * playback and validation sum the same values.
+ * {@link StaffElement#playedDuration()}, which a fermata lengthens, because a span is judged before
+ * its fermatas are removed.
  *
  * <p>A power-of-two <em>N</em>/<em>M</em> is redundancy, a renotation rather than a re-timing.
  * Redundancy is a property of the derivation: a derived <em>M</em> that says nothing drops the
@@ -82,7 +82,6 @@ public final class TupletValidator {
         NUMBER_EQUALS_NORMAL_NOTES(Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES),
         NO_CONVENTIONAL_SPAN(Strings.REPORT_REASON_NO_CONVENTIONAL_SPAN),
         POWER_OF_TWO_RATIO(Strings.REPORT_REASON_POWER_OF_TWO),
-        FERMATA(Strings.REPORT_REASON_FERMATA),
         METRONOME_MARK(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
         BAR_OR_BREATH_MARK(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK),
         EDGE_IS_NOT_A_NOTE_OR_REST(Strings.REPORT_REASON_TUPLET_EDGE_NOT_NOTE_OR_REST),
@@ -101,7 +100,6 @@ public final class TupletValidator {
     }
 
     enum PlacementFault {
-        FERMATA,
         METRONOME_MARK,
         BAR_OR_BREATH_MARK,
 
@@ -114,7 +112,6 @@ public final class TupletValidator {
 
         private Reason reason() {
             return switch (this) {
-                case FERMATA -> Reason.FERMATA;
                 case METRONOME_MARK -> Reason.METRONOME_MARK;
                 case BAR_OR_BREATH_MARK -> Reason.BAR_OR_BREATH_MARK;
                 case EDGE_IS_NOT_A_NOTE_OR_REST -> Reason.EDGE_IS_NOT_A_NOTE_OR_REST;
@@ -162,12 +159,12 @@ public final class TupletValidator {
      * Judges a span for a tuplet of {@code grade} whose ratio is derived here.
      *
      * <p>The checks run in this order, and the first that fails is the answer: the span holds
-     * some written duration; it divides into N equal parts; the share is a notatable value; no
-     * element carries a fermata; each end of the span is a note or a rest, not a grace note;
-     * the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched note; under
-     * {@link Strictness#STRICT} only, no tempo change or beat change stands after the anchor, and
-     * no bar or breath mark stands strictly inside the span; the beat offers a conventional span
-     * for M; and N / M is not a power of two.
+     * some written duration; it divides into N equal parts; the share is a notatable value; each
+     * end of the span is a note or a rest, not a grace note; the span holds at least
+     * {@value Tuplet#MIN_PITCHED_NOTES} pitched note; under {@link Strictness#STRICT} only, no
+     * tempo change or beat change stands after the anchor, and no bar or breath mark stands
+     * strictly inside the span; the beat offers a conventional span for M; and N / M is not a
+     * power of two.
      *
      * <p>The conventional span and the power of two hold under both strictnesses, because a
      * derived M that lands nowhere conventional, or on a power-of-two ratio, means the printed
@@ -232,10 +229,10 @@ public final class TupletValidator {
      *
      * <p>The checks run in this order, and the first that fails is the answer: N differs from
      * the stated M; the span holds some written duration; it divides into N equal parts; the
-     * share equals the stated V; no element carries a fermata; each end of the span is a note or a
-     * rest, not a grace note; the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched
-     * note; and under {@link Strictness#STRICT} only, no tempo change or beat change stands after
-     * the anchor, and no bar or breath mark stands strictly inside the span.
+     * share equals the stated V; each end of the span is a note or a rest, not a grace note; the
+     * span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched note; and under
+     * {@link Strictness#STRICT} only, no tempo change or beat change stands after the anchor, and
+     * no bar or breath mark stands strictly inside the span.
      *
      * @param context    the span as measured by {@link #measure}
      * @param grade      N, as stated
@@ -284,10 +281,6 @@ public final class TupletValidator {
 
     private static @Nullable Reason contentFailure(SpanContext context, Strictness strictness) {
         var faults = context.placementFaults();
-
-        if (faults.contains(PlacementFault.FERMATA)) {
-            return PlacementFault.FERMATA.reason();
-        }
 
         if (faults.contains(PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST)) {
             return PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST.reason();
@@ -380,10 +373,6 @@ public final class TupletValidator {
 
             if (!type.isGraceNote()) {
                 writtenTicks += element.writtenDuration();
-            }
-
-            if (element.findAttachment(AttachmentKind.FERMATA) != null) {
-                placementFaults.add(PlacementFault.FERMATA);
             }
 
             var isAtEnd = index == span.begin() || index == span.end();

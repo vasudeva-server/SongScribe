@@ -154,9 +154,8 @@ final class NoteMapper {
     /**
      * A time modification that the song can represent.
      *
-     * @param statedNormalTime {@code null} when the file states no {@code <normal-type>}. The
-     *     ratio is then unknown, not damaged: the tuplet load pass derives it from the beat in
-     *     effect.
+     * @param statedNormalTime {@code null} when the file states no {@code <normal-type>}: the
+     *     ratio is then unknown, not damaged.
      */
     record TupletRatio(TupletGrade grade, @Nullable TupletNormalTime statedNormalTime) implements TupletTime {}
 
@@ -309,8 +308,7 @@ final class NoteMapper {
     ) {}
 
     /**
-     * A glissando is read from its start alone: the note it ends on is the next one, which the
-     * glissando load pass judges.
+     * A glissando is read from its start alone.
      */
     private static NoteNotations readNotations(Note pmNote) throws DamagedDocumentException {
         var articulationOffsets = new EnumMap<ArticulationType, UserOffset>(ArticulationType.class);
@@ -452,9 +450,6 @@ final class NoteMapper {
         return new SpanMarker<>(beamType == BeamValue.BEGIN ? BeamStart.BEGIN : null, beamType == BeamValue.END);
     }
 
-    /**
-     * Only the start is read.
-     */
     private static boolean startsTie(Note pmNote) {
         for (var child : notationChildren(pmNote)) {
             if (child instanceof Tied tied && tied.getType() == TiedType.START) {

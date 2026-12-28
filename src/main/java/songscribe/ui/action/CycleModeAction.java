@@ -26,7 +26,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.ui.component.MainFrame;
 
-/** The keyboard command that switches the score view to its other mode. */
+/** The command that switches the score view to its other mode. */
 public final class CycleModeAction extends UIAction {
 
     public static CycleModeAction createAction(MainFrame mainFrame) {

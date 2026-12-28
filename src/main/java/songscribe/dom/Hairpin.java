@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -391,23 +390,10 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      * @effects nothing is reported
      */
     public List<Attachment> removeInteriorDynamics() {
-        var line = line();
         var range = range();
-        var removed = new ArrayList<Attachment>();
+        var interior = line().getElements().subList(range.begin() + 1, range.end());
 
-        // Not line.isInsideHairpin(index): that asks about any hairpin, not about this one.
-        for (var index = range.begin() + 1; index < range.end(); index++) {
-            var element = line.getElement(index);
-            var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
-
-            // Line.write, not StaffElement.removeAttachment, which records no mutation.
-            if (dynamic != null) {
-                line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC));
-                removed.add(dynamic);
-            }
-        }
-
-        return removed;
+        return removeAttachments(interior, AttachmentKind.DYNAMIC);
     }
 
     @Override

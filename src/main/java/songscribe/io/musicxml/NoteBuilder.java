@@ -57,9 +57,6 @@ import songscribe.error.RuntimeError;
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}.
- *
- * <p>The children of {@code <notations>} are an unordered heterogeneous list, so this class keeps
- * them in rank order.
  */
 final class NoteBuilder {
 

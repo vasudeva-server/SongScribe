@@ -152,10 +152,6 @@ final class TerminalMaintainer {
     }
 
     void replaceTerminal(TerminalType incomingType) {
-        if (!canReplaceTerminal(incomingType)) {
-            return;
-        }
-
         var lastLine = song.getLines().getLast();
         var lastIdx = lastLine.elementCount() - 1;
 

@@ -33,7 +33,7 @@ final class ModificationRules {
         new SamePitchRule(),
         new SongStartRule(),
         new TieRule(),
-        new HairpinDynamicRule(),
+        new SpanAttachmentRule(),
         new EndingSectionRule(),
         new RedundantKeyRule());
 

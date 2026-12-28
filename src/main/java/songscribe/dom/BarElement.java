@@ -25,8 +25,8 @@ import songscribe.engraving.StaffPosition;
  * A barline or a repeat sign: a non-sounding element drawn as a sequence of strokes across the
  * staff.
  *
- * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a bar and
- * for no other, which is what makes its narrowing of the appearance sound.
+ * <p>Its type has a bar appearance, and every element whose type has one is a
+ * {@code BarElement}.
  */
 public final class BarElement extends StaffElement {
 

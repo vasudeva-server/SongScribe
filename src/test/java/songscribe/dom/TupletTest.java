@@ -34,6 +34,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.StaffPosition;
 import songscribe.util.SealedTypes;
@@ -62,12 +63,12 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * The sweep every edit runs through {@link Tuplet#outcomeFor}: a structural change strictly inside
  * a tuplet's bracket, or a change to a written duration inside it, removes the tuplet and reports
- * the reason, and so does a fermata written anywhere from the anchor to the end, and a replacement
- * that leaves the bracket only rests. Every other edit keeps it, including an insertion at the
- * anchor's index or just past the end element, a swap of one element that carries no time for
- * another, a swap of a note for a rest of the same value or back while a pitched note remains,
- * and an insertion or a deletion of grace notes only, strictly inside the bracket. Also {@link Tuplet#performedTicks}, which
- * scales a written duration to the time it is performed in.
+ * the reason, and so does a replacement that leaves the bracket only rests. Every other edit keeps
+ * it, including an insertion at the anchor's index or just past the end element, a swap of one
+ * element that carries no time for another, a swap of a note for a rest of the same value or back
+ * while a pitched note remains, and an insertion or a deletion of grace notes only, strictly inside
+ * the bracket. Also {@link Tuplet#performedTicks}, which scales a written duration to the time it is
+ * performed in.
  *
  * <p>And whether only the number is drawn ({@link Tuplet#isNumberOnly()}), which needs the tuplet
  * under one beam with an upward stem on its anchor.
@@ -208,9 +209,7 @@ class TupletTest extends UnitTest {
                 replacingPairs(OUTSIDE_INDEX, crotchet(), INTERIOR_INDEX, crotchet())),
             interiorRemoval("replacing a member with a note of its own kind, and the end with another value",
                 TupletTest::notesFixture,
-                replacingPairs(INTERIOR_INDEX, quaver(), END_INDEX, crotchet())),
-            fermataRemoval("a fermata added on the anchor", ANCHOR_INDEX),
-            fermataRemoval("a fermata added on the end", END_INDEX)
+                replacingPairs(INTERIOR_INDEX, quaver(), END_INDEX, crotchet()))
         ), removingWrites().map(removing -> new RemovalCase(
             removing.row().description(), removing.row().fixture(), removing.row().edit(), removing.reason())));
     }
@@ -233,15 +232,11 @@ class TupletTest extends UnitTest {
     /** A write that removes the tuplet, and the reason the contract promises. */
     private record RemovingWrite(WriteRow row, ChangeReason reason) {}
 
-    /** The writes that remove the tuplet: a fermata, and a change to a written duration. */
+    /** The writes that remove the tuplet: a change to a written duration. */
     private static Stream<RemovingWrite> removingWrites() {
         return Stream.of(
             new RemovingWrite(WriteRow.onInterior(new ElementWrite.SetDots(Dots.ONE)),
-                ChangeReason.General.TUPLET_INTERIOR_CHANGED),
-            new RemovingWrite(WriteRow.onInterior(new ElementWrite.PutAttachment(new FermataAttachment())),
-                TupletValidator.Reason.FERMATA),
-            new RemovingWrite(WriteRow.onInterior(new ElementWrite.RemoveAttachment(AttachmentKind.FERMATA)),
-                TupletValidator.Reason.FERMATA)
+                ChangeReason.General.TUPLET_INTERIOR_CHANGED)
         );
     }
 
@@ -260,6 +255,7 @@ class TupletTest extends UnitTest {
             WriteRow.onInterior(new ElementWrite.CopyArticulations(quaver())),
             new WriteRow(new ElementWrite.SetKey(Key.TWO_FLATS), TupletTest::keyChangeFixture, KEY_CHANGE_INDEX),
             WriteRow.onInterior(new ElementWrite.SetUserXOffset(new Ss(USER_X_OFFSET_SS))),
+            WriteRow.onInterior(new ElementWrite.PutAttachment(new DynamicAttachment(DynamicType.FORTE))),
             WriteRow.onInterior(new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC)),
             WriteRow.onInterior(new ElementWrite.PutLyric(Script.LATIN,
                 new Lyric.Syllable(text("la"), SyllableEnd.WORD_END))),
@@ -314,10 +310,6 @@ class TupletTest extends UnitTest {
                 replacingPairs(ANCHOR_INDEX, quaverRest(), INTERIOR_INDEX, quaverRest())),
             new KeptCase("replacing a rest member with a note of the same value",
                 TupletTest::restsFixture, line -> line.setElement(INTERIOR_INDEX, quaver())),
-            new KeptCase("a fermata put on the element just before the anchor",
-                TupletTest::notesFixture, puttingFermata(BEFORE_INDEX)),
-            new KeptCase("a fermata put on the element just past the end",
-                TupletTest::notesFixture, puttingFermata(PAST_END_INDEX)),
             new KeptCase("a dot set on an element outside the tuplet",
                 TupletTest::notesFixture, writing(OUTSIDE_INDEX, new ElementWrite.SetDots(Dots.ONE)))
         ), keptWrites().map(row -> new KeptCase(row.description(), row.fixture(), row.edit())));
@@ -326,16 +318,6 @@ class TupletTest extends UnitTest {
     /** The removal of a tuplet that an edit to the notes fixture unbalances. */
     private static RemovalCase interiorRemoval(String description, Supplier<Fixture> fixture, Consumer<Line> edit) {
         return new RemovalCase(description, fixture, edit, ChangeReason.General.TUPLET_INTERIOR_CHANGED);
-    }
-
-    /** The removal of the notes fixture's tuplet by a fermata written on the element at {@code index}. */
-    private static RemovalCase fermataRemoval(String description, int index) {
-        return new RemovalCase(description, TupletTest::notesFixture, puttingFermata(index),
-            TupletValidator.Reason.FERMATA);
-    }
-
-    private static Consumer<Line> puttingFermata(int index) {
-        return writing(index, new ElementWrite.PutAttachment(new FermataAttachment()));
     }
 
     /** A replacement of two elements, applied as one change. */

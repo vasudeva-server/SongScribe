@@ -40,13 +40,13 @@ import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
+import songscribe.dom.DottableElement;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.RestElement;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
@@ -537,11 +537,8 @@ public final class StaffElementIO {
 
                 // A legacy file may write dots on an element that takes none; they
                 // have nowhere to go.
-                switch (element) {
-                    case NoteElement note -> ElementWrite.writeDetached(note, new ElementWrite.SetDots(dots));
-                    case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots(dots));
-                    default -> {
-                    }
+                if (element instanceof DottableElement dottable) {
+                    ElementWrite.writeDetached(dottable, new ElementWrite.SetDots(dots));
                 }
             } else if (element instanceof NoteElement note && applyNoteTag(note, tag, str)) {
                 // A tag only a note carries, written onto the note. A legacy file may

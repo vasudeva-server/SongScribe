@@ -168,17 +168,14 @@ public final class Tuplet extends Span<StaffElement> {
      *       {@value #MIN_PITCHED_NOTES} pitched note once every pair of the replacement is
      *       applied.</li>
      *   <li>A modification of an element inside the bracket, endpoints included, removes it when
-     *       it writes {@link ElementField#FERMATA}, because a fermata leaves the group's timing
-     *       indefinite, or a field for which {@link ElementField#affectsDuration} holds.</li>
+     *       it writes a field for which {@link ElementField#affectsDuration} holds.</li>
      * </ul>
      *
      * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link TupletValidator.Reason#FERMATA} for a fermata written inside the group,
      *     {@link TupletValidator.Reason#ONLY_RESTS} for a replacement that leaves the bracket
      *     too few pitched notes, or {@link ChangeReason.General#TUPLET_INTERIOR_CHANGED} when
-     *     {@code change}
-     *     otherwise invalidates it; otherwise {@link SpanOutcome.Keep#INSTANCE}
+     *     {@code change} otherwise invalidates it; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {
@@ -216,17 +213,9 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     private static SpanOutcome outcomeForModification(ElementChange.Modification modification, ElementRange range) {
-        if (!range.contains(modification.index())) {
-            return SpanOutcome.Keep.INSTANCE;
-        }
-
-        var fields = modification.fields();
-
-        if (fields.contains(ElementField.FERMATA)) {
-            return new SpanOutcome.Remove(TupletValidator.Reason.FERMATA);
-        }
-
-        return interiorChangedWhen(fields.stream().anyMatch(ElementField::affectsDuration));
+        return interiorChangedWhen(
+            range.contains(modification.index())
+                && modification.fields().stream().anyMatch(ElementField::affectsDuration));
     }
 
     private static SpanOutcome interiorChangedWhen(boolean invalidated) {
@@ -258,6 +247,17 @@ public final class Tuplet extends Span<StaffElement> {
         return range.begin() < deleted.begin()
             && deleted.end() < range.end()
             && deletion.deletedElements().stream().allMatch(element -> element.getType().isGraceNote());
+    }
+
+    /**
+     * This tuplet is on its line, and a modification bracket is open or the song is in a load.
+     *
+     * @return the fermatas removed, in line order
+     * @effects no element from the anchor to the end, both included, has a fermata
+     * @effects nothing is reported
+     */
+    public List<Attachment> removeFermatas() {
+        return removeAttachments(line().getElements(range()), AttachmentKind.FERMATA);
     }
 
     public TupletGrade getGrade() {

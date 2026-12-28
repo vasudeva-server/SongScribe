@@ -247,7 +247,7 @@ public abstract class UIAction extends AbstractAction {
             for (var admitted : admittedOf(elementRange)) {
                 var element = admitted.element();
                 writes.add(new SelectionActionApplier.Plan.PlannedWrite<>(
-                    element, writeFor(line, admitted.index(), element, toggle)));
+                    element, admitted.index(), writeFor(line, admitted.index(), element, toggle)));
             }
 
             return SelectionActionApplier.Plan.Writing.of(line, writes);

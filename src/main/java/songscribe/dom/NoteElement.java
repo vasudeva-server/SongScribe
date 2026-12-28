@@ -38,8 +38,8 @@ import songscribe.smufl.StemmedNotehead;
  * A sounding element: a note or a grace note, drawn from a notehead. The one leaf that has a
  * pitch.
  *
- * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a notehead
- * and for no other, which is what makes the narrowing to that arm sound.
+ * <p>Its type has a notehead appearance, and every element whose type has one is a
+ * {@code NoteElement}.
  *
  * <p>The note a tie ends on depends on what the line holds now
  * ({@link #tie()}, {@link #incomingTie()}). Only a note that passes
@@ -283,14 +283,14 @@ public final class NoteElement extends DottableElement {
     }
 
     /**
-     * Called only inside the mutator of {@link Line#addTie}.
+     * Call only inside the mutator of {@link Line#addTie}, which records the change for undo.
      */
     void tieToNext() {
         tiedToNext = true;
     }
 
     /**
-     * Called only inside the mutator of {@link Line#removeTie}.
+     * Call only inside the mutator of {@link Line#removeTie}, which records the change for undo.
      */
     void untie() {
         tiedToNext = false;

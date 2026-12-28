@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -206,6 +207,32 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     public final void removeReported(ChangeReason reason) {
         line().getSong().report(entry(reason));
         removeFrom();
+    }
+
+    /**
+     * A modification bracket is open or the song is in a load. Nothing is reported, so the caller
+     * reports a removal that the user did not ask for.
+     *
+     * @param elements elements of this span's line, in line order
+     * @return the attachments removed, in line order
+     */
+    protected final List<Attachment> removeAttachments(
+        List<? extends StaffElement> elements, AttachmentKind<?> kind
+    ) {
+        var line = line();
+        var removed = new ArrayList<Attachment>();
+
+        for (var element : elements) {
+            var attachment = element.findAttachment(kind);
+
+            // Line.write, not StaffElement.removeAttachment, which records no mutation.
+            if (attachment != null) {
+                line.write(element, new ElementWrite.RemoveAttachment(kind));
+                removed.add(attachment);
+            }
+        }
+
+        return removed;
     }
 
     private int requireIndexInLine(StaffElement element) {

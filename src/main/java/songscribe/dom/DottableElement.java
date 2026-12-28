@@ -22,7 +22,8 @@ package songscribe.dom;
 import java.util.Objects;
 
 /**
- * An element that takes augmentation dots: a note or a rest.
+ * A note, a grace note or a rest: an element with a note value. A note and a rest take augmentation
+ * dots. A grace note always answers {@link Dots#NONE}, whatever is written to it.
  */
 public abstract sealed class DottableElement extends StaffElement permits NoteElement, RestElement {
 
@@ -40,16 +41,10 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
         return dots;
     }
 
-    /**
-     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
-     */
     void setDots(Dots dots) {
         this.dots = dots;
     }
 
-    /**
-     * Never absent: every note, grace note and rest has one.
-     */
     public NoteValue noteValue() {
         return Objects.requireNonNull(getType().noteValue());
     }

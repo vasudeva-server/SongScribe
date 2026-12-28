@@ -444,6 +444,10 @@ when the user changes the decision.
   the same way, so a tuplet's bracket always starts and stops on a main note or a rest.
 - A loaded tuplet whose number is not a tuplet grade, or whose ratio cannot be read, is dropped and
   reported; its notes stay and the file opens.
+- A fermata may not be placed on a note inside an existing tuplet: the command is disabled there. Where a fermata
+  and a tuplet still meet, the tuplet stays, and the fermata is removed. A load or a paste reports the removal,
+  with the reason "A fermata inside a tuplet makes its timing impossible to determine." A new tuplet over a note
+  with a fermata removes it with no report, as a new hairpin does with a dynamic.
 - When the selection holds a whole tuplet and at least one more note, or crosses one end of a tuplet, the
   tuplet menu offers each number that fits the whole selection, and the new tuplet replaces the one inside
   it. Where the selection crosses one end, the notes of the old tuplet outside the selection become ordinary

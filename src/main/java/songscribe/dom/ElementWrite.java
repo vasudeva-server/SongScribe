@@ -67,7 +67,7 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
     /**
      * @effects the writes land on {@code element} itself, in list order, so a later write of a
-     *     field wins; nothing is recorded for undo
+     *     field wins
      * @throws IllegalStateException if {@code element} is on a line; nothing is then written
      */
     public static <E extends StaffElement> void writeDetached(E element, List<? extends ElementWrite<? super E>> writes) {

@@ -23,6 +23,7 @@ package songscribe.ui;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Attachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -40,8 +42,10 @@ import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
+import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Song;
@@ -64,9 +68,10 @@ import static songscribe.dom.SpanFactory.tripletOver;
  * whole, and a tied note turns the note at the other end of its tie when neither is in a beam. A
  * beam and a note outside it do not turn each other, also when a tie joins them.
  * <p>
- * What an added hairpin takes away is not reported to the user, and nor is the tuplet whose
- * grade the user changes. Each tuplet that a new one over other elements replaces is reported. A
- * choice of the grade that the selected tuplet already has changes nothing.
+ * What an added hairpin takes away is not reported to the user, and nor are the fermatas that a new
+ * tuplet takes away, or the tuplet whose grade the user changes. Each tuplet that a new one over
+ * other elements replaces is reported. A choice of the grade that the selected tuplet already has
+ * changes nothing.
  */
 class MusicEditOperationsTest extends UnitTest {
 
@@ -175,11 +180,7 @@ class MusicEditOperationsTest extends UnitTest {
     void testAHairpinAddedOverDynamicsRemovesTheInteriorOnesWithoutAReport() {
         var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
         var line = song.getLine(FIRST_LINE);
-        song.withModification(() -> {
-            for (var element : line.getElements()) {
-                line.write(element, new ElementWrite.PutAttachment(new DynamicAttachment(DynamicType.FORTE)));
-            }
-        });
+        putOnEveryElement(line, () -> new DynamicAttachment(DynamicType.FORTE));
         coordinator.selectRange(line, THREE_NOTES);
 
         ReportRecorder.whileRecording(recorder -> {
@@ -191,6 +192,29 @@ class MusicEditOperationsTest extends UnitTest {
         assertThat(line.getElements(THREE_NOTES))
             .extracting(element -> element.findAttachment(AttachmentKind.DYNAMIC) != null)
             .containsExactly(true, false, true);
+    }
+
+    @Test
+    void testATupletMadeOverFermatasRemovesThemInOneEditWithoutAReport() {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        putOnEveryElement(line, FermataAttachment::new);
+        coordinator.selectRange(line, THREE_NOTES);
+
+        assertThat(operations.tupletMenuState().validGrades()).contains(TupletGrade.TRIPLET);
+
+        BatchRecorder.whileRecording(song, batches -> ReportRecorder.whileRecording(reports -> {
+            operations.makeTuplet(TupletGrade.TRIPLET);
+
+            assertThat(batches.edits()).hasSize(1);
+            assertThat(reports.reports()).isEmpty();
+        }));
+
+        assertThat(line.spanRegistry().findSpans(Tuplet.class))
+            .extracting(Tuplet::getGrade)
+            .containsExactly(TupletGrade.TRIPLET);
+        assertThat(line.getElements(THREE_NOTES))
+            .allSatisfy(element -> assertThat(element.findAttachment(AttachmentKind.FERMATA)).isNull());
     }
 
     @Test
@@ -274,6 +298,14 @@ class MusicEditOperationsTest extends UnitTest {
         assertThat(line.spanRegistry().findSpans(Tuplet.class))
             .extracting(Tuplet::range)
             .containsExactly(selection);
+    }
+
+    private static void putOnEveryElement(Line line, Supplier<? extends Attachment> mark) {
+        line.getSong().withModification(() -> {
+            for (var element : line.getElements()) {
+                line.write(element, new ElementWrite.PutAttachment(mark.get()));
+            }
+        });
     }
 
     private void flipEveryNote(Song song) {
