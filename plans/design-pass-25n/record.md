@@ -28,9 +28,9 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` holds steps 2 and 3 |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | in `findings-2.md` |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | no domain promise to list |
+| 5 Tests and test-only surface | ✅ | n/a | — | every test class of *Target* and the driver triaged; no test-only surface. `MessagesPanelTest.testADismissalClearsTheSelectionAndHidesTheToolTip` is new (compiled, not run): step 8 runs it |
+| 6 Coverage and mutation | ✅ | n/a | — | Coverage run once; no mutation run |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -82,13 +82,6 @@ Tests:
 
 ## Findings raised
 
-- **→ Step 4.** The Javadoc of `LintToolTipPlacement.Request`
-  (`ui/component/score/LintToolTipPlacement.java:62-68`) states that `usableScreen` *must be non-empty*. Its one
-  production producer is `UsableArea.of(GraphicsConfiguration)` in `LintToolTipPlacement.place`, which measures
-  a real screen. Judge whether the clause is a precondition a caller can break.
-  The same Javadoc opens *What `arrange` places*, and `arrange` is now a method of `Request` itself.
-- **→ Step 4.** The Javadoc of `LintCallout` calls it *the tooltip of one lint mark*, and the Javadoc of
-  `ReportPanel` names what a load, an undo and a redo leave. Both are written against the types as they were
-  before step 3.
+None open.
 
 ## Domain promises decided

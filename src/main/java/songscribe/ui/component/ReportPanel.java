@@ -79,11 +79,11 @@ import songscribe.util.GraphicUtils;
 
 /**
  * The Messages panel at the right side of the main window: lists what the song changed on its own
- * during the most recent edit, undo, redo or load, and what is wrong with the song now.
+ * during the most recent edit or load, and what is wrong with the song now.
  *
- * <p>The list draws on two sources with different lifetimes, and an update to one never clears
- * the rows of the other: the lint report is a state, the last {@link ChangeReport} an event that
- * every edit, undo, redo and load replaces (an undo or redo leaves none).
+ * <p>The two have different lifetimes, and an update to one never clears the rows of the other.
+ * The findings are a state. The changes belong to one edit or load, and the next edit, load, undo
+ * or redo removes them.
  *
  * <p>A load shows the panel when it leaves any row and hides it when it leaves none.
  *
@@ -233,16 +233,15 @@ public final class ReportPanel extends JPanel {
     }
 
     /**
-     * A text keeps the document of the text before it, unless that document ever held text needing
-     * complex layout (such as a character outside the Basic Multilingual Plane): such a document
-     * lays out all later text that way too, so the text gets a new document.
+     * One wrapping, uneditable text of a report cell.
      */
     private static final class WrappingText extends JTextPane {
 
         /**
          * The document property that {@link javax.swing.text.AbstractDocument} sets to
-         * {@code Boolean.TRUE} on the first insert that needs complex layout, and never resets. Its
-         * constant {@code AbstractDocument.I18NProperty} is package-private.
+         * {@code Boolean.TRUE} on the first insert that needs complex layout, such as of a character
+         * outside the Basic Multilingual Plane, and never resets: such a document lays out all later
+         * text that way too. Its constant {@code AbstractDocument.I18NProperty} is package-private.
          */
         private static final String COMPLEX_LAYOUT_PROPERTY = "i18n";
 
@@ -288,7 +287,8 @@ public final class ReportPanel extends JPanel {
     }
 
     /**
-     * Always as wide as its viewport, so its cells wrap their text to the panel's width.
+     * The list of report rows, always as wide as its viewport so that its cells wrap their text to
+     * the panel's width. While it has no row it shows a text in its middle.
      */
     private static final class ReportList extends JList<ReportRow> {
 

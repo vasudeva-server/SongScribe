@@ -20,13 +20,20 @@
 
 package songscribe.ui.component;
 
-import org.junit.jupiter.api.Test;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementFactory;
+import songscribe.message.notification.ActiveScriptDidChangeNotification;
+import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
@@ -40,8 +47,57 @@ import static songscribe.dom.ReportedChanges.ONE_CHANGE;
  */
 class ReportPanelStatusTest extends UnitTest {
 
-    @Test
-    void testAnUndoAfterChangesReturnsTheStatusToEmpty() {
+    /**
+     * A panel that lists the change of one edit.
+     *
+     * @param panel           the panel
+     * @param history         the history of the edited song
+     * @param editWithChange  the edit that the panel heard, which reports a change
+     * @param editWithNothing the same edit with no change to report
+     */
+    private record ChangesListed(
+        ReportPanel panel,
+        UndoHistory history,
+        SongWasEditedNotification editWithChange,
+        SongWasEditedNotification editWithNothing
+    ) {
+    }
+
+    private record NextEventCase(String description, Consumer<ChangesListed> event, ReportStatus expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<NextEventCase> nextEventCases() {
+        return Stream.of(
+            new NextEventCase("an edit with no change removes them",
+                listed -> listed.panel().lintInputsDidChange(listed.editWithNothing()),
+                ReportStatus.EMPTY),
+            new NextEventCase("an undo removes them",
+                listed -> listed.history().undo(),
+                ReportStatus.EMPTY),
+            new NextEventCase("a redo removes them",
+                listed -> {
+                    listed.history().undo();
+                    listed.panel().lintInputsDidChange(listed.editWithChange());
+                    listed.history().redo();
+                },
+                ReportStatus.EMPTY),
+            new NextEventCase("a load with no change removes them",
+                listed -> listed.panel().lintInputsDidChange(new DocumentDidLoadNotification(ChangeReport.EMPTY)),
+                ReportStatus.EMPTY),
+            new NextEventCase("a change of the script keeps them",
+                listed -> listed.panel().lintInputsDidChange(new ActiveScriptDidChangeNotification()),
+                ReportStatus.CHANGES)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nextEventCases")
+    void testTheListedChangesLastUntilTheNextEditOrLoad(NextEventCase testCase) {
         // Made before the panel, which would also hear the edits that they are made from.
         var song = cleanSong();
         SongWasEditedNotification edit;
@@ -49,17 +105,18 @@ class ReportPanelStatusTest extends UnitTest {
 
         try (var undo = new SongUndo(song)) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
-            edit = withOneChange(undo.edits().getFirst());
+            edit = undo.edits().getFirst();
             history = undo.history();
         }
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
-        panel.lintInputsDidChange(edit);
+        var editWithChange = withOneChange(edit);
+        panel.lintInputsDidChange(editWithChange);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
-        history.undo();
+        testCase.event().accept(new ChangesListed(panel, history, editWithChange, edit));
 
-        assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
+        assertThat(panel.status().get()).isEqualTo(testCase.expected());
     }
 
     /**

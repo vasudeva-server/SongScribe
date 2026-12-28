@@ -135,6 +135,37 @@ class MessagesPanelTest extends E2ETest {
         }
     }
 
+    private enum Dismissal {
+        ZOOM("a zoom"),
+        HIDE_PANEL("the panel is hidden and shown"),
+        POINTER_LEAVES("the pointer leaves the list"),
+        APPLICATION_SWITCH("a switch to another application and back");
+
+        private final String description;
+
+        Dismissal(String description) {
+            this.description = description;
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private void perform(Dismissal dismissal) {
+        switch (dismissal) {
+            case ZOOM -> app.pressShortcut(Actions.ZOOM_IN_ACTION);
+            case HIDE_PANEL -> {
+                app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
+                assertThat(panel.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
+                app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
+            }
+            case POINTER_LEAVES -> panel.movePointerOutOfTheList();
+            case APPLICATION_SWITCH -> app.switchToOtherApplicationAndBack();
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @EnumSource(Gesture.class)
     void testAGestureSelectsAnotherRowAloneAndShowsItsToolTip(Gesture gesture) {
@@ -190,58 +221,18 @@ class MessagesPanelTest extends E2ETest {
             .isEqualTo(positionInView);
     }
 
-    @Test
-    void testAZoomClearsTheSelectionAndHidesTheToolTip() {
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Dismissal.class)
+    void testADismissalClearsTheSelectionAndHidesTheToolTip(Dismissal dismissal) {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
         panel.clickRow(repeatRow);
         assertSelectedWithItsToolTip(repeatRow, "a click on a row");
-        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+        perform(dismissal);
 
-        panel.assertNoRowSelectedAndNoToolTip("after a zoom");
-    }
-
-    @Test
-    void testHidingAndShowingThePanelClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        panel.showMessagesPanel();
-
-        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        panel.clickRow(repeatRow);
-        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
-        app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
-        assertThat(panel.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
-        app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
-
-        panel.assertNoRowSelectedAndNoToolTip("after the panel is hidden and shown");
-    }
-
-    @Test
-    void testThePointerLeavingTheListClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        panel.showMessagesPanel();
-
-        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        panel.clickRow(repeatRow);
-        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
-        panel.movePointerOutOfTheList();
-
-        panel.assertNoRowSelectedAndNoToolTip("after the pointer leaves the list");
-    }
-
-    @Test
-    void testASwitchToAnotherApplicationClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        panel.showMessagesPanel();
-
-        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
-        panel.clickRow(repeatRow);
-        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
-        app.switchToOtherApplicationAndBack();
-
-        panel.assertNoRowSelectedAndNoToolTip("after a switch to another application and back");
+        panel.assertNoRowSelectedAndNoToolTip("after " + dismissal.description);
     }
 
     @Test

@@ -33,16 +33,6 @@ import songscribe.ui.UsableArea;
 /**
  * Where the tooltip of a lint mark goes. A mark's tooltip shows at the same place whether the
  * hover tooltip or the callout shows it.
- * <p>
- * The rule, in this order:
- * <ol>
- *   <li>The tooltip goes below the item, its top on the item's bottom edge, when it fits on the
- *       usable screen there. Otherwise it goes above the item, its bottom on the item's top
- *       edge. Either way, its left side is on the item's left edge.</li>
- *   <li>The tooltip is moved onto the usable screen by {@link UsableArea#clamp}. This is the area
- *       the tooltip manager keeps a tooltip inside, so the manager never moves a tooltip placed
- *       here.</li>
- * </ol>
  */
 final class LintToolTipPlacement {
 
@@ -59,16 +49,15 @@ final class LintToolTipPlacement {
     }
 
     /**
-     * What {@link #arrange} places, all in screen coordinates.
+     * The input of one tooltip placement, all in screen coordinates.
      *
-     * @param itemOnScreenViewPx the item the mark is drawn on
-     * @param toolTipSizeViewPx  the tooltip's size
-     * @param usableScreen       the usable area of the item's screen, which must be non-empty
+     * @param usableScreen the usable area of the item's screen
      */
     record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, UsableArea usableScreen) {
 
         /**
-         * Places a tooltip at an item by the rule in the class comment.
+         * The tooltip is moved onto the usable screen by {@link UsableArea#clamp}, the area the
+         * tooltip manager keeps a tooltip inside, so the manager never moves a tooltip placed here.
          *
          * @return the tooltip's top-left corner, in screen coordinates
          * @invariant the tooltip goes below the item exactly when its bottom, placed there, is at or
@@ -90,6 +79,10 @@ final class LintToolTipPlacement {
         }
     }
 
+    /**
+     * @param itemBoundsViewPx in {@code component}'s coordinates
+     * @param component        a component in a window
+     */
     static Placed place(Rectangle itemBoundsViewPx, JComponent component, String text) {
         var itemOriginViewPx = itemBoundsViewPx.getLocation();
         SwingUtilities.convertPointToScreen(itemOriginViewPx, component);

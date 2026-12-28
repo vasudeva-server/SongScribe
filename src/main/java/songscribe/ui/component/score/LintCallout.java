@@ -33,8 +33,9 @@ import songscribe.lint.LintMark;
 import songscribe.ui.component.ScoreView;
 
 /**
- * The tooltip of one lint mark, shown on request rather than by the pointer. The tooltip manager
- * shows a tooltip only for a mouse event, so this owns its own popup.
+ * One showing of the tooltip of a lint mark on request rather than by the pointer. An instance is on
+ * the screen from {@link #show} until {@link #hide}. The tooltip manager shows a tooltip only for a
+ * mouse event, so this owns its own popup.
  */
 final class LintCallout {
 
@@ -48,6 +49,11 @@ final class LintCallout {
         this.focusListener = focusListener;
     }
 
+    /**
+     * Scrolls the score to show the mark's item.
+     *
+     * @param mark a mark of the score view's current lint report
+     */
     static LintCallout show(ScoreView scoreView, LintMark mark, Runnable onWindowLostFocus) {
         var window = SwingUtilities.getWindowAncestor(scoreView);
 
@@ -72,6 +78,7 @@ final class LintCallout {
         return new LintCallout(popup, window, focusListener);
     }
 
+    /** Call at most once: a hidden {@link Popup} may be reused for another tooltip. */
     void hide() {
         window.removeWindowFocusListener(focusListener);
         popup.hide();
