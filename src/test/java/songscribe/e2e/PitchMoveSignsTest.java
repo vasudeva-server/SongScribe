@@ -37,6 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
@@ -66,6 +67,8 @@ class PitchMoveSignsTest extends E2ETest {
 
     /** A staff position's value falls as the pitch rises. */
     private static final int ONE_POSITION_UP = -1;
+
+    private static final int ONE_POSITION_DOWN = 1;
 
     private static final List<@Nullable Accidental> SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT =
         Arrays.asList(null, null, Accidental.SHARP);
@@ -99,7 +102,35 @@ class PitchMoveSignsTest extends E2ETest {
             new MoveCase("one note dragged up", Gesture.DRAG, firstNote, ONE_POSITION_UP),
             new MoveCase(
                 "a selection dragged up", Gesture.DRAG, List.of(Place.FIRST_NOTE, Place.SECOND_NOTE), ONE_POSITION_UP),
-            new MoveCase("one note moved up by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_UP));
+            new MoveCase("one note moved up by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_UP),
+            new MoveCase("one note moved down by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_DOWN));
+    }
+
+    /** The two tied notes are on different lines. */
+    @Test
+    void testADragOfATiedNoteMovesBothLinesAndOneUndoTakesItBack() {
+        var fixture = SongFixture.TIE_ACROSS_LINE_BREAK;
+        score.loadFixture(fixture);
+        var dragged = fixture.at(Place.LAST_NOTE_OF_FIRST_LINE);
+        var tied = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
+        var draggedStart = positionOf(dragged);
+        var tiedStart = positionOf(tied);
+        var tiedStartY = yInItsLine(tied);
+        score.enterSelectMode();
+
+        whileHolding(score.elementScreenPoint(dragged), press -> {
+            moveMouseFrom(press, ONE_POSITION_UP);
+            assertThat(positionOf(tied)).as("the tied note follows the mouse").isEqualTo(oneUpFrom(tiedStart));
+            assertThat(yInItsLine(tied)).as("the other line is laid out again").isLessThan(tiedStartY);
+        });
+
+        assertThat(positionOf(dragged)).isEqualTo(oneUpFrom(draggedStart));
+        assertThat(positionOf(tied)).isEqualTo(oneUpFrom(tiedStart));
+
+        undo.undo();
+        assertThat(positionOf(dragged)).isEqualTo(draggedStart);
+        assertThat(positionOf(tied)).isEqualTo(tiedStart);
+        assertThat(undo.canUndo()).as("both lines are one undo step").isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -137,7 +168,7 @@ class PitchMoveSignsTest extends E2ETest {
         var oneUp = moved(start, draggedNote, ONE_POSITION_UP, startSigns);
         score.enterSelectMode();
 
-        whileHolding(Place.FIRST_NOTE, press -> {
+        whileHolding(screenPointOf(Place.FIRST_NOTE), press -> {
             moveMouseFrom(press, ONE_POSITION_UP);
             assertThat(looks()).as("the note follows the mouse").isEqualTo(oneUp);
 
@@ -175,7 +206,7 @@ class PitchMoveSignsTest extends E2ETest {
         score.enterSelectMode();
         var frame = MainFrame.getInstance();
 
-        whileHolding(Place.FIRST_NOTE, press -> {
+        whileHolding(screenPointOf(Place.FIRST_NOTE), press -> {
             moveMouseFrom(press, ONE_POSITION_UP);
             var saveChanges = dialogs.awaitAlert(
                 () -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
@@ -206,7 +237,7 @@ class PitchMoveSignsTest extends E2ETest {
         var delta = moveCase.delta();
         var startSigns = signsOf(start);
 
-        whileHolding(movedNotes.getLast(), press -> {
+        whileHolding(screenPointOf(movedNotes.getLast()), press -> {
             for (var stepDelta : List.of(delta, 2 * delta, -delta, delta)) {
                 moveMouseFrom(press, stepDelta);
 
@@ -223,9 +254,7 @@ class PitchMoveSignsTest extends E2ETest {
      *
      * @param gesture receives the screen point of the press
      */
-    private void whileHolding(Place note, Consumer<Point> gesture) {
-        var press = score.elementScreenPoint(SONG.at(note));
-
+    private void whileHolding(Point press, Consumer<Point> gesture) {
         try {
             app.robot().pressMouse(press, LEFT_BUTTON);
             app.pause();
@@ -234,6 +263,26 @@ class PitchMoveSignsTest extends E2ETest {
             app.robot().releaseMouseButtons();
             app.pause();
         }
+    }
+
+    private Point screenPointOf(Place note) {
+        return score.elementScreenPoint(SONG.at(note));
+    }
+
+    private StaffPosition positionOf(ElementLocation location) {
+        return AppDriver.readOnEventThread(
+            () -> ((NoteElement) score.song().elementAt(location)).getStaffPosition());
+    }
+
+    private int yInItsLine(ElementLocation location) {
+        var point = score.elementScreenPoint(location);
+
+        return AppDriver.readOnEventThread(
+            () -> point.y - score.lineComponentOf(location.lineIndex()).getLocationOnScreen().y);
+    }
+
+    private static StaffPosition oneUpFrom(StaffPosition position) {
+        return new StaffPosition(position.value() + ONE_POSITION_UP);
     }
 
     /** @param delta how far from {@code press} the mouse goes, in staff positions */

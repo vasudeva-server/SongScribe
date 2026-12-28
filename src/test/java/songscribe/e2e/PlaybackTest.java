@@ -20,9 +20,11 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
@@ -32,7 +34,10 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementLocation;
+import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.engraving.StaffPosition;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -53,7 +58,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
  * playback, and one that it accepts is enabled again. The selection is the same after playback
- * stops. While the song plays, a double-click on the title opens no dialog. What the sequence holds
+ * stops. While the song plays, a double-click on the title opens no dialog, and an arrow key moves no
+ * note. What the sequence holds
  * for a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
@@ -297,6 +303,32 @@ class PlaybackTest extends E2ETest {
         app.robot().waitForIdle();
         assertThat(score.isModeCycleButtonEnabled()).as("the mode button after playback").isTrue();
         assertThat(app.isEnabled(Actions.CYCLE_MODE_ACTION)).as("the mode shortcut after playback").isTrue();
+    }
+
+    @Test
+    void testAnArrowKeyMovesNoNoteDuringPlayback() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        var note = SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE);
+        score.selectNote(note);
+        var start = staffPositionOf(note);
+        playback.loopPlayback();
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            playback.awaitPlaybackStart();
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0));
+
+            assertThat(staffPositionOf(note)).as("the note does not move").isEqualTo(start);
+        } finally {
+            playback.stopPlayback();
+        }
+
+        assertThat(new UndoDriver(score).canUndo()).as("there is no undo step").isFalse();
+    }
+
+    private StaffPosition staffPositionOf(ElementLocation location) {
+        return AppDriver.readOnEventThread(
+            () -> ((NoteElement) score.song().elementAt(location)).getStaffPosition());
     }
 
     private void playAndStop() {

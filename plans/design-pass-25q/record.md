@@ -16,9 +16,9 @@ Run by `/design-pass 25q` — register row `25q`, *Pitch moves*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | Result: ten findings, all fixed, none declined, none for the advisor. `ProvisionalPitchShift.commit` answers whether the song kept the move, and both callers play the note only then. The other nine corrected Javadocs, comments, `guides/subsystems/undo.md` and `ProvisionalPitchShiftTest`. The new refusal test and the changed tests of that class compile and did not run yet. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | For the report: a pitch move that the song refuses now plays no note. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. For the report: during playback, Up and Down on a selected range now beep and move no note. |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed
