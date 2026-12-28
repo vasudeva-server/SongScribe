@@ -73,11 +73,8 @@ import static org.assertj.core.api.Assertions.within;
  * syllable inside the staff. When it cannot, committing the syllable, with a key or with a switch to
  * another application, shows the alert one time, keeps the line as it was and leaves the editor open.
  * <p>
- * Alt with A or N inserts an accented letter, Shift makes it a capital, and the character that macOS
- * types for the same key press does not appear. Tab moves the editor to the next note and Shift-Tab
- * moves it back, keeping the word and the melisma that each note is in. Escape writes nothing that
- * was typed. A paste keeps only its first word, and a syllable stops growing at a length limit, where
- * typing over a selected letter still works.
+ * Tab moves the editor to the next note and Shift-Tab moves it back, keeping the word and the melisma
+ * that each note is in. Escape writes nothing that was typed.
  */
 class LyricEditorTest extends E2ETest {
 
@@ -452,7 +449,7 @@ class LyricEditorTest extends E2ETest {
     }
 
     @Test
-    void testMovingThroughTheNotesKeepsTheWordAndTheMelismaAndEscapeWritesNothing() {
+    void testTabKeepsTheWordAndTheMelismaOfEachNote() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var first = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
         lyrics.openLyricEditorOn(first);
@@ -469,17 +466,38 @@ class LyricEditorTest extends E2ETest {
             lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
         }
 
-        var expected = List.of("lo-", LyricEditorDriver.SYLLABLE + MELISMA_MARK, STOPS_MARK);
         assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
             .as("Tab keeps the hyphen of the edited syllable, the melisma and its last carrier")
-            .isEqualTo(expected);
+            .containsExactly("lo-", LyricEditorDriver.SYLLABLE + MELISMA_MARK, STOPS_MARK);
+    }
 
-        lyrics.openLyricEditorOn(first);
+    @Test
+    void testEscapeWritesNothingThatWasTyped() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var before = lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE);
+
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE));
         lyrics.type("x");
         lyrics.closeEditor();
 
         assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE)).as("Escape writes nothing typed")
-            .isEqualTo(expected);
+            .isEqualTo(before);
+    }
+
+    @Test
+    void testEscapeOnANoteWithNoLyricEndsTheWordThatTheSyllableBeforeLeftOpen() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        lyrics.openLyricEditorOn(SongFixture.THREE_NOTES.at(Place.FIRST_NOTE));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        lyrics.assertEditorOn(
+            SongFixture.THREE_NOTES.at(Place.SECOND_NOTE), "a hyphen opens the next note");
+
+        lyrics.closeEditor();
+
+        assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
+            .as("no syllable follows, so Escape ends the word at the syllable before")
+            .containsExactly(LyricEditorDriver.SYLLABLE, "", "");
     }
 
     @Test

@@ -19,7 +19,7 @@ and one method of each of `src/test/java/songscribe/e2e/ZoomTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Result of `/check --pass 25p`: `ScoreView.openLyricEditor` is the one way to open the editor, and Edit Lyric is disabled while an editor is open. The Javadoc of `LyricEditor` now promises the accented letters, the paste rule, the length limit and Escape on an element with no lyric. Decision of the advisor: the score view tests its own state, because the focus can be elsewhere while the editor is open. Effect in the app: a double-click on a note while an editor is still open, after a refused lyric, does nothing more; before, it could open the dialog of another mark. Declined: a precondition on `editLyricOnSelection`, which that structure makes pointless. No finding is left open. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -101,7 +101,9 @@ findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
 - **→ Step 8.** New or changed methods of `e2e/LyricEditorTest`, compiled and never run:
-  `testAPasteKeepsOnlyItsFirstWord`, `testMovingThroughTheNotesKeepsTheWordAndTheMelismaAndEscapeWritesNothing`,
+  `testAPasteKeepsOnlyItsFirstWord`, `testTabKeepsTheWordAndTheMelismaOfEachNote`,
+  `testEscapeWritesNothingThatWasTyped`,
+  `testEscapeOnANoteWithNoLyricEndsTheWordThatTheSyllableBeforeLeftOpen`,
   `testAltWithAOrNInsertsTheAccentedLetterAndShiftMakesItACapital` and
   `testLeavingTheEditorWritesTheSyllableAndTheScoreKeysWork`.
 

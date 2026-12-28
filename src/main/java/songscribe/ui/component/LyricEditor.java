@@ -68,7 +68,6 @@ import songscribe.dom.LyricChain;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricWrite;
-import songscribe.dom.OpName;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.SyllableEnd;
@@ -98,9 +97,15 @@ import songscribe.util.LogUtils;
  * open, or must first end the edit.
  * <p>
  * Enter, Tab, Shift-Tab, a loss of the focus and a click outside the editor write what the field
- * holds into the song. Escape writes nothing that was typed. A commit that would make a line that
- * fits overflow the staff is not made: the user sees one alert, and the editor stays open with its
- * text.
+ * holds into the song. Escape writes nothing that was typed. On an element that had no lyric, Escape
+ * also settles a word that the syllable before left open: the word runs on to its next syllable, or
+ * ends when none follows. A commit that would make a line that fits overflow the staff is not made:
+ * the user sees one alert, and the editor stays open with its text.
+ * <p>
+ * Alt with A or N types ā or ñ, and Shift makes it a capital. The character that macOS types for the
+ * same key press does not appear. A paste keeps only the word that it starts with. A change that
+ * would make the lyric longer than the limit is refused with a beep, and typing over selected text
+ * still works at the limit.
  */
 public final class LyricEditor extends BaseTextField {
 
@@ -220,7 +225,7 @@ public final class LyricEditor extends BaseTextField {
 
     private final LyricChain<Line> lyricChain;
 
-    private boolean focused;
+    private boolean hasHadFocus;
 
     private final AWTEventListener outsideClickListener = createOutsideClickListener();
 
@@ -242,7 +247,10 @@ public final class LyricEditor extends BaseTextField {
      */
     private boolean dropNextTypedChar;
 
-    private static void openOn(ScoreView score, LyricPosition<Line> position) {
+    /**
+     * Call only when no lyric editor is open, and only on an element that can take a syllable.
+     */
+    static void openOn(ScoreView score, LyricPosition<Line> position) {
         var editor = new LyricEditor(score, position);
         score.addLyricEditor(editor);
 
@@ -421,7 +429,7 @@ public final class LyricEditor extends BaseTextField {
 
     @Override
     protected void editingFocusGained(FocusEvent e) {
-        focused = true;
+        hasHadFocus = true;
         super.editingFocusGained(e);
     }
 
@@ -457,8 +465,7 @@ public final class LyricEditor extends BaseTextField {
     }
 
     /**
-     * Puts in only the first word of a paste, with no beep. It beeps when it refuses an edit that
-     * would make the lyric longer than {@value LyricEditor#MAX_LENGTH_CHARS} characters.
+     * The rule for the text that can enter the field.
      */
     private final class FirstWordFilter extends EditFilter {
         @Override
@@ -555,7 +562,9 @@ public final class LyricEditor extends BaseTextField {
                             setText("");
                         }
 
-                        advanceTo(LyricWrite.syllable(commitSyllable(), SyllableEnd.WORD_END), findNextEligible());
+                        advanceTo(
+                            LyricWrite.syllable(commitSyllable(), SyllableEnd.WORD_END),
+                            position.nextSyllableSlot(AtRepeat.CROSS));
                     }
                     case HYPHEN_KEY -> { e.consume(); logState("key HYPHEN"); handleHyphen(); }
                     case '=', '+' -> { e.consume(); logState("key COMPOUND"); handleCompound(); }
@@ -594,7 +603,8 @@ public final class LyricEditor extends BaseTextField {
             logState("key ESCAPE");
 
             // The typed text is discarded, but a word that the commit before this editor left open
-            // onto this empty element still ends here.
+            // onto this empty element is still settled: it runs on to its next syllable, or ends
+            // when none follows.
             if (openingLyric == null) {
                 setText("");
                 commitEdit(new LyricEdit.Write(new LyricWrite.Erase()));
@@ -619,7 +629,9 @@ public final class LyricEditor extends BaseTextField {
                 return;
             }
 
-            if (focused) {
+            // The editor asks for the focus only after it opens, and a further quick press before it
+            // has the focus must not close the editor that has just opened.
+            if (hasHadFocus) {
                 finish();
             }
         };
@@ -650,10 +662,9 @@ public final class LyricEditor extends BaseTextField {
             ? MIN_TRAILING_CARET_ROOM_VIEW_PX
             : 0;
         var contentWidthViewPx = roundedAdvanceViewPx + trailingCaretRoomViewPx;
-        // editorBoxHeightSs covers ascent+descent only; FieldView's selection height uses
-        // getHeight() = ascent+descent+leading. Adding leading here makes fieldViewSlopViewPx
-        // equal to SELECTION_MARGIN_VIEW_PX*2, so the selection gets exactly SELECTION_MARGIN_VIEW_PX
-        // pixels of breathing room above and below.
+        // editorBoxHeightSs covers only ascent and descent, and Swing's FieldView draws the selection
+        // with ascent, descent and leading, so without the leading the selection would be taller than
+        // the box.
         var contentHeightViewPx = viewScale.toViewPx(heightSs).sizePx()
             + fontMetrics.getLeading();
 
@@ -705,14 +716,6 @@ public final class LyricEditor extends BaseTextField {
         } finally {
             showingLyricFitAlert = false;
         }
-    }
-
-    /**
-     * Evaluate before opening the modification bracket: the op-name is captured at the depth
-     * 0->1 transition only.
-     */
-    private OpName commitOpName(LyricEdit edit) {
-        return OpNames.lyricName(openingLyric, edit);
     }
 
     /**
@@ -784,18 +787,19 @@ public final class LyricEditor extends BaseTextField {
 
         var index = position.index();
         var result = new AtomicReference<@Nullable LyricPosition<Line>>();
-        position.run().getSong().withModification(commitOpName(edit), () -> result.set(lyricChain.commit(index, edit)));
+        position.run().getSong().withModification(
+            OpNames.lyricName(openingLyric, edit), () -> result.set(lyricChain.commit(index, edit)));
 
         logState("commit done");
         return result.get();
     }
 
     private void advance() {
-        advanceTo(neutralWrite(), findNextEligible());
+        advanceTo(neutralWrite(), position.nextSyllableSlot(AtRepeat.CROSS));
     }
 
     private void retreat() {
-        advanceTo(neutralWrite(), findPreviousEligible());
+        advanceTo(neutralWrite(), position.previousSyllableSlot(AtRepeat.CROSS));
     }
 
     private void advanceTo(LyricWrite write, @Nullable LyricPosition<Line> target) {
@@ -847,37 +851,19 @@ public final class LyricEditor extends BaseTextField {
         return target.run() == position.run() ? String.valueOf(index) : index + " on another line";
     }
 
-    /**
-     * Call only when no lyric editor is open, and only on an element that can take a syllable.
-     */
-    public static void deselectAndOpenOn(ScoreView score, LyricPosition<Line> position) {
-        score.clearSelection();
-        openOn(score, position);
-    }
-
-    private @Nullable LyricPosition<Line> findNextEligible() {
-        return position.nextSyllableSlot(AtRepeat.CROSS);
-    }
-
-    private @Nullable LyricPosition<Line> findPreviousEligible() {
-        return position.previousSyllableSlot(AtRepeat.CROSS);
-    }
-
-    private @Nullable LyricPosition<Line> nextSyllableSlot() {
-        return position.nextSyllableSlot(AtRepeat.STOP);
-    }
-
     private void handleHyphen() {
-        var next = nextSyllableSlot();
+        var next = position.nextSyllableSlot(AtRepeat.STOP);
 
         if (next == null) {
             reject("hyphen with no element to hyphenate to");
             return;
         }
 
-        if (commitSyllable() != null) {
+        var syllable = commitSyllable();
+
+        if (syllable != null) {
             trace("hyphen: committing syllable as word-continuing, advancing to {}", describe(next));
-            advanceTo(LyricWrite.syllable(commitSyllable(), SyllableEnd.CONTINUES), next);
+            advanceTo(LyricWrite.syllable(syllable, SyllableEnd.CONTINUES), next);
             return;
         }
 
@@ -901,12 +887,14 @@ public final class LyricEditor extends BaseTextField {
     }
 
     private void handleCompound() {
-        if (commitSyllable() == null || !isCaretAtEnd()) {
+        var syllable = commitSyllable();
+
+        if (syllable == null || !isCaretAtEnd()) {
             reject("compound needs non-empty text with the caret at the end");
             return;
         }
 
-        var next = nextSyllableSlot();
+        var next = position.nextSyllableSlot(AtRepeat.STOP);
 
         if (next == null) {
             reject("compound with no element to join to");
@@ -914,7 +902,7 @@ public final class LyricEditor extends BaseTextField {
         }
 
         trace("compound: committing syllable as compound, advancing to {}", describe(next));
-        advanceTo(LyricWrite.syllable(commitSyllable(), SyllableEnd.CONTINUES_COMPOUND), next);
+        advanceTo(LyricWrite.syllable(syllable, SyllableEnd.CONTINUES_COMPOUND), next);
     }
 
     private void handleUnderscore() {
@@ -978,7 +966,7 @@ public final class LyricEditor extends BaseTextField {
         }
 
         logState("extendChainBackward done");
-        openOrDismiss(findNextEligible());
+        openOrDismiss(position.nextSyllableSlot(AtRepeat.CROSS));
     }
 
     /**

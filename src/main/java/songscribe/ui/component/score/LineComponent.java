@@ -64,7 +64,6 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
-import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.dialog.AttachmentDialogController;
@@ -448,11 +447,11 @@ public class LineComponent extends ScoreComponent
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
             // preview over the "?", and nothing below this should insert an element or
             // re-resolve the click to a note.
-            if (UIUtils.isLeftDoubleClick(e) && getScoreView().getActiveLyricEditor() == null) {
+            if (UIUtils.isLeftDoubleClick(e)) {
                 var element = editableLyricElement(clickHit);
 
                 if (element != null) {
-                    LyricEditor.deselectAndOpenOn(getScoreView(), new LyricPosition<>(line, element));
+                    getScoreView().openLyricEditor(new LyricPosition<>(line, element));
                 }
             }
 
@@ -527,10 +526,6 @@ public class LineComponent extends ScoreComponent
     }
 
     private boolean editLyricOnDoubleClickedElement(@Nullable HitTarget clickHit) {
-        if (getScoreView().getActiveLyricEditor() != null) {
-            return false;
-        }
-
         // The press already hit-tested this point for every element the drag handler
         // admits; only the cases it declines (a rest, say) still need the resolved hit.
         var hitIndex = pressHitIndex != null ? pressHitIndex : elementIndexOf(clickHit, line);
@@ -545,7 +540,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        LyricEditor.deselectAndOpenOn(getScoreView(), LyricPosition.at(line, targetIndex));
+        getScoreView().openLyricEditor(LyricPosition.at(line, targetIndex));
         return true;
     }
 

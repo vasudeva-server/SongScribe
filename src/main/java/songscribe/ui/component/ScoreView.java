@@ -492,7 +492,7 @@ public final class ScoreView
             return;
         }
 
-        LyricEditor.deselectAndOpenOn(this, new LyricPosition<>(holder.requireParentLine(), holder));
+        openLyricEditor(new LyricPosition<>(holder.requireParentLine(), holder));
     }
 
     @Override
@@ -904,6 +904,19 @@ public final class ScoreView
     @Nullable
     public LyricEditor getActiveLyricEditor() {
         return activeLyricEditor;
+    }
+
+    /**
+     * Does nothing while a lyric editor is open. Call it only on an element that can take a
+     * syllable.
+     */
+    public void openLyricEditor(LyricPosition<Line> position) {
+        if (activeLyricEditor != null) {
+            return;
+        }
+
+        clearSelection();
+        LyricEditor.openOn(this, position);
     }
 
     /**
