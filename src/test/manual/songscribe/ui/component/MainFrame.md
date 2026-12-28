@@ -1,6 +1,6 @@
 # Main Frame
 
-Exercises: `MainFrame`, `OpenRequests`, `ScoreView`, `PrefsStore`, `EntryGesture`
+Exercises: `MainFrame`, `OpenRequests`, `ScoreView`, `PrefsStore`
 
 ## Files from the Finder
 
@@ -28,7 +28,3 @@ Exercises: `MainFrame`, `OpenRequests`, `ScoreView`, `PrefsStore`, `EntryGesture
 ## Window icon
 
 10. On Windows and Linux, the title bar and the task switcher show the SongScribe icon.
-
-## Clicks after a file dialog
-
-13. After a click enters a note, a double-click on Cancel in the Save As window, with that button over an empty place of the staff, closes the window and enters one note.

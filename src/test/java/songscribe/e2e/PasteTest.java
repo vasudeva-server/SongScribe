@@ -19,14 +19,18 @@
  */
 package songscribe.e2e;
 
+import java.util.Collection;
 import java.util.stream.Stream;
 
+import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
+import songscribe.ui.component.InsertionPointBanner;
+import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -37,6 +41,12 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * release changes nothing.
  */
 class PasteTest extends E2ETest {
+
+    /** The window can grow by all of this, but its minimum size leaves it little room to shrink. */
+    private static final int WINDOW_WIDENING_PX = 120;
+
+    /** Each center is rounded down from a width that can be odd. */
+    private static final int CENTERING_TOLERANCE_PX = 1;
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
@@ -194,6 +204,69 @@ class PasteTest extends E2ETest {
         }
 
         assertThat(score.isModeCycleButtonEnabled()).as("the mode button after the paste is cancelled").isTrue();
+    }
+
+    @Test
+    void testThePasteMessageLeavesWhenThePasteIsCancelled() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+
+        try {
+            score.startPaste();
+            assertThat(showingBanners()).as("the message shows while the paste waits").hasSize(1);
+        } finally {
+            score.cancelPendingPlacement();
+        }
+
+        assertThat(showingBanners()).as("the message leaves with the paste").isEmpty();
+    }
+
+    @Test
+    void testThePasteMessageStaysCenteredOverTheScoreWhenTheWindowIsResized() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.FIRST_NOTE));
+
+        try {
+            score.startPaste();
+            var widthBefore = scoreViewportWidth();
+
+            GuiActionRunner.execute(() -> {
+                var frame = MainFrame.getInstance();
+                frame.setSize(frame.getWidth() + WINDOW_WIDENING_PX, frame.getHeight());
+            });
+            app.robot().waitForIdle();
+            app.pause();
+
+            assertThat(scoreViewportWidth()).as("the view of the score is wider").isGreaterThan(widthBefore);
+            assertThat(bannerOffsetFromScoreCenter()).as("the message is centered over the score")
+                .isBetween(-CENTERING_TOLERANCE_PX, CENTERING_TOLERANCE_PX);
+        } finally {
+            score.cancelPendingPlacement();
+            app.restoreWindow();
+        }
+    }
+
+    private Collection<InsertionPointBanner> showingBanners() {
+        return AppDriver.readOnEventThread(() -> app.showingComponentsOf(InsertionPointBanner.class));
+    }
+
+    private int scoreViewportWidth() {
+        return AppDriver.readOnEventThread(() -> score.scoreView().getScrollPane().getViewport().getWidth());
+    }
+
+    /** The distance from the center of the score's view to the center of what the banner draws. */
+    private int bannerOffsetFromScoreCenter() {
+        var banner = showingBanners().iterator().next();
+
+        return AppDriver.readOnEventThread(() -> {
+            var message = banner.getComponent(0);
+            var viewport = score.scoreView().getScrollPane().getViewport();
+
+            return (message.getLocationOnScreen().x + message.getWidth() / 2)
+                - (viewport.getLocationOnScreen().x + viewport.getWidth() / 2);
+        });
     }
 
     private static boolean isPasteEnabled() {

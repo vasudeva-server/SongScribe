@@ -153,7 +153,8 @@ when the user changes the decision.
   move again when the host lands, and the user left this as it is.
 - When the first click of a double-click closes a dialog, an alert or the About window that lies over the staff,
   the second click always acts on the score, so in note entry it enters a note. An earlier click on the score
-  changes nothing about this.
+  changes nothing about this. The user called a check of a file window of the system unimportant, so add no test
+  and no manual check for it.
 - When the app starts with the pointer at rest on a staff, the insertion preview acts on each system as it did
   before design pass 25g: outside macOS it shows about 0.3 seconds after the window opens. The user left this as
   it is: do not ask again, and do not change it without a request.

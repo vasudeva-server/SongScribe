@@ -104,6 +104,9 @@ public final class InsertionPointBanner extends JComponent {
 
     private void cover(JLayeredPane layeredPane) {
         setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
+        // Swing's setBounds marks the banner invalid and schedules no layout, so the pill would stay
+        // where the old size put it.
+        revalidate();
     }
 
     @Override

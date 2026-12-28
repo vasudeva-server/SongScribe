@@ -32,9 +32,9 @@ No unit test names a type of the target.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | Every test of the *Target* is kept; the dialog and alert cases of `ClickGestureTest` are now one parameterized method, `testTheSecondClickOfADoubleClickThatClosesADialogOrAnAlertEntersANote`, which is compiled and has not run (8a). No test-only surface. |
 | 6 Coverage and mutation | ✅ | n/a | — | No coverage run: no unit test names a type of the target, and `coverage.sh unit` has nothing to run. No mutation run. |
-| 7 Review | ⏳ | n/a | — | 24 findings fixed, no production bug. Design: `LineOverlayComponent` reports only a real change between hidden and shown (`visibilityDidChange`), and works out a placement before it changes state; `ScoreView.addOverlay` always puts the last component on top. Contracts: the promise of a press on the selection is on `LineSelectionHandler.handlePress`, and `InsertionPointBanner` promises one look in both themes. New: `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer`, the class `MouseSelectionTest`, and manual check 13 of `MainFrame.md`; none has run. The advisor declined two: a record for the two points of `GraphicUtils.capInset`, because a swapped pair would still compile, and a second text drawing setting to keep equal, because there is none. No finding is open. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | 24 findings fixed, no production bug. Design: `LineOverlayComponent` reports only a real change between hidden and shown (`visibilityDidChange`), and works out a placement before it changes state; `ScoreView.addOverlay` always puts the last component on top. Contracts: the promise of a press on the selection is on `LineSelectionHandler.handlePress`, and `InsertionPointBanner` promises one look in both themes. New: `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer` and the class `MouseSelectionTest`. The advisor declined two: a record for the two points of `GraphicUtils.capInset`, because a swapped pair would still compile, and a second text drawing setting to keep equal, because there is none. No finding is open. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | The comparison shows no difference in 634 images, and each new, changed and affected e2e method passed. New: the two `…PasteMessage…` methods of `PasteTest` and the fixture `text-blocks.musicxml`. Revisions: `testThePasteMessageStaysCenteredOverTheScoreWhenTheWindowIsResized` 1 (the banner did not lay out its pill after a resize, at the base too; the method now widens the window). |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed
@@ -72,9 +72,7 @@ No unit test names a type of the target.
   `SongScribe.buildMainWindow` calls it one time (`SongScribe.java:248`). `EntryGesture` owns the rule, so that no window
   or owner resets it. Refused: a reset when a dialog closes, because an alert and a file dialog post no
   `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
-  handles it, so a slow double-click could enter two notes. Manual check 13 of
-  `src/test/manual/songscribe/ui/component/MainFrame.md` covers a double-click on a button of a native file dialog, and
-  no e2e test does. The e2e tests set the click count through the Java robot, so they do not show that the system
+  handles it, so a slow double-click could enter two notes. Nothing checks a double-click on a button of a native file dialog, by a decision of the user. The e2e tests set the click count through the Java robot, so they do not show that the system
   carries the count from one window to another.
 - `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
   (`src/test/java/songscribe/e2e/ClickGestureTest.java:143`) failed one time during pass 19b (seed
@@ -118,6 +116,7 @@ No unit test names a type of the target.
   only `GRACE_NOTE`, `HOST` or null (`:272-300`).
 - **→ Step 7.** `LineRenderer.drawStaffLines` (`ui/component/score/LineRenderer.java`) bounds its loop over the staff
   lines with the literals -2 and 2, which are magic numbers. `Staff.STAFF_HALF_SS` states the same half height.
-- **→ Step 8b.** Run check 13 of `src/test/manual/songscribe/ui/component/MainFrame.md`.
+- The user decided that a double-click on a button of a native file dialog needs no check: the review had added manual
+  check 13 of `MainFrame.md` for it, and step 8 deleted it.
 
 ## Domain promises decided
