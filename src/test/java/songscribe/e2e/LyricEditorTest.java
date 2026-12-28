@@ -44,7 +44,6 @@ import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.ScoreColors;
 
@@ -286,7 +285,7 @@ class LyricEditorTest extends E2ETest {
         score.loadFixture(SongFixture.MELISMA_ACROSS_LINE_BREAK);
 
         score.deselectAll();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             assertBothLinesHighlightWhilePlaying(
@@ -304,7 +303,7 @@ class LyricEditorTest extends E2ETest {
         var syllableAbove = new ElementLocation(ScoreDriver.FIRST_LINE, LAST_OF_TWO);
 
         score.deselectAll();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             var secondLine = playback.readWhilePlaying(score, syllableAbove, "the syllable before the break",
@@ -326,7 +325,7 @@ class LyricEditorTest extends E2ETest {
 
         score.deselectAll();
         var noteBox = score.elementBoundsInLine(firstNote);
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             var firstLine = playback.readWhilePlaying(

@@ -31,6 +31,8 @@ import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
+import songscribe.ui.component.MainFrame;
+import songscribe.ui.playback.PlaybackActions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.ScalePlayer;
 
@@ -45,6 +47,14 @@ final class PlaybackDriver {
     private static final int PLAYBACK_TIMEOUT_MS = 10_000;
 
     private static final long PLAYBACK_POLL_MILLIS = 10;
+
+    static PlaybackActions actions() {
+        return MainFrame.getInstance().playbackActions();
+    }
+
+    private static PlaybackController controller() {
+        return MainFrame.getInstance().getScoreView().playback();
+    }
 
     /**
      * Waits until the line of the note shows it as the one playing, and answers what {@code reading}
@@ -101,16 +111,16 @@ final class PlaybackDriver {
     }
 
     void stopPlayback() {
-        GuiActionRunner.execute(PlaybackController::stop);
+        GuiActionRunner.execute(controller()::stop);
     }
 
     /** Without the loop, the score of a short fixture can end before the test acts on it. */
     void loopPlayback() {
-        GuiActionRunner.execute(() -> PlaybackController.LOOP_PLAYBACK_ACTION.setSelected(true));
+        GuiActionRunner.execute(() -> PlaybackDriver.actions().loopPlayback().setSelected(true));
     }
 
     boolean isPlaying() {
-        return AppDriver.readOnEventThread(PlaybackController::isPlaying);
+        return AppDriver.readOnEventThread(controller()::isPlaying);
     }
 
     void awaitPlaybackStart() {
@@ -130,7 +140,7 @@ final class PlaybackDriver {
     }
 
     boolean isSongOrScalePlaying() {
-        return AppDriver.readOnEventThread(() -> PlaybackController.isPlaying() || ScalePlayer.playing().get());
+        return AppDriver.readOnEventThread(() -> controller().isPlaying() || ScalePlayer.playing().get());
     }
 
     private static void await(String description, BooleanSupplier isMet) {

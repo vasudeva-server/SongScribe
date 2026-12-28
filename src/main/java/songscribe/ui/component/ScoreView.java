@@ -99,6 +99,7 @@ import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.SelectionProvider;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
@@ -129,6 +130,8 @@ public final class ScoreView
         new ObservableView<>(() -> viewScale.getZoomPercent());
 
     private final PinchZoom pinchZoom = new PinchZoom();
+
+    private final PlaybackController playback;
 
     // Effects this view declares on its own state. Never disposed: every ScoreView lives
     // for the process, so there is no retirement to release them at.
@@ -172,6 +175,7 @@ public final class ScoreView
      * when the subscribers exist.
      */
     public ScoreView(SongDocument document) {
+        playback = new PlaybackController(this);
         this.document = document;
         lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getFont(FontKey.LYRICS));
         viewState = new ScoreViewState();
@@ -225,6 +229,11 @@ public final class ScoreView
         MessageSubscription.addProcessListener(this);
 
         showDocument();
+    }
+
+    /** The playback of the song that this view shows. */
+    public PlaybackController playback() {
+        return playback;
     }
 
     @Override
@@ -482,7 +491,7 @@ public final class ScoreView
     public void editLyricOnSelection() {
         // Leaving SELECT mode clears the selection, so a live selection already implies
         // SELECT mode; playback does not clear it.
-        if (PlaybackController.isPlaying()) {
+        if (playback.isPlaying()) {
             return;
         }
 
@@ -572,6 +581,16 @@ public final class ScoreView
     }
 
     /**
+     * @param playing the note that plays, or null when no note plays
+     */
+    public void setPlaying(LineHighlights.@Nullable Playing playing) {
+        for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
+            var isReached = playing != null && playing.linesReached().contains(linePanel.getLineIndex());
+            linePanel.getLineComponent().setPlaying(isReached ? playing : null);
+        }
+    }
+
+    /**
      * Which script is shown is a property of the session, not of the song: selecting one does
      * not mark the song modified, and it adds no undo step.
      */
@@ -598,7 +617,7 @@ public final class ScoreView
     public void setDocument(SongDocument newDocument) {
         // Both while the previous document is still in place: each action that hears the stop reads
         // the document, and the removal of a grace note that has no host yet changes its song.
-        PlaybackController.stop();
+        playback.stop();
         cancelPendingEntry();
 
         document = newDocument;

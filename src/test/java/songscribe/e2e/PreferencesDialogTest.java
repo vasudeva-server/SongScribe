@@ -61,7 +61,6 @@ import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.LengthUnit;
 
@@ -131,7 +130,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private static Runnable loopButtonRestorer() {
-        var loop = PlaybackController.LOOP_PLAYBACK_ACTION;
+        var loop = PlaybackDriver.actions().loopPlayback();
         var wasSelected = loop.isSelected();
 
         return () -> loop.setSelected(wasSelected);
@@ -492,7 +491,7 @@ class PreferencesDialogTest extends E2ETest {
     void testTheInstrumentsTabStopsTheScore() {
         score.loadFixture(SongFixture.THREE_NOTES);
         playback.loopPlayback();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
         playback.awaitPlaybackStart();
         var dialog = dialogs.openPreferences();
         assertThat(playback.isPlaying()).as("the score plays before the tab is selected").isTrue();

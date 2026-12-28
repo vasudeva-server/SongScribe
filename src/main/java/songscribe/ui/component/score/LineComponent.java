@@ -74,7 +74,6 @@ import songscribe.ui.dialog.SongTempoController;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.MiddleLine;
@@ -420,7 +419,7 @@ public class LineComponent extends ScoreComponent
         // consults its enabled state. The test comes before the grace note entry, because no
         // preview shows during playback, so the click would remove a grace note that waits for its
         // host.
-        if (PlaybackController.isPlaying()) {
+        if (getScoreView().playback().isPlaying()) {
             return;
         }
 
@@ -627,7 +626,7 @@ public class LineComponent extends ScoreComponent
         // while the score plays, and a press could select or start a drag. The test comes before
         // the grace note entry and the placement, because a press during playback is for neither,
         // even when playback stops before its click.
-        if (PlaybackController.isPlaying()) {
+        if (getScoreView().playback().isPlaying()) {
             pressOwner = PressOwner.ORDINARY;
             return;
         }

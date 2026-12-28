@@ -32,17 +32,11 @@ import songscribe.ui.component.MainFrame;
 
 public final class RewindAction extends UIAction {
 
-    private static final int ICON_SIZE = 20;
-
-    public static RewindAction createAction(MainFrame mainFrame) {
-        return new RewindAction(mainFrame);
-    }
-
-    private RewindAction(MainFrame mainFrame) {
+    RewindAction(MainFrame mainFrame) {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_PLAY_REWIND))
-                .withGlyphIcon("\uF448", ICON_SIZE)
+                .withGlyphIcon("\uF448", PlaybackActions.ICON_SIZE)
                 .withCommand("rewind")
                 .withTooltip(Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, UIUtils.MENU_SHORTCUT_MASK)),
@@ -58,6 +52,6 @@ public final class RewindAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        PlaybackController.rewindToBeginning();
+        getScoreView().playback().rewindToBeginning();
     }
 }

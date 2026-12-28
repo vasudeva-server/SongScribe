@@ -49,7 +49,6 @@ import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.PreferencesDialog;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,9 +76,9 @@ class PlaybackTest extends E2ETest {
 
     @BeforeEach
     void rememberPreferences() {
-        wasLoopSelected = AppDriver.readOnEventThread(PlaybackController.LOOP_PLAYBACK_ACTION::isSelected);
+        wasLoopSelected = AppDriver.readOnEventThread(PlaybackDriver.actions().loopPlayback()::isSelected);
         wasPlayWithRepeatsSelected =
-            AppDriver.readOnEventThread(PlaybackController.PLAY_WITH_REPEATS_ACTION::isSelected);
+            AppDriver.readOnEventThread(PlaybackDriver.actions().playWithRepeats()::isSelected);
         startTempo = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO));
     }
 
@@ -88,8 +87,8 @@ class PlaybackTest extends E2ETest {
         playback.stopPlayback();
         GuiActionRunner.execute(() -> {
             Prefs.put(PrefsKey.PLAYBACK_TEMPO, startTempo);
-            PlaybackController.LOOP_PLAYBACK_ACTION.setSelected(wasLoopSelected);
-            PlaybackController.PLAY_WITH_REPEATS_ACTION.setSelected(wasPlayWithRepeatsSelected);
+            PlaybackDriver.actions().loopPlayback().setSelected(wasLoopSelected);
+            PlaybackDriver.actions().playWithRepeats().setSelected(wasPlayWithRepeatsSelected);
         });
     }
 
@@ -99,7 +98,7 @@ class PlaybackTest extends E2ETest {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         score.selectNote(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE));
 
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         playback.awaitPlaybackStart();
         playback.awaitPlaybackStop();
@@ -113,7 +112,7 @@ class PlaybackTest extends E2ETest {
         // The slowest tempo keeps the first note lit long enough to be the one that is read.
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.PERCENT_50));
 
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         assertThat(playback.firstPlayingNoteIndex(score, selected.lineIndex()))
             .as("the index of the first note that plays")
@@ -124,7 +123,7 @@ class PlaybackTest extends E2ETest {
     void testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog() {
         score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
         playback.loopPlayback();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
         playback.awaitPlaybackStart();
 
         app.doubleClickAt(score.titleScreenPoint(TitleKind.TITLE));
@@ -149,7 +148,7 @@ class PlaybackTest extends E2ETest {
         // Without a loop the note can stop sounding before the line is read.
         playback.loopPlayback();
 
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
         var playing = playback.readWhilePlaying(score, note, "the note of the fermata",
             () -> PixelCapture.capture(score.lineComponentOf(note.lineIndex())));
 
@@ -167,7 +166,7 @@ class PlaybackTest extends E2ETest {
         // Without a loop the song can end during the steps in Preferences, on a slow machine or in
         // the slow mode of the suite.
         playback.loopPlayback();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
         playback.awaitPlaybackStart();
 
         var dialog = dialogs.openPreferences();
@@ -192,14 +191,14 @@ class PlaybackTest extends E2ETest {
     @Test
     void testThePlayButtonShowsTheStopSignWhileTheSongPlays() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        var button = app.requireButtonOf(PlaybackController.PLAY_STOP_ACTION);
+        var button = app.requireButtonOf(PlaybackDriver.actions().playStop());
         var playSign = AppDriver.readOnEventThread(button::getText);
         // Without a loop the song can end before the second click, which then starts it again.
         playback.loopPlayback();
 
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
         var signWhilePlaying = AppDriver.readOnEventThread(button::getText);
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         assertThat(signWhilePlaying).as("the button shows another sign while the song plays").isNotEqualTo(playSign);
         assertThat(AppDriver.readOnEventThread(button::getText))
@@ -211,7 +210,7 @@ class PlaybackTest extends E2ETest {
         playWithRepeats();
         score.loadFixture(SongFixture.THREE_NOTES);
 
-        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
             .as("balanced repeats leave Play enabled").isTrue();
         assertThat(playButtonToolTip()).as("with balanced repeats")
             .contains(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP))
@@ -223,7 +222,7 @@ class PlaybackTest extends E2ETest {
         playWithRepeats();
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
-        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
             .as("unbalanced repeats disable Play").isFalse();
         assertThat(playButtonToolTip()).as("with unbalanced repeats")
             .contains(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP))
@@ -232,25 +231,25 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay() {
-        var playWithRepeats = PlaybackController.PLAY_WITH_REPEATS_ACTION;
+        var playWithRepeats = PlaybackDriver.actions().playWithRepeats();
         GuiActionRunner.execute(() -> playWithRepeats.setSelected(false));
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("without repeats").isTrue();
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("without repeats").isTrue();
 
         app.clickToolbarButton(playWithRepeats);
-        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("with repeats").isFalse();
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("with repeats").isFalse();
 
         app.clickToolbarButton(playWithRepeats);
-        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("without repeats again").isTrue();
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("without repeats again").isTrue();
     }
 
     /** Unbalanced repeats block only a playback that plays the repeats. */
     private static void playWithRepeats() {
-        GuiActionRunner.execute(() -> PlaybackController.PLAY_WITH_REPEATS_ACTION.setSelected(true));
+        GuiActionRunner.execute(() -> PlaybackDriver.actions().playWithRepeats().setSelected(true));
     }
 
     private String playButtonToolTip() {
-        var button = app.requireButtonOf(PlaybackController.PLAY_STOP_ACTION);
+        var button = app.requireButtonOf(PlaybackDriver.actions().playStop());
 
         return String.valueOf(GuiActionRunner.execute(() -> {
             return button.getToolTipText();
@@ -293,7 +292,7 @@ class PlaybackTest extends E2ETest {
     @Test
     void testTheModeButtonAndItsShortcutAreOffDuringPlayback() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();
@@ -316,7 +315,7 @@ class PlaybackTest extends E2ETest {
         score.selectNote(note);
         var start = staffPositionOf(note);
         playback.loopPlayback();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();
@@ -342,7 +341,7 @@ class PlaybackTest extends E2ETest {
         try {
             assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save before playback").isTrue();
             playback.loopPlayback();
-            app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+            app.clickToolbarButton(PlaybackDriver.actions().playStop());
             playback.awaitPlaybackStart();
 
             assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save during playback").isFalse();
@@ -363,7 +362,7 @@ class PlaybackTest extends E2ETest {
     }
 
     private void playAndStop() {
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();

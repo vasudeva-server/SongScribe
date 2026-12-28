@@ -24,12 +24,6 @@ package songscribe.ui.playback;
 public enum PlaybackState {
     PLAYING,
 
-    /** The music selection is intact, so the next {@link PlaybackController#play} starts at its beginning. */
+    /** The music selection is intact, so the next {@link PlaybackController#togglePlayStop} starts at its beginning. */
     STOPPED,
-
-    /**
-     * The music selection was dropped, so the next {@link PlaybackController#play} starts at the
-     * beginning of the song. The score clears its own selection when it sees this state.
-     */
-    REWOUND,
 }

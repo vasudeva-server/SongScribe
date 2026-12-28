@@ -30,7 +30,7 @@ import songscribe.ui.component.MainFrame;
  * A toggle whose checked state is a boolean preference: it starts from the stored value, and each
  * change of the state stores the new one, by whatever route the state changes.
  */
-public abstract class PreferenceToggleAction extends ToggleUIAction {
+public final class PreferenceToggleAction extends ToggleUIAction {
 
     /**
      * A preference toggle is a toolbar button, so it always has a name, an icon and a tooltip.
@@ -48,7 +48,7 @@ public abstract class PreferenceToggleAction extends ToggleUIAction {
         }
     }
 
-    protected PreferenceToggleAction(MainFrame mainFrame, Definition definition, AvailabilityRules rules) {
+    public PreferenceToggleAction(MainFrame mainFrame, Definition definition, AvailabilityRules rules) {
         super(mainFrame, definition.presentation(), rules);
         var prefsKey = definition.prefsKey();
         setSelected(Prefs.get(prefsKey));
@@ -64,6 +64,6 @@ public abstract class PreferenceToggleAction extends ToggleUIAction {
     }
 
     @Override
-    protected final void applySelectedState(ActionEvent e) {
+    protected void applySelectedState(ActionEvent e) {
     }
 }

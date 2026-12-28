@@ -22,16 +22,14 @@ package songscribe.ui.component.toolbar;
 
 import songscribe.ui.component.ToolbarButton;
 import songscribe.ui.component.ToolbarToggleButton;
-import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.PlaybackActions;
 
 public class PlaybackToolbar extends Toolbar {
 
-    public PlaybackToolbar() {
-        add(new ToolbarButton(PlaybackController.REWIND_ACTION));
-        add(new ToolbarButton(PlaybackController.PLAY_STOP_ACTION));
-        add(
-            new ToolbarToggleButton(PlaybackController.PLAY_WITH_REPEATS_ACTION)
-        );
-        add(new ToolbarToggleButton(PlaybackController.LOOP_PLAYBACK_ACTION));
+    public PlaybackToolbar(PlaybackActions actions) {
+        add(new ToolbarButton(actions.rewind()));
+        add(new ToolbarButton(actions.playStop()));
+        add(new ToolbarToggleButton(actions.playWithRepeats()));
+        add(new ToolbarToggleButton(actions.loopPlayback()));
     }
 }

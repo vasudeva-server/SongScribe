@@ -49,13 +49,6 @@ class PreferenceToggleActionTest extends UnitTest {
         KEY,
         "A toggle");
 
-    private static final class TestToggleAction extends PreferenceToggleAction {
-
-        TestToggleAction(MainFrame mainFrame) {
-            super(mainFrame, DEFINITION, AvailabilityRules.DEFAULT);
-        }
-    }
-
     private MainFrame frame;
     private boolean storedBefore;
 
@@ -75,12 +68,16 @@ class PreferenceToggleActionTest extends UnitTest {
     void testTheActionStartsFromTheStoredValue(boolean stored) {
         Prefs.put(KEY, stored);
 
-        var action = new TestToggleAction(frame);
+        var action = newAction();
 
         assertThat(action.isSelected()).isEqualTo(stored);
     }
 
-    private record ChangeCase(String description, BiConsumer<TestToggleAction, Boolean> change, boolean selected) {
+    private PreferenceToggleAction newAction() {
+        return new PreferenceToggleAction(frame, DEFINITION, AvailabilityRules.DEFAULT);
+    }
+
+    private record ChangeCase(String description, BiConsumer<PreferenceToggleAction, Boolean> change, boolean selected) {
 
         @Override
         public String toString() {
@@ -89,8 +86,8 @@ class PreferenceToggleActionTest extends UnitTest {
     }
 
     static Stream<ChangeCase> changeCases() {
-        BiConsumer<TestToggleAction, Boolean> setter = TestToggleAction::setSelected;
-        BiConsumer<TestToggleAction, Boolean> property =
+        BiConsumer<PreferenceToggleAction, Boolean> setter = PreferenceToggleAction::setSelected;
+        BiConsumer<PreferenceToggleAction, Boolean> property =
             (action, selected) -> action.putValue(Action.SELECTED_KEY, selected);
 
         return Stream.of(
@@ -105,7 +102,7 @@ class PreferenceToggleActionTest extends UnitTest {
     @MethodSource("changeCases")
     void testAChangeOfTheSelectedStateStoresItInThePreference(ChangeCase testCase) {
         Prefs.put(KEY, !testCase.selected());
-        var action = new TestToggleAction(frame);
+        var action = newAction();
 
         testCase.change().accept(action, testCase.selected());
 

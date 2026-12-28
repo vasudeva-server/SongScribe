@@ -73,7 +73,6 @@ import songscribe.message.mutation.TieRemoval;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
@@ -96,7 +95,6 @@ import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.Insertion;
 import songscribe.ui.edit.LastInsertion;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -176,8 +174,8 @@ public final class ScoreViewController {
      * Beeps when it refuses. For an edit that arrives from a key binding, which no action's enabled
      * state gates.
      */
-    private static boolean refusesEditDuringPlayback() {
-        if (PlaybackController.isPlaying()) {
+    private boolean refusesEditDuringPlayback() {
+        if (score.playback().isPlaying()) {
             UIUtils.beep();
             return true;
         }
@@ -424,32 +422,11 @@ public final class ScoreViewController {
     public void playbackStateDidChange(
         PlaybackStateDidChangeNotification message
     ) {
-        var state = message.getState();
-
-        if (state == PlaybackState.PLAYING) {
+        if (message.getState() == PlaybackState.PLAYING) {
             return;
         }
 
-        // A rewind goes back to the top of the song, so the selection that would otherwise
-        // anchor the next Play is dropped. The score owns its selection, so it drops it
-        // here rather than being reached into from the playback controller. Guarded because
-        // clearSelection() posts a MusicSelectionDidChangeNotification even when there was
-        // nothing selected.
-        if (state == PlaybackState.REWOUND && score.getSelectedElementRange() != null) {
-            score.clearSelection();
-        }
-
         score.repaint();
-    }
-
-    @Handler
-    public void musicSelectionDidChangeCancelRewind(MusicSelectionDidChangeNotification message) {
-        // Selecting music after a rewind means the next Play should start at that selection
-        // rather than at the top of the song. Ignore the cleared case, which is the rewind
-        // itself reaching this handler via clearSelection() above.
-        if (score.getSelectedElementRange() != null) {
-            PlaybackController.selectionDidChange();
-        }
     }
 
     /** The caller must have a range selected. The score must hold keyboard focus. */

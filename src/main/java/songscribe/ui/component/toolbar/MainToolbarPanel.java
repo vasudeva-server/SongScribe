@@ -35,6 +35,7 @@ import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.ThemeAwareMatteBorder;
 import songscribe.ui.component.ThemeAwareMatteBorder.Side;
 import songscribe.ui.component.ToolbarToggleButton;
+import songscribe.ui.playback.PlaybackActions;
 
 /**
  * The main toolbar panel for the application.
@@ -43,7 +44,7 @@ public final class MainToolbarPanel extends JPanel {
 
     private static final int TOOLBAR_MARGIN = 40;
 
-    public MainToolbarPanel(ScoreViewController controller) {
+    public MainToolbarPanel(ScoreViewController controller, PlaybackActions playbackActions) {
         setLayout(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
@@ -61,7 +62,7 @@ public final class MainToolbarPanel extends JPanel {
 
         add(Box.createHorizontalStrut(TOOLBAR_MARGIN), BorderLayout.CENTER);
 
-        add(createToolbarPanel(Set.of(Side.LEFT), new PlaybackToolbar()), BorderLayout.EAST);
+        add(createToolbarPanel(Set.of(Side.LEFT), new PlaybackToolbar(playbackActions)), BorderLayout.EAST);
     }
 
     @Override

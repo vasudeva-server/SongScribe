@@ -55,7 +55,6 @@ import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
-import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -288,7 +287,7 @@ class GraceEntryTest extends E2ETest {
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();
@@ -320,7 +319,7 @@ class GraceEntryTest extends E2ETest {
                 .as("the mode button is disabled while a grace note waits for its host")
                 .isFalse();
 
-            app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+            app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
             try {
                 playback.awaitPlaybackStart();
@@ -372,7 +371,7 @@ class GraceEntryTest extends E2ETest {
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
-        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();

@@ -13,21 +13,6 @@ the reason for it is still in hand.
   (`:163-165`), but not at a rest or a bar line. The contract of `MidiSequenceBuilder.build` speaks only
   of a grace note with a glissando. No test states how one without a glissando sounds. The issue's text
   names `LineTrackBuilder.addNoteMessages`, which is now this code.
-- **→ Pass 26f11.** `e2e/PlaybackTest` was added by pass 27, and its driver `e2e/PlaybackDriver` changed
-  by it. Both are untriaged: their subject is playback on the score, through `PlaybackController`. Pass 26f10
-  added `PlaybackTest.testPlayWithANoteSelectedStartsAtThatNote`, and narrowed four methods to one behavior each:
-  `testPlayWithANoteSelectedStopsAtTheEndOfTheSong`, `testTheSongPlaysOnWhenAnotherTempoIsChosenInThePreferences`,
-  `testAfterPlaybackACommandThatTheSelectionRefusesIsDisabledAndOneThatItAcceptsIsEnabled` and
-  `testTheSelectedRestIsStillSelectedAfterPlaybackStops`. No e2e test reads the sequencer, because no production
-  code gives it out: what only a listener can judge is in `src/test/manual/songscribe/ui/dialog/Preferences.md`.
-- **→ Pass 26f11.** The player and the preview exist only while the instruments are loaded.
-  `MidiController.InstrumentState.Loaded` carries the `SequencePlayer` and the `NotePreview`, so
-  `PlaybackController.play` gets the player from its pattern match (`ui/playback/PlaybackController.java:257`), and
-  no static accessor gives out the devices. A start returns the `SequencePlayer.Run` that its caller holds
-  (`:97`, `:266`), stops (`:299-302`), gives a new sequence (`:311-319`) and clears in `useDidEnd` (`:83`). So a
-  stop never asks whether MIDI is open. `SequencePlayerTest` covers what the player promises over several calls.
-  `MidiAvailabilityDidChangeNotification` makes the four playback actions evaluate themselves when MIDI opens
-  after the window. No test covers that, because an e2e run starts the app one time, with MIDI open.
 - **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:442`) answers
   `Stub.NONE` when no run of the member is single (`hasStub`, `:458`). A member that is alone in a run
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
@@ -193,15 +178,16 @@ the reason for it is still in hand.
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. It waits because these senders have no constructor
   to hand the instance through, and whether each is an object is its own row's question:
-  `ui/playback/PlaybackController` (row 26f11), `ui/action/Actions` (row 24j), `ui/component/score/PreviewElementManager` (row 25r)
+  `ui/action/Actions` (row 24j), `ui/component/score/PreviewElementManager` (row 25r)
   and `MainFrame`'s `InstanceHolder` (row 25z). `ui/dialog/VisibleDialogs` is already an object,
-  which `MainFrame` builds, so its constructor takes the `MessageCenter` here. `dom/Song` builds its own `EditSession`
+  which `MainFrame` builds, so its constructor takes the `MessageCenter` here.
+  `ui/playback/PlaybackController` is an object that `ScoreView` builds, so `ScoreView` hands the
+  `MessageCenter` to its constructor here. `dom/Song` builds its own `EditSession`
   (`dom/Song.java:106`, `:136`), so the instance reaches `EditSession` through `Song`. "A handler
   that throws is fatal" is one line of wiring and gets no test. Pass 30's entry on the fatal-error
   path is unaffected.
-- **→ Pass 24j, Pass 25r, Pass 25z, Pass 26f11.** Each of these rows owns a static sender on
-  the message bus (see the **→ Pass 28e** entry on the bus as an object): `Actions` (24j), `PreviewElementManager` (25r), `MainFrame`'s `InstanceHolder` (25z),
-  `PlaybackController` (26f11). Decide whether the class is
+- **→ Pass 24j, Pass 25r, Pass 25z.** Each of these rows owns a static sender on
+  the message bus (see the **→ Pass 28e** entry on the bus as an object): `Actions` (24j), `PreviewElementManager` (25r), `MainFrame`'s `InstanceHolder` (25z). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
 - **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:438`) is `static`,
@@ -274,16 +260,13 @@ the reason for it is still in hand.
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges its caller decides only whether the listener has an owner, not whether it stays
   reachable. The caller: `ui/platform/mac/MacNativeMenuController.java:56`.
-- **→ Pass 26f9, Pass 26f11, Pass 25v.** Pass 28a made the property of a preference the only report of its
+- **→ Pass 26f9, Pass 25v.** Pass 28a made the property of a preference the only report of its
   change, so no notification on the bus names a preference. `MenuController` follows
-  `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:83`), `PlaybackController` follows the
-  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:115`, `:150`), and
-  `ScoreViewController` follows `PAGE_SIZE` (`ui/component/ScoreViewController.java:145`), each through a
-  process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects and never `Prefs.get`,
-  because a computed value cannot see such a read.
-- **→ Pass 26f11, Pass 26f9.** Two e2e tests that pass 28a added are untriaged:
-  `PlaybackTest.testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay` (26f11), and
-  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere` (26f9).
+  `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:83`) and `ScoreViewController` follows
+  `PAGE_SIZE` (`ui/component/ScoreViewController.java:143-144`), each through a process `Bindings` of its
+  own.
+- **→ Pass 26f9.** An e2e test that pass 28a added is untriaged:
+  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere`.
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
   own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:287`), and
   `invalidateLyricTextViews` filters the batch in its own loop (`:358`). Pass 14b refused a
@@ -434,16 +417,12 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
-- **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
+- **→ Pass 25s.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
-  (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:177`), and must grow
+  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlaying`), and must grow
   with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
   (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read the
   committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).
-- **→ Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
-  `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and
-  changed the playback helpers of that class. The two cases and the helpers are untriaged: their subject is what
-  stays lit during playback.
 - **→ Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. Pass 22 triaged
   `GraceEntryTest`; the changes to the two drivers are untriaged. The preview under the pointer, for which
@@ -496,7 +475,7 @@ the reason for it is still in hand.
   `LyricTextRenderer.render` take no element: the frame names it, and `ElementFrame.InLine.element(invariants)` answers it, so
   an element and an index cannot disagree. `ArticulationRenderer.render` keeps its note, because its frame can be a `Preview`,
   which has no index: do not give the three calls in `LineRenderer.renderAttachmentsOf` one form.
-- **→ Pass 25s, Pass 25r, Pass 26f11.** The color of a mark comes from one set of facts. `LineHighlights.decorationFacts`
+- **→ Pass 25s, Pass 25r.** The color of a mark comes from one set of facts. `LineHighlights.decorationFacts`
   collects them, a caller can add its own, and `LineHighlights.colorFor` applies the order of `ColorPriority`: playing,
   selected, insertion preview, lint. Return no color on the first fact. By a decision of the user (*Settled promises*,
   *Attachments and playback*), the playing color wins over the selection color for each mark that lights up with a note.
@@ -511,8 +490,6 @@ the reason for it is still in hand.
   editor back into the double-click paths of `LineComponent`. A press on the score or in the Messages panel while the
   lyric does not fit closes the editor at the press and shows the alert at the release, so that the component under the
   pointer gets the whole click. A press anywhere else does not end the edit: only a loss of focus does.
-- **→ Pass 26f11.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays`,
-  and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` to `e2e/PlaybackDriver`. Both are untriaged.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` owns the whole preview: the element, its place, whether it shows,
   and the report to the status bar (`PositionedPreviewDidChangeNotification`). Put none of it back into
   `EditModeManager` or `ScoreView`. Three rules bind the class. `setPreviewElement`
@@ -548,12 +525,11 @@ the reason for it is still in hand.
   is not cancelled by its own alert, and so that an alert that closes does not show the preview note 0.3 seconds later:
   each raise that the gate is told of leads to `MouseInputDidBecomeAvailableNotification`. No test covers it, because macOS takes the other path. It was not tried on
   another system.
-- **→ Pass 25v, Pass 25r, Pass 26f11.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
+- **→ Pass 25v, Pass 25r.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
   `testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode` and
-  `testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace` (25v); in `PreviewTest`,
+  `testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace` (25v); and in `PreviewTest`,
   `testAChoiceMadeByKeyShowsInThePreviewUnderThePointer` and
-  `testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader` (25r); and
-  `PlaybackTest.testTheModeButtonAndItsShortcutAreOffDuringPlayback` (26f11).
+  `testTheStatusBarNamesNoPitchOnceThePointerEntersTheHeader` (25r).
 - **→ Pass 26f9.** Every message to an AppKit object goes through `ObjC.onMainThread`
   (`ui/platform/mac/ObjC.java:496`), because the event thread is not the main thread of macOS.
   `MacNativeMenuController` reads the titles of the actions on its own thread, and discovers and changes the
@@ -623,10 +599,9 @@ the reason for it is still in hand.
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
 - **→ Pass 28e.** `Utils.getPlatformKeyString` (`util/Utils.java:106`) casts only the key codes that equal their character,
   and answers `KeyEvent.getKeyText` for any other code that it does not list. The tests are in `ui/ToolTipTest`.
-- **→ Pass 25j, Pass 26f9, Pass 26f11.** Pass 26f4 added these e2e tests, which are untriaged:
-  `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (25j),
-  `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9), and
-  `PlaybackTest.testThePlayButtonShowsTheStopSignWhileTheSongPlays` (26f11).
+- **→ Pass 25j, Pass 26f9.** Pass 26f4 added these e2e tests, which are untriaged:
+  `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (25j), and
+  `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9).
 - **→ Pass 25r.** `PreviewElementManager.mouseInputDidBecomeAvailable`
   (`ui/component/score/PreviewElementManager.java:262`) places the preview under a pointer at rest. The message also
   comes 0.3 seconds after the first raise at launch, and `settled-promises.md` keeps the preview at launch as it is: do
@@ -649,8 +624,6 @@ the reason for it is still in hand.
   handler. `LineComponent.clicked` keeps its playback check, for the editors, the other dialogs and the insertion. The
   factory of the action (24f) reads the song and the active script and gives them to `SongSettingsController`, which holds
   no `MainFrame`.
-- **→ Pass 26f11.** Pass 23g added `e2e/PlaybackTest.testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog`, which is
-  untriaged: its subject is the refusal of `SongSettingsOpenAction.openAt`.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
@@ -658,9 +631,9 @@ the reason for it is still in hand.
 - **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
-- **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
+- **→ Pass 24j, Pass 26f9.** An action is off when it is built, and the code that builds it calls
   `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:320`),
-  `PlaybackController.initialize` (`ui/playback/PlaybackController.java:141-144`) and one helper of `MenuController`
+  the constructor of `PlaybackActions` (`ui/playback/PlaybackActions.java:77-80`) and one helper of `MenuController`
   (`ui/menu/MenuController.java:115`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
 - **→ Pass 25r.** Pass 24a added these e2e tests for the entry state and the preview, which are untriaged:

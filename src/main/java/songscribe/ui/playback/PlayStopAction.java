@@ -23,11 +23,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
-import net.engio.mbassy.listener.Handler;
-
 import songscribe.Strings;
 import songscribe.binding.Bindings;
-import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.ActionPresentation;
@@ -45,19 +42,15 @@ public final class PlayStopAction extends UIAction {
 
     private static final String BLOCKED_TOOLTIP = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
 
-    private static final int ICON_SIZE = 20;
-
-    private static final ActionPresentation.Icon PLAY_ICON = new ActionPresentation.Icon.Glyph("\uF446", ICON_SIZE);
-    private static final ActionPresentation.Icon STOP_ICON = new ActionPresentation.Icon.Glyph("\uF447", ICON_SIZE);
+    private static final ActionPresentation.Icon PLAY_ICON =
+        new ActionPresentation.Icon.Glyph("\uF446", PlaybackActions.ICON_SIZE);
+    private static final ActionPresentation.Icon STOP_ICON =
+        new ActionPresentation.Icon.Glyph("\uF447", PlaybackActions.ICON_SIZE);
 
     // Never disposed: the action lives for the process.
     private final Bindings preferenceBindings = new Bindings();
 
-    public static PlayStopAction createAction(MainFrame mainFrame) {
-        return new PlayStopAction(mainFrame);
-    }
-
-    private PlayStopAction(MainFrame mainFrame) {
+    PlayStopAction(MainFrame mainFrame) {
         super(
             mainFrame,
             ActionPresentation.named(PLAY_NAME)
@@ -78,22 +71,11 @@ public final class PlayStopAction extends UIAction {
         preferenceBindings.onNotify(Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);
     }
 
-    // The label mirrors playback state rather than tracking its own — a play
-    // that bails out early posts no notification and must leave the button on Play.
-    @Handler
-    public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
-        if (message.getState() == PlaybackState.PLAYING) {
-            toggleToStop();
-        } else {
-            toggleToPlay();
-        }
-    }
-
     /** Also shows why Play is disabled while a lint finding blocks playback. */
     @Override
     public boolean updateEnabledState() {
         var isEnabled = super.updateEnabledState();
-        applyTooltip();
+        applyFace();
         return isEnabled;
     }
 
@@ -104,7 +86,7 @@ public final class PlayStopAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        PlaybackController.togglePlayStop();
+        getScoreView().playback().togglePlayStop();
     }
 
     /**
@@ -112,25 +94,19 @@ public final class PlayStopAction extends UIAction {
      * observer of the preference runs first.
      */
     private boolean playbackIsAllowed() {
-        return PlaybackController.isPlaying()
+        return getScoreView().playback().isPlaying()
             || !Prefs.get(PrefsKey.PLAY_WITH_REPEATS)
             || !getScoreView().getLintReport().blocksPlaybackWithRepeats();
     }
 
-    private void toggleToPlay() {
-        setName(PLAY_NAME);
-        setIcon(PLAY_ICON);
-    }
+    private void applyFace() {
+        var isPlaying = getScoreView().playback().isPlaying();
+        setName(isPlaying ? STOP_NAME : PLAY_NAME);
+        setIcon(isPlaying ? STOP_ICON : PLAY_ICON);
 
-    private void toggleToStop() {
-        setName(STOP_NAME);
-        setIcon(STOP_ICON);
-    }
-
-    private void applyTooltip() {
         String tooltip;
 
-        if (PlaybackController.isPlaying()) {
+        if (isPlaying) {
             tooltip = STOP_TOOLTIP;
         } else if (playbackIsAllowed()) {
             tooltip = PLAY_TOOLTIP;

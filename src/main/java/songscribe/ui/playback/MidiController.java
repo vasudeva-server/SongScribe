@@ -35,6 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.lifecycle.Shutdown;
@@ -59,6 +60,9 @@ public final class MidiController {
 
     private static final ValueProperty<InstrumentState> instruments =
         new ValueProperty<InstrumentState>(new InstrumentState.Loading());
+
+    // Never disposed: the observations live as long as the process.
+    private static final Bindings PROCESS_BINDINGS = new Bindings();
 
     /**
      * An instrument the synthesizer has loaded from the soundbank's General MIDI bank.
@@ -176,6 +180,9 @@ public final class MidiController {
             // Before the state is published, because a preview can sound as soon as it is, and only a
             // playback applies the volume itself.
             applyStoredVolume(loaded.output());
+            PROCESS_BINDINGS.onNotify(
+                Prefs.property(PrefsKey.PLAYBACK_VOLUME),
+                () -> applyStoredVolume(loaded.output()));
             instruments.set(loaded);
             MessageCenter.post(new MidiAvailabilityDidChangeNotification());
         });
@@ -225,12 +232,6 @@ public final class MidiController {
         } catch (InvalidMidiDataException | IOException e) {
             LOG.warn("Failed to load bundled soundfont", e);
             return null;
-        }
-    }
-
-    static void applyVolumeFromPrefs() {
-        if (instruments.get() instanceof InstrumentState.Loaded loaded) {
-            applyStoredVolume(loaded.output());
         }
     }
 

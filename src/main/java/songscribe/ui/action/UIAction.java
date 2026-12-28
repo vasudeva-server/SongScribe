@@ -57,7 +57,6 @@ import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
 
 /** Base class for all application actions. */
@@ -513,7 +512,7 @@ public abstract class UIAction extends AbstractAction {
             enableFromInsertionPointMode() &&
                 enableInSelectMode(scoreView) &&
                 enableFromTextEditingState() &&
-                enableFromPlaybackState() &&
+                enableFromPlaybackState(scoreView) &&
                 enableFromMidiState() &&
                 enableFromDialogVisibility() &&
                 enableFromGraceEntry() &&
@@ -542,8 +541,8 @@ public abstract class UIAction extends AbstractAction {
             score.getSelectionCoordinator().isLineSelected(), score.getRangeSize());
     }
 
-    private boolean enableFromPlaybackState() {
-        return !hasFlag(Flag.DISABLE_WHEN_PLAYING) || !PlaybackController.isPlaying();
+    private boolean enableFromPlaybackState(ScoreView score) {
+        return !hasFlag(Flag.DISABLE_WHEN_PLAYING) || !score.playback().isPlaying();
     }
 
     private boolean enableFromMidiState() {

@@ -82,7 +82,6 @@ import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
-import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackVolume;
 import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.GraphicUtils;
@@ -590,7 +589,7 @@ public class PreferencesDialog extends BaseDialog {
 
         @Override
         protected void tabWillShow() {
-            PlaybackController.stop();
+            getMainFrame().getScoreView().playback().stop();
         }
 
         @Override

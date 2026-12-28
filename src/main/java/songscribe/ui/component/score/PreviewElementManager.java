@@ -57,7 +57,7 @@ import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.PlaybackState;
 
 /**
  * The preview element of note input: what it is, where it is, and whether it shows. Only one
@@ -224,7 +224,7 @@ public final class PreviewElementManager {
 
     @Handler
     public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
-        if (PlaybackController.isPlaying()) {
+        if (message.getState() == PlaybackState.PLAYING) {
             clearPreviewElement();
         } else {
             restorePreviewElement(currentMouseLine);
@@ -701,7 +701,7 @@ public final class PreviewElementManager {
 
         var scoreView = lc.getScoreView();
 
-        return scoreView.getMode() == Mode.EDIT && !PlaybackController.isPlaying();
+        return scoreView.getMode() == Mode.EDIT && !scoreView.playback().isPlaying();
     }
 
     /**

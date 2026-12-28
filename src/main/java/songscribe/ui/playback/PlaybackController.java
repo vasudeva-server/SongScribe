@@ -34,7 +34,6 @@ import songscribe.binding.ObservableValue;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.PlayOrder;
-import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.midi.MidiProgram;
@@ -47,60 +46,17 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
  * Controls the playback of the score.
  */
-// The playback action constants are @NonNull but populated lazily by initialize() (which
-// needs the MainFrame, unavailable at class-load), mirroring the Actions holder. NullAway.Init
-// suppresses the "uninitialized field" check; keeping them non-null avoids poisoning call sites.
-@SuppressWarnings({
-    "NullAway.Init",
-    "StaticVariableUsedBeforeInitialization",
-    "StaticVariableMayNotBeInitialized",
-    "StaticNonFinalField"
-})
 public final class PlaybackController {
 
     private static final Logger LOG = LoggerFactory.getLogger(PlaybackController.class);
 
-    private static final SequencePlayer.Use SCORE_USE = new SequencePlayer.Use() {
-
-        @Override
-        public void metaMessageDidArrive(MetaMessage message) {
-            var location = ReachedElementMarker.from(message);
-
-            if (location != null) {
-                updatePlayingNote(location);
-            }
-        }
-
-        @Override
-        public void useDidEnd() {
-            scoreRun = null;
-
-            // endPlayback() changes the state before it stops the run, so a state that still says
-            // PLAYING means that the end came from outside this class.
-            if (isPlaying()) {
-                stop();
-            }
-        }
-    };
-
-    @Nullable
-    private static ScoreView registeredScore = null;
-
-    private static PlaybackState state = PlaybackState.STOPPED;
-    private static SequencePlayer.@Nullable Run scoreRun = null;
-    private static LineHighlights.@Nullable ReachedLines highlightedLines = null;
-
-    @Nullable
-    private static ElementRangeInLine activeSelection = null;
-
-    // Never disposed: the observations live as long as the process.
+    // Never disposed: it holds only the computed value, which lives as long as the process.
     private static final Bindings PROCESS_BINDINGS = new Bindings();
 
     private static final ObservableValue<MidiProgram> INSTRUMENT = Prefs.property(PrefsKey.INSTRUMENT);
@@ -120,126 +76,36 @@ public final class PlaybackController {
             PLAY_WITH_REPEATS.get() ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN
         ));
 
-    public static PlayStopAction PLAY_STOP_ACTION;
-    public static RewindAction REWIND_ACTION;
-    public static PlayWithRepeatsAction PLAY_WITH_REPEATS_ACTION;
-    public static LoopPlaybackAction LOOP_PLAYBACK_ACTION;
+    private final ScoreView score;
 
-    private PlaybackController() {
+    private @Nullable Playback playback = null;
+
+    /**
+     * Calls nothing on {@code score}, so a score view can build its playback before it is complete.
+     */
+    public PlaybackController(ScoreView score) {
+        this.score = score;
+    }
+
+    public boolean isPlaying() {
+        return playback != null;
     }
 
     /**
-     * Call it once, before any constant of this class is read. A second call must first retire the
-     * message bus that the earlier constants joined.
+     * Stops the playback and drops the music selection, so the next Play starts at the beginning
+     * of the song.
      */
-    public static void initialize(MainFrame mainFrame) {
-        PLAY_STOP_ACTION = PlayStopAction.createAction(mainFrame);
-        REWIND_ACTION = RewindAction.createAction(mainFrame);
-        PLAY_WITH_REPEATS_ACTION = PlayWithRepeatsAction.createAction(mainFrame);
-        LOOP_PLAYBACK_ACTION = LoopPlaybackAction.createAction(mainFrame);
+    public void rewindToBeginning() {
+        stop();
 
-        PLAY_STOP_ACTION.updateEnabledState();
-        REWIND_ACTION.updateEnabledState();
-        PLAY_WITH_REPEATS_ACTION.updateEnabledState();
-        LOOP_PLAYBACK_ACTION.updateEnabledState();
-
-        observePreferences();
-    }
-
-    private static void observePreferences() {
-        PROCESS_BINDINGS.onNotify(
-            Prefs.property(PrefsKey.PLAYBACK_VOLUME),
-            MidiController::applyVolumeFromPrefs);
-
-        PROCESS_BINDINGS.onNotify(CHOSEN_SETTINGS, PlaybackController::applyPrefsDuringPlayback);
-        // A computed value observes nothing, and so reports nothing, before its first read.
-        CHOSEN_SETTINGS.get();
-    }
-
-    public static void register(ScoreView score) {
-        registeredScore = score;
-    }
-
-    public static boolean isPlaying() {
-        return state == PlaybackState.PLAYING;
-    }
-
-    private static void updatePlayingNote(ElementLocation location) {
-        var score = registeredScore;
-
-        if (score == null) {
-            return;
-        }
-
-        var line = score.getSong().getLine(location.lineIndex());
-        var noteIndex = location.elementIndex();
-        var playing = new LineHighlights.Playing(line, noteIndex);
-        var reached = playing.linesReached();
-        var previous = highlightedLines;
-
-        if (previous != null) {
-            for (var index = previous.first(); index <= previous.last(); index++) {
-                if (!reached.contains(index)) {
-                    setPlaying(score, index, null);
-                }
-            }
-        }
-
-        for (var index = reached.first(); index <= reached.last(); index++) {
-            setPlaying(score, index, playing);
-        }
-
-        highlightedLines = reached;
-    }
-
-    private static void setPlaying(
-        ScoreView score,
-        int lineIndex,
-        LineHighlights.@Nullable Playing playing
-    ) {
-        var lineComponent = score.getLineComponent(lineIndex);
-
-        if (lineComponent != null) {
-            lineComponent.setPlaying(playing);
+        // clearSelection() posts a notification even when nothing is selected.
+        if (score.getSelectedElementRange() != null) {
+            score.clearSelection();
         }
     }
 
-    /**
-     * Drops the music selection, so the next {@link #play} starts at the beginning of the song.
-     */
-    public static void rewindToBeginning() {
-        // Already at the top with nothing selected, so there is nothing left to rewind.
-        // This also absorbs the auto-repeat of the keyboard shortcut, which would
-        // otherwise re-post the notification several times a second while the key is held.
-        if (state == PlaybackState.REWOUND) {
-            return;
-        }
-
-        endPlayback(PlaybackState.REWOUND);
-    }
-
-    /** The next Play starts at the new selection, not the top of the song. Posts nothing. */
-    public static void selectionDidChange() {
-        if (state == PlaybackState.REWOUND) {
-            state = PlaybackState.STOPPED;
-        }
-    }
-
-    private static void clearPlayingHighlight() {
-        var score = registeredScore;
-        var previous = highlightedLines;
-
-        if (score != null && previous != null) {
-            for (var index = previous.first(); index <= previous.last(); index++) {
-                setPlaying(score, index, null);
-            }
-        }
-
-        highlightedLines = null;
-    }
-
-    public static void togglePlayStop() {
-        if (state == PlaybackState.PLAYING) {
+    public void togglePlayStop() {
+        if (isPlaying()) {
             stop();
         } else {
             play();
@@ -250,24 +116,13 @@ public final class PlaybackController {
      * Starts playback at the beginning of the score's music selection, or at the beginning
      * of the song when nothing is selected.
      */
-    public static void play() {
-        var score = registeredScore;
-
-        if (score == null
-                || !(MidiController.instruments().get() instanceof MidiController.InstrumentState.Loaded loaded)) {
-            return;
+    private void play() {
+        if (!(MidiController.instruments().get() instanceof MidiController.InstrumentState.Loaded loaded)) {
+            throw new IllegalStateException("Play is enabled only while the instruments are loaded");
         }
 
-        var noteSelection = score.getSelectedElementRange();
-
         try {
-            // Stored after the start, because the start can end an earlier playback of the score,
-            // which clears the field.
-            scoreRun = loaded.player().start(
-                SCORE_USE,
-                buildSequenceForSelection(score.getSong(), noteSelection),
-                passesFor(noteSelection)
-            );
+            playback = new Playback(loaded.player(), score.getSelectedElementRange());
         } catch (InvalidMidiDataException e) {
             LOG.error("Failed to start playback", e);
             OptionDialogs.showErrorMessage(
@@ -278,51 +133,17 @@ public final class PlaybackController {
             return;
         }
 
-        // After the start, because the start can end an earlier playback of the score, which drops
-        // the selection and leaves the state stopped.
-        activeSelection = noteSelection;
-        state = PlaybackState.PLAYING;
-        MessageCenter.post(new PlaybackStateDidChangeNotification(state));
+        MessageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.PLAYING));
     }
 
     /**
-     * Leaves the music selection alone so the next {@link #play} resumes at the beginning of
-     * it.
+     * Leaves the music selection alone so the next Play resumes at the beginning of it.
      */
-    public static void stop() {
-        endPlayback(PlaybackState.STOPPED);
-    }
+    public void stop() {
+        var current = playback;
 
-    private static void endPlayback(PlaybackState newState) {
-        state = newState;
-        activeSelection = null;
-        var run = scoreRun;
-
-        if (run != null) {
-            run.stop();
-        }
-
-        clearPlayingHighlight();
-
-        MessageCenter.post(new PlaybackStateDidChangeNotification(state));
-    }
-
-    private static void applyPrefsDuringPlayback() {
-        var run = scoreRun;
-        var score = registeredScore;
-
-        if (run == null || score == null) {
-            return;
-        }
-
-        try {
-            run.replaceSequence(
-                buildSequenceForSelection(score.getSong(), activeSelection),
-                passesFor(activeSelection)
-            );
-        } catch (InvalidMidiDataException e) {
-            LOG.error("Failed to rebuild sequence during playback", e);
-            stop();
+        if (current != null) {
+            current.run.stop();
         }
     }
 
@@ -334,12 +155,55 @@ public final class PlaybackController {
             : SequencePlayer.Passes.ONE;
     }
 
-    private static Sequence buildSequenceForSelection(
-        Song song,
-        @Nullable ElementRangeInLine elementRange
-    ) throws InvalidMidiDataException {
-        var start = elementRange == null ? ElementLocation.SONG_START : elementRange.startLocation();
+    /** One playback of the score, from its start to its end. */
+    private final class Playback implements SequencePlayer.Use {
 
-        return MidiSequenceBuilder.build(song, CHOSEN_SETTINGS.get(), start);
+        private final ElementLocation start;
+        private final SequencePlayer.Passes passes;
+        private final SequencePlayer.Run run;
+        private final Bindings bindings;
+
+        private Playback(SequencePlayer player, @Nullable ElementRangeInLine noteSelection)
+            throws InvalidMidiDataException {
+            start = noteSelection == null ? ElementLocation.SONG_START : noteSelection.startLocation();
+            passes = passesFor(noteSelection);
+            run = player.start(this, buildSequence(), passes);
+
+            // After the sequence is built, which reads the computed value: it reports no change
+            // before its first read.
+            bindings = new Bindings();
+            bindings.onNotify(CHOSEN_SETTINGS, this::applyPrefsDuringPlayback);
+        }
+
+        @Override
+        public void metaMessageDidArrive(MetaMessage message) {
+            var location = ReachedElementMarker.from(message);
+
+            if (location != null) {
+                var line = score.getSong().getLine(location.lineIndex());
+                score.setPlaying(new LineHighlights.Playing(line, location.elementIndex()));
+            }
+        }
+
+        @Override
+        public void useDidEnd() {
+            playback = null;
+            bindings.dispose();
+            score.setPlaying(null);
+            MessageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.STOPPED));
+        }
+
+        private void applyPrefsDuringPlayback() {
+            try {
+                run.replaceSequence(buildSequence(), passes);
+            } catch (InvalidMidiDataException e) {
+                LOG.error("Failed to rebuild sequence during playback", e);
+                stop();
+            }
+        }
+
+        private Sequence buildSequence() throws InvalidMidiDataException {
+            return MidiSequenceBuilder.build(score.getSong(), CHOSEN_SETTINGS.get(), start);
+        }
     }
 }

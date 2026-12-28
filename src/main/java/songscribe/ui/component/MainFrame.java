@@ -97,7 +97,7 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
-import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.PlaybackActions;
 import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
 
@@ -126,6 +126,8 @@ public class MainFrame extends JFrame {
     public String appName;
 
     private final ScoreView scoreView;
+
+    private final PlaybackActions playbackActions;
 
     @Nullable
     private JLabel titleBarLabel = null;
@@ -234,8 +236,7 @@ public class MainFrame extends JFrame {
         // The actions reach the score view through this frame, and everything below reads the
         // actions.
         Actions.initialize(this);
-        PlaybackController.initialize(this);
-        PlaybackController.register(scoreView);
+        playbackActions = new PlaybackActions(this);
 
         initContent();
         updateTitle();
@@ -617,7 +618,7 @@ public class MainFrame extends JFrame {
         contentPane.setLayout(new BorderLayout());
 
 
-        var toolbarPanel = new MainToolbarPanel(scoreView.getController());
+        var toolbarPanel = new MainToolbarPanel(scoreView.getController(), playbackActions);
 
 
         if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
@@ -930,6 +931,10 @@ public class MainFrame extends JFrame {
 
     public MusicEditOperations getMusicEditOperations() {
         return scoreView.getMusicEditOperations();
+    }
+
+    public PlaybackActions playbackActions() {
+        return playbackActions;
     }
 
     public VisibleDialogs visibleDialogs() {

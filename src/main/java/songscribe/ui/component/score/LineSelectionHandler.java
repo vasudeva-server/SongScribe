@@ -42,7 +42,6 @@ import songscribe.lint.LintReport;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.NoteFeedback;
-import songscribe.ui.playback.PlaybackController;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
@@ -373,7 +372,7 @@ class LineSelectionHandler {
     boolean isSelectionActive(MouseEvent e) {
         // A press is refused while the score plays, but playback can start between a press and the
         // drag that follows it.
-        return !PlaybackController.isPlaying()
+        return !lc.getScoreView().playback().isPlaying()
             && (lc.getScoreView().isInSelectMode() || e.isAltDown());
     }
 
