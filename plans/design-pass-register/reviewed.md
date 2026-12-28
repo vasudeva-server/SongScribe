@@ -48,8 +48,9 @@ reviewed.
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
 - `ui/component/score`: `AcceptedInsertion`, `BalancedWrap`, `EntryGesture`, `GraceGlissandoPreviewOverlay`,
-  `InsertionMarkerOverlay`, `LineOverlayComponent`, `LintCallout`, `LintCalloutController`, `LintToolTipPlacement`,
-  `NoteDragHandler`, `PointerLookup`, `PressOwner`, `PreviewCursorHider`, `PreviewEffect`, `PreviewElementInserter`,
+  `InsertionMarkerOverlay`, `LineComponent`, `LineOverlayComponent`, `LinePointer`, `LineRenderer`, `LineSelectionHandler`,
+  `LintCallout`, `LintCalloutController`, `LintMarkHit`, `LintToolTipPlacement`,
+  `NoteDragHandler`, `PointerLookup`, `Press`, `PreviewCursorHider`, `PreviewEffect`, `PreviewElementInserter`,
   `PreviewElementManager`, `PreviewElementOverlay`, `PreviewFollower`, `RecordedInkOverlay`, `ScoreComponent`,
   `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
@@ -74,7 +75,7 @@ reviewed.
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
   `ShapeProfile`, `StaffExtents`, `SupportPadding`, `DecorationLayout`, `DecorationLayouts`, `LayoutResult`,
-  `LintMarkGeometry`, `EditFitGate`, `HitRegionBuilder`, `InsertionPlacement`, `KeyEditFitCalculator`,
+  `LintMarkGeometry`, `EditFitGate`, `HitRegionBuilder`, `InsertionPlacement`, `KeyEditFitCalculator`, `KeyEditTarget`,
   `LayoutElementMemo`, `LayoutHitTester`, `LyricFitCalculator`, `MeasuredLine`, `PreviewPlacement`, `PreviewSlot`,
   `SweepRange`, `SweepRange.Band`, `LayoutEngine`, `BeamLayout`
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`

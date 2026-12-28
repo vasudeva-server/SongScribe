@@ -97,8 +97,8 @@ the reason for it is still in hand.
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 25v.** A decision of pass 13 binds the score components. The previews write their
   detached copies through `ElementWrite.writeDetached`
-  (`ui/component/score/PreviewElementInserter.java:226-227`,
-  `ui/component/score/PreviewElementManager.java:714`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
+  (`ui/component/score/PreviewElementInserter.java:227-228`,
+  `ui/component/score/PreviewElementManager.java:706`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
   `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:346`) is
   an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
   Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
@@ -319,6 +319,15 @@ the reason for it is still in hand.
   the callout (the tooltip that a selected lint row shows) get no common type, because Swing's `ToolTipManager` owns the
   popup of the first and `LintCallout` that of the second. Both take their place and text from
   `LineComponent.placeLintToolTip` (`ui/component/score/LineComponent.java`). Add no second path to either.
+  `LinePointer.lookUp` (`ui/component/score/LinePointer.java`) posts it one time when the pointer enters a mark. A post on
+  every move would make `LintCalloutController.lintMarkWasHovered` (`ui/component/score/LintCalloutController.java:90`)
+  dismiss an open callout on each move inside the mark. No test states this; decide whether the notification needs one.
+- **→ Pass 25v.** `LineComponent.requireLayoutResult` is the one read of the layout of a line, and it lays the line out when
+  it must. Pass 25s deleted the read that answered null for a line that is out of date, because each caller then did
+  nothing. Add no partial read back.
+- **→ Pass 25v.** `Press` (`ui/component/score/Press.java`) is decided at the press and kept for the click. So a drag that
+  `ScoreView.finishPendingEntry` ends before the release changes nothing for the click: it still names the pressed note.
+  A press during playback is `Press.Refused`, and its click does nothing also when playback ends before the release.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
   `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
 - **→ Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
@@ -492,8 +501,8 @@ the reason for it is still in hand.
   pointer.
 - **→ Pass 25v.** Each `ScoreView` builds the `PlaybackController` of its own score
   (`ui/component/ScoreView.java:179`) and gives it out with `playback()` (`:237`). The parts of the view ask
-  `score.playback().isPlaying()`: `ScoreViewController` (`:176`, 25v), `PreviewElementManager` (`:434`),
-  `LineComponent` (`:377`, `:578`) and `LineSelectionHandler` (`:298`). Put no static back. The constructor of the
+  `score.playback().isPlaying()`: `ScoreViewController` (`:177`, 25v), `PreviewElementManager` (`:431`),
+  `LineComponent` (`:378`, `:562`) and `LineSelectionHandler` (`:263`). Put no static back. The constructor of the
   controller only stores the view, because the view is still in its own constructor: call nothing on the view there.
   Only while a song plays does the controller observe the preferences, so a dropped view stays reachable from no preference.
 - **→ Pass 25v.** `ScoreView.setPlayingNote` (`ui/component/ScoreView.java:593`) alone shows which note plays, and
