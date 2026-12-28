@@ -5,7 +5,7 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
-  `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`, `ui/playback`
+  `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`, `ui/menu`, `ui/platform/mac`, `ui/playback`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
@@ -27,7 +27,6 @@ reviewed.
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
   `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `VisibleDialogs`, `ZoomStop`, and
   `FlatLaf.properties`
-- `ui/platform/mac`: `MacCursor`, `MacSystemShade`, `MacWindowControls`, `ObjC`, `PinchGesture`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`

@@ -365,7 +365,18 @@ the reason for it is still in hand.
 - **→ Pass 25z.** The menu bar is in the main window on every system, by a decision of the user. On Windows and
   Linux nobody saw the menus, and no test covers them, because the suite runs on macOS. `KeyboardManager` of the JDK gives
   a shortcut to the menu bar only when no binding of the root pane consumed it, so a command runs once. Keep both the
-  binding and the accelerator.
+  binding and the accelerator. `ui/menu/MainMenuBar` is the bar, and `MainFrame` sets it. `HelpMenu` is only on Windows and
+  Linux, and nobody saw it. It holds only About: GitHub issue #227 names its other items.
+- **→ Pass 25z.** `MainFrame.installDesktopHandlers` (`ui/component/MainFrame.java:568`) sets the handlers of About and
+  Settings on macOS, and `dimApplicationMenuUnderDialogs` (`:252`) starts `MacNativeMenuController` after the menu bar is
+  set. That the discovery needs the bar to be set first is not established. The controller asks the JDK's private
+  `ApplicationDelegate` for the two items: a third handler is not dimmed until the controller names its item.
+  `performFromApplicationMenu` (`:599`) refuses the request under a modal window in every case, so keep it. The one count of
+  modal windows is `ui/VisibleDialogs`, for each `BaseDialog` and each alert of `OptionDialogs`. Do not add a second
+  message for the close of an alert.
+- **→ Pass 25x.** `TupletMenuItems.rebuild` takes a `JPopupMenu`, because a `JMenu` keeps its items in one:
+  `TupletPopupButton` passes its popup, and `NotationMenu` passes `getPopupMenu()`. It stays a class of static methods,
+  because its two readers own different menus and it holds no state.
 - **→ Pass 25x.** `SelectionMirroredUIAction` sets its check mark again after each click, because Swing clears
   the mark of a checked item before the command runs. `TupletMenuItems.rebuild` lists a command that is enabled or
   checked, and asks nothing else. `CommandUndoTest.testAClickOnTheCheckedTripletItemKeepsItsCheckMarkAndAddsNoUndoStep`
