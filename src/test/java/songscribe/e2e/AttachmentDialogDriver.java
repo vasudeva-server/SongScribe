@@ -53,7 +53,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
-        () -> AppDriver.actions().annotationAction,
+        () -> AppDriver.annotationAction(),
         AnnotationDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_ANNOTATION, Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION),
         element -> {
@@ -66,7 +66,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase BEAT_CHANGE = new DialogCase(
         "beat change",
-        () -> AppDriver.actions().beatChangeAction,
+        () -> AppDriver.beatChangeAction(),
         BeatChangeDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE),
         element -> {
@@ -79,7 +79,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
-        () -> AppDriver.actions().tempoChangeAction,
+        () -> AppDriver.tempoChangeAction(),
         TempoDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE),
         element -> {

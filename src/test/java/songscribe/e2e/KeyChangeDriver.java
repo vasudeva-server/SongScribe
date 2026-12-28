@@ -62,7 +62,7 @@ final class KeyChangeDriver {
 
     DialogFixture openAtNewPosition(ElementLocation location) {
         score.enterEditMode();
-        app.clickMenuItem(AppDriver.actions().keyChangeAction);
+        app.clickMenuItem(AppDriver.keyChangeAction());
         app.clickAt(score.insertionPointBefore(location, ScoreDriver.MIDDLE_STAFF_LINE));
 
         return dialogs.awaitDialog(KeyChangeDialog.class);

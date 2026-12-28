@@ -277,7 +277,7 @@ class MessagesPanelTest extends E2ETest {
     @Test
     void testAnUndoThatRemovesTheRowClearsTheSelectionAndHidesTheToolTip() {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        score.buildNotes(LINE, AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(LINE, AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
         panel.showMessagesPanel();
 
         var insertedNote = score.elementsOf(LINE).get(NOTE_AFTER_REST);

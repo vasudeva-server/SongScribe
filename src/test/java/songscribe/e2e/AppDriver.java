@@ -66,6 +66,13 @@ import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.AnnotationAction;
+import songscribe.ui.action.BeatChangeAction;
+import songscribe.ui.action.DotAction;
+import songscribe.ui.action.DurationTypeAction;
+import songscribe.ui.action.GraceNoteAction;
+import songscribe.ui.action.KeyChangeAction;
+import songscribe.ui.action.TempoChangeAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
@@ -92,6 +99,66 @@ final class AppDriver {
     /** @return the commands of the main window, which this call builds when there is none */
     static Actions actions() {
         return MainFrame.getInstance().getActions();
+    }
+
+    static GraceNoteAction graceEighthNoteAction() {
+        return onlyOfType(actions().durationActionGroup.getActions(), GraceNoteAction.class);
+    }
+
+    static DurationTypeAction eighthNoteAction() {
+        return durationAction("duration-eighth");
+    }
+
+    static DurationTypeAction quarterNoteAction() {
+        return durationAction("duration-quarter");
+    }
+
+    static DurationTypeAction halfNoteAction() {
+        return durationAction("duration-half");
+    }
+
+    static DotAction doubleDotAction() {
+        return withCommand(actions().dotActionGroup.getActions(), "add-double-dot");
+    }
+
+    static TempoChangeAction tempoChangeAction() {
+        return onlyOfType(actions().staffAnnotationActions, TempoChangeAction.class);
+    }
+
+    static BeatChangeAction beatChangeAction() {
+        return onlyOfType(actions().staffAnnotationActions, BeatChangeAction.class);
+    }
+
+    static AnnotationAction annotationAction() {
+        return onlyOfType(actions().staffAnnotationActions, AnnotationAction.class);
+    }
+
+    static KeyChangeAction keyChangeAction() {
+        return onlyOfType(actions().staffAnnotationActions, KeyChangeAction.class);
+    }
+
+    private static DurationTypeAction durationAction(String command) {
+        var durations = actions().durationActionGroup.getActions().stream()
+            .filter(DurationTypeAction.class::isInstance)
+            .map(DurationTypeAction.class::cast)
+            .toList();
+
+        return withCommand(durations, command);
+    }
+
+    private static <A extends UIAction> A withCommand(List<A> family, String command) {
+        return family.stream()
+            .filter(action -> command.equals(action.getActionCommand()))
+            .findFirst()
+            .orElseThrow();
+    }
+
+    private static <A extends UIAction> A onlyOfType(List<? super A> family, Class<A> type) {
+        return family.stream()
+            .filter(type::isInstance)
+            .map(type::cast)
+            .findFirst()
+            .orElseThrow();
     }
 
     private static final int DOUBLE_CLICK = 2;

@@ -62,7 +62,7 @@ class SoleLineDeletionTest extends E2ETest {
         deleteTheSoleLine();
 
         score.enterEditMode();
-        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
         assertThat(score.elementCount(SOLE_LINE)).as("a click enters a note on the fresh line").isEqualTo(1);
     }
 

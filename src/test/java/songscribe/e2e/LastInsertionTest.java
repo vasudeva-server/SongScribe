@@ -58,7 +58,7 @@ class LastInsertionTest extends E2ETest {
         var tied = after(beamed);
         var higher = after(tied);
         score.enterEditMode();
-        score.selectDuration(AppDriver.actions().eighthNoteAction);
+        score.selectDuration(AppDriver.eighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
 
         app.pressKey(ToggleNotationAction.BEAM_KEYSTROKE);
@@ -89,7 +89,7 @@ class LastInsertionTest extends E2ETest {
         score.loadFixture(fixture);
         var host = fixture.at(Place.HOST_NOTE);
         score.enterEditMode();
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         // The grace note is on the middle line, so a note put there in place of its host takes it.
         var overTheHost = new Point(
             score.elementScreenPoint(host).x,

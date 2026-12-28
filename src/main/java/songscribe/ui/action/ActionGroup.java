@@ -9,8 +9,7 @@ import javax.swing.Action;
  * A set of actions of which at most one is selected at a time.
  *
  * <h2>Lifecycle</h2>
- * A group lives for the process, as do the actions it listens to, so nothing ends the
- * registrations.
+ * An instance listens to its actions for as long as they live and cannot be disposed.
  */
 public class ActionGroup<T extends SelectableUIAction> implements PropertyChangeListener {
 

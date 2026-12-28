@@ -417,8 +417,8 @@ class PlaybackTest extends E2ETest {
                 AppDriver.actions().toggleTieAction,
                 AppDriver.actions().flipStemDirectionAction,
                 AppDriver.actions().autoStemDirectionAction,
-                AppDriver.actions().tempoChangeAction,
-                AppDriver.actions().beatChangeAction),
+                AppDriver.tempoChangeAction(),
+                AppDriver.beatChangeAction()),
             AppDriver.actions().tupletActions.stream());
     }
 }

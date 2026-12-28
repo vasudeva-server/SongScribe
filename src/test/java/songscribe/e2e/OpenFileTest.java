@@ -235,7 +235,7 @@ class OpenFileTest extends E2ETest {
     void testASongRequestedWhileNewAsksAboutUnsavedChangesOpensAfterTheAnswer(@TempDir Path directory)
         throws IOException, URISyntaxException {
         score.newSong();
-        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
         var openSong = currentSong();
         var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
         var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);

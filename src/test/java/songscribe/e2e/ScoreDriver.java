@@ -389,7 +389,7 @@ final class ScoreDriver {
      */
     void insertQuarterRestAt(Point screenPoint) {
         enterEditMode();
-        selectDuration(AppDriver.actions().quarterNoteAction);
+        selectDuration(AppDriver.quarterNoteAction());
         enterRestMode();
         app.clickAt(screenPoint);
         leaveRestMode();

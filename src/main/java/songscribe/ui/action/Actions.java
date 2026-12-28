@@ -33,25 +33,19 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EditModeManager;
 
 /**
- * The commands of the main window and their action groups.
+ * The commands of the main window.
  *
  * <h2>Lifecycle</h2>
- * The actions live for the process; nothing tears them down.
+ * An instance lives for the process and cannot be disposed.
  */
 public final class Actions {
 
     public final ModeActions modeActions;
     public final CycleModeAction cycleModeAction;
 
-    public final GraceNoteAction graceEighthNoteAction;
-    public final DurationTypeAction eighthNoteAction;
-    public final DurationTypeAction quarterNoteAction;
-    public final DurationTypeAction halfNoteAction;
-
     public final ActionGroup<ElementTypeAction> durationActionGroup;
 
     public final DotAction dotAction;
-    public final DotAction doubleDotAction;
     public final ActionGroup<DotAction> dotActionGroup;
 
     public final RestModeAction restAction;
@@ -89,11 +83,6 @@ public final class Actions {
     public final HairpinAction hairpinDiminuendoAction;
 
     public final ActionGroup<DynamicMarkingAction> dynamicMarkingActionGroup;
-
-    public final TempoChangeAction tempoChangeAction;
-    public final BeatChangeAction beatChangeAction;
-    public final AnnotationAction annotationAction;
-    public final KeyChangeAction keyChangeAction;
 
     public final List<UIAction> staffAnnotationActions;
     public final FermataAction fermataAction;
@@ -149,12 +138,12 @@ public final class Actions {
         register(modeActions.of(Mode.EDIT));
         cycleModeAction = register(CycleModeAction.createAction(mainFrame, modeActions));
 
-        graceEighthNoteAction = register(GraceNoteAction.createAction(mainFrame));
+        var graceEighthNoteAction = register(GraceNoteAction.createAction(mainFrame));
         var thirtySecondNoteAction = register(DurationTypeAction.createThirtySecondNoteAction(mainFrame));
         var sixteenthNoteAction = register(DurationTypeAction.createSixteenthNoteAction(mainFrame));
-        eighthNoteAction = register(DurationTypeAction.createEighthNoteAction(mainFrame));
-        quarterNoteAction = register(DurationTypeAction.createQuarterNoteAction(mainFrame));
-        halfNoteAction = register(DurationTypeAction.createHalfNoteAction(mainFrame));
+        var eighthNoteAction = register(DurationTypeAction.createEighthNoteAction(mainFrame));
+        var quarterNoteAction = register(DurationTypeAction.createQuarterNoteAction(mainFrame));
+        var halfNoteAction = register(DurationTypeAction.createHalfNoteAction(mainFrame));
         var wholeNoteAction = register(DurationTypeAction.createWholeNoteAction(mainFrame));
 
         durationActionGroup = new ActionGroup<>(
@@ -168,7 +157,7 @@ public final class Actions {
         );
 
         dotAction = register(DotAction.createDotAction(mainFrame));
-        doubleDotAction = register(DotAction.createDoubleDotAction(mainFrame));
+        var doubleDotAction = register(DotAction.createDoubleDotAction(mainFrame));
         dotActionGroup = new ActionGroup<>(dotAction, doubleDotAction);
 
         restAction = register(RestModeAction.createAction(mainFrame));
@@ -228,15 +217,11 @@ public final class Actions {
             register(DynamicMarkingAction.createFortissimoAction(mainFrame))
         );
 
-        tempoChangeAction = register(TempoChangeAction.createAction(mainFrame));
-        beatChangeAction = register(BeatChangeAction.createAction(mainFrame));
-        annotationAction = register(AnnotationAction.createAction(mainFrame));
-        keyChangeAction = register(KeyChangeAction.createAction(mainFrame));
         staffAnnotationActions = List.of(
-            tempoChangeAction,
-            beatChangeAction,
-            annotationAction,
-            keyChangeAction
+            register(TempoChangeAction.createAction(mainFrame)),
+            register(BeatChangeAction.createAction(mainFrame)),
+            register(AnnotationAction.createAction(mainFrame)),
+            register(KeyChangeAction.createAction(mainFrame))
         );
 
         fermataAction = register(FermataAction.createAction(mainFrame));

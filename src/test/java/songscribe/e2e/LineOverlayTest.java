@@ -73,7 +73,7 @@ class LineOverlayTest extends E2ETest {
     @Test
     void testThePreviewElementIsPaintedOverTheNoteUnderThePointer() {
         score.loadFixture(SONG);
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
 
         for (var place : List.of(Place.FIRST_NOTE, Place.BARE_NOTE)) {
             var point = score.elementScreenPoint(SONG.at(place));
@@ -89,11 +89,11 @@ class LineOverlayTest extends E2ETest {
     void testThePreviewOfAnEighthNoteCarriesItsFlag() {
         score.newSong();
         var pointer = score.insertionPoint(FIRST_LINE, BELOW_MIDDLE_LINE);
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         moveTo(pointer);
         var quarter = paintedBoundsOf(PreviewElementOverlay.class);
 
-        score.selectDuration(AppDriver.actions().eighthNoteAction);
+        score.selectDuration(AppDriver.eighthNoteAction());
         moveTo(pointer);
         var eighth = paintedBoundsOf(PreviewElementOverlay.class);
 
@@ -105,7 +105,7 @@ class LineOverlayTest extends E2ETest {
     @Test
     void testThePreviewArticulationsStandWhereTheInsertedNoteDrawsThem() {
         score.newSong();
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         app.clickMenuItem(AppDriver.actions().accentAction);
         app.clickMenuItem(AppDriver.actions().staccatoAction);
         var pointer = score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE);
@@ -138,7 +138,7 @@ class LineOverlayTest extends E2ETest {
     @Test
     void testTheGlissandoRunsFromTheGraceNoteToTheHost() {
         score.newSong();
-        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
+        score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 

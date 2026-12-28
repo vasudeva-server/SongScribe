@@ -208,7 +208,7 @@ class CommandUndoTest extends E2ETest {
         expected.set(note.elementIndex(), ElementType.MINIM);
         score.selectNote(note);
 
-        app.clickMenuItem(AppDriver.actions().halfNoteAction);
+        app.clickMenuItem(AppDriver.halfNoteAction());
 
         assertThat(score.elementTypes(FIRST_LINE)).as("the selected note is a half note")
             .isEqualTo(expected);

@@ -175,7 +175,7 @@ class SaveFileTest extends E2ETest {
         score.newSong(file.toFile());
         panel.showMessagesPanel();
 
-        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
 
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().isEmpty()))
             .as("the note the click inserted has no lyric, so the report is not empty")

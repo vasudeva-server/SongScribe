@@ -87,7 +87,7 @@ class ClickGestureTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         app.tripleClickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
 
         assertThat(score.elementCount(FIRST_LINE)).as("the three clicks enter one note").isEqualTo(notesBefore + 1);
@@ -101,7 +101,7 @@ class ClickGestureTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
+        score.selectDuration(AppDriver.graceEighthNoteAction());
 
         try {
             app.doubleClickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
@@ -142,7 +142,7 @@ class ClickGestureTest extends E2ETest {
     @Test
     void testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         var notesBefore = score.elementCount(FIRST_LINE);
         var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
 
@@ -227,7 +227,7 @@ class ClickGestureTest extends E2ETest {
     /** The gesture must forget this entry, so a test of that proves nothing without it. */
     private void enterOneNote() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         var notesBefore = score.elementCount(FIRST_LINE);
 
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));

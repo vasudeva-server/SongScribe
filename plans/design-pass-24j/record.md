@@ -13,9 +13,9 @@ perform, and `src/test/java/songscribe/ui/action/MockEnvHelper.java` serves the 
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
+| 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -95,12 +95,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-- **→ Step 4.** The Javadocs of `Actions`, of its constructor and of `ActionGroup` (*Lifecycle*) were reworded to fit
-  the built structure and are not yet judged against `contracts.md`.
-- **→ Step 5.** Some fields of `Actions` have no production reader outside `Actions.java`, and e2e tests read them to
-  name a command, such as `graceEighthNoteAction` and `eighthNoteAction`. `ide_find_references` on each field in
-  production files gives the list.
 
 - **→ Pass 26f11.** `PlaybackController` holds its four commands as `public static` non-final fields
   (`ui/playback/PlaybackController.java:123-126`) that `PlaybackController.initialize` fills, so a read before it gets

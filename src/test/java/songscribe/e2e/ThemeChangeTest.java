@@ -79,7 +79,7 @@ class ThemeChangeTest extends E2ETest {
             appearance.switchTo(Appearance.DARK);
             score.loadFixture(SongFixture.THREE_NOTES);
             score.enterEditMode();
-            app.clickMenuItem(AppDriver.actions().keyChangeAction);
+            app.clickMenuItem(AppDriver.keyChangeAction());
             var message = app.showingComponentsOf(InsertionPointBanner.class).iterator().next();
             var before = capture(message);
             assertThat(inkBounds(before).isEmpty()).as("the message is drawn").isFalse();

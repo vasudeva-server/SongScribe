@@ -58,7 +58,7 @@ class SelectionActionStatesTest extends E2ETest {
     @Test
     void testTheChosenDurationComesBackWhenASelectedEmptyLineIsDeselected() {
         score.loadFixture(SongFixture.THREE_EMPTY_LINES);
-        score.selectDuration(AppDriver.actions().eighthNoteAction);
+        score.selectDuration(AppDriver.eighthNoteAction());
 
         score.selectLine(ScoreDriver.FIRST_LINE);
         assertThat(isEighthNoteChosen()).as("no duration is chosen while the line is selected").isFalse();
@@ -73,12 +73,12 @@ class SelectionActionStatesTest extends E2ETest {
         score.loadFixture(fixture);
         score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
         app.clickMenuItem(AppDriver.actions().selectAllElementsAction);
-        assertThat(app.isEnabled(AppDriver.actions().doubleDotAction)).as("the double dot is enabled for the notes").isTrue();
+        assertThat(app.isEnabled(AppDriver.doubleDotAction())).as("the double dot is enabled for the notes").isTrue();
 
-        dialogs.dismissAlert(dialogs.awaitAlertFromMenu(AppDriver.actions().doubleDotAction));
+        dialogs.dismissAlert(dialogs.awaitAlertFromMenu(AppDriver.doubleDotAction()));
         app.pause();
 
-        assertThat(app.isMenuItemChecked(AppDriver.actions().doubleDotAction))
+        assertThat(app.isMenuItemChecked(AppDriver.doubleDotAction()))
             .as("the double dot is lit after the refusal")
             .isFalse();
         assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
@@ -125,6 +125,6 @@ class SelectionActionStatesTest extends E2ETest {
     }
 
     private static boolean isEighthNoteChosen() {
-        return AppDriver.readOnEventThread(AppDriver.actions().eighthNoteAction::isSelected);
+        return AppDriver.readOnEventThread(AppDriver.eighthNoteAction()::isSelected);
     }
 }

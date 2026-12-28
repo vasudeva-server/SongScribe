@@ -172,7 +172,7 @@ class SongTempoDialogTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var markPoint = hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.SongTempo());
         score.enterEditMode();
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         var before = staffPositions();
         var clickedPosition = score.staffPositionAt(ScoreDriver.FIRST_LINE, markPoint);
 
