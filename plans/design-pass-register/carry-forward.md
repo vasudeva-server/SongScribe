@@ -751,6 +751,32 @@ the reason for it is still in hand.
   `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer` (25r), and the class `MouseSelectionTest` with
   `testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection` (25s), whose subject is the promise on
   `LineSelectionHandler.handlePress`. It also changed `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r).
+- **→ Pass 25r, Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:404`) is the one change of
+  mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
+  `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:702`)
+  records the mode alone, and the controller is its only caller. Do not make the notification a request again.
+- **→ Pass 25r.** In `PreviewElementInserter.handleClick` (`ui/component/score/PreviewElementInserter.java`), a click on the final
+  bar of the song has a branch of its own. It builds one new bar, judges its room, and lands that same bar with
+  `Line.setElement`. Do not send it down the general replacement: `ElementSubstitution` refuses the place of the final bar, and
+  `EditModeManager.elementWasPlaced` would arm `LastInsertion` with it. The branch relies on `resolveClick`, which rejects an
+  element that cannot replace the final bar.
+- **→ Pass 24d.** A fermata may not be placed inside a tuplet, by a decision of the user (*Settled promises*, *Tuplets*).
+  `Tuplet.removeFermatas` (`dom/Tuplet.java`) takes them out when `MusicEditOperations.makeTuplet` makes a tuplet, with no report.
+  `SpanAttachmentRule` does it after every other edit and in a load, with a report. `TupletAction` therefore offers the same
+  numbers for a run with a fermata as for that run without one.
+- **→ Pass 24j.** `Actions.BARLINE_ACTIONS` is a `StickyUIAction[]`, because it holds `FinalDoubleBarlineAction`, which chooses
+  nothing for the next click and is no `ElementTypeAction`. The duration entries are held as `ElementTypeAction`, because the
+  grace note entry, `GraceNoteAction`, never acts on a selection and is no `DurationTypeAction`.
+- **→ Pass 24d, Pass 25r.** Pass 24b added these e2e tests, which are untriaged:
+  `SelectionActionStatesTest.testATripletOverAFermataRemovesItDisablesTheFermataAndOneUndoRestoresIt` (24d), and, in
+  `BarlineClickTest` (25r), `testARightRepeatClickedOnTheFinalBarlineReplacesItAndOneUndoRestoresIt`,
+  `testTheSelectedFinalBarlineBecomesARightRepeatAndBackAndTwoUndosRestoreIt`,
+  `testARightRepeatClickedOnTheFinalBarlineOfAFullLineShowsAnAlertAndChangesNothing` and
+  `testABarlineAppliedToANoteAndABarlineNamesItsUndoStepAsAChangeOfBarline`.
+- **→ Any pass that runs `GraceEntryTest`.** `e2e/GraceEntryTest.testAPlacedHostFormsAPairAndTheToolbarShowsTheQuarterNote` failed
+  one time during pass 24b (seed -6490431443965265596): the grace note button was not checked after the click on it. The test
+  then passed alone, and passed in the same order with the same seed. The cause is not known. `ScoreDriver.selectWith` now
+  asserts that the button is enabled before the click, so the next failure tells a disabled button from a lost click.
 - **→ Any pass that changes `EntryGesture`.** `EntryGesture.install` (`ui/component/score/EntryGesture.java`) adds one
   application-wide listener that ends a click gesture. Refused: an end when a dialog closes, because an alert and a file dialog
   post no `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
