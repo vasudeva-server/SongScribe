@@ -47,7 +47,6 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
      */
     private int targetIndex;
 
-    /** The element whose place the marker shows. */
     private final StaffElement markedElement = ElementType.CROTCHET.newInstance();
 
     private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
@@ -57,8 +56,8 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
     }
 
     /**
-     * Safe to call every time the tracked insertion point changes, including when only the index
-     * changes on the same line.
+     * @param index the index of the element that the marker stands in front of, or the element
+     *              count of the line for the place after the last element
      */
     public void setTarget(LineComponent line, int index) {
         targetIndex = index;
@@ -73,8 +72,8 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
     protected PlacedInk placedInk(LineComponent line) {
         var layoutResult = line.requireLayoutResult();
 
-        // Center the marker on the head the insertion X was computed for, measured per type rather
-        // than with the black-notehead constant.
+        // The placement answers the element's origin. The marker goes through the middle of its
+        // head, whose width depends on the element type.
         var xSs = placement.on(layoutResult, markedElement, PreviewPlacement::new).insertionMarkerXSs(targetIndex)
             + markedElement.getGlyphWidthSs() / 2;
 

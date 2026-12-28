@@ -71,6 +71,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         updateHostCursor();
     }
 
+    /** The pointer is hidden over the score view only while this overlay also shows. */
     void setHidesCursor(boolean hides) {
         if (hides == hidesCursor) {
             return;

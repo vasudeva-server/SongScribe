@@ -44,13 +44,15 @@ import songscribe.ui.FlatLafKey;
  * {@link MainFrame}'s {@link JLayeredPane}, never as the glass pane, which {@link ActivationGate}
  * owns exclusively.
  *
- * <p>Carries no mouse listeners: a listener-free component is never an AWT mouse-event target,
- * so clicks over the pill fall through to the score underneath, as placement requires.
+ * <p>Add no mouse listener to it or to its children: a listener-free component is never an AWT
+ * mouse-event target, so clicks over the pill fall through to the score underneath, as placement
+ * requires.
  */
 public final class InsertionPointBanner extends JComponent {
 
     /**
-     * Both strings are already localized — a client hands over the resolved text, not a key.
+     * @param title localized text, not a string key
+     * @param hint  localized text, not a string key
      */
     public record Text(String title, String hint) {}
 
@@ -66,6 +68,7 @@ public final class InsertionPointBanner extends JComponent {
         }
     };
 
+    /** Puts nothing on the screen; {@link #raise} does. */
     public InsertionPointBanner(ScoreView scoreView, Text text) {
         this.scoreView = scoreView;
         setOpaque(false);
@@ -75,6 +78,10 @@ public final class InsertionPointBanner extends JComponent {
         add(pill);
     }
 
+    /**
+     * The banner covers the whole frame, so from here on a lookup of the component under the mouse
+     * finds the banner and not the score. End each call with one {@link #drop}.
+     */
     public void raise() {
         var layeredPane = MainFrame.getInstance().getLayeredPane();
 

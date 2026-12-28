@@ -38,12 +38,12 @@ import songscribe.util.GraphicUtils;
  * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
  * Each overlay is a child of its {@link ScoreView} from its construction on, sized to cover the ink
- * it draws.
+ * it draws. Construct one only when the view has its border layout and its main panel.
  *
  * <h2>No mouse listeners</h2>
- * This class registers no mouse or mouse-motion listeners: a listener-free component is never
- * an AWT mouse-event target, so clicks over an overlay fall through to the
- * {@link LineComponent} beneath, as note placement and selection require.
+ * Add no mouse or mouse-motion listener to an overlay: a listener-free component is never an AWT
+ * mouse-event target, so clicks over an overlay fall through to the {@link LineComponent} beneath,
+ * as note placement and selection require.
  */
 public abstract class LineOverlayComponent extends JComponent {
 
@@ -96,10 +96,12 @@ public abstract class LineOverlayComponent extends JComponent {
     }
 
     /**
-     * <b>This does not currently suppress re-invalidation of the host:</b> AWT gates that behind
-     * the {@code java.awt.smartInvalidate} system property, which this project does not set.
-     * Correctness does not depend on the suppression, and enabling the property would change AWT
-     * invalidation application-wide.
+     * Keep this true. Showing an overlay calls {@code revalidate()}, also from inside the host's
+     * validation, and this queues that request for the overlay alone, not for a new layout around
+     * the host.
+     * <p>
+     * It does not stop {@code invalidate()} from reaching the host: AWT gates that behind the
+     * {@code java.awt.smartInvalidate} system property, which this project does not set.
      */
     @Override
     public boolean isValidateRoot() {
@@ -116,8 +118,9 @@ public abstract class LineOverlayComponent extends JComponent {
     }
 
     /**
-     * Hides the overlay when {@code line} is null. Call it also when only the ink changed and the
-     * line is the same.
+     * Call it also when only the ink changed and the line is the same.
+     *
+     * @param line the line to show on, or null to hide the overlay
      */
     protected final void showOn(@Nullable LineComponent line) {
         targetLine = line;
@@ -129,8 +132,8 @@ public abstract class LineOverlayComponent extends JComponent {
     protected abstract @Nullable PlacedInk placedInk(LineComponent line);
 
     /**
-     * Cheap enough for every validation pass. Subclasses whose ink changed must call
-     * {@link #showOn} instead.
+     * Call when the target line can have moved or changed scale; it is cheap enough for every
+     * validation pass. It does not see any other change of the ink: call {@link #showOn} for that.
      */
     public final void updateBounds() {
         var line = targetLine;

@@ -911,10 +911,11 @@ public final class ScoreView
     }
 
     /**
-     * <h2>Z-order contract</h2>
-     * Overlays paint above the score content and <b>below</b> the active lyric editor; an overlay
-     * painting over the editor is a defect. The ordering belongs to this container, not to
-     * registration order: every overlay sits directly beneath {@link #LYRIC_EDITOR_Z_ORDER}.
+     * Adds a component that floats above the score content, outside the layout: a line overlay or
+     * the lyric editor. It shows only at the bounds that the caller gives it.
+     * <p>
+     * The active lyric editor stays above every other such component, whatever the order of the
+     * calls.
      */
     public void addOverlay(JComponent overlay) {
         add(overlay);
@@ -934,8 +935,9 @@ public final class ScoreView
      * mechanism; validating the tree first makes every descendant's bounds final before the
      * overlays read them.
      * <p>
-     * Only {@code setBounds}/{@code setLocation} may be called on the overlays from here, never
-     * {@code revalidate()}, which would re-enter layout.
+     * Call nothing from here that asks for a new layout of this view or of a line. An overlay can be
+     * shown from here because it is its own validate root
+     * ({@link LineOverlayComponent#isValidateRoot}).
      */
     @Override
     protected void validateTree() {

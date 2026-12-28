@@ -29,9 +29,9 @@ No unit test names a type of the target.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only: its items dissolve, create and rename types. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | Every test of the *Target* is kept; the dialog and alert cases of `ClickGestureTest` are now one parameterized method, `testTheSecondClickOfADoubleClickThatClosesADialogOrAnAlertEntersANote`, which is compiled and has not run (8a). No test-only surface. |
+| 6 Coverage and mutation | ✅ | n/a | — | No coverage run: no unit test names a type of the target, and `coverage.sh unit` has nothing to run. No mutation run. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -82,9 +82,8 @@ No unit test names a type of the target.
   The timeout message of `AppDriver.awaitReturn` (`src/test/java/songscribe/e2e/AppDriver.java:865`) names the focus
   owner, the focused window, the active window and the state of the glass pane, so read it at the next failure.
 - These tests of `ClickGestureTest`, added by pass 25g, are untriaged:
-  `testTheClickThatClosesTheAboutWindowEntersNoNoteAndTheSecondClickOfTheDoubleClickEntersOne`,
-  `testTheSecondClickOfADoubleClickThatClosesADialogEntersANote` and
-  `testTheSecondClickOfADoubleClickThatClosesAnAlertEntersANote`.
+  `testTheClickThatClosesTheAboutWindowEntersNoNoteAndTheSecondClickOfTheDoubleClickEntersOne` and
+  `testTheSecondClickOfADoubleClickThatClosesADialogOrAnAlertEntersANote`.
 - `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way in for a double-click on a
   part of the header. It asks the enabled state of the command, opens nothing when that is off, and answers whether it
   opened the dialog. So `ScoreComponent.clicked` states no condition. Add no condition beside a mouse handler.
@@ -116,16 +115,6 @@ No unit test names a type of the target.
   screen, as *Findings claimed* states.
 - **→ Step 3.** `GraceEntry.mousePressed` (`ui/edit/GraceEntry.java:269`) returns `@Nullable PressOwner`, and
   only `GRACE_NOTE`, `HOST` or null (`:272-300`).
-- **→ Step 4.** The Javadoc of `LineOverlayComponent.isValidateRoot` speaks only of `invalidate`.
-  `LineOverlayComponent.updateBounds` calls `setVisible(true)`, and `JComponent.setVisible` then calls `revalidate()`,
-  which `RepaintManager.addInvalidComponent` sends to `SwingUtilities.getValidateRoot(component, true)`. The Javadoc of
-  `ScoreView.validateTree` says that it never calls `revalidate()` on an overlay.
-- **→ Step 4.** The Javadoc of `ScoreView.addOverlay` speaks of overlays, and
-  `LyricEditor.openOn` (`ui/component/LyricEditor.java:259`) adds the lyric editor through `addOverlay`.
-- **→ Step 4.** The constructor of `LineOverlayComponent` adds the overlay through `ScoreView.addOverlay`, which needs
-  the border layout and the main panel of the view. `InsertionPointMode` states that precondition on its constructor;
-  `LineOverlayComponent` and `PreviewElementManager.installOverlay` state none.
-
 - **→ Step 7.** `LineRenderer.drawStaffLines` (`ui/component/score/LineRenderer.java`) bounds its loop over the staff
   lines with the literals -2 and 2, which are magic numbers. `Staff.STAFF_HALF_SS` states the same half height.
 

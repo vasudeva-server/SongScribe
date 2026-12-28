@@ -38,6 +38,10 @@ import songscribe.util.GraphicUtils;
 
 /**
  * Abstract base class for the components that draw the score view's song.
+ * <p>
+ * A subclass handles the left button through {@link #pressed}, {@link #released} and
+ * {@link #clicked}. A mouse listener of its own would also get the presses and clicks that a taken
+ * {@link EntryGesture} withholds.
  */
 public abstract class ScoreComponent extends JComponent {
 
@@ -130,17 +134,18 @@ public abstract class ScoreComponent extends JComponent {
     }
 
     /**
-     * The default answers false, so the click falls through to the score view's normal handling.
-     * Takes no click point: a component's bounds are its hit area; one that needs the point
-     * overrides {@link #clicked} instead.
+     * Called on a double-click. Its first click has already canceled a pending placement and
+     * cleared the selection.
+     *
+     * @return true when an editor opened; false lets the second click cancel and deselect as the
+     *         first did
      */
     protected boolean openEditor() {
         return false;
     }
 
     /**
-     * A double-click arrives as two clicks and the first takes the cancel-and-deselect path, so
-     * the selection is cleared before an editor opens. Not called for the later clicks of a taken
+     * Reached only for a click of the left button. Not called for the later clicks of a taken
      * {@link EntryGesture}.
      */
     protected void clicked(MouseEvent e) {
@@ -160,7 +165,8 @@ public abstract class ScoreComponent extends JComponent {
 
     /**
      * Reached only for the release of the left button. Unlike {@link #clicked} and
-     * {@link #pressed}, also called for the later clicks of a taken {@link EntryGesture}.
+     * {@link #pressed}, also called for the later clicks of a taken {@link EntryGesture}, so a
+     * release can arrive with no {@link #pressed} before it.
      */
     protected void released(MouseEvent e) {
     }

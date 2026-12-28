@@ -359,6 +359,7 @@ public final class PreviewElementManager {
         }
     }
 
+    /** @param host already has its border layout and its main panel */
     public static void installOverlay(ScoreView host) {
         PreviewCursorHider.discard();
         PreviewOverlayRegistry.install(host);

@@ -30,7 +30,7 @@ import songscribe.ui.UIUtils;
 /**
  * The clicks at one place that the toolkit counts as one gesture. Once the first click makes an
  * entry, the later ones do nothing, so a double-click never enters twice or opens an editor on what
- * it entered. A first press anywhere else in the application, or the loss of the front by a window,
+ * it entered. The next first press anywhere in the application, or the loss of the front by a window,
  * ends the gesture. Event thread only.
  */
 public final class EntryGesture {
@@ -41,8 +41,8 @@ public final class EntryGesture {
     }
 
     /**
-     * Call once per process, before the main window shows. Without it, the later clicks of each
-     * double-click after an entry do nothing.
+     * Call once per process, before the main window shows. Without it, after the first entry, the
+     * later clicks of every double-click do nothing.
      */
     public static void install() {
         // Component.dispatchEvent calls this listener before the component handles the event, so a
@@ -68,7 +68,11 @@ public final class EntryGesture {
         taken = false;
     }
 
-    /** Call before the edit, because an alert of the edit handles events while it is open. */
+    /**
+     * Call when a click makes an entry, and before the edit. An alert of the edit takes the front,
+     * which ends the gesture, so a call after the edit would make the clicks that follow the alert
+     * do nothing.
+     */
     public static void take() {
         taken = true;
     }

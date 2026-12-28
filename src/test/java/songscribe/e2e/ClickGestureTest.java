@@ -27,6 +27,7 @@ import java.awt.event.MouseEvent;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -34,6 +35,8 @@ import org.assertj.swing.fixture.AbstractContainerFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
@@ -170,27 +173,31 @@ class ClickGestureTest extends E2ETest {
         }
     }
 
-    @Test
-    void testTheSecondClickOfADoubleClickThatClosesADialogEntersANote() {
-        assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(dialogs::openSongSettings);
+    /** @param open opens a window with a Cancel button, over a song that has a change */
+    private record CancelableWindow(String description, Supplier<? extends AbstractContainerFixture<?, ?, ?>> open) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testTheSecondClickOfADoubleClickThatClosesAnAlertEntersANote() {
-        assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(
-            () -> dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction));
+    private Stream<CancelableWindow> cancelableWindows() {
+        return Stream.of(
+            new CancelableWindow("a dialog", dialogs::openSongSettings),
+            new CancelableWindow("an alert",
+                () -> dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction)));
     }
 
-    /** @param openWindow opens a window with a Cancel button; the song is already changed then */
-    private void assertSecondClickEntersANoteWhenTheFirstIsOnCancelOf(
-        Supplier<? extends AbstractContainerFixture<?, ?, ?>> openWindow) {
-
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cancelableWindows")
+    void testTheSecondClickOfADoubleClickThatClosesADialogOrAnAlertEntersANote(CancelableWindow closed) {
         enterOneNote();
 
         try {
             moveMainWindowToPutLowOnScreen(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
             var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
-            var window = openWindow.get();
+            var window = closed.open().get();
 
             try {
                 dialogs.moveWindowToPutButtonAt(dialogs.cancelButton(window), point);
