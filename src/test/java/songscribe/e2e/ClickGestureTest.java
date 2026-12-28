@@ -40,7 +40,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -56,8 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the later clicks do nothing. The click that brings the application back from another one does
  * nothing else either, and the next click acts as usual. The click that closes a dialog, an alert or
  * the About window over the staff does nothing else, and the second click of the same double-click
- * acts as usual, also after an earlier click entered a note. A Shift pressed after the mouse button
- * does not turn a click into a Shift-click.
+ * acts as usual, also after an earlier click entered a note.
  */
 class ClickGestureTest extends E2ETest {
 
@@ -273,39 +271,5 @@ class ClickGestureTest extends E2ETest {
         }
 
         return clickCount.get();
-    }
-
-    @Test
-    void testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote() {
-        var fixture = SongFixture.THREE_NOTES;
-        score.loadFixture(fixture);
-        var firstNote = fixture.at(Place.FIRST_NOTE);
-        score.selectRange(firstNote, fixture.at(Place.SECOND_NOTE));
-
-        app.clickAt(score.elementScreenPoint(firstNote));
-
-        assertSelected("only the clicked note is selected", ElementRange.single(firstNote.elementIndex()));
-    }
-
-    @Test
-    void testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection() {
-        var fixture = SongFixture.THREE_NOTES;
-        score.loadFixture(fixture);
-        var firstNote = fixture.at(Place.FIRST_NOTE);
-        var secondNote = fixture.at(Place.SECOND_NOTE);
-        var thirdNote = fixture.at(Place.THIRD_NOTE);
-        score.selectRange(firstNote, secondNote);
-        assertSelected("the Shift-click extends the selection",
-            new ElementRange(firstNote.elementIndex(), secondNote.elementIndex()));
-
-        app.clickWithShiftAfterPressAt(score.elementScreenPoint(thirdNote));
-
-        assertSelected("only the third note is selected", ElementRange.single(thirdNote.elementIndex()));
-    }
-
-    private void assertSelected(String description, ElementRange expected) {
-        var selection = score.selection();
-        assertThat(selection).as(description).isNotNull();
-        assertThat(selection.range()).as(description).isEqualTo(expected);
     }
 }

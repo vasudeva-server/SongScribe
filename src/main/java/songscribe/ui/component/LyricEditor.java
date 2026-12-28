@@ -257,8 +257,6 @@ public final class LyricEditor extends BaseTextField {
     public static void openOn(ScoreView score, Line line, StaffElement element) {
         var editor = new LyricEditor(score, line, element);
         score.addOverlay(editor);
-        // Reclaims the topmost index, pushing any line overlays below the caret.
-        score.setComponentZOrder(editor, ScoreView.LYRIC_EDITOR_Z_ORDER);
         score.setActiveLyricEditor(editor);
 
         // A mutation that triggered this open (e.g. committing a lyric before advancing)

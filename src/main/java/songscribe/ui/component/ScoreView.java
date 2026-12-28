@@ -118,10 +118,7 @@ public final class ScoreView
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
 
-    /**
-     * Z-order index of the active lyric editor, the topmost child. See {@link #addOverlay}.
-     */
-    public static final int LYRIC_EDITOR_Z_ORDER = 0;
+    private static final int TOPMOST_Z_ORDER = 0;
 
     private static final String DISABLED_KEY_BINDING = "none";
 
@@ -212,7 +209,7 @@ public final class ScoreView
 
         scoreKeyBindings.putAll(inputHandler.installKeyBindings(this));
 
-        // One preview overlay for this view's lifetime; it is retargeted, never recreated.
+        // Keep both statements below the layout and the main panel: each one adds overlays.
         PreviewElementManager.installOverlay(this);
         EditModeManager.init(this);
 
@@ -425,9 +422,8 @@ public final class ScoreView
 
     /**
      * The line overlays are siblings that deliberately paint over the score content, as in
-     * {@link JLayeredPane}; any container hosting overlays must return {@code false} too. Swing
-     * then repaints every child intersecting the damaged rectangle, including the
-     * {@link LineComponent} beneath an overlay.
+     * {@link JLayeredPane}. With {@code false}, Swing repaints every child intersecting the damaged
+     * rectangle, including the {@link LineComponent} beneath an overlay.
      */
     @Override
     public boolean isOptimizedDrawingEnabled() {
@@ -912,10 +908,10 @@ public final class ScoreView
 
     /**
      * Adds a component that floats above the score content, outside the layout: a line overlay or
-     * the lyric editor. It shows only at the bounds that the caller gives it.
+     * the lyric editor. It shows only at the bounds that the caller gives it. The component added
+     * last is on top.
      * <p>
-     * The active lyric editor stays above every other such component, whatever the order of the
-     * calls.
+     * Call only when the view has its border layout and its main panel.
      */
     public void addOverlay(JComponent overlay) {
         add(overlay);
@@ -924,10 +920,7 @@ public final class ScoreView
         layout.removeLayoutComponent(overlay);
         layout.addLayoutComponent(mainPanel, BorderLayout.CENTER);
 
-        // Index 0 is the topmost child; an open lyric editor owns it, so overlays start
-        // immediately below it and above everything else.
-        var occupiedByEditor = activeLyricEditor != null && activeLyricEditor != overlay;
-        setComponentZOrder(overlay, occupiedByEditor ? LYRIC_EDITOR_Z_ORDER + 1 : LYRIC_EDITOR_Z_ORDER);
+        setComponentZOrder(overlay, TOPMOST_Z_ORDER);
     }
 
     /**
@@ -943,7 +936,7 @@ public final class ScoreView
     protected void validateTree() {
         super.validateTree();
 
-        forEachLineOverlay(LineOverlayComponent.class, LineOverlayComponent::updateBounds);
+        forEachLineOverlay(LineOverlayComponent.class, LineOverlayComponent::followTargetLine);
     }
 
     /**

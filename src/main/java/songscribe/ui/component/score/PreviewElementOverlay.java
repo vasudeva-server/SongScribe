@@ -36,12 +36,11 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ElementFrame;
-import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.StaffElementRenderer;
 
 /**
  * The hover preview element — the ghost note, rest, barline or breath mark that shows what a
- * click would place, drawn in {@link ScoreColors#getPreviewElementColor()}.
+ * click would place.
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
 
@@ -57,18 +56,13 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
     private boolean hidesCursor;
 
-    PreviewElementOverlay(ScoreView host) {
-        super(host);
+    PreviewElementOverlay(ScoreView scoreView) {
+        super(scoreView);
     }
 
-    /**
-     * The constructor of the superclass calls this before the fields of this class are initialized,
-     * so it can read only a field whose start value is the default.
-     */
     @Override
-    public void setVisible(boolean visible) {
-        super.setVisible(visible);
-        updateHostCursor();
+    protected void visibilityDidChange() {
+        updateScoreViewCursor();
     }
 
     /** The pointer is hidden over the score view only while this overlay also shows. */
@@ -79,17 +73,17 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
         hidesCursor = hides;
 
-        // Both cursors are necessary: the host covers the line, but over this overlay's ink the
+        // Both cursors are necessary: the score view covers the line, but over this overlay's ink the
         // overlay is the deepest component under the pointer, and Swing takes the cursor from it
         // even though it has no mouse listener.
         setCursor(hides ? HIDDEN_CURSOR : null);
-        updateHostCursor();
+        updateScoreViewCursor();
     }
 
-    private void updateHostCursor() {
-        // The host is the shared ancestor of the line and this overlay. Clears to null, not the
-        // default cursor, which would break inheritance for everything underneath.
-        getHost().setCursor(isVisible() && hidesCursor ? HIDDEN_CURSOR : null);
+    private void updateScoreViewCursor() {
+        // The score view is the shared ancestor of the line and this overlay. Clears to null, not
+        // the default cursor, which would break inheritance for everything underneath.
+        getScoreView().setCursor(isVisible() && hidesCursor ? HIDDEN_CURSOR : null);
     }
 
     @Override

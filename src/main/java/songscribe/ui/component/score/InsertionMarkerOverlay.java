@@ -51,8 +51,8 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
 
     private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
 
-    public InsertionMarkerOverlay(ScoreView host) {
-        super(host);
+    public InsertionMarkerOverlay(ScoreView scoreView) {
+        super(scoreView);
     }
 
     /**

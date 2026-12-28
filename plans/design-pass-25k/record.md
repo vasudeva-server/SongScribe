@@ -32,14 +32,14 @@ No unit test names a type of the target.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | Every test of the *Target* is kept; the dialog and alert cases of `ClickGestureTest` are now one parameterized method, `testTheSecondClickOfADoubleClickThatClosesADialogOrAnAlertEntersANote`, which is compiled and has not run (8a). No test-only surface. |
 | 6 Coverage and mutation | ✅ | n/a | — | No coverage run: no unit test names a type of the target, and `coverage.sh unit` has nothing to run. No mutation run. |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | 24 findings fixed, no production bug. Design: `LineOverlayComponent` reports only a real change between hidden and shown (`visibilityDidChange`), and works out a placement before it changes state; `ScoreView.addOverlay` always puts the last component on top. Contracts: the promise of a press on the selection is on `LineSelectionHandler.handlePress`, and `InsertionPointBanner` promises one look in both themes. New: `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer`, the class `MouseSelectionTest`, and manual check 13 of `MainFrame.md`; none has run. The advisor declined two: a record for the two points of `GraphicUtils.capInset`, because a swapped pair would still compile, and a second text drawing setting to keep equal, because there is none. No finding is open. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 ## Findings claimed
 
-- `ClickGestureTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote`, added by pass 23h, is untriaged. Pass 25s
+- `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote`, added by pass 23h, is untriaged. Pass 25s
   holds the same finding for its part.
 - `e2e/LineOverlayTest` was added by pass 19b. It checks that the component of an overlay covers every pixel that the
   overlay paints, which is the contract of `LineOverlayComponent.PlacedInk.boundsSs`, for the insertion marker (this
@@ -72,9 +72,10 @@ No unit test names a type of the target.
   `SongScribe.buildMainWindow` calls it one time (`SongScribe.java:248`). `EntryGesture` owns the rule, so that no window
   or owner resets it. Refused: a reset when a dialog closes, because an alert and a file dialog post no
   `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
-  handles it, so a slow double-click could enter two notes. No test covers a double-click on a button of a native file
-  dialog. The e2e tests set the click count through the Java robot, so they do not show that the system carries the
-  count from one window to another.
+  handles it, so a slow double-click could enter two notes. Manual check 13 of
+  `src/test/manual/songscribe/ui/component/MainFrame.md` covers a double-click on a button of a native file dialog, and
+  no e2e test does. The e2e tests set the click count through the Java robot, so they do not show that the system
+  carries the count from one window to another.
 - `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne`
   (`src/test/java/songscribe/e2e/ClickGestureTest.java:143`) failed one time during pass 19b (seed
   -3666209204793921821). The click brought the application to the front, and then for 10 seconds no component had the
@@ -117,5 +118,6 @@ No unit test names a type of the target.
   only `GRACE_NOTE`, `HOST` or null (`:272-300`).
 - **→ Step 7.** `LineRenderer.drawStaffLines` (`ui/component/score/LineRenderer.java`) bounds its loop over the staff
   lines with the literals -2 and 2, which are magic numbers. `Staff.STAFF_HALF_SS` states the same half height.
+- **→ Step 8b.** Run check 13 of `src/test/manual/songscribe/ui/component/MainFrame.md`.
 
 ## Domain promises decided

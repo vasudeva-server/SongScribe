@@ -80,6 +80,7 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * stands where the pointer is on the zoomed staff. After a dialog or the About window closes, it
  * stands where the pointer is, although the score heard nothing of the pointer while the window was
  * up. It also stands there when the application comes back from another one with no click.
+ * The pointer that is hidden at rest over the preview shows again when select mode takes the preview away.
  */
 class PreviewTest extends E2ETest {
 
@@ -124,13 +125,7 @@ class PreviewTest extends E2ETest {
         // Two places, so that the pointer moves wherever an earlier method left it.
         hoverAt(FIRST_STEP);
         hoverAt(MIDDLE_STAFF_LINE);
-
-        Pause.pause(new Condition("the pointer at rest is hidden") {
-            @Override
-            public boolean test() {
-                return isPointerHidden();
-            }
-        }, Timeout.timeout(CURSOR_CHANGE_TIMEOUT_MS));
+        awaitHiddenPointer();
 
         var points = List.of(
             score.insertionPoint(FIRST_LINE, SECOND_STEP),
@@ -145,12 +140,38 @@ class PreviewTest extends E2ETest {
                 app.robot().moveMouse(points.get(moveCount++ % points.size()));
                 app.robot().waitForIdle();
 
-                return !isPointerHidden();
+                return !isPointerHiddenOverAnOverlay();
             }
         }, Timeout.timeout(CURSOR_CHANGE_TIMEOUT_MS));
     }
 
-    private boolean isPointerHidden() {
+    @Test
+    void testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer() {
+        score.newSong();
+        // Two places, so that the pointer moves wherever an earlier method left it.
+        hoverAt(FIRST_STEP);
+        hoverAt(MIDDLE_STAFF_LINE);
+        awaitHiddenPointer();
+
+        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+
+        assertThat(isPointerHiddenOverTheScore()).as("the pointer is hidden in select mode").isFalse();
+    }
+
+    private void awaitHiddenPointer() {
+        Pause.pause(new Condition("the pointer at rest is hidden") {
+            @Override
+            public boolean test() {
+                return isPointerHiddenOverTheScore();
+            }
+        }, Timeout.timeout(CURSOR_CHANGE_TIMEOUT_MS));
+    }
+
+    private boolean isPointerHiddenOverTheScore() {
+        return AppDriver.readOnEventThread(() -> score.scoreView().getCursor().getType() == Cursor.CUSTOM_CURSOR);
+    }
+
+    private boolean isPointerHiddenOverAnOverlay() {
         return AppDriver.readOnEventThread(() -> app.showingComponentsOf(LineOverlayComponent.class)
             .stream()
             .anyMatch(overlay -> overlay.getCursor().getType() == Cursor.CUSTOM_CURSOR));

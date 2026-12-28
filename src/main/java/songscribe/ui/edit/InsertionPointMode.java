@@ -126,7 +126,6 @@ public final class InsertionPointMode {
 
     private final InsertionMarkerOverlay insertionMarkerOverlay;
 
-    /** @param scoreView already has its border layout and its main panel */
     public InsertionPointMode(ScoreView scoreView) {
         this.scoreView = scoreView;
         insertionMarkerOverlay = new InsertionMarkerOverlay(scoreView);

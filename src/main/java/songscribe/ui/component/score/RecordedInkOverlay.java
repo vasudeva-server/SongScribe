@@ -53,8 +53,8 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     protected record InkSource(double originXSs, Supplier<DisplayList> recorder) {
     }
 
-    protected RecordedInkOverlay(ScoreView host) {
-        super(host);
+    protected RecordedInkOverlay(ScoreView scoreView) {
+        super(scoreView);
     }
 
     /**
@@ -66,15 +66,9 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
         showOn(line);
     }
 
-    /**
-     * Called after the line components are recreated, so an overlay recovers without waiting for
-     * a mouse-motion event.
-     */
+    /** Call after the line components are recreated. */
     public void retarget() {
-        // The line components were recreated, so both the target and the recorded ink refer to a
-        // layout that no longer exists.
-        markInkStale();
-        showOn(PreviewElementManager.getCurrentInsertionLine());
+        previewDidChange(PreviewElementManager.getCurrentInsertionLine());
     }
 
     protected void markInkStale() {

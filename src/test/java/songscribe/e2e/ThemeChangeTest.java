@@ -37,11 +37,12 @@ import songscribe.ui.component.InsertionPointBanner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.inkBounds;
 import static songscribe.e2e.PixelCapture.samePixels;
 
 /**
- * What lies over the score has the same colors in the light and the dark theme, so a theme change
- * while it is open does not change a pixel of it.
+ * The open lyric field and the insertion message look the same in the light and the dark theme, so a
+ * theme change while one of them is open does not change a pixel of it.
  */
 class ThemeChangeTest extends E2ETest {
 
@@ -82,6 +83,7 @@ class ThemeChangeTest extends E2ETest {
             app.clickMenuItem(Actions.KEY_CHANGE_ACTION);
             var message = app.showingComponentsOf(InsertionPointBanner.class).iterator().next();
             var before = capture(message);
+            assertThat(inkBounds(before).isEmpty()).as("the message is drawn").isFalse();
 
             appearance.switchTo(Appearance.LIGHT);
 

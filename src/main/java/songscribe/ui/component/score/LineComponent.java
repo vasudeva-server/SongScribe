@@ -555,8 +555,7 @@ public class LineComponent extends ScoreComponent
     /**
      * For the two marks that belong to the song: the attribution and the song's tempo. The preview
      * element takes precedence: both marks can reach into the insertable pitch range, and claiming the
-     * click there would make those staff positions unreachable in EDIT mode. A double-click whose first
-     * click made an entry never gets here; see {@link EntryGesture}.
+     * click there would make those staff positions unreachable in EDIT mode.
      */
     private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
         if (PreviewElementManager.isPreviewClickTarget(this)) {
@@ -662,9 +661,8 @@ public class LineComponent extends ScoreComponent
         // signature area both switch to SELECT mode, then fall through to normal handling so the
         // rest of this method acts as if we had been in SELECT mode all along.
         //
-        // The cascade walks every element in the line, so it runs exactly once per press: this one
-        // result feeds the mode switch, the EDIT-mode selection path, the pitch-drag handler and
-        // the press dispatch, all below.
+        // Every decision below reads this one result, so no two of them can disagree about what was
+        // pressed.
         var pressHit = selectionHandler.hitTestViewPoint(e.getPoint());
 
         if (getScoreView().getMode() == Mode.EDIT

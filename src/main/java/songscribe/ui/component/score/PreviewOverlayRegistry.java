@@ -28,15 +28,15 @@ import songscribe.ui.component.ScoreView;
 
 /**
  * Owns the hover-preview overlays. Static like the rest of the preview subsystem's state: only
- * one line across all hosts can carry the preview at a time.
+ * one line across all score views can carry the preview at a time.
  */
 final class PreviewOverlayRegistry {
 
-    /** Null before a host has installed one (headless converters never do). */
+    /** Null before a score view has installed one (headless converters never do). */
     @Nullable
     private static PreviewElementOverlay overlay = null;
 
-    /** Null before a host has installed one. */
+    /** Null before a score view has installed one. */
     @Nullable
     private static GraceGlissandoPreviewOverlay graceGlissandoOverlay = null;
 
@@ -44,17 +44,15 @@ final class PreviewOverlayRegistry {
     }
 
     /**
-     * Exactly one of each exists for the host's lifetime; none is recreated, only retargeted.
+     * Exactly one of each exists for the lifetime of the score view; none is recreated, only
+     * retargeted.
      */
-    static void install(ScoreView host) {
-        overlay = new PreviewElementOverlay(host);
-        graceGlissandoOverlay = new GraceGlissandoPreviewOverlay(host);
+    static void install(ScoreView scoreView) {
+        overlay = new PreviewElementOverlay(scoreView);
+        graceGlissandoOverlay = new GraceGlissandoPreviewOverlay(scoreView);
     }
 
-    /**
-     * Call whenever anything the renderers read has changed. Each overlay's own gate decides
-     * whether it is visible, so the caller need not know which one applies.
-     */
+    /** Call whenever anything the renderers read has changed, whichever preview is showing. */
     static void previewDidChange() {
         var previewLine = PreviewElementManager.getCurrentInsertionLine();
 
@@ -63,9 +61,7 @@ final class PreviewOverlayRegistry {
         }
     }
 
-    /**
-     * Empty before {@link #install}. They are created and cleared together.
-     */
+    /** Empty before {@link #install}. */
     private static List<RecordedInkOverlay> installed() {
         if (overlay == null || graceGlissandoOverlay == null) {
             return List.of();
@@ -87,9 +83,9 @@ final class PreviewOverlayRegistry {
     }
 
     /** Does nothing before {@link #install}. */
-    static void repaintHost() {
+    static void repaintScoreView() {
         if (overlay != null) {
-            overlay.getHost().repaint();
+            overlay.getScoreView().repaint();
         }
     }
 

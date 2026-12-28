@@ -206,7 +206,7 @@ the reason for it is still in hand.
 - **→ Pass 25q, Pass 25s, Pass 26f11.** These e2e tests of pass 23h are untriaged:
   `PitchMoveSignsTest.testACommandDuringADragDoesNothingAndTheDragGoesOn` and
   `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q),
-  `ClickGestureTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25s), and
+  `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25s), and
   `PlaybackTest.testThePreviewOfANewPitchEndsTheEarlierOne` (26f11), which reads the messages of a preview through
   `ui/playback/PreviewRecorder`, a `Receiver` that takes the place of `MidiController.midiReceiver`.
 - **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and

@@ -40,9 +40,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import songscribe.ui.FlatLafKey;
 
 /**
- * Pill shown over the score while the user is picking an insertion point. It goes on
- * {@link MainFrame}'s {@link JLayeredPane}, never as the glass pane, which {@link ActivationGate}
- * owns exclusively.
+ * Pill shown over the score while the user is picking an insertion point. It looks the same in the
+ * light and the dark theme, because the score page under it is light in both.
  *
  * <p>Add no mouse listener to it or to its children: a listener-free component is never an AWT
  * mouse-event target, so clicks over the pill fall through to the score underneath, as placement
@@ -87,6 +86,7 @@ public final class InsertionPointBanner extends JComponent {
 
         layeredPane.addComponentListener(boundsListener);
         cover(layeredPane);
+        // Never use the glass pane, because ActivationGate owns it exclusively.
         layeredPane.add(this, JLayeredPane.PALETTE_LAYER);
 
         layeredPane.revalidate();

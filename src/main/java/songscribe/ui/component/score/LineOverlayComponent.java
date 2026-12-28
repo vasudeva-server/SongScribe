@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.Objects;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -37,8 +38,7 @@ import songscribe.util.GraphicUtils;
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
  * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
- * Each overlay is a child of its {@link ScoreView} from its construction on, sized to cover the ink
- * it draws. Construct one only when the view has its border layout and its main panel.
+ * Each overlay is a child of its {@link ScoreView} from its construction on.
  *
  * <h2>No mouse listeners</h2>
  * Add no mouse or mouse-motion listener to an overlay: a listener-free component is never an AWT
@@ -54,7 +54,7 @@ public abstract class LineOverlayComponent extends JComponent {
      */
     private static final int INK_PAD_VIEW_PX = 1;
 
-    private final ScoreView host;
+    private final ScoreView scoreView;
 
     /**
      * Null when it has none.
@@ -66,8 +66,11 @@ public abstract class LineOverlayComponent extends JComponent {
     @Nullable
     private Shown shown;
 
-    private record Shown(
-        Point lineOriginViewPx, double viewPxPerSs, PlacedInk ink, Point originInComponentViewPx) {}
+    private record LinePosition(LineComponent line, Point originViewPx, double viewPxPerSs) {}
+
+    private record Shown(LinePosition linePosition, PlacedInk ink, Point originInComponentViewPx) {}
+
+    private record Placement(Shown shown, Rectangle boundsViewPx) {}
 
     /** What an overlay shows on its target line: the size of the ink, and its drawing. */
     protected interface PlacedInk {
@@ -85,31 +88,28 @@ public abstract class LineOverlayComponent extends JComponent {
         void paint(Graphics2D g2);
     }
 
-    protected LineOverlayComponent(ScoreView host) {
-        this.host = host;
+    protected LineOverlayComponent(ScoreView scoreView) {
+        this.scoreView = scoreView;
         setOpaque(false);
 
         // Swing defaults a fresh component to visible, but an overlay has no placement until
-        // updateBounds gives it one.
+        // showOn or followTargetLine gives it one.
         setVisible(false);
-        host.addOverlay(this);
+        scoreView.addOverlay(this);
     }
 
     /**
-     * Keep this true. Showing an overlay calls {@code revalidate()}, also from inside the host's
-     * validation, and this queues that request for the overlay alone, not for a new layout around
-     * the host.
-     * <p>
-     * It does not stop {@code invalidate()} from reaching the host: AWT gates that behind the
-     * {@code java.awt.smartInvalidate} system property, which this project does not set.
+     * Keep this true. Showing an overlay calls {@code revalidate()}, also from inside the
+     * validation of the score view, and this queues that request for the overlay alone, not for a
+     * new layout around the score view.
      */
     @Override
     public boolean isValidateRoot() {
         return true;
     }
 
-    public final ScoreView getHost() {
-        return host;
+    public final ScoreView getScoreView() {
+        return scoreView;
     }
 
     /** Null when it has none. */
@@ -123,44 +123,61 @@ public abstract class LineOverlayComponent extends JComponent {
      * @param line the line to show on, or null to hide the overlay
      */
     protected final void showOn(@Nullable LineComponent line) {
+        // Before any change of state, so that an exception from placedInk leaves the overlay as it was.
+        var placement = placementAt(positionOf(line));
+
         targetLine = line;
-        forgetCachedGeometry();
-        updateBounds();
+        changeTo(placement);
     }
 
     /** Null when there is nothing to show on {@code line}, which hides the overlay. */
     protected abstract @Nullable PlacedInk placedInk(LineComponent line);
 
+    /** Called after the overlay changes from hidden to shown, or from shown to hidden. */
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void visibilityDidChange() {
+    }
+
     /**
      * Call when the target line can have moved or changed scale; it is cheap enough for every
      * validation pass. It does not see any other change of the ink: call {@link #showOn} for that.
      */
-    public final void updateBounds() {
-        var line = targetLine;
+    public final void followTargetLine() {
+        var linePosition = positionOf(targetLine);
 
+        if (shown != null && shown.linePosition().equals(linePosition)) {
+            return;
+        }
+
+        changeTo(placementAt(linePosition));
+    }
+
+    /** Null when {@code line} is null or is not in the score view. */
+    private @Nullable LinePosition positionOf(@Nullable LineComponent line) {
         // A line component from a previous layout rebuild is stale — it is no longer in the
-        // host's hierarchy, so its origin there is meaningless.
-        if (line == null || !SwingUtilities.isDescendingFrom(line, host)) {
-            hideOverlay();
-            return;
+        // score view's hierarchy, so its origin there is meaningless.
+        if (line == null || !SwingUtilities.isDescendingFrom(line, scoreView)) {
+            return null;
         }
 
-        var lineOriginViewPx = SwingUtilities.convertPoint(line, 0, 0, host);
-        var viewPxPerSs = line.getViewScale().viewPxPerSs();
+        return new LinePosition(
+            line, SwingUtilities.convertPoint(line, 0, 0, scoreView), line.getViewScale().viewPxPerSs());
+    }
 
-        if (shown != null
-            && lineOriginViewPx.equals(shown.lineOriginViewPx())
-            && viewPxPerSs == shown.viewPxPerSs()) {
-            return;
+    /** Null when there is nothing to show. */
+    private @Nullable Placement placementAt(@Nullable LinePosition linePosition) {
+        if (linePosition == null) {
+            return null;
         }
 
-        var placedInk = placedInk(line);
+        var placedInk = placedInk(linePosition.line());
 
         if (placedInk == null) {
-            hideOverlay();
-            return;
+            return null;
         }
 
+        var lineOriginViewPx = linePosition.originViewPx();
+        var viewPxPerSs = linePosition.viewPxPerSs();
         var inkSs = placedInk.boundsSs();
 
         // Round outwards to whole device pixels before padding, so the pad is a true extra
@@ -173,10 +190,39 @@ public abstract class LineOverlayComponent extends JComponent {
         // Derived from the final bounds rather than from the ink origin, so the paint translate
         // carries no rounding error relative to the bounds actually set.
         var originInComponentViewPx = new Point(lineOriginViewPx.x - leftViewPx, lineOriginViewPx.y - topViewPx);
-        shown = new Shown(lineOriginViewPx, viewPxPerSs, placedInk, originInComponentViewPx);
 
-        setBounds(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx);
+        return new Placement(
+            new Shown(linePosition, placedInk, originInComponentViewPx),
+            new Rectangle(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx));
+    }
+
+    private void changeTo(@Nullable Placement placement) {
+        if (placement == null) {
+            becomeHidden();
+        } else {
+            becomeShown(placement.shown(), placement.boundsViewPx());
+        }
+    }
+
+    private void becomeShown(Shown newShown, Rectangle boundsViewPx) {
+        var wasHidden = shown == null;
+        shown = newShown;
+        setBounds(boundsViewPx);
         setVisible(true);
+
+        if (wasHidden) {
+            visibilityDidChange();
+        }
+    }
+
+    private void becomeHidden() {
+        if (shown == null) {
+            return;
+        }
+
+        shown = null;
+        setVisible(false);
+        visibilityDidChange();
     }
 
     @Override
@@ -193,21 +239,12 @@ public abstract class LineOverlayComponent extends JComponent {
             var originViewPx = placement.originInComponentViewPx();
             g2.translate(originViewPx.x, originViewPx.y);
 
-            var scale = placement.viewPxPerSs();
+            var scale = placement.linePosition().viewPxPerSs();
             g2.scale(scale, scale);
 
             placement.ink().paint(g2);
         } finally {
             g2.dispose();
         }
-    }
-
-    private void hideOverlay() {
-        forgetCachedGeometry();
-        setVisible(false);
-    }
-
-    private void forgetCachedGeometry() {
-        shown = null;
     }
 }

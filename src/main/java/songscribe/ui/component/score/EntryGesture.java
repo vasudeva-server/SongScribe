@@ -30,8 +30,8 @@ import songscribe.ui.UIUtils;
 /**
  * The clicks at one place that the toolkit counts as one gesture. Once the first click makes an
  * entry, the later ones do nothing, so a double-click never enters twice or opens an editor on what
- * it entered. The next first press anywhere in the application, or the loss of the front by a window,
- * ends the gesture. Event thread only.
+ * it entered. The next first press of the left button anywhere in the application, or the loss of the
+ * front by a window, ends the gesture. Event thread only.
  */
 public final class EntryGesture {
 

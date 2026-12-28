@@ -169,7 +169,7 @@ public final class PreviewElementManager {
 
         // A line paints an element red while the preview would replace it, and the new preview may
         // not be allowed to.
-        PreviewOverlayRegistry.repaintHost();
+        PreviewOverlayRegistry.repaintScoreView();
     }
 
     /**
@@ -182,7 +182,7 @@ public final class PreviewElementManager {
         // Nothing here may ask what is under the pointer: the layout of the line does not hold the
         // placed element yet.
         replaceElement(NoteEntrySelection.newElement());
-        PreviewOverlayRegistry.repaintHost();
+        PreviewOverlayRegistry.repaintScoreView();
     }
 
     private static void replaceElement(@Nullable StaffElement element) {
@@ -233,8 +233,7 @@ public final class PreviewElementManager {
 
     /**
      * A blocking dialog delivers no mouse-moved events to the score, so the tracked state is
-     * stale when it closes. No-ops while a dialog opens: that does not change what the score
-     * looks like.
+     * stale when it closes.
      */
     @Handler
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification message) {
@@ -359,10 +358,9 @@ public final class PreviewElementManager {
         }
     }
 
-    /** @param host already has its border layout and its main panel */
-    public static void installOverlay(ScoreView host) {
+    public static void installOverlay(ScoreView scoreView) {
         PreviewCursorHider.discard();
-        PreviewOverlayRegistry.install(host);
+        PreviewOverlayRegistry.install(scoreView);
     }
 
     /**
@@ -707,10 +705,9 @@ public final class PreviewElementManager {
     }
 
     /**
-     * The preview element is not a hit region, so a competing click gesture asks here whether
-     * the preview owns the click. {@link PreviewElementInserter#handleClick} may still decline
-     * an owned click; the competing gesture must stand down either way. False for a point outside
-     * {@link StaffPosition#MIN} to {@link StaffPosition#MAX}.
+     * True when the preview owns the click: a competing gesture must stand down, although the click
+     * may still insert nothing. False for a point outside {@link StaffPosition#MIN} to
+     * {@link StaffPosition#MAX}.
      */
     public static boolean isPreviewClickTarget(LineComponent lc) {
         return shouldHandlePreviewElement(lc) && hasPreviewElement(lc);

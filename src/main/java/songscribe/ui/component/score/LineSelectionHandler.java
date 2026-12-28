@@ -210,19 +210,17 @@ class LineSelectionHandler {
         endBand();
     }
 
-    /** {@link #beginPress} must have run for this press. */
+    /**
+     * A press with Shift down on an element of the line that holds the selected range keeps the
+     * selection. Every other press replaces it. {@link #beginPress} must have run for this press.
+     */
     void handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
         var scoreView = lc.getScoreView();
         var range = scoreView.getSelectionCoordinator().getRange();
 
-        // Extend is the sole reason to keep an existing selection through a press, so it is
-        // the sole exception to clearing: every press that is not one starts over. It needs
-        // all three conditions. Shift alone is not enough because only HitTarget.Element
-        // supports extend, so shift over any other target, Attribution included, would
-        // otherwise preserve a selection nothing could extend, leaving the press with no
-        // visible effect. And the range must belong to the line just clicked, since an index
-        // computed against this line's elements means something different on the line the range
-        // actually names.
+        // Only an element supports an extension, so Shift over any other target would keep a
+        // selection that nothing extends. An index of this line means something else on the line
+        // that the range names.
         if (e.isShiftDown()
             && hitTarget instanceof HitTarget.Element(var element)
             && range != null

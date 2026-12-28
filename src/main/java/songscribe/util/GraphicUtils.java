@@ -172,8 +172,8 @@ public final class GraphicUtils {
             RenderingHints.VALUE_STROKE_NORMALIZE
         );
 
-        // Always on, matching the score's drawing hints (ScoreComponent.paintComponent)
-        // so that layout-time measurement agrees with what is drawn.
+        // Keep this on: TextMeasurement measures the text of the layout with it, so text
+        // painted without it would not fit the room that the layout gave it.
         g2.setRenderingHint(
             RenderingHints.KEY_FRACTIONALMETRICS,
             RenderingHints.VALUE_FRACTIONALMETRICS_ON

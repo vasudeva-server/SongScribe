@@ -30,6 +30,7 @@ import songscribe.dom.DocPx;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
+import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
@@ -137,9 +138,11 @@ class LineRenderer {
             var middleLine = invariants.middleLine();
             var staffLineThicknessSs = EngravingConstants.STAFF_LINE_THICKNESS_SS;
 
-            // Staff has 5 lines, middle line (B) is at index 2.
-            for (var i = -2; i <= 2; i++) {
-                var centerYSs = middleLine.toComponentYSs(i);
+            for (var staffLineYSs = -Staff.STAFF_HALF_SS;
+                 staffLineYSs <= Staff.STAFF_HALF_SS;
+                 staffLineYSs += Staff.LINE_SPACING_SS
+            ) {
+                var centerYSs = middleLine.toComponentYSs(staffLineYSs);
                 var staffLine = new Line2D.Double(0, centerYSs, lineWidthSs, centerYSs);
                 GraphicUtils.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
             }

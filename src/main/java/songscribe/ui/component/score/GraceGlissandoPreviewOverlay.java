@@ -36,8 +36,8 @@ import songscribe.ui.renderer.SlideRenderer;
  */
 public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 
-    GraceGlissandoPreviewOverlay(ScoreView host) {
-        super(host);
+    GraceGlissandoPreviewOverlay(ScoreView scoreView) {
+        super(scoreView);
     }
 
     @Override
