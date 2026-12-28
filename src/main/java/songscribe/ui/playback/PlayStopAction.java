@@ -32,6 +32,7 @@ import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
+/** Play, which is Stop while a song plays. */
 public final class PlayStopAction extends UIAction {
 
     private static final String PLAY_NAME = Strings.get(Strings.ACTION_PLAY_PLAY);
@@ -71,7 +72,10 @@ public final class PlayStopAction extends UIAction {
         preferenceBindings.onNotify(Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);
     }
 
-    /** Also shows why Play is disabled while a lint finding blocks playback. */
+    /**
+     * Also brings the name, icon and tooltip up to date: those of Stop while a song plays, and
+     * otherwise those of Play, with a tooltip that gives the reason when a lint finding blocks it.
+     */
     @Override
     public boolean updateEnabledState() {
         var isEnabled = super.updateEnabledState();
@@ -89,10 +93,6 @@ public final class PlayStopAction extends UIAction {
         getScoreView().playback().togglePlayStop();
     }
 
-    /**
-     * Reads the preference, not the playback controller, so the answer does not depend on which
-     * observer of the preference runs first.
-     */
     private boolean playbackIsAllowed() {
         return getScoreView().playback().isPlaying()
             || !Prefs.get(PrefsKey.PLAY_WITH_REPEATS)

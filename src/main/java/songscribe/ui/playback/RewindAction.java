@@ -30,6 +30,7 @@ import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
+/** Rewind: the next Play starts at the beginning of the song. */
 public final class RewindAction extends UIAction {
 
     RewindAction(MainFrame mainFrame) {
@@ -44,7 +45,7 @@ public final class RewindAction extends UIAction {
                 Flag.DISABLE_WHEN_EDITING_TEXT,
                 Flag.DISABLE_WHEN_SONG_EMPTY,
                 Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
-                // Rewinding only moves the sequencer and clears a highlight; it touches no grace state.
+                // Rewinding only stops the playback and drops the selection; it touches no grace state.
                 Flag.ENABLED_DURING_GRACE_ENTRY
             )
         );

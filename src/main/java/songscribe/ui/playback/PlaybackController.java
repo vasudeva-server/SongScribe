@@ -50,7 +50,9 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
- * Controls the playback of the score.
+ * The playback of the song that a score view shows. A change of the instrument, the tempo, the note
+ * duration or Play with repeats reaches the song while it plays. Use it on the event dispatch thread
+ * only.
  */
 public final class PlaybackController {
 
@@ -104,6 +106,11 @@ public final class PlaybackController {
         }
     }
 
+    /**
+     * Stops the song when one plays, and otherwise plays it from the start of the music selection,
+     * or from its beginning when nothing is selected. With Loop on, the playback repeats until it is
+     * stopped, except from a selection of a single element, which plays once.
+     */
     public void togglePlayStop() {
         if (isPlaying()) {
             stop();
@@ -112,10 +119,6 @@ public final class PlaybackController {
         }
     }
 
-    /**
-     * Starts playback at the beginning of the score's music selection, or at the beginning
-     * of the song when nothing is selected.
-     */
     private void play() {
         if (!(MidiController.instruments().get() instanceof MidiController.InstrumentState.Loaded loaded)) {
             throw new IllegalStateException("Play is enabled only while the instruments are loaded");
@@ -137,7 +140,8 @@ public final class PlaybackController {
     }
 
     /**
-     * Leaves the music selection alone so the next Play resumes at the beginning of it.
+     * The playback has ended when this returns. The music selection stays, so the next Play starts
+     * at it. Does nothing when no song plays.
      */
     public void stop() {
         var current = playback;

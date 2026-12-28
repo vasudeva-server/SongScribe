@@ -300,7 +300,7 @@ class LyricEditorTest extends E2ETest {
     @Test
     void testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove() {
         score.loadFixture(SongFixture.WORD_ACROSS_LINE_BREAK);
-        var syllableAbove = new ElementLocation(ScoreDriver.FIRST_LINE, LAST_OF_TWO);
+        var syllableAbove = SongFixture.WORD_ACROSS_LINE_BREAK.at(Place.LAST_NOTE_OF_FIRST_LINE);
 
         score.deselectAll();
         app.clickToolbarButton(PlaybackDriver.actions().playStop());

@@ -20,10 +20,8 @@
 
 package songscribe.ui.playback;
 
-/** The state of {@link PlaybackController}'s playback. */
+/** Whether a song plays. */
 public enum PlaybackState {
     PLAYING,
-
-    /** The music selection is intact, so the next {@link PlaybackController#togglePlayStop} starts at its beginning. */
     STOPPED,
 }

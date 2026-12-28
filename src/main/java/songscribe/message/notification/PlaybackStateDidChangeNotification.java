@@ -22,6 +22,10 @@ package songscribe.message.notification;
 
 import songscribe.ui.playback.PlaybackState;
 
+/**
+ * A playback of a song started or ended. {@code PlaybackController.isPlaying()} already agrees with
+ * {@link #getState} when a handler gets this.
+ */
 public final class PlaybackStateDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
     private final PlaybackState state;

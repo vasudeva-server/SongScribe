@@ -26,9 +26,9 @@ No unit test of these types exists. The other files of `ui/playback` belong to c
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only, so step 3 gets `findings-3.md` |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -120,11 +120,22 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 4.** The Javadoc of `PlaybackState` names `PlaybackController#togglePlayStop`.
-  `PlaybackStateDidChangeNotification`, `PlayStopAction` and `RewindAction` have no type Javadoc.
-
 ## Domain promises decided
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+`PlaybackController.togglePlayStop()`
+
+  Proposing: with Loop on, the playback repeats until it is stopped, except from a selection of a
+  single element, which plays to the end of the song once.
+
+  Today: exactly that (`passesFor`), so the proposal is a description.
+
+  Also defensible: Loop repeats every playback, so a single selected note repeats from that note to
+  the end of the song. The rule is read from the method body, not from the domain.
+
+  Not settled: no line in *Settled promises*, no Javadoc, guide or test description at the start
+  commit states it, and `git log -S'canLoop'` and `-S'void setLoopSequence'` find only the legacy
+  code base and a pass 27 fix that carried the rule over.

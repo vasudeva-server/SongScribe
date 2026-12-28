@@ -231,7 +231,6 @@ public final class ScoreView
         showDocument();
     }
 
-    /** The playback of the song that this view shows. */
     public PlaybackController playback() {
         return playback;
     }

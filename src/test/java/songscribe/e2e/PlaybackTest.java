@@ -33,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
@@ -56,8 +58,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * The Play button plays the song to its end, with a note selected it starts at that note, and the
- * song plays on when a preference changes.While the song's repeats are unbalanced, Play with repeats disables the Play
+ * With a note selected the Play button starts at that note and, also with Loop on, stops at the end
+ * of the song. After Rewind, Play starts at the beginning. The song plays on when a preference
+ * changes. While the song's repeats are unbalanced, Play with repeats disables the Play
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
  * playback, and one that it accepts is enabled again. The selection is the same after playback
@@ -93,10 +96,11 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testPlayWithANoteSelectedStopsAtTheEndOfTheSong() {
+    void testWithLoopOnPlayFromASingleSelectedNoteStillStopsAtTheEndOfTheSong() {
         // Its half notes last long enough to see that playback started.
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         score.selectNote(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE));
+        playback.loopPlayback();
 
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
@@ -117,6 +121,26 @@ class PlaybackTest extends E2ETest {
         assertThat(playback.firstPlayingNoteIndex(score, selected.lineIndex()))
             .as("the index of the first note that plays")
             .isEqualTo(selected.elementIndex());
+    }
+
+    @Test
+    void testRewindStopsTheSongAndTheNextPlayStartsAtItsBeginning() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        score.selectNote(selected);
+        // The slowest tempo keeps the first note lit long enough to be the one that is read.
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.PERCENT_50));
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
+        playback.awaitPlaybackStart();
+
+        app.clickToolbarButton(PlaybackDriver.actions().rewind());
+        playback.awaitPlaybackStop();
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
+
+        // The rest before the first note may or may not be shown as playing.
+        assertThat(playback.firstPlayingNoteIndex(score, selected.lineIndex()))
+            .as("the index of the first note that plays after Rewind")
+            .isLessThanOrEqualTo(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE).elementIndex());
     }
 
     @Test
@@ -205,28 +229,40 @@ class PlaybackTest extends E2ETest {
             .as("the button shows the play sign again after Stop").isEqualTo(playSign);
     }
 
-    @Test
-    void testBalancedRepeatsGiveThePlayTooltip() {
-        playWithRepeats();
-        score.loadFixture(SongFixture.THREE_NOTES);
+    private record RepeatsCase(
+        String description,
+        SongFixture fixture,
+        boolean isPlayEnabled,
+        String shownToolTip,
+        String absentToolTip
+    ) {
 
-        assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
-            .as("balanced repeats leave Play enabled").isTrue();
-        assertThat(playButtonToolTip()).as("with balanced repeats")
-            .contains(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP))
-            .doesNotContain(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP));
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testUnbalancedRepeatsDisablePlayAndItsTooltipGivesTheReason() {
+    private static Stream<RepeatsCase> repeatsCases() {
+        var playToolTip = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
+        var blockedToolTip = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
+
+        return Stream.of(
+            new RepeatsCase("balanced repeats", SongFixture.THREE_NOTES, true, playToolTip, blockedToolTip),
+            new RepeatsCase("unbalanced repeats", SongFixture.NOTE_OPEN_REPEAT_REST, false, blockedToolTip, playToolTip));
+    }
+
+    @ParameterizedTest
+    @MethodSource("repeatsCases")
+    void testWithRepeatsOnPlayIsEnabledOnlyForBalancedRepeatsAndItsTooltipSaysWhy(RepeatsCase repeatsCase) {
         playWithRepeats();
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        score.loadFixture(repeatsCase.fixture());
 
         assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
-            .as("unbalanced repeats disable Play").isFalse();
-        assertThat(playButtonToolTip()).as("with unbalanced repeats")
-            .contains(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP))
-            .doesNotContain(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP));
+            .as("whether Play is enabled").isEqualTo(repeatsCase.isPlayEnabled());
+        assertThat(playButtonToolTip()).as("the tooltip of Play")
+            .contains(repeatsCase.shownToolTip())
+            .doesNotContain(repeatsCase.absentToolTip());
     }
 
     @Test
