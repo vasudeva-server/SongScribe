@@ -58,8 +58,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * With a note selected the Play button starts at that note and, also with Loop on, stops at the end
- * of the song. After Rewind, Play starts at the beginning. The song plays on when a preference
+ * With a note selected the Play button starts at that note, and with Loop on the song then repeats
+ * from its beginning. After Rewind, Play starts at the beginning. The song plays on when a preference
  * changes. While the song's repeats are unbalanced, Play with repeats disables the Play
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
@@ -96,16 +96,18 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testWithLoopOnPlayFromASingleSelectedNoteStillStopsAtTheEndOfTheSong() {
-        // Its half notes last long enough to see that playback started.
+    void testWithLoopOnPlayFromASingleSelectedNoteThenRepeatsTheSongFromItsBeginning() {
+        // Its half notes last long enough to be read while they play.
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        score.selectNote(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE));
+        var first = SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE);
+        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        score.selectNote(selected);
         playback.loopPlayback();
 
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
-        playback.awaitPlaybackStart();
-        playback.awaitPlaybackStop();
+        playback.readWhilePlaying(score, selected, "the selected note", () -> true);
+        playback.readWhilePlaying(score, first, "the first note of the song", () -> true);
     }
 
     @Test

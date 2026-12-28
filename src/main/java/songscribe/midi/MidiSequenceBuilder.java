@@ -33,7 +33,8 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
 
 /**
- * Builds the MIDI sequence that plays a song, whole or from a given note to its end.
+ * Builds the MIDI sequence that plays a song: whole, from a given note to its end, or from a given
+ * note and then whole.
  */
 public final class MidiSequenceBuilder {
 
@@ -140,12 +141,39 @@ public final class MidiSequenceBuilder {
         return new MidiSequenceBuilder(song, settings).buildFrom(start);
     }
 
+    /**
+     * @param repeatTick where the whole song begins in {@code sequence}
+     */
+    public record LeadInSequence(Sequence sequence, long repeatTick) {
+    }
+
+    /**
+     * The song from {@code leadInStart} to its end, then the whole song, each as {@link #build}
+     * plays it. A player that loops from {@link LeadInSequence#repeatTick} hears the part before it
+     * once.
+     *
+     * @param leadInStart as the {@code start} of {@link #build}
+     */
+    public static LeadInSequence buildWithLeadIn(Song song, PlaybackSettings settings, ElementLocation leadInStart)
+        throws InvalidMidiDataException {
+        var builder = new MidiSequenceBuilder(song, settings);
+        builder.playFrom(leadInStart);
+        var repeatTick = builder.now.value();
+        builder.playFrom(ElementLocation.SONG_START);
+
+        return new LeadInSequence(builder.track.end(builder.now), repeatTick);
+    }
+
     private Sequence buildFrom(ElementLocation start) throws InvalidMidiDataException {
+        playFrom(start);
+
+        return track.end(now);
+    }
+
+    private void playFrom(ElementLocation start) throws InvalidMidiDataException {
         for (var step : PlayOrder.from(song, start, settings.repeats()).steps()) {
             play(step);
         }
-
-        return track.end(now);
     }
 
     private void play(PlayOrder.Step step) throws InvalidMidiDataException {

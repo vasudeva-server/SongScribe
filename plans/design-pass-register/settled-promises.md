@@ -343,6 +343,9 @@ when the user changes the decision.
 - When a note is tied into a first ending that playback skips, the note stops at the end of its own
   time, and the first note of the second ending is struck, also at the same pitch.
 - A playback that starts at a selected note inside a chain of tied notes strikes the selected note.
+- With Loop on and exactly one element selected, Play starts at that element and goes to the end of the
+  song. Then the song repeats from its beginning, and not from the selected element, until the user stops it.
+  The user decided this for a note or a rest. The same rule for a bar line or another element follows from it.
 - During playback of a chain of tied notes, only the note whose time it is gets the playback highlight, also
   where a tie crosses a line break. The syllable under the first note of the chain stays highlighted while
   any note of the chain has its time.

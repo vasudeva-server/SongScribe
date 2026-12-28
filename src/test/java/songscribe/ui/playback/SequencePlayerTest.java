@@ -192,6 +192,30 @@ class SequencePlayerTest extends UnitTest {
         assertThat(use.endCount).as("ends that the replacement reports").isZero();
     }
 
+    @ParameterizedTest(name = "position {0}, repeat tick {1} then {2}: plays on from {3}")
+    @CsvSource({
+        "1500, 960, 480, 1020",
+        "1500, 960, 1440, 1980",
+        "960, 960, 480, 480",
+        "700, 960, 480, 480",
+        "200, 960, 480, 200"
+    })
+    void testAReplacementKeepsThePlaceRelativeToWhereTheRepeatsStart(
+        long position, long oldRepeatTick, long newRepeatTick, long expectedPosition
+    ) {
+        var run = GuiActionRunner.execute(
+            () -> player.start(new RecordingUse(), sequence, new Passes.Endless(oldRepeatTick)));
+        assertThat(run).isNotNull();
+        clearInvocations(sequencer);
+        when(sequencer.getTickPosition()).thenReturn(position);
+
+        GuiActionRunner.execute(
+            () -> run.replaceSequence(newSequence(), new Passes.Endless(newRepeatTick)));
+
+        verify(sequencer).setTickPosition(expectedPosition);
+        verify(sequencer).setLoopStartPoint(newRepeatTick);
+    }
+
     @Test
     void testAReplacementOnARunThatEndedThrows() {
         var run = start(new RecordingUse());

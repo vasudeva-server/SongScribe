@@ -22,7 +22,6 @@ package songscribe.ui.playback;
 
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaMessage;
-import javax.sound.midi.Sequence;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -31,13 +30,11 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
-import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.PlayOrder;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.midi.MidiProgram;
-import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
 import songscribe.midi.PlaybackTempo;
@@ -108,8 +105,9 @@ public final class PlaybackController {
 
     /**
      * Stops the song when one plays, and otherwise plays it from the start of the music selection,
-     * or from its beginning when nothing is selected. With Loop on, the playback repeats until it is
-     * stopped, except from a selection of a single element, which plays once.
+     * or from its beginning when nothing is selected. With Loop on, the playback repeats from where it
+     * started until it is stopped, except from a selection of a single element: it goes to the end of
+     * the song and then repeats the whole song from its beginning.
      */
     public void togglePlayStop() {
         if (isPlaying()) {
@@ -151,27 +149,18 @@ public final class PlaybackController {
         }
     }
 
-    private static SequencePlayer.Passes passesFor(@Nullable ElementRangeInLine noteSelection) {
-        var canLoop = noteSelection == null || noteSelection.range().size() > 1;
-
-        return canLoop && Prefs.get(PrefsKey.LOOP_PLAYBACK)
-            ? SequencePlayer.Passes.ENDLESS
-            : SequencePlayer.Passes.ONE;
-    }
-
     /** One playback of the score, from its start to its end. */
     private final class Playback implements SequencePlayer.Use {
 
-        private final ElementLocation start;
-        private final SequencePlayer.Passes passes;
+        private final PlaybackCourse course;
         private final SequencePlayer.Run run;
         private final Bindings bindings;
 
         private Playback(SequencePlayer player, @Nullable ElementRangeInLine noteSelection)
             throws InvalidMidiDataException {
-            start = noteSelection == null ? ElementLocation.SONG_START : noteSelection.startLocation();
-            passes = passesFor(noteSelection);
-            run = player.start(this, buildSequence(), passes);
+            course = PlaybackCourse.of(noteSelection, Prefs.get(PrefsKey.LOOP_PLAYBACK));
+            var script = buildScript();
+            run = player.start(this, script.sequence(), script.passes());
 
             // After the sequence is built, which reads the computed value: it reports no change
             // before its first read.
@@ -199,15 +188,16 @@ public final class PlaybackController {
 
         private void applyPrefsDuringPlayback() {
             try {
-                run.replaceSequence(buildSequence(), passes);
+                var script = buildScript();
+                run.replaceSequence(script.sequence(), script.passes());
             } catch (InvalidMidiDataException e) {
                 LOG.error("Failed to rebuild sequence during playback", e);
                 stop();
             }
         }
 
-        private Sequence buildSequence() throws InvalidMidiDataException {
-            return MidiSequenceBuilder.build(score.getSong(), CHOSEN_SETTINGS.get(), start);
+        private PlaybackCourse.Script buildScript() throws InvalidMidiDataException {
+            return course.script(score.getSong(), CHOSEN_SETTINGS.get());
         }
     }
 }

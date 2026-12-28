@@ -29,8 +29,8 @@ No unit test of these types exists. The other files of `ui/playback` belong to c
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | the domain promises are settled and built |
+| 8a Suite gate | ⏳ | n/a | — | `PlaybackTest.testWithLoopOnPlayFromASingleSelectedNoteThenRepeatsTheSongFromItsBeginning` is new and has not run |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
@@ -139,3 +139,13 @@ list before the review starts.
   Not settled: no line in *Settled promises*, no Javadoc, guide or test description at the start
   commit states it, and `git log -S'canLoop'` and `-S'void setLoopSequence'` find only the legacy
   code base and a pass 27 fix that carried the rule over.
+
+  **Answer of the user: corrected.** Asked what playback must do at the end of the song when Loop is on and
+  exactly one note or rest is selected, the user said: "repeat from the beginning". So the first pass goes
+  from the selected element to the end of the song, and each later pass plays the whole song from its
+  beginning, until the user stops it. *Settled promises* (*Attachments and playback*) holds it. The other
+  cases of Loop stay as they are.
+
+  **Any single element, by a decision of the main session.** The question to the user named only a note or a
+  rest, and said that Loop repeats in every other case. So a single selected element of any other type, such
+  as a bar line, follows the same rule, with no test of the element type. The report of step 9 tells the user.

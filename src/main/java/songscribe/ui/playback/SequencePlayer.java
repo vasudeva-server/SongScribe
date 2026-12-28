@@ -57,9 +57,30 @@ public final class SequencePlayer {
         this.preview = preview;
     }
 
-    public enum Passes {
-        ONE,
-        ENDLESS
+    /** How often the sequencer goes through a sequence. */
+    public sealed interface Passes {
+
+        Passes ONE = new One();
+
+        /** The whole sequence, over and over. */
+        Passes ENDLESS = new Endless(0);
+
+        /** Where the second and each later pass begins. */
+        long repeatTick();
+
+        record One() implements Passes {
+
+            @Override
+            public long repeatTick() {
+                return 0;
+            }
+        }
+
+        /**
+         * @param repeatTick not after the end of the sequence; what is before it plays one time
+         */
+        record Endless(long repeatTick) implements Passes {
+        }
     }
 
     /** Listens to a run that it started. */
@@ -83,9 +104,11 @@ public final class SequencePlayer {
 
         private final Use use;
         private LoadListener listener = new LoadListener();
+        private Passes passes;
 
-        private Run(Use use) {
+        private Run(Use use, Passes passes) {
             this.use = use;
+            this.passes = passes;
         }
 
         /** Does nothing once the run ended. */
@@ -101,7 +124,9 @@ public final class SequencePlayer {
         }
 
         /**
-         * Plays on from the same position in {@code sequence}, or from its end when it is shorter. The
+         * Plays on from the same position in {@code sequence}, or from its end when it is shorter. A
+         * position at or after the {@linkplain Passes#repeatTick repeat tick} keeps its distance
+         * from that tick, and an earlier one does not pass the new repeat tick. The
          * use is not told that it ended. When the sequencer refuses the sequence, the run is still
          * current and silent, so the caller must stop it. A run that ended throws
          * {@link IllegalStateException}.
@@ -112,8 +137,13 @@ public final class SequencePlayer {
             }
 
             var tickPosition = sequencer.getTickPosition();
+            var oldRepeatTick = this.passes.repeatTick();
+            var newPosition = tickPosition >= oldRepeatTick
+                ? passes.repeatTick() + tickPosition - oldRepeatTick
+                : Math.min(tickPosition, passes.repeatTick());
             sequencer.stop();
-            load(sequence, tickPosition, passes);
+            load(sequence, newPosition, passes);
+            this.passes = passes;
 
             sequencer.removeMetaEventListener(listener);
             listener = new LoadListener();
@@ -166,7 +196,7 @@ public final class SequencePlayer {
         preview.stop();
         load(sequence, 0, passes);
 
-        var run = new Run(use);
+        var run = new Run(use, passes);
         currentRun = run;
         sequencer.addMetaEventListener(run.listener);
 
@@ -179,6 +209,8 @@ public final class SequencePlayer {
     private void load(Sequence sequence, long tickPosition, Passes passes) throws InvalidMidiDataException {
         sequencer.setSequence(sequence);
         sequencer.setTickPosition(Math.min(tickPosition, sequencer.getTickLength()));
-        sequencer.setLoopCount(passes == Passes.ENDLESS ? Sequencer.LOOP_CONTINUOUSLY : 0);
+        // The sequencer checks the loop start against the loaded sequence, so this follows setSequence.
+        sequencer.setLoopStartPoint(passes.repeatTick());
+        sequencer.setLoopCount(passes instanceof Passes.Endless ? Sequencer.LOOP_CONTINUOUSLY : 0);
     }
 }

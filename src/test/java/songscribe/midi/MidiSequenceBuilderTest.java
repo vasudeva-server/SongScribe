@@ -291,6 +291,25 @@ class MidiSequenceBuilderTest extends UnitTest {
                 .containsExactly(microseconds(SLOWER_SPEED, PLAIN_PLAYBACK));
         }
 
+        @Test
+        void testALeadInPlaysFromItsStartAndThenTheWholeSongFromTheRepeatTick() throws Exception {
+            var song = song(new SongFactory.LineBuilder[] {
+                lineWithoutAccidentals(line -> {
+                    line.append(note(A_POSITION));
+                    line.append(note(B_POSITION));
+                    line.append(note(C_POSITION));
+                })
+            }, null);
+            var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
+
+            var built = MidiSequenceBuilder.buildWithLeadIn(song, PLAIN_PLAYBACK, fromC);
+
+            assertThat(noteSpeeds(built.sequence())).extracting(note -> letterOf(note.pitch()))
+                .containsExactly("C", "A", "B", "C");
+            assertThat(built.repeatTick())
+                .isEqualTo(MidiSequenceBuilder.build(song, PLAIN_PLAYBACK, fromC).getTickLength());
+        }
+
         /**
          * @param description  the case, as the test's display name
          * @param noteDuration the share the playback chooses
