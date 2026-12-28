@@ -123,7 +123,6 @@ class ScoreMarkSelectionTest extends E2ETest {
         app.clickAt(pointByMark(note.lineIndex(), accent, Direction.UP, ClickSide.BEYOND_THE_MARK));
 
         assertThat(hitRegions.selectedTarget()).as("a click under the accent deselects it").isNull();
-        app.restoreWindow();
     }
 
     @Test

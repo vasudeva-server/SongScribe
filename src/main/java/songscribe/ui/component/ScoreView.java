@@ -170,7 +170,7 @@ public final class ScoreView
     private final Map<KeyStroke, Object> scoreKeyBindings = new LinkedHashMap<>();
 
     /**
-     * The view shows {@code document}, but tells no subscriber: call {@link #announceDocument}
+     * The view shows {@code document}, but tells no subscriber: call {@link #startDocument}
      * when the subscribers exist.
      */
     public ScoreView(SongDocument document) {
@@ -623,12 +623,11 @@ public final class ScoreView
         document = newDocument;
 
         showDocument();
-        announceDocument();
+        startDocument();
     }
 
     /**
-     * The lyric in an open editor is committed first, because it changes the findings that decide
-     * the answer.
+     * A lyric in an open editor is committed into the song.
      *
      * @return false when the output must not be made: the user was already told why, so the caller
      *     shows nothing more
@@ -665,7 +664,11 @@ public final class ScoreView
         }
     }
 
-    void announceDocument() {
+    /**
+     * The view is in edit mode with the default entry choices afterwards, and every subscriber has
+     * been told of the document.
+     */
+    void startDocument() {
         selectionChanged();
 
         if (getMode() != Mode.EDIT) {
@@ -969,9 +972,8 @@ public final class ScoreView
     }
 
     /**
-     * Adds a component that floats above the score content, outside the layout: a line overlay or
-     * the lyric editor. It shows only at the bounds that the caller gives it. The component added
-     * last is on top.
+     * The component shows only at the bounds that the caller gives it. The component added last is
+     * on top.
      * <p>
      * Call only when the view has its border layout and its main panel.
      */

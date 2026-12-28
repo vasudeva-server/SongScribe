@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.util.Comparator;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -36,6 +37,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.Trill;
+import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
 
@@ -250,6 +252,8 @@ class ChangeReportTest extends E2ETest {
         var first = fixture.at(Place.REST_FIRST_TUPLET_START);
         var last = fixture.at(Place.REST_IN_MIDDLE_TUPLET_END);
         var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
+        var tupletsBefore = tupletsWithin(first, last);
+        assertThat(tupletsBefore).as("the selection holds two tuplets").hasSize(2);
         score.selectRange(first, last);
         app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
         assertThat(app.isEnabled(triplet)).as("the menu offers a number that fits the selection").isTrue();
@@ -264,7 +268,7 @@ class ChangeReportTest extends E2ETest {
 
         undo.undo();
 
-        assertThat(isOneTupletOver(first, last)).as("one Undo restores the two tuplets").isFalse();
+        assertThat(tupletsWithin(first, last)).as("one Undo restores the two tuplets").isEqualTo(tupletsBefore);
         assertThat(app.isMenuItemChecked(triplet)).as("after Undo").isFalse();
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
@@ -281,6 +285,27 @@ class ChangeReportTest extends E2ETest {
 
             //noinspection ObjectEquality
             return tuplet != null && tuplet == spans.findTupletAt(last.elementIndex());
+        });
+    }
+
+    private record TupletPlace(int firstIndex, int lastIndex, TupletGrade grade) {}
+
+    /** @return the tuplets of the line that lie from {@code first} to {@code last}, in order */
+    private List<TupletPlace> tupletsWithin(ElementLocation first, ElementLocation last) {
+        return AppDriver.readOnEventThread(() -> {
+            var line = score.song().getLine(first.lineIndex());
+
+            return line.spanRegistry().getSpans().stream()
+                .filter(Tuplet.class::isInstance)
+                .map(Tuplet.class::cast)
+                .map(tuplet -> new TupletPlace(
+                    line.getElementIndex(tuplet.getAnchorElement()),
+                    line.getElementIndex(tuplet.getEndElement()),
+                    tuplet.getGrade()))
+                .filter(place -> place.firstIndex() >= first.elementIndex()
+                    && place.lastIndex() <= last.elementIndex())
+                .sorted(Comparator.comparingInt(TupletPlace::firstIndex))
+                .toList();
         });
     }
 

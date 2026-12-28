@@ -20,6 +20,8 @@
 
 package songscribe.ui.action;
 
+import java.awt.event.ActionEvent;
+
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -52,4 +54,15 @@ public abstract class SelectionMirroredUIAction extends MirroredUIAction {
 
     /** Read also while the action is disabled, and while nothing is selected. */
     protected abstract boolean mirroredState();
+
+    @Override
+    protected final void performAction(ActionEvent e) {
+        performEdit();
+
+        // A Swing button or menu item flips the check mark before it performs the action, and an edit that
+        // changes nothing posts no notification that would set the mark right.
+        setSelected(mirroredState());
+    }
+
+    protected abstract void performEdit();
 }

@@ -81,6 +81,18 @@ public enum TextRule {
         "[^\\p{IsWhite_Space}\\p{Cc}\\p{Cf}" + OTHER_UNDRAWN_CHARACTERS + ']'
     );
 
+    // The marks are needed: in Devanagari and Bengali a vowel sign is a combining mark, so without
+    // them a word is cut off after its first consonant. The zero-width non-joiner (U+200C) and joiner
+    // (U+200D) are needed too: in those scripts they choose the shape of the letters before them, and
+    // Unicode makes them format characters, neither letters nor marks.
+    private static final String LETTERS_WITH_MARKS_AND_JOINERS = "\\p{L}[\\p{L}\\p{M}\\x{200C}\\x{200D}]*";
+
+    private static final Pattern FIRST_WORD_PATTERN = Pattern.compile(
+        "^\\p{IsWhite_Space}*("
+            + LETTERS_WITH_MARKS_AND_JOINERS
+            + "(?:['\u2019]" + LETTERS_WITH_MARKS_AND_JOINERS + ")*+)"
+    );
+
     /**
      * @param text raw text, as typed or read from storage
      * @return {@code ""} when {@code text} has no {@linkplain #hasVisibleText visible text}
@@ -144,6 +156,20 @@ public enum TextRule {
 
     public static String withLineFeeds(String text) {
         return LINE_BREAK_PATTERN.matcher(text).replaceAll(LINE_FEED);
+    }
+
+    /**
+     * White space at the start of {@code text}, a no-break space included, is skipped. A word is an
+     * unbroken run of letters, each with the combining marks, zero-width joiners and zero-width
+     * non-joiners that follow it. An apostrophe, straight or curly, is a part of the word when a
+     * letter comes after it and a letter, with what follows it, comes before it.
+     *
+     * @return the word that {@code text} starts with, or {@code ""} when anything other than a letter
+     *     comes first after the white space
+     */
+    public static String firstWord(String text) {
+        var matcher = FIRST_WORD_PATTERN.matcher(text);
+        return matcher.find() ? matcher.group(1) : "";
     }
 
     private static String withPlainA(String text) {

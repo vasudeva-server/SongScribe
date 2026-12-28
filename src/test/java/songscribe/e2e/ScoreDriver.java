@@ -47,6 +47,7 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementType;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
@@ -59,7 +60,6 @@ import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.DurationTypeAction;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
@@ -73,6 +73,7 @@ import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
+import songscribe.ui.selection.Selection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,7 +82,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * positions of its lines and elements on the screen.
  * <p>
  * Call a method that answers a live window component or song object on the event thread, as
- * {@link AppDriver} states. Every other method moves to that thread itself.
+ * {@link AppDriver} states. Every other method moves to that thread itself, except
+ * {@link #barlineAction} and {@link #repeatAction}.
  */
 final class ScoreDriver {
 
@@ -243,14 +245,18 @@ final class ScoreDriver {
     }
 
     void enterRestMode() {
-        if (!isSelected(AppDriver.actions().restAction)) {
-            app.clickToolbarButton(AppDriver.actions().restAction);
+        var restAction = AppDriver.actions().restAction;
+
+        if (!isSelected(restAction)) {
+            app.clickToolbarButton(restAction);
         }
     }
 
     void leaveRestMode() {
-        if (isSelected(AppDriver.actions().restAction)) {
-            app.clickToolbarButton(AppDriver.actions().restAction);
+        var restAction = AppDriver.actions().restAction;
+
+        if (isSelected(restAction)) {
+            app.clickToolbarButton(restAction);
         }
     }
 
@@ -310,6 +316,14 @@ final class ScoreDriver {
         return GuiActionRunner.execute(() -> scoreView().getSelectedElementRange());
     }
 
+    /**
+     * Null when nothing is selected. {@link #selection} is null also for a selected line that holds
+     * no element, and this is not.
+     */
+    @Nullable Selection wholeSelection() {
+        return GuiActionRunner.execute(() -> scoreView().getSelectionCoordinator().selection());
+    }
+
     void deselectAll() {
         GuiActionRunner.execute(() -> AppDriver.actions().deselectAction.actionPerformed(
             new ActionEvent(AppDriver.actions().deselectAction, ActionEvent.ACTION_PERFORMED, "")));
@@ -328,7 +342,7 @@ final class ScoreDriver {
      * the selected elements. The toolbar button of the barlines is enabled.
      */
     void selectBarline(ElementType type) {
-        selectWith(app::clickBarlineButton, actionFor(AppDriver.actions().barlineActions, type));
+        selectWith(app::clickBarlineButton, barlineAction(type));
     }
 
     /**
@@ -336,7 +350,7 @@ final class ScoreDriver {
      * the selected elements. The toolbar button of the repeat is enabled.
      */
     void selectRepeat(ElementType type) {
-        selectWith(app::clickToolbarButton, actionFor(AppDriver.actions().repeatActions, type));
+        selectWith(app::clickToolbarButton, repeatAction(type));
     }
 
     private static void selectWith(Consumer<UIAction> click, ElementTypeAction action) {
@@ -356,27 +370,18 @@ final class ScoreDriver {
     }
 
     static ElementTypeAction barlineAction(ElementType type) {
-        return actionFor(AppDriver.actions().barlineActions, type);
+        return AppDriver.chosenIn(AppDriver.actions().barlineActions, EntryChoices.DEFAULT.withType(type));
     }
 
     static ElementTypeAction repeatAction(ElementType type) {
-        return actionFor(AppDriver.actions().repeatActions, type);
+        return AppDriver.chosenIn(AppDriver.actions().repeatActions, EntryChoices.DEFAULT.withType(type));
     }
 
-    private static ElementTypeAction actionFor(List<? extends ElementTypeAction> actions, ElementType type) {
-        var choices = EntryChoices.DEFAULT.withType(type);
-
-        return actions.stream()
-            .filter(action -> action.isChosenIn(choices))
-            .findFirst()
-            .orElseThrow();
+    void buildNotes(ElementTypeAction durationAction, StaffPosition... staffPositions) {
+        buildNotes(FIRST_LINE, durationAction, staffPositions);
     }
 
-    void buildNotes(DurationTypeAction durationAction, StaffPosition... staffPositions) {
-        buildNotes(FIRST_LINE,durationAction, staffPositions);
-    }
-
-    void buildNotes(int lineIndex, DurationTypeAction durationAction, StaffPosition... staffPositions) {
+    void buildNotes(int lineIndex, ElementTypeAction durationAction, StaffPosition... staffPositions) {
         selectDuration(durationAction);
 
         for (var staffPosition : staffPositions) {
@@ -402,6 +407,27 @@ final class ScoreDriver {
 
     List<StaffElement> elementsOf(int lineIndex) {
         return AppDriver.readOnEventThread(() -> List.copyOf(song().getLine(lineIndex).getElements()));
+    }
+
+    /** @param location the place of a note */
+    StaffPosition staffPositionOf(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> ((NoteElement) song().elementAt(location)).getStaffPosition());
+    }
+
+    boolean isTiedToNext(ElementLocation location) {
+        return AppDriver.readOnEventThread(
+            () -> song().elementAt(location) instanceof NoteElement note && note.isTiedToNext());
+    }
+
+    /** @param last on the line of {@code first} */
+    boolean isOneBeamOver(ElementLocation first, ElementLocation last) {
+        return AppDriver.readOnEventThread(() -> {
+            var spans = song().getLine(first.lineIndex()).spanRegistry();
+            var beam = spans.findBeamAt(first.elementIndex());
+
+            //noinspection ObjectEquality
+            return beam != null && beam == spans.findBeamAt(last.elementIndex());
+        });
     }
 
     Tempo songTempo() {

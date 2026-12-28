@@ -23,7 +23,10 @@ package songscribe.ui.action;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
 
-/** The commands that put the score view into a mode, one for each {@link Mode}. */
+/**
+ * The commands that put the score view into a mode, one for each {@link Mode}. All of them are
+ * always enabled or disabled together.
+ */
 public final class ModeActions {
 
     private final ModeAction selectModeAction;

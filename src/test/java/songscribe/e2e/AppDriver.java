@@ -62,6 +62,8 @@ import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.SongScribe;
+import songscribe.dom.Dots;
+import songscribe.dom.ElementType;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
@@ -69,7 +71,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.AnnotationAction;
 import songscribe.ui.action.BeatChangeAction;
 import songscribe.ui.action.DotAction;
-import songscribe.ui.action.DurationTypeAction;
+import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.GraceNoteAction;
 import songscribe.ui.action.KeyChangeAction;
 import songscribe.ui.action.TempoChangeAction;
@@ -77,6 +79,7 @@ import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SongDocument;
+import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.MidiController;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,7 +91,8 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * <p>
  * Call a method of any driver that answers a live window component or song object, such as
  * {@code ScoreDriver.song()}, on the event thread, because the test can otherwise read a
- * half-changed song. Every other method moves to that thread itself.
+ * half-changed song. Every other method moves to that thread itself, except {@link #actions()} and
+ * the methods that answer one of its commands.
  * <p>
  * The main window is built once for the process, and MIDI is open from then on. Each driver holds
  * the robot's screen lock until {@link #cleanUp}, and the next driver cannot be created before
@@ -96,7 +100,7 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  */
 final class AppDriver {
 
-    /** @return the commands of the main window, which this call builds when there is none */
+    /** A driver must exist, because the main window is built with the first one. */
     static Actions actions() {
         return MainFrame.getInstance().getActions();
     }
@@ -105,20 +109,24 @@ final class AppDriver {
         return onlyOfType(actions().durationActionGroup.getActions(), GraceNoteAction.class);
     }
 
-    static DurationTypeAction eighthNoteAction() {
-        return durationAction("duration-eighth");
+    static ElementTypeAction eighthNoteAction() {
+        return durationActionOf(ElementType.QUAVER);
     }
 
-    static DurationTypeAction quarterNoteAction() {
-        return durationAction("duration-quarter");
+    static ElementTypeAction quarterNoteAction() {
+        return durationActionOf(ElementType.CROTCHET);
     }
 
-    static DurationTypeAction halfNoteAction() {
-        return durationAction("duration-half");
+    static ElementTypeAction halfNoteAction() {
+        return durationActionOf(ElementType.MINIM);
+    }
+
+    private static ElementTypeAction durationActionOf(ElementType type) {
+        return chosenIn(actions().durationActionGroup.getActions(), EntryChoices.DEFAULT.withType(type));
     }
 
     static DotAction doubleDotAction() {
-        return withCommand(actions().dotActionGroup.getActions(), "add-double-dot");
+        return chosenIn(actions().dotActionGroup.getActions(), EntryChoices.DEFAULT.withDots(Dots.TWO));
     }
 
     static TempoChangeAction tempoChangeAction() {
@@ -137,20 +145,11 @@ final class AppDriver {
         return onlyOfType(actions().staffAnnotationActions, KeyChangeAction.class);
     }
 
-    private static DurationTypeAction durationAction(String command) {
-        var durations = actions().durationActionGroup.getActions().stream()
-            .filter(DurationTypeAction.class::isInstance)
-            .map(DurationTypeAction.class::cast)
-            .toList();
-
-        return withCommand(durations, command);
-    }
-
-    private static <A extends UIAction> A withCommand(List<A> family, String command) {
-        return family.stream()
-            .filter(action -> command.equals(action.getActionCommand()))
+    static <A extends UIAction.EntryChooser<?>> A chosenIn(List<A> actions, EntryChoices choices) {
+        return actions.stream()
+            .filter(action -> action.isChosenIn(choices))
             .findFirst()
-            .orElseThrow();
+            .orElseThrow(() -> new AssertionError("no command of the list is chosen in " + choices));
     }
 
     private static <A extends UIAction> A onlyOfType(List<? super A> family, Class<A> type) {
@@ -482,7 +481,6 @@ final class AppDriver {
         pause();
     }
 
-    /** Drags with the left button, from one screen point to another. */
     void drag(Point from, Point to) {
         ensureInFront();
         robot.pressMouse(from, LEFT_BUTTON);
@@ -716,6 +714,12 @@ final class AppDriver {
         }
     }
 
+    boolean isButtonSelected(UIAction action) {
+        var button = requireButtonOf(action);
+
+        return readOnEventThread(button::isSelected);
+    }
+
     static String commandOf(UIAction action) {
         var command = action.getActionCommand();
         assertThat(command).as("the command of " + descriptionOf(action)).isNotNull();
@@ -724,8 +728,8 @@ final class AppDriver {
     }
 
     /**
-     * Calls {@link JMenuItem#doClick()} and opens no parent menu, because AssertJ Swing's menu
-     * traversal waits up to 10 s for the event queue to idle after each menu level.
+     * No parent menu opens, so a menu that fills itself when it opens is not filled. Call
+     * {@link #fillMenu} for that one first.
      * <p>
      * A command that opens a modal dialog returns only when the dialog closes, so run that one
      * through {@link DialogDriver}.
@@ -756,6 +760,7 @@ final class AppDriver {
      * @param description names the item in the failure when no item matches
      */
     Runnable menuItemClick(String description, Predicate<JMenuItem> matches) {
+        // AssertJ Swing's menu traversal waits up to 10 s for the event queue to idle after each menu level.
         return requireMenuItem(description, matches)::doClick;
     }
 

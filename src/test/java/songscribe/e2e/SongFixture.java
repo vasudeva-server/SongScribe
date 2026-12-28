@@ -257,7 +257,8 @@ enum SongFixture {
     REST_AND_HALF_NOTES("rest-and-half-notes", Map.of(
         Place.REST, onFirstLine(0),
         Place.FIRST_NOTE, onFirstLine(1),
-        Place.THIRD_NOTE, onFirstLine(3))),
+        Place.THIRD_NOTE, onFirstLine(3),
+        Place.LAST_NOTE, onFirstLine(7))),
 
     /**
      * F♯ written with its sharp, G, and a second F♯ that writes no sign, because the first one's

@@ -216,7 +216,7 @@ final class AttachmentDialogDriver {
         return text;
     }
 
-    /** Moves the annotation's alignment from left, the fixture's, to right. */
+    /** The annotation must be aligned left, as the fixture's is. */
     private static Runnable changeAlignment(DialogFixture dialog) {
         dialog.radioButton(AnnotationDialog.ALIGN_RIGHT_RADIO).click();
 

@@ -41,8 +41,7 @@ import songscribe.ui.action.UIAction.AppMenuAction;
  * The About and Preferences handlers bypass the Swing action system, so disabling the
  * corresponding {@code UIAction} has no effect on the native menu.
  * <p>
- * Each managed {@code NSMenuItem} is {@code -retain}ed and never released: the controller lives
- * for the process, so the OS reclaims the retains at exit.
+ * Lives for the process: nothing releases what it creates.
  */
 public class MacNativeMenuController {
 
@@ -112,7 +111,8 @@ public class MacNativeMenuController {
 
                 if (title != null && title.startsWith(titlePrefix)) {
                     // Retain so the pointer outlives this autorelease pool and stays
-                    // valid across runloop ticks; -retain returns the same id.
+                    // valid across runloop ticks; -retain returns the same id. Nothing
+                    // releases the item: the system reclaims it when the process ends.
                     items.add(ObjC.msgSend(item, ObjC.selector("retain")));
                     matched = true;
                     break;

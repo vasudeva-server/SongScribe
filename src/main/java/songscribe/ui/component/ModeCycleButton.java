@@ -56,7 +56,7 @@ public class ModeCycleButton extends ToolbarToggleButton {
         addActionListener(e -> cycleModeAction.perform(this));
 
         // Not cycleModeAction, which is disabled while the user edits text: this button stays
-        // enabled then. The two mode actions are always enabled and disabled together.
+        // enabled then.
         selectModeAction.addPropertyChangeListener(_ -> setEnabled(selectModeAction.isEnabled()));
 
         MessageSubscription.addProcessListener(this);

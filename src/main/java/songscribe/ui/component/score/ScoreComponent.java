@@ -33,7 +33,9 @@ import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.util.GraphicUtils;
 
 /**
@@ -142,6 +144,12 @@ public abstract class ScoreComponent extends JComponent {
      */
     protected boolean openEditor() {
         return false;
+    }
+
+    /** @return {@code false} when the command is unavailable, and then nothing opens */
+    protected final boolean openSongSettingsAt(SongSettingsDialog.Section section) {
+        // Looked up at each call, because the score is built before the commands exist.
+        return MainFrame.getInstance().getActions().songSettingsAction.openAt(section);
     }
 
     /**

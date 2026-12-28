@@ -32,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,6 +76,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.Mode;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.BaseDialog;
@@ -87,7 +89,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
  * field, its font Choose and Reset; the Reset of every font row, each of which commits the font of its
- * own role; the search and size preview of the font dialog; Tab and
+ * own role, where {@link FontKey#BANGLA} and {@link FontKey#FOOTNOTE} are the roles that have no row
+ * in the dialog; the search and size preview of the font dialog; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog; a
@@ -166,14 +169,15 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(EditorMode.class)
-    void testADoubleClickOnTheBlockOpensTheAttributionTab(EditorMode mode) {
+    @EnumSource(Mode.class)
+    void testADoubleClickOnTheBlockOpensTheAttributionTab(Mode mode) {
         score.loadFixture(SongFixture.THREE_NOTES);
 
-        switch (mode) {
-            case SELECT -> score.enterSelectMode();
-            case EDIT -> score.enterEditMode();
-        }
+        Runnable enterMode = switch (mode) {
+            case SELECT -> score::enterSelectMode;
+            case EDIT -> score::enterEditMode;
+        };
+        enterMode.run();
 
         app.doubleClickAt(hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.Attribution()));
 
@@ -181,11 +185,6 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.list(BaseDialog.TAB_LIST)
             .requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
         dialogs.pressCancel(dialog);
-    }
-
-    private enum EditorMode {
-        SELECT,
-        EDIT
     }
 
     @Test
@@ -792,6 +791,9 @@ class SongSettingsDialogTest extends E2ETest {
                 SongSettingsDialog.LYRICS_FONT_RESET_BUTTON, FontKey.LYRICS),
             new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS, SongSettingsDialog.ANNOTATION_FONT_LABEL,
                 SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON, FontKey.ANNOTATION));
+        assertThat(rows).extracting(FontRow::fontKey)
+            .as("every role that the dialog shows has a row")
+            .containsExactlyInAnyOrderElementsOf(EnumSet.complementOf(EnumSet.of(FontKey.BANGLA, FontKey.FOOTNOTE)));
         var dialog = dialogs.openSongSettings();
 
         for (var row : rows) {

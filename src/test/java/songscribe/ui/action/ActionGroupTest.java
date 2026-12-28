@@ -36,33 +36,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ActionGroupTest extends UnitTest {
 
-    private static final class CountingAction extends ToggleUIAction {
+    private static final class PlainToggleAction extends ToggleUIAction {
 
-        private int performCount = 0;
-
-        private CountingAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("counting"), AvailabilityRules.DEFAULT);
+        private PlainToggleAction(MainFrame mainFrame) {
+            super(mainFrame, ActionPresentation.named("plain toggle"), AvailabilityRules.DEFAULT);
         }
 
         @Override
         protected void applySelectedState(ActionEvent e) {
-            performCount++;
         }
     }
 
-    private CountingAction first;
-    private CountingAction second;
-    private ActionGroup<CountingAction> group;
+    private PlainToggleAction first;
+    private PlainToggleAction second;
+    private ActionGroup<PlainToggleAction> group;
 
     @BeforeEach
     void setUp() {
         var frame = MockEnvHelper.setupMockEnv().frame();
-        first = new CountingAction(frame);
-        second = new CountingAction(frame);
+        first = new PlainToggleAction(frame);
+        second = new PlainToggleAction(frame);
         group = new ActionGroup<>(first, second);
     }
 
-    private record CheckCase(String description, Consumer<CountingAction> check) {
+    private record CheckCase(String description, Consumer<PlainToggleAction> check) {
 
         @Override
         public String toString() {

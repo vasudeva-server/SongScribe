@@ -112,23 +112,23 @@ class PitchMoveSignsTest extends E2ETest {
         score.loadFixture(fixture);
         var dragged = fixture.at(Place.LAST_NOTE_OF_FIRST_LINE);
         var tied = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
-        var draggedStart = positionOf(dragged);
-        var tiedStart = positionOf(tied);
+        var draggedStart = score.staffPositionOf(dragged);
+        var tiedStart = score.staffPositionOf(tied);
         var tiedStartY = yInItsLine(tied);
         score.enterSelectMode();
 
         whileHolding(score.elementScreenPoint(dragged), press -> {
             moveMouseFrom(press, ONE_POSITION_UP);
-            assertThat(positionOf(tied)).as("the tied note follows the mouse").isEqualTo(oneUpFrom(tiedStart));
+            assertThat(score.staffPositionOf(tied)).as("the tied note follows the mouse").isEqualTo(oneUpFrom(tiedStart));
             assertThat(yInItsLine(tied)).as("the other line is laid out again").isLessThan(tiedStartY);
         });
 
-        assertThat(positionOf(dragged)).isEqualTo(oneUpFrom(draggedStart));
-        assertThat(positionOf(tied)).isEqualTo(oneUpFrom(tiedStart));
+        assertThat(score.staffPositionOf(dragged)).isEqualTo(oneUpFrom(draggedStart));
+        assertThat(score.staffPositionOf(tied)).isEqualTo(oneUpFrom(tiedStart));
 
         undo.undo();
-        assertThat(positionOf(dragged)).isEqualTo(draggedStart);
-        assertThat(positionOf(tied)).isEqualTo(tiedStart);
+        assertThat(score.staffPositionOf(dragged)).isEqualTo(draggedStart);
+        assertThat(score.staffPositionOf(tied)).isEqualTo(tiedStart);
         assertThat(undo.canUndo()).as("both lines are one undo step").isFalse();
     }
 
@@ -266,11 +266,6 @@ class PitchMoveSignsTest extends E2ETest {
 
     private Point screenPointOf(Place note) {
         return score.elementScreenPoint(SONG.at(note));
-    }
-
-    private StaffPosition positionOf(ElementLocation location) {
-        return AppDriver.readOnEventThread(
-            () -> ((NoteElement) score.song().elementAt(location)).getStaffPosition());
     }
 
     private int yInItsLine(ElementLocation location) {

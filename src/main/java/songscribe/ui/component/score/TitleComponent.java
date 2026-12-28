@@ -23,15 +23,14 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
 /**
- * Draws the song's title or subtitle on the score, sized as {@link TitleText} does.
+ * Draws the song's title or subtitle on the score. The component is exactly as wide as its text.
  * <p>
- * An empty subtitle therefore has no hit area, and a double-click where it would sit does
- * nothing; that is deliberate, because a placeholder target would put an invisible click-swallowing
- * strip above every score.
+ * An empty subtitle has no hit area, and a double-click where it would sit does nothing; that is
+ * deliberate, because a placeholder target would put an invisible click-swallowing strip above
+ * every score.
  */
 public final class TitleComponent extends ScoreComponent {
 
@@ -45,13 +44,9 @@ public final class TitleComponent extends ScoreComponent {
         titleText = new TitleText(kind);
     }
 
-    /**
-     * No hit testing: the component is exactly as wide as its text, so a click that reached it
-     * is a click on the title.
-     */
     @Override
     protected boolean openEditor() {
-        return MainFrame.getInstance().getActions().songSettingsAction.openAt(kind.editorSection());
+        return openSongSettingsAt(kind.editorSection());
     }
 
     private TitleText.Block block() {

@@ -31,6 +31,7 @@ import java.util.List;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
+import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Song;
+import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
@@ -61,8 +63,7 @@ import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
  * <p>
  * The save format clause of the contract of {@link songscribe.ui.component.ScoreView#openFile}
  * decides which file an opened song saves to. That one alert explains a refusal and the open song
- * stays unmodified, and that a line wider than every page is refused, come from the same contract;
- * the title and the message of each alert come from {@code plans/design-pass-register.md}.
+ * stays unmodified, and that a line wider than every page is refused, come from the same contract.
  */
 class OpenFileTest extends E2ETest {
 
@@ -228,7 +229,15 @@ class OpenFileTest extends E2ETest {
         requestFromTheSystem(secondFile);
         dialogs.pressCancel(dialog);
 
-        assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
+        try {
+            assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
+            assertThat(AppDriver.readOnEventThread(RecentDocumentsManager::getRecents))
+                .as("both files open, in the order of the requests")
+                .startsWith(absoluteNormalizedPath(secondFile), absoluteNormalizedPath(firstFile));
+        } finally {
+            // forgetCurrentFile removes only the second file.
+            GuiActionRunner.execute(() -> RecentDocumentsManager.remove(firstFile.toPath()));
+        }
     }
 
     @Test
@@ -292,6 +301,10 @@ class OpenFileTest extends E2ETest {
         SwingUtilities.invokeLater(() -> MainFrame.getInstance().openRequestedFiles(List.of(file)));
     }
 
+    private static Path absoluteNormalizedPath(File file) {
+        return file.toPath().toAbsolutePath().normalize();
+    }
+
     private Song currentSong() {
         return AppDriver.readOnEventThread(score::song);
     }
@@ -317,7 +330,7 @@ class OpenFileTest extends E2ETest {
      * @return the message of the alert
      */
     private String openRefusedKeepingTheOpenSong(File refusedFile) {
-        var openSong = score.song();
+        var openSong = currentSong();
         var cleanTitle = undo.cleanTitle();
 
         var alert = dialogs.awaitAlert(() -> MainFrame.getInstance().openFile(refusedFile));
@@ -328,7 +341,7 @@ class OpenFileTest extends E2ETest {
         dialogs.dismissAlert(alert);
 
         assertThat(dialogs.showingAlerts()).as("the alert is dismissed").isEmpty();
-        assertThat(score.song()).as("the song that was open stays the current song").isSameAs(openSong);
+        assertThat(currentSong()).as("the song that was open stays the current song").isSameAs(openSong);
         undo.assertUnmodified(cleanTitle, "the refused file");
 
         return message;

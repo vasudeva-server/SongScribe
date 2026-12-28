@@ -16,8 +16,9 @@ here.
 - Start a method that reads the score with `ScoreDriver`'s new-song or fixture operation. It also
   returns the main window to its start size and place, because the window lives for the whole run
   and the geometry of the score's view depends on its size.
-- Return the main window with `AppDriver.restoreWindow` at the end of a method that zooms, moves or
-  resizes it, because a later method that starts no song still runs in that window.
+- Return the main window with `AppDriver.restoreWindow` at the end of a method that moves or
+  resizes the window, or zooms it with the window's own zoom command, because a later method that
+  starts no song still runs in that window.
 - Restore in `@AfterEach` every preference or current file that a method changes, because neither
   ends with the song.
 - Extend `E2ETest` and place the test in `src/test/java/songscribe/e2e/`.

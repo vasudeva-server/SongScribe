@@ -36,7 +36,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.dom.Accidental;
 import songscribe.dom.Dots;
-import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
@@ -60,8 +59,12 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
  * and a beam, are each enabled by the selection and add their span; one Undo takes it away. The
  * check mark of the Trill and the Triplet menu items follows Undo and Redo of the command on a
  * selection that stays where it is; one row is the trill and one the triplet, because each action
- * refreshes its own check mark. The Undo command names the command that edited the song, each
- * command on a selection by its own name, and names nothing after a new song replaces it.
+ * reads its own check mark from the song. A click on the checked Triplet item changes nothing, and
+ * the item stays checked.
+ * <p>
+ * The Undo command names the command that edited the song, and names nothing after a new song
+ * replaces it. It names each of these by its own name: a tie, a beam, a first/second ending, a
+ * trill, a new tuplet, a tuplet changed to another number, and the two stem commands.
  */
 class CommandUndoTest extends E2ETest {
 
@@ -243,7 +246,7 @@ class CommandUndoTest extends E2ETest {
         return Stream.of(
             new AddedMarkCase(
                 "a tie", three, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
-                () -> AppDriver.actions().toggleTieAction, test -> test.isTiedToNext(three.at(Place.FIRST_NOTE))),
+                () -> AppDriver.actions().toggleTieAction, test -> test.score.isTiedToNext(three.at(Place.FIRST_NOTE))),
             new AddedMarkCase(
                 "a first/second ending", ending, Place.FIRST_NOTE, Place.FIRST_NOTE_AFTER_REPEAT, Control.MENU_ITEM,
                 () -> AppDriver.actions().makeEndingAction, test -> test.endingCount() == 1),
@@ -253,7 +256,7 @@ class CommandUndoTest extends E2ETest {
             new AddedMarkCase(
                 "a beam", eighths, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
                 () -> AppDriver.actions().toggleBeamAction,
-                test -> test.isOneBeamOver(eighths.at(Place.FIRST_NOTE), eighths.at(Place.SECOND_NOTE))));
+                test -> test.score.isOneBeamOver(eighths.at(Place.FIRST_NOTE), eighths.at(Place.SECOND_NOTE))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -275,21 +278,6 @@ class CommandUndoTest extends E2ETest {
 
         assertThat(hasMark.test(this)).as("one Undo removes the mark").isFalse();
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
-    }
-
-    private boolean isTiedToNext(ElementLocation location) {
-        return AppDriver.readOnEventThread(
-            () -> score.song().elementAt(location) instanceof NoteElement note && note.isTiedToNext());
-    }
-
-    private boolean isOneBeamOver(ElementLocation first, ElementLocation last) {
-        return AppDriver.readOnEventThread(() -> {
-            var spans = score.song().getLine(first.lineIndex()).spanRegistry();
-            var beam = spans.findBeamAt(first.elementIndex());
-
-            //noinspection ObjectEquality
-            return beam != null && beam == spans.findBeamAt(last.elementIndex());
-        });
     }
 
     private int endingCount() {
@@ -358,6 +346,25 @@ class CommandUndoTest extends E2ETest {
 
         undo.redo();
         assertThat(app.isMenuItemChecked(action)).as("after Redo").isTrue();
+    }
+
+    @Test
+    void testAClickOnTheCheckedTripletItemKeepsItsCheckMarkAndAddsNoUndoStep() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
+        var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
+        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        app.clickMenuItem(triplet);
+        assertThat(app.isMenuItemChecked(triplet)).as("after the first click").isTrue();
+        assertThat(app.isEnabled(triplet)).as("the checked item takes a click").isTrue();
+
+        app.clickMenuItem(triplet);
+
+        assertThat(app.isMenuItemChecked(triplet)).as("after the second click").isTrue();
+
+        undo.undo();
+        assertThat(undo.canUndo()).as("the second click adds no undo step").isFalse();
     }
 
     @Test

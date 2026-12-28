@@ -20,8 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
 import songscribe.dom.Trill;
 import songscribe.ui.component.MainFrame;
@@ -57,7 +55,7 @@ public final class TrillAction extends SelectionMirroredUIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
+    protected void performEdit() {
         getMusicEditOperations().toggleTrill();
     }
 }

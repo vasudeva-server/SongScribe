@@ -48,7 +48,6 @@ import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.TitleKind;
@@ -156,7 +155,7 @@ class GraceEntryTest extends E2ETest {
 
         dragAGraceNoteOntoTheNextNote(press, accented.elementIndex());
 
-        assertThat(isButtonSelected(AppDriver.actions().accentAction)).as("the toolbar shows the accent of the host").isTrue();
+        assertThat(app.isButtonSelected(AppDriver.actions().accentAction)).as("the toolbar shows the accent of the host").isTrue();
         var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
         assertThat(AppDriver.readOnEventThread(() -> preview.hasArticulation(ArticulationType.ACCENT)))
             .as("the preview takes the accent before any other choice")
@@ -529,10 +528,10 @@ class GraceEntryTest extends E2ETest {
         var pair = lineNotes();
         assertThat(pair).as("the line holds one grace-host pair").hasSize(NOTES_IN_A_PAIR);
         assertThat(pair.getFirst().getType()).isEqualTo(ElementType.GRACE_QUAVER);
-        assertThat(isButtonSelected(AppDriver.graceEighthNoteAction()))
+        assertThat(app.isButtonSelected(AppDriver.graceEighthNoteAction()))
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();
-        assertThat(isButtonSelected(AppDriver.quarterNoteAction())).as("the toolbar shows the current duration").isTrue();
+        assertThat(app.isButtonSelected(AppDriver.quarterNoteAction())).as("the toolbar shows the current duration").isTrue();
     }
 
     @Test
@@ -814,12 +813,6 @@ class GraceEntryTest extends E2ETest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-    }
-
-    private boolean isButtonSelected(UIAction action) {
-        var button = app.requireButtonOf(action);
-
-        return AppDriver.readOnEventThread(button::isSelected);
     }
 
     private List<StaffElement> lineNotes() {

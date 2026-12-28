@@ -560,8 +560,7 @@ public class LineComponent extends ScoreComponent
         }
 
         return switch (clickHit) {
-            case HitTarget.Attribution _ ->
-                MainFrame.getInstance().getActions().songSettingsAction.openAt(SongSettingsDialog.Section.ATTRIBUTION);
+            case HitTarget.Attribution _ -> openSongSettingsAt(SongSettingsDialog.Section.ATTRIBUTION);
             case HitTarget.SongTempo _ -> {
                 SongTempoController.edit(MainFrame.getInstance(), getSong());
                 yield true;
@@ -570,9 +569,6 @@ public class LineComponent extends ScoreComponent
         };
     }
 
-    /**
-     * Answering false is safe: {@code handleClick} consumes every click while selection is active.
-     */
     private boolean editDoubleClickedAttachment(@Nullable HitTarget clickHit) {
         if (!(clickHit instanceof HitTarget.Attachment attachmentHit)) {
             return false;
@@ -583,8 +579,7 @@ public class LineComponent extends ScoreComponent
 
     /**
      * The cautionary drawn at the line's end edits the <em>next</em> line's key, because that is
-     * the change it renders. Answering false is safe for the reason
-     * {@link #editDoubleClickedAttachment} gives.
+     * the change it renders.
      */
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
         var hitTester = new LayoutHitTester(requireLayoutResult());
@@ -618,13 +613,9 @@ public class LineComponent extends ScoreComponent
     protected void pressed(MouseEvent e) {
         selectionHandler.beginPress();
 
-        // An action that the program invokes does not consult its enabled state, so
-        // DISABLE_WHEN_PLAYING on the mode actions — which stops the menu item, the keyboard
-        // shortcut and the toolbar button — does not stop the mode switch below. Without this
-        // guard a staff-line press in the header, or any alt+click, would flip EDIT to SELECT
-        // while the score plays, and a press could select or start a drag. The test comes before
-        // the grace note entry and the placement, because a press during playback is for neither,
-        // even when playback stops before its click.
+        // A press during playback must not switch the mode, select or start a drag. The check
+        // comes before the grace note entry and the placement, because a press during playback is
+        // for neither, even when playback stops before its click.
         if (getScoreView().playback().isPlaying()) {
             pressOwner = PressOwner.ORDINARY;
             return;

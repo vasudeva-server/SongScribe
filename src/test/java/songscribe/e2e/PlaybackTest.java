@@ -36,10 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.ElementLocation;
-import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.engraving.StaffPosition;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -55,15 +52,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * With a note selected the Play button starts at that note, and with Loop on the song then repeats
- * from its beginning. After Rewind, Play starts at the beginning. The song plays on when a preference
- * changes. While the song's repeats are unbalanced, Play with repeats disables the Play
- * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
- * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
- * playback, and one that it accepts is enabled again. The selection is the same after playback
- * stops. While the song plays, a double-click on the title opens no dialog, an arrow key moves no
- * note, and Save and Save As are disabled. What the sequence holds for a song is unit-tested in
- * {@code songscribe.midi}.
+ * With Loop off, Play goes on to the end of the song and stops. With a note selected the Play button
+ * starts at that note, and with Loop on the song then repeats from its beginning. After Rewind, Play
+ * starts at the beginning. The song plays on when a preference changes. While the song's repeats are
+ * unbalanced, Play with repeats disables the Play button, whose tooltip gives the reason; which rule
+ * blocks playback is a declaration in {@link songscribe.lint.LintRule}. A command that the selection
+ * refuses is still disabled after playback, and one that it accepts is enabled again. The selection
+ * is the same after playback stops. While the song plays, a double-click on the title opens no
+ * dialog, an arrow key moves no note, and Save and Save As are disabled. What the sequence holds for
+ * a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
@@ -108,6 +105,20 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
+    void testPlayWithANoteSelectedStopsAtTheEndOfTheSong() {
+        // Its half notes last long enough to see that playback started.
+        var fixture = SongFixture.REST_AND_HALF_NOTES;
+        score.loadFixture(fixture);
+        score.selectNote(fixture.at(Place.FIRST_NOTE));
+
+        app.clickToolbarButton(PlaybackDriver.actions().playStop());
+
+        playback.awaitPlaybackStart();
+        playback.readWhilePlaying(score, fixture.at(Place.LAST_NOTE), "the last note", () -> true);
+        playback.awaitPlaybackStop();
+    }
+
+    @Test
     void testPlayWithANoteSelectedStartsAtThatNote() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
@@ -145,7 +156,7 @@ class PlaybackTest extends E2ETest {
     @Test
     void testTheInsertionPreviewHidesWhileTheSongPlaysAndComesBackWhenItStops() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        score.selectDuration(AppDriver.actions().quarterNoteAction);
+        score.selectDuration(AppDriver.quarterNoteAction());
         app.robot().moveMouse(score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.pause();
         assertThat(score.previewHover()).as("the preview before playback").isNotNull();
@@ -336,7 +347,7 @@ class PlaybackTest extends E2ETest {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         var note = SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE);
         score.selectNote(note);
-        var start = staffPositionOf(note);
+        var start = score.staffPositionOf(note);
         playback.loopPlayback();
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
@@ -344,17 +355,12 @@ class PlaybackTest extends E2ETest {
             playback.awaitPlaybackStart();
             app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0));
 
-            assertThat(staffPositionOf(note)).as("the note does not move").isEqualTo(start);
+            assertThat(score.staffPositionOf(note)).as("the note does not move").isEqualTo(start);
         } finally {
             playback.stopPlayback();
         }
 
         assertThat(new UndoDriver(score).canUndo()).as("there is no undo step").isFalse();
-    }
-
-    private StaffPosition staffPositionOf(ElementLocation location) {
-        return AppDriver.readOnEventThread(
-            () -> ((NoteElement) score.song().elementAt(location)).getStaffPosition());
     }
 
     @Test

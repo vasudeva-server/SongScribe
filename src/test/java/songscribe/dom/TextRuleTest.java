@@ -285,6 +285,63 @@ class TextRuleTest extends UnitTest {
         assertThat(TextRule.TYPOGRAPHIC.clean("x" + testCase.raw() + "y")).isEqualTo("x" + testCase.raw() + "y");
     }
 
+    private record FirstWordCase(String description, String text, String expectedWord) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<FirstWordCase> firstWordCases() {
+        return Stream.of(
+            new FirstWordCase("spaces before two words", "  sri chinmoy", "sri"),
+            new FirstWordCase("a no-break space before a word", "\u00A0sri chinmoy", "sri"),
+            new FirstWordCase("punctuation after a word", "love, peace", "love"),
+            // The vowel signs and the virama are combining marks, not letters.
+            new FirstWordCase(
+                "a Devanagari word",
+                "\u0928\u092E\u0938\u094D\u0924\u0947 \u0926\u0941\u0928\u093F\u092F\u093E",
+                "\u0928\u092E\u0938\u094D\u0924\u0947"),
+            new FirstWordCase(
+                "a zero-width joiner inside a Bengali word",
+                "\u09B0\u200D\u09CD\u09AF\u09BE\u09AC \u0995",
+                "\u09B0\u200D\u09CD\u09AF\u09BE\u09AC"),
+            new FirstWordCase(
+                "a zero-width non-joiner inside a Devanagari word",
+                "\u0915\u094D\u200C\u0937 \u0915",
+                "\u0915\u094D\u200C\u0937"),
+            new FirstWordCase(
+                "a zero-width joiner at the end of a word",
+                "\u09B9\u09A0\u09BE\u09A4\u09CD\u200D \u0995",
+                "\u09B9\u09A0\u09BE\u09A4\u09CD\u200D"),
+            new FirstWordCase(
+                "a zero-width non-joiner at the end of a word",
+                "\u0915\u094D\u200C \u0915",
+                "\u0915\u094D\u200C"),
+            new FirstWordCase("a zero-width joiner before a word", "\u200D\u0995", ""),
+            new FirstWordCase("a zero-width non-joiner before a word", "\u200C\u0915", ""),
+            new FirstWordCase("empty text", "", ""),
+            new FirstWordCase("white space alone", " \t\n", ""),
+            new FirstWordCase("a digit before a word", "1st love", ""),
+            new FirstWordCase("a combining mark before a word", "\u0301love", ""),
+            new FirstWordCase("a straight apostrophe before a word", "'tis love", ""),
+            new FirstWordCase("a curly apostrophe before a word", " \u2019tis love", ""),
+            new FirstWordCase("a straight apostrophe inside a word", "don't cry", "don't"),
+            new FirstWordCase("a curly apostrophe inside a word", "don\u2019t cry", "don\u2019t"),
+            new FirstWordCase("an apostrophe after a combining mark", "e\u0301'a b", "e\u0301'a"),
+            new FirstWordCase("two apostrophes inside a word", "I'd've gone", "I'd've"),
+            new FirstWordCase("two apostrophes together", "don''t cry", "don"),
+            new FirstWordCase("a straight apostrophe after a word", "singers' song", "singers"),
+            new FirstWordCase("a curly apostrophe after a word", "singers\u2019 song", "singers"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("firstWordCases")
+    void testTheFirstWordIsTheLettersAndInnerApostrophesThatATextStartsWith(FirstWordCase testCase) {
+        assertThat(TextRule.firstWord(testCase.text())).isEqualTo(testCase.expectedWord());
+    }
+
     private static Stream<String> rawTexts() {
         return Stream.of(
                 cleanTextCases().map(CleanTextCase::raw),

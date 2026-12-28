@@ -28,7 +28,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import javax.swing.Action;
-import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
@@ -86,12 +85,9 @@ public class MenuController {
         menuBar.add(new NotationMenu(actions));
         menuBar.add(initWindowMenu());
 
-        if (SystemInfo.isMacOS) {
-            // Desktop.getDesktop().setDefaultMenuBar(menuBar) is broken in macOS.
-            // We have to use setJMenuBar() in conjunction with
-            // apple.laf.useScreenMenuBar (set in SongScribe.main).
-            mainFrame.setJMenuBar(menuBar);
-        }
+        // Desktop.setDefaultMenuBar is broken on macOS. There, apple.laf.useScreenMenuBar
+        // (set in SongScribe.main) puts the menu bar of the window at the top of the screen.
+        mainFrame.setJMenuBar(menuBar);
 
         if (SystemInfo.isMacOS) {
             try {
@@ -254,25 +250,27 @@ public class MenuController {
     JMenu initWindowMenu() {
         var menu = new JMenu(Strings.get(Strings.MENU_WINDOW));
 
-        // The native check mark matches the system menus. The menu bar is installed on macOS
-        // only, so this image URL is always available where the menu shows.
-        var checkmark = new ImageIcon(
-            Toolkit.getDefaultToolkit().createImage("NSImage://NSMenuOnStateTemplate")
-        );
-
         menu.add(actions.minimizeWindowAction);
         menu.add(actions.zoomWindowAction);
         menu.addSeparator();
-        menu.add(checkItem(actions.toggleMessagesAction, checkmark));
+        menu.add(checkItem(actions.toggleMessagesAction));
         menu.addSeparator();
-        menu.add(checkItem(actions.focusScoreAction, checkmark));
+        menu.add(checkItem(actions.focusScoreAction));
 
         return menu;
     }
 
-    private static JCheckBoxMenuItem checkItem(Action action, Icon checkmark) {
+    private static JCheckBoxMenuItem checkItem(Action action) {
         var item = new JCheckBoxMenuItem(action);
-        item.setSelectedIcon(checkmark);
+
+        if (SystemInfo.isMacOS) {
+            // The native check mark matches the system menus. The JDK resolves an NSImage URL
+            // on macOS only.
+            item.setSelectedIcon(new ImageIcon(
+                Toolkit.getDefaultToolkit().createImage("NSImage://NSMenuOnStateTemplate")
+            ));
+        }
+
         return item;
     }
 

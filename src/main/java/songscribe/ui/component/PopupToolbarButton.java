@@ -41,9 +41,6 @@ public class PopupToolbarButton extends BasePopupButton {
     private static final String POPUP_BORDER_CORNER_RADIUS_KEY = "Popup.borderCornerRadius";
     private static final int POPUP_BORDER_CORNER_RADIUS_VIEW_PX = 8;
 
-    /**
-     * The toolbar carries all the padding: the popup's own border is zeroed.
-     */
     static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
     static final int TOOLBAR_PADDING_Y_VIEW_PX = 8;
 

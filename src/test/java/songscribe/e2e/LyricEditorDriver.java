@@ -94,7 +94,7 @@ final class LyricEditorDriver {
         pressEditorKey(app.requireShortcutOf(action));
     }
 
-    /** Escape commits nothing, so no later commit can reopen an alert. */
+    /** Closes the editor without a commit, so no alert can open again. */
     void closeEditor() {
         pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))

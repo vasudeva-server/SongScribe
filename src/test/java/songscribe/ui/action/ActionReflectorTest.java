@@ -143,9 +143,10 @@ class ActionReflectorTest extends UnitTest {
 
     @Test
     void testTheActionIsOffWhileAWholeLineIsSelected() {
+        var lineOfRests = lineOf(crotchetRest(), crotchetRest());
         button.doClick(0);
 
-        select(new Selection.WholeLine(lineOfNotes));
+        select(new Selection.WholeLine(lineOfRests));
         assertThat(action.isSelected()).as("lit while the line is selected").isFalse();
 
         select(null);

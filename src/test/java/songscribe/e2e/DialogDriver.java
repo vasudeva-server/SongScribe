@@ -125,8 +125,7 @@ final class DialogDriver {
     }
 
     /**
-     * Queues {@code trigger} and waits for the alert it shows, as {@link #awaitDialog} does for a
-     * dialog.
+     * {@code trigger} is queued and not run at once, because an alert holds the event thread.
      */
     JOptionPaneFixture awaitAlert(Runnable trigger) {
         SwingUtilities.invokeLater(trigger);
@@ -267,7 +266,6 @@ final class DialogDriver {
         app.pause();
     }
 
-    /** Waits for the alert that the dialog's button with {@code text} opens. */
     JOptionPaneFixture awaitAlertFromButton(DialogFixture dialog, String text) {
         var target = button(dialog, text).target();
 
@@ -299,7 +297,9 @@ final class DialogDriver {
     }
 
     DialogFixture openPreferences() {
-        return awaitDialog(() -> AppDriver.actions().preferencesAction.perform(AppDriver.actions().preferencesAction), PreferencesDialog.class);
+        var preferencesAction = AppDriver.actions().preferencesAction;
+
+        return awaitDialog(() -> preferencesAction.perform(preferencesAction), PreferencesDialog.class);
     }
 
     void selectTab(DialogFixture dialog, String titleKey) {

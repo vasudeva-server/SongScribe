@@ -23,6 +23,7 @@ package songscribe.e2e;
 import org.junit.jupiter.api.Test;
 
 import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.selection.Selection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +52,10 @@ class SelectAllElementsTest extends E2ETest {
     @Test
     void testSelectAllIsDisabledForASelectedEmptyLine() {
         score.loadFixture(SongFixture.THREE_EMPTY_LINES);
-        app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
+        score.selectLine(ScoreDriver.FIRST_LINE);
+        var firstLine = AppDriver.readOnEventThread(() -> score.song().getLine(ScoreDriver.FIRST_LINE));
+        assertThat(score.wholeSelection()).as("the empty line is selected")
+            .isEqualTo(new Selection.WholeLine(firstLine));
 
         assertThat(app.isEnabled(AppDriver.actions().selectAllElementsAction)).isFalse();
     }

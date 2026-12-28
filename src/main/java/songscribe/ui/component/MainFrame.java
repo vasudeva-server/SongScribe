@@ -656,7 +656,7 @@ public class MainFrame extends JFrame {
 
         // Not in ScoreView's constructor: the load's subscribers include the actions and the
         // toolbar, which are built after the view.
-        scoreView.announceDocument();
+        scoreView.startDocument();
 
         initContentSplitPane();
         contentPane.add(contentSplitPane, BorderLayout.CENTER);
@@ -716,10 +716,6 @@ public class MainFrame extends JFrame {
         }
     }
 
-    /**
-     * The place is measured from the pane's right edge, so it waits until the pane first has a
-     * size.
-     */
     private void placeDividerAtSavedWidth() {
         if (contentSplitPane.getWidth() <= 0) {
             contentSplitPane.addComponentListener(new ComponentAdapter() {

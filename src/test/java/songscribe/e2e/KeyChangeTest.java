@@ -74,7 +74,10 @@ class KeyChangeTest extends E2ETest {
 
         var dialog = keys.openOnHeader(ScoreDriver.FIRST_LINE);
         KeyChangeDriver.choose(dialog, UNUSED_KEY);
-        dialogs.dismissAlert(dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)));
+        var alert = dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+        assertThat(dialogs.messageOf(alert)).as("the alert says that the key pushes a line past the margin")
+            .isEqualTo(Strings.get(Strings.ERROR_LINE_FULL_KEY_CHANGE));
+        dialogs.dismissAlert(alert);
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
         assertThat(keys.ownKeyOf(ScoreDriver.FIRST_LINE)).as("nothing is written").isEqualTo(lineKey);
@@ -176,17 +179,17 @@ class KeyChangeTest extends E2ETest {
         score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
         var secondLine = score.elementsOf(ScoreDriver.SECOND_LINE);
-        var lineKey =keys.ownKeyOf(ScoreDriver.SECOND_LINE);
+        var lineKey = keys.ownKeyOf(ScoreDriver.SECOND_LINE);
         var strandedKey = keyChangeAt(SongFixture.REDUNDANT_KEY_CHANGES.at(Place.KEY_CHANGE_OF_SECOND_LINE));
 
         var dialog = keys.openOnHeader(ScoreDriver.SECOND_LINE);
         KeyChangeDriver.choose(dialog, strandedKey);
         dialogs.pressOk(dialog);
 
-        var stranded = secondLine.size() - KeyChangeDriver.STRANDED_ELEMENT_COUNT;
+        var remainingCount = secondLine.size() - KeyChangeDriver.STRANDED_ELEMENT_COUNT;
         assertThat(score.elementsOf(ScoreDriver.SECOND_LINE))
             .as("the key change that restates the new line key goes with its barline")
-            .hasSize(stranded)
+            .hasSize(remainingCount)
             .noneMatch(KeyChangeElement.class::isInstance)
             .noneMatch(BarElement.class::isInstance);
         assertThat(keys.ownKeyOf(ScoreDriver.SECOND_LINE)).as("the line takes the chosen key").isEqualTo(strandedKey);
@@ -198,7 +201,7 @@ class KeyChangeTest extends E2ETest {
         assertThat(undo.canUndo()).as("the edit was one undo step").isFalse();
 
         undo.redo();
-        assertThat(score.elementsOf(ScoreDriver.SECOND_LINE)).as("Redo removes them again").hasSize(stranded);
+        assertThat(score.elementsOf(ScoreDriver.SECOND_LINE)).as("Redo removes them again").hasSize(remainingCount);
         assertThat(keys.ownKeyOf(ScoreDriver.SECOND_LINE)).as("Redo sets the line key again").isEqualTo(strandedKey);
     }
 

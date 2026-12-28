@@ -29,6 +29,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.FitRefusals;
 import songscribe.ui.action.ToggleNotationAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -174,7 +175,10 @@ class BarlineClickTest extends E2ETest {
 
         score.selectRepeat(ElementType.REPEAT_RIGHT);
         app.clickAt(score.elementScreenPoint(terminalLocation()));
-        dialogs.dismissAlert(dialogs.awaitAlert());
+        var alert = dialogs.awaitAlert();
+        assertThat(dialogs.messageOf(alert)).as("the alert says that this line has no room for a repeat")
+            .isEqualTo(FitRefusals.elementDoesNotFit(ElementType.REPEAT_RIGHT.kind()).resolve());
+        dialogs.dismissAlert(alert);
         app.pause();
 
         assertThat(score.elementsOf(FIRST_LINE))

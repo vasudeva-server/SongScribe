@@ -89,7 +89,7 @@ class ZoomTest extends E2ETest {
         assertEveryControlShows(ZoomPercent.MIN);
         app.click(menuItemOf(ZoomPercent.MIN));
 
-        app.drag(sliderPointOf(ZoomPercent.MIN), sliderPointOf(BETWEEN_STOPS));
+        dragSliderFromTheLowestZoomToBetweenStops();
         // A drag moves by whole pixels, so it need not reach the percent that it aims at.
         var dragged = new ZoomPercent(AppDriver.readOnEventThread(() -> slider().getValue()));
         assertThat(dragged).as("the drag zooms in").isGreaterThan(ZoomPercent.MIN);
@@ -190,7 +190,7 @@ class ZoomTest extends E2ETest {
         assertThat(zoomOfTheScore()).as("the percent menu zooms").isEqualTo(ZoomPercent.MIN);
         assertTheEditGoesOn(editor, "after the percent menu");
 
-        app.drag(sliderPointOf(ZoomPercent.MIN), sliderPointOf(BETWEEN_STOPS));
+        dragSliderFromTheLowestZoomToBetweenStops();
 
         assertThat(zoomOfTheScore()).as("the slider zooms").isGreaterThan(ZoomPercent.MIN);
         assertTheEditGoesOn(editor, "after the slider");
@@ -282,6 +282,11 @@ class ZoomTest extends E2ETest {
 
             return point;
         });
+    }
+
+    /** The score is at the lowest zoom when this is called. */
+    private void dragSliderFromTheLowestZoomToBetweenStops() {
+        app.drag(sliderPointOf(ZoomPercent.MIN), sliderPointOf(BETWEEN_STOPS));
     }
 
     private JButton zoomInButton() {

@@ -45,7 +45,7 @@ import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
  */
 class LastInsertionTest extends E2ETest {
 
-    private static final StaffPosition ABOVE_THE_MIDDLE_LINE = new StaffPosition(2);
+    private static final StaffPosition BELOW_THE_MIDDLE_LINE = new StaffPosition(2);
 
     private final UndoDriver undo = new UndoDriver(score);
 
@@ -56,30 +56,30 @@ class LastInsertionTest extends E2ETest {
         var before = fixture.at(Place.SECOND_NOTE);
         var beamed = after(before);
         var tied = after(beamed);
-        var higher = after(tied);
+        var lower = after(tied);
         score.enterEditMode();
         score.selectDuration(AppDriver.eighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
 
         app.pressKey(ToggleNotationAction.BEAM_KEYSTROKE);
-        assertThat(isOneBeamOver(before, beamed)).as("B beams the placed note with the one before").isTrue();
+        assertThat(score.isOneBeamOver(before, beamed)).as("B beams the placed note with the one before").isTrue();
 
         // A beam cannot hold tied notes, so the tie needs a note that the beam does not hold.
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
 
         app.pressKey(ToggleNotationAction.TIE_KEYSTROKE);
-        assertThat(isTiedToNext(beamed)).as("T ties the note before to the placed note").isTrue();
+        assertThat(score.isTiedToNext(beamed)).as("T ties the note before to the placed note").isTrue();
 
-        app.clickAt(score.insertionPoint(FIRST_LINE, ABOVE_THE_MIDDLE_LINE));
+        app.clickAt(score.insertionPoint(FIRST_LINE, BELOW_THE_MIDDLE_LINE));
 
         app.pressKey(ToggleNotationAction.GLISSANDO_KEYSTROKE);
         assertThat(slideOf(tied)).as("the glissando key puts it on the note before").isEqualTo(Slide.GLISSANDO);
 
         app.pressKey(ToggleNotationAction.FALL_KEYSTROKE);
-        assertThat(slideOf(higher)).as("F puts a fall on the placed note").isEqualTo(Slide.FALL);
+        assertThat(slideOf(lower)).as("F puts a fall on the placed note").isEqualTo(Slide.FALL);
 
         undo.undo();
-        assertThat(slideOf(higher)).as("one Undo removes the fall").isNull();
+        assertThat(slideOf(lower)).as("one Undo removes the fall").isNull();
         assertThat(slideOf(tied)).as("the glissando is its own step").isEqualTo(Slide.GLISSANDO);
     }
 
@@ -107,21 +107,6 @@ class LastInsertionTest extends E2ETest {
 
     private static ElementLocation after(ElementLocation location) {
         return new ElementLocation(location.lineIndex(), location.elementIndex() + 1);
-    }
-
-    private boolean isOneBeamOver(ElementLocation first, ElementLocation last) {
-        return AppDriver.readOnEventThread(() -> {
-            var spans = score.song().getLine(first.lineIndex()).spanRegistry();
-            var beam = spans.findBeamAt(first.elementIndex());
-
-            //noinspection ObjectEquality
-            return beam != null && beam == spans.findBeamAt(last.elementIndex());
-        });
-    }
-
-    private boolean isTiedToNext(ElementLocation location) {
-        return AppDriver.readOnEventThread(
-            () -> score.song().elementAt(location) instanceof NoteElement note && note.isTiedToNext());
     }
 
     private @Nullable Slide slideOf(ElementLocation location) {

@@ -42,13 +42,15 @@ import songscribe.ui.selection.SelectionCoordinator;
  * is on when it describes the run. While a whole line is selected, every action is off. Otherwise an
  * action is on when what the next click enters has what the action gives.
  * <p>
+ * It reflects nothing until {@link #setActions} gives it the actions. Call that once.
+ * <p>
  * An instance lives for the process and cannot be disposed.
  */
 public final class ActionReflector {
 
     private final SelectionCoordinator coordinator;
 
-    private List<UIAction> actions = List.of();
+    private List<UIAction.Reflectable<?>> reflectableActions = List.of();
 
     @Nullable
     private ElementRangeInLine lastReflectedElementRange = null;
@@ -59,11 +61,7 @@ public final class ActionReflector {
     }
 
     public void setActions(List<UIAction> actions) {
-        this.actions = actions;
-    }
-
-    private List<UIAction.Reflectable<?>> getReflectableActions() {
-        return actions.stream()
+        reflectableActions = actions.stream()
             .filter(UIAction.Reflectable.class::isInstance)
             .<UIAction.Reflectable<?>>map(action -> (UIAction.Reflectable<?>) action)
             .toList();
@@ -131,14 +129,13 @@ public final class ActionReflector {
     }
 
     private void selectActionsThat(Predicate<UIAction.Reflectable<?>> test) {
-        for (var reflectable : getReflectableActions()) {
+        for (var reflectable : reflectableActions) {
             reflectable.setSelected(test.test(reflectable));
         }
     }
 
     /**
-     * What the next click enters becomes what {@code element} has. Call it only while no element
-     * and no line is selected.
+     * Call it only while no element and no line is selected.
      *
      * @param element an element on a line
      */
@@ -147,7 +144,7 @@ public final class ActionReflector {
         var run = ElementRangeInLine.single(line, line.getElementIndex(element));
         var choices = EntryChoices.DEFAULT;
 
-        for (var reflectable : getReflectableActions()) {
+        for (var reflectable : reflectableActions) {
             if (reflectable instanceof UIAction.EntryChooser<?> chooser && chooser.describes(run)) {
                 choices = chooser.chosenIn(choices, UIAction.Toggle.APPLY);
             }

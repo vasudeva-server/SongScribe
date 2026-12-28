@@ -20,7 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
 import java.util.Locale;
 
 import songscribe.Strings;
@@ -81,7 +80,7 @@ public final class TupletAction extends SelectionMirroredUIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
+    protected void performEdit() {
         getScoreViewController().makeTuplet(grade);
     }
 }

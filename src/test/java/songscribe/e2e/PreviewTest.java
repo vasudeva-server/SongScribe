@@ -54,7 +54,6 @@ import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
@@ -322,8 +321,6 @@ class PreviewTest extends E2ETest {
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview is where the pointer is on the zoomed staff")
             .isEqualTo(positionAfterZoom);
-
-        app.restoreWindow();
     }
 
     private void assertOneElementEntered(int lineIndex, int countBefore) {
@@ -484,9 +481,9 @@ class PreviewTest extends E2ETest {
 
         score.newSong();
 
-        assertThat(isChosen(AppDriver.quarterNoteAction())).as("the quarter note is chosen").isTrue();
-        assertThat(isChosen(AppDriver.eighthNoteAction())).as("the eighth note is not").isFalse();
-        assertThat(isChosen(AppDriver.actions().dotAction)).as("no dot is chosen").isFalse();
+        assertThat(app.isButtonSelected(AppDriver.quarterNoteAction())).as("the quarter note is chosen").isTrue();
+        assertThat(app.isButtonSelected(AppDriver.eighthNoteAction())).as("the eighth note is not").isFalse();
+        assertThat(app.isButtonSelected(AppDriver.actions().dotAction)).as("no dot is chosen").isFalse();
         var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
         assertThat(AppDriver.readOnEventThread(preview::getType))
             .as("the preview takes the start duration")
@@ -509,20 +506,14 @@ class PreviewTest extends E2ETest {
         score.leaveRestMode();
         score.selectBarline(ElementType.SINGLE_BARLINE);
 
-        assertThat(isChosen(AppDriver.eighthNoteAction())).as("the barline takes the place of the duration").isFalse();
+        assertThat(app.isButtonSelected(AppDriver.eighthNoteAction())).as("the barline takes the place of the duration").isFalse();
         assertThat(previewType()).as("the preview is the barline").isEqualTo(ElementType.SINGLE_BARLINE);
         assertThat(app.isEnabled(AppDriver.actions().restAction)).as("a barline has no rest").isFalse();
 
         score.selectDuration(AppDriver.eighthNoteAction());
 
-        assertThat(isChosen(AppDriver.actions().restAction)).as("rest mode stays off").isFalse();
+        assertThat(app.isButtonSelected(AppDriver.actions().restAction)).as("rest mode stays off").isFalse();
         assertThat(previewType()).as("the preview is the eighth note").isEqualTo(ElementType.QUAVER);
-    }
-
-    private boolean isChosen(UIAction action) {
-        var button = app.requireButtonOf(action);
-
-        return AppDriver.readOnEventThread(button::isSelected);
     }
 
     private static ElementType previewType() {

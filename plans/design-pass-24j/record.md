@@ -16,7 +16,7 @@ perform, and `src/test/java/songscribe/ui/action/MockEnvHelper.java` serves the 
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
 | 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | The review fixed all 42 confirmed findings and one that a fix agent found. The user decided: Windows and Linux show the menus (nobody saw them there, and no test covers them), and an apostrophe inside a pasted lyric word is a part of it. The main session decided that a zero-width joiner or non-joiner after a letter or mark is a part of the word. The advisor declined one object for the two points of `AppDriver.drag`, because it only moves the swap. The review added cases to `TextRuleTest`, and changed `ActionReflectorTest`, `ActionGroupTest` and many e2e classes. None of these ran yet. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

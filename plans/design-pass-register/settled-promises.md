@@ -122,6 +122,8 @@ when the user changes the decision.
   accidentals. A sharp or a natural on a low note can enter the row of lyrics.
 - When the lyric in the lyric editor does not fit on its line and the user clicks another note, one alert shows.
   Then the lyric goes back to what it was, the editor closes, and the clicked note is selected.
+- A paste into the lyric editor keeps only the first word. An apostrophe between two letters, straight or curly, is
+  a part of the word, so "don't cry" gives "don't". An apostrophe before or after the word is left out.
 
 **Page and display**
 
@@ -478,8 +480,10 @@ when the user changes the decision.
   stays outside it.
 - The gap between a trill and what is below it is measured from the lowest ink of the "tr" sign.
 
-**The toolbars**
+**The menus and the toolbars**
 
+- On Windows and Linux the File, Edit, Notation and Window menus are at the top of the main window, with Quit in
+  File and Preferences in Edit.
 - The accidental group of the toolbar has four buttons: double flat, flat, natural and sharp. The double sharp
   is only in the Accidental menu and on its shortcut.
 

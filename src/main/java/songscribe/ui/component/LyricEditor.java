@@ -37,11 +37,10 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
-import javax.swing.MenuSelectionManager;
 import javax.swing.KeyStroke;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -73,6 +72,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
+import songscribe.dom.TextRule;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.layout.EditFitGate;
@@ -119,13 +119,6 @@ public final class LyricEditor extends BaseTextField {
     private static final Logger LOG = LoggerFactory.getLogger(LyricEditor.class);
 
     private static final int MAX_LENGTH_CHARS = 32;
-
-    /**
-     * {@code \p{Mn}} and {@code \p{Mc}} are needed: in Devanagari and Bengali a vowel sign is a
-     * combining mark, so without them a word is cut off after its first consonant.
-     */
-    private static final Pattern FIRST_WORD_PATTERN =
-        Pattern.compile("^\\s*([\\p{L}\\p{Mn}\\p{Mc}]+)");
 
     private static final char HYPHEN_KEY = '-';
     private static final char UNDERSCORE_KEY = '_';
@@ -487,7 +480,7 @@ public final class LyricEditor extends BaseTextField {
                 return Signal.SILENT;
             }
 
-            var candidate = text.length() > 1 ? edit.withText(firstWordOf(text)) : edit;
+            var candidate = text.length() > 1 ? edit.withText(TextRule.firstWord(text)) : edit;
 
             if (!candidate.fitsIn(fb.getDocument(), MAX_LENGTH_CHARS)) {
                 traceRejection("the edit would exceed " + MAX_LENGTH_CHARS + " characters");
@@ -584,11 +577,6 @@ public final class LyricEditor extends BaseTextField {
         // Registered here, not at construction, because the AWT listener strongly references this
         // editor.
         Toolkit.getDefaultToolkit().addAWTEventListener(outsideClickListener, AWTEvent.MOUSE_EVENT_MASK);
-    }
-
-    private static String firstWordOf(String text) {
-        var matcher = FIRST_WORD_PATTERN.matcher(text);
-        return matcher.find() ? matcher.group(1) : "";
     }
 
     private void insertAccentedLetter(KeyEvent event, AccentedLetter letter) {

@@ -75,9 +75,6 @@ var pitched = StaffElementFactory.createNote(staffPosition, upper);
   the mock.
 - Never `mockStatic(MainFrame.class)`; code under test that reaches `MainFrame.getInstance()` is a
   constructor-injection finding.
-- Give a mocked root pane a real `InputMap` and `ActionMap` when the code triggers `Actions`
-  initialization, because without them the failure is a `NullPointerException` in static
-  initialization that does not name the missing mock.
 
 ## AssertJ null checks and NullAway
 

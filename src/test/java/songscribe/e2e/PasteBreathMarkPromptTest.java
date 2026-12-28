@@ -20,17 +20,13 @@
 package songscribe.e2e;
 
 import java.util.stream.Stream;
-
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
-import songscribe.dom.ElementLocation;
-import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,9 +50,9 @@ class PasteBreathMarkPromptTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
         var typesBefore = score.elementTypes(ScoreDriver.FIRST_LINE);
         var copiedNote = FIXTURE.at(Place.LAST_NOTE);
-        var copiedPosition = staffPositionOf(copiedNote);
+        var copiedPosition = score.staffPositionOf(copiedNote);
         assertThat(copiedPosition).as("the two notes of the fixture differ in pitch")
-            .isNotEqualTo(staffPositionOf(FIXTURE.at(Place.FIRST_NOTE)));
+            .isNotEqualTo(score.staffPositionOf(FIXTURE.at(Place.FIRST_NOTE)));
         var typesAfterPaste = Stream.concat(
             Stream.of(typesBefore.get(copiedNote.elementIndex())), typesBefore.stream()).toList();
 
@@ -67,7 +63,7 @@ class PasteBreathMarkPromptTest extends E2ETest {
             assertThat(score.elementTypes(ScoreDriver.FIRST_LINE))
                 .as("one note, and no breath mark, is pasted before the first note")
                 .isEqualTo(typesAfterPaste);
-            assertThat(staffPositionOf(FIXTURE.at(Place.FIRST_NOTE))).as("the pasted note is the copied one")
+            assertThat(score.staffPositionOf(FIXTURE.at(Place.FIRST_NOTE))).as("the pasted note is the copied one")
                 .isEqualTo(copiedPosition);
 
             undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_PASTE, cleanTitle);
@@ -198,11 +194,5 @@ class PasteBreathMarkPromptTest extends E2ETest {
         assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK));
 
         return prompt;
-    }
-
-    private StaffPosition staffPositionOf(ElementLocation note) {
-        var element = (NoteElement) score.elementsOf(note.lineIndex()).get(note.elementIndex());
-
-        return AppDriver.readOnEventThread(element::getStaffPosition);
     }
 }
