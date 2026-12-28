@@ -23,6 +23,8 @@ package songscribe.ui.playback;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.Sequence;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.dom.BeatUnit;
@@ -54,7 +56,12 @@ public final class ScalePlayer {
 
     private static final ValueProperty<Boolean> PLAYING = new ValueProperty<>(false);
 
-    private static final SequencePlayer.Use SCALE_USE = () -> PLAYING.set(false);
+    private static SequencePlayer.@Nullable Run scaleRun = null;
+
+    private static final SequencePlayer.Use SCALE_USE = () -> {
+        scaleRun = null;
+        PLAYING.set(false);
+    };
 
     private ScalePlayer() {
     }
@@ -66,17 +73,21 @@ public final class ScalePlayer {
 
     /**
      * Starts at the first note, also when the scale already plays, on the instrument that is chosen
-     * at that moment; a later choice is heard only after another start.
-     * {@link MidiController#isAvailable} must be true. A scale that the sequencer refuses does not
-     * play.
+     * at that moment; a later choice is heard only after another start. A scale that the sequencer
+     * refuses does not play.
      */
-    public static void start() throws InvalidMidiDataException {
-        SequencePlayer.start(SCALE_USE, buildSequence(), SequencePlayer.Passes.ENDLESS);
+    public static void start(SequencePlayer player) throws InvalidMidiDataException {
+        // Stored after the start, because the start ends an earlier scale, which clears the field.
+        scaleRun = player.start(SCALE_USE, buildSequence(), SequencePlayer.Passes.ENDLESS);
         PLAYING.set(true);
     }
 
     public static void stop() {
-        SequencePlayer.stop(SCALE_USE);
+        var run = scaleRun;
+
+        if (run != null) {
+            run.stop();
+        }
     }
 
     private static Sequence buildSequence() throws InvalidMidiDataException {

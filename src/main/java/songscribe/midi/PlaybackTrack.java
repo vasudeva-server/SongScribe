@@ -28,7 +28,6 @@ import javax.sound.midi.MetaMessage;
 import javax.sound.midi.MidiEvent;
 import javax.sound.midi.MidiMessage;
 import javax.sound.midi.Sequence;
-import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Track;
 
 import songscribe.dom.ElementLocation;
@@ -47,12 +46,6 @@ public final class PlaybackTrack {
     private static final int PERCENT = 100;
 
     private static final int PITCH_BEND_RANGE_PARAMETER = 0;
-
-    private static final int PITCH_BEND_CENTER = 8192;
-    private static final int PITCH_BEND_MAX = 16383;
-
-    private static final int DATA_BITS = 7;
-    private static final int DATA_MASK = 0x7F;
 
     private static final int SLIDE_STEP_TICKS = 2;
 
@@ -200,9 +193,11 @@ public final class PlaybackTrack {
     private void addPitchBend(Tick tick, double shareOfRange) throws InvalidMidiDataException {
         // The center is not the middle of the values: a bend up has one step less than a bend down.
         var value = Math.clamp(
-            Math.round(PITCH_BEND_CENTER + shareOfRange * PITCH_BEND_CENTER), 0, PITCH_BEND_MAX);
+            Math.round(PlaybackChannel.PITCH_BEND_CENTER + shareOfRange * PlaybackChannel.PITCH_BEND_CENTER),
+            0,
+            PlaybackChannel.PITCH_BEND_MAX);
 
-        addShort(tick, ShortMessage.PITCH_BEND, value & DATA_MASK, value >> DATA_BITS);
+        add(tick, PlaybackChannel.pitchBend(value));
     }
 
     /**
@@ -216,10 +211,6 @@ public final class PlaybackTrack {
     private void addControlChange(Tick tick, ControlChange controller, int value)
         throws InvalidMidiDataException {
         add(tick, PlaybackChannel.controlChange(controller, value));
-    }
-
-    private void addShort(Tick tick, int command, int data1, int data2) throws InvalidMidiDataException {
-        add(tick, new ShortMessage(command, PlaybackChannel.NUMBER,data1, data2));
     }
 
     private void addMeta(Tick tick, int type, byte... data) throws InvalidMidiDataException {

@@ -29,8 +29,6 @@ import songscribe.prefs.PercentStep;
 
 /**
  * The volume playback runs at, as one of the five steps the user can choose.
- *
- * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
 public enum PlaybackVolume implements PercentStep, KeyedLabelStep {
 

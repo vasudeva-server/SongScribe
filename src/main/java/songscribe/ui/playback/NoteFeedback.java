@@ -40,13 +40,15 @@ public enum NoteFeedback {
     }
 
     /**
-     * Silent when the user turned this feedback off, and for an element that is not a note. After an
-     * edit, call it when the edit has closed, because only then has the song decided what the note
-     * sounds.
+     * Silent when the user turned this feedback off, for an element that is not a note, and while no
+     * instruments are loaded. After an edit, call it when the edit has closed, because only then has
+     * the song decided what the note sounds.
      */
     public void play(StaffElement element) {
-        if (element instanceof NoteElement note && Prefs.get(preference)) {
-            NotePreview.play(note.getPitch());
+        if (element instanceof NoteElement note
+                && Prefs.get(preference)
+                && MidiController.instruments().get() instanceof MidiController.InstrumentState.Loaded loaded) {
+            loaded.preview().play(note.getPitch(), MidiController.chosenProgram());
         }
     }
 }

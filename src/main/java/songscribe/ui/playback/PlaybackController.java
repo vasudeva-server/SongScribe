@@ -80,7 +80,9 @@ public final class PlaybackController {
 
         @Override
         public void useDidEnd() {
-            // endPlayback() changes the state before it stops the player, so a state that still says
+            scoreRun = null;
+
+            // endPlayback() changes the state before it stops the run, so a state that still says
             // PLAYING means that the end came from outside this class.
             if (isPlaying()) {
                 stop();
@@ -92,6 +94,7 @@ public final class PlaybackController {
     private static ScoreView registeredScore = null;
 
     private static PlaybackState state = PlaybackState.STOPPED;
+    private static SequencePlayer.@Nullable Run scoreRun = null;
     private static LineHighlights.@Nullable ReachedLines highlightedLines = null;
 
     @Nullable
@@ -250,14 +253,17 @@ public final class PlaybackController {
     public static void play() {
         var score = registeredScore;
 
-        if (score == null || !MidiController.isAvailable()) {
+        if (score == null
+                || !(MidiController.instruments().get() instanceof MidiController.InstrumentState.Loaded loaded)) {
             return;
         }
 
         var noteSelection = score.getSelectedElementRange();
 
         try {
-            SequencePlayer.start(
+            // Stored after the start, because the start can end an earlier playback of the score,
+            // which clears the field.
+            scoreRun = loaded.player().start(
                 SCORE_USE,
                 buildSequenceForSelection(score.getSong(), noteSelection),
                 passesFor(noteSelection)
@@ -290,21 +296,28 @@ public final class PlaybackController {
     private static void endPlayback(PlaybackState newState) {
         state = newState;
         activeSelection = null;
-        SequencePlayer.stop(SCORE_USE);
+        var run = scoreRun;
+
+        if (run != null) {
+            run.stop();
+        }
+
         clearPlayingHighlight();
 
         MessageCenter.post(new PlaybackStateDidChangeNotification(state));
     }
 
     private static void applyPrefsDuringPlayback() {
-        if (state != PlaybackState.PLAYING || registeredScore == null) {
+        var run = scoreRun;
+        var score = registeredScore;
+
+        if (run == null || score == null) {
             return;
         }
 
         try {
-            SequencePlayer.replaceSequence(
-                SCORE_USE,
-                buildSequenceForSelection(registeredScore.getSong(), activeSelection),
+            run.replaceSequence(
+                buildSequenceForSelection(score.getSong(), activeSelection),
                 passesFor(activeSelection)
             );
         } catch (InvalidMidiDataException e) {

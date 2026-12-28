@@ -39,7 +39,7 @@ import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
 
 /** Builds and reads a MIDI {@link Sequence} for a test. */
-public final class MidiSequences {
+final class MidiSequences {
 
     static final MidiProgram PIANO = new MidiProgram(0);
 
@@ -161,7 +161,7 @@ public final class MidiSequences {
     record Expression(long tick, int value) {}
 
     /** A marker of the element that playback reaches. */
-    public record Mark(long tick, ElementLocation location) {}
+    record Mark(long tick, ElementLocation location) {}
 
     /** The note-ons that sound and the pitch bends, which share the bend range in force. */
     private record PitchEvents(List<Strike> strikes, List<Bend> bends) {}
@@ -234,7 +234,7 @@ public final class MidiSequences {
         return expressions;
     }
 
-    public static List<Mark> marks(Sequence sequence) {
+    static List<Mark> marks(Sequence sequence) {
         var marks = new ArrayList<Mark>();
 
         for (var event : events(sequence)) {
@@ -288,22 +288,6 @@ public final class MidiSequences {
         }
 
         return tempos;
-    }
-
-    /** The MIDI tempo of the first tempo event. */
-    public static int firstTempo(Sequence sequence) {
-        return tempos(sequence).getFirst();
-    }
-
-    public static int programNumber(Sequence sequence) {
-        return events(sequence).stream()
-            .map(MidiEvent::getMessage)
-            .filter(ShortMessage.class::isInstance)
-            .map(ShortMessage.class::cast)
-            .filter(message -> message.getCommand() == ShortMessage.PROGRAM_CHANGE)
-            .findFirst()
-            .orElseThrow()
-            .getData1();
     }
 
     private static boolean isTempo(MetaMessage message) {

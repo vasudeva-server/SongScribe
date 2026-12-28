@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.midi.ControlChange;
+import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackChannel;
 import songscribe.midi.Velocity;
 
@@ -42,31 +43,20 @@ public final class NotePreview {
     private static final int NOTE_DURATION_MS = 700;
     private static final Velocity PREVIEW_VELOCITY = new Velocity(75);
 
-    private static final Timer END_TIMER = createEndTimer();
+    private final MidiOutput output;
+    private final Timer endTimer;
 
-    private static @Nullable SoundingNote soundingNote = null;
+    private @Nullable ShortMessage soundingNoteOff = null;
 
-    private record SoundingNote(MidiDevices devices, ShortMessage noteOff) {
-    }
-
-    private NotePreview() {
-    }
-
-    private static Timer createEndTimer() {
-        var timer = new Timer(NOTE_DURATION_MS, _ -> stop());
-        timer.setRepeats(false);
-        return timer;
+    NotePreview(MidiOutput output) {
+        this.output = output;
+        endTimer = new Timer(NOTE_DURATION_MS, _ -> stop());
+        endTimer.setRepeats(false);
     }
 
     /** Asks no preference. Sound a note that the user selected or inserted through {@link NoteFeedback}. */
-    public static void play(int pitch) {
+    public void play(int pitch, MidiProgram program) {
         stop();
-
-        var devices = MidiController.devices();
-
-        if (devices == null) {
-            return;
-        }
 
         try {
             var noteOn = PlaybackChannel.noteOn(pitch, PREVIEW_VELOCITY);
@@ -77,28 +67,28 @@ public final class NotePreview {
             var expression =
                 PlaybackChannel.controlChange(ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
 
-            devices.selectProgram(MidiController.chosenProgram());
-            devices.send(expression);
-            devices.send(noteOn);
-            soundingNote = new SoundingNote(devices, noteOff);
+            output.selectProgram(program);
+            output.send(expression);
+            output.send(noteOn);
+            soundingNoteOff = noteOff;
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to start the preview of pitch {}", pitch, e);
             return;
         }
 
-        END_TIMER.start();
+        endTimer.start();
     }
 
-    static void stop() {
-        END_TIMER.stop();
+    void stop() {
+        endTimer.stop();
 
-        var note = soundingNote;
+        var noteOff = soundingNoteOff;
 
-        if (note == null) {
+        if (noteOff == null) {
             return;
         }
 
-        soundingNote = null;
-        note.devices().send(note.noteOff());
+        soundingNoteOff = null;
+        output.send(noteOff);
     }
 }

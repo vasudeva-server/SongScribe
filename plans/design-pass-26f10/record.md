@@ -19,9 +19,9 @@ Test files that read these types: `src/test/java/songscribe/ui/playback/Sequence
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
-| 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
-| 7 Review | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
+| 7 Review | ✅ | n/a | — | 16 findings fixed; no fix is a workaround. **Changed:** `SequencePlayer` and `NotePreview` are objects over `MidiOutput` that `InstrumentState.Loaded` carries, with `SequencePlayerTest` and `NotePreviewTest`; one task applies the stored volume and publishes the instruments; the sequencer closes before the receiver; the sound file loads from its resource with no temporary copy. **Advisor:** a start returns the `Run` that its caller stops, so no stop asks about devices; the Instruments tab holds the loaded state behind `requireLoaded()`; `SequencerReader` is deleted, because no accessor may exist for tests only, and its checks became manual checks 22 and 23 of `Preferences.md` and `src/test/manual/songscribe/ui/playback/Playback.md`. **Declined by the advisor:** a test of `chosenProgram()`. **For step 8:** the changed e2e tests of `PlaybackTest` and `PreferencesDialogTest` compile and were not run. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

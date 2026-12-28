@@ -20,11 +20,8 @@
 
 package songscribe.ui.playback;
 
-import java.io.File;
-import java.io.FileNotFoundException;
+import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
@@ -53,14 +50,12 @@ import songscribe.ui.component.StartupError;
  * The synthesizer and the sequencer of the application. They open once in a process, on a thread of
  * their own, and close when the JVM shuts down. Until they are open, and for good when they cannot
  * open, nothing can sound.
+ * <p>
+ * Use it on the EDT only, except {@link #openMidiAsync}, which any thread can call.
  */
-@SuppressWarnings("StaticNonFinalField")
 public final class MidiController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MidiController.class);
-
-    // The thread that opens MIDI stores it, and the EDT and the shutdown hook read it.
-    private static volatile @Nullable MidiDevices devices = null;
 
     private static final ValueProperty<InstrumentState> instruments =
         new ValueProperty<InstrumentState>(new InstrumentState.Loading());
@@ -78,12 +73,9 @@ public final class MidiController {
     public sealed interface InstrumentState {
 
         /**
-         * Call it on the EDT.
-         *
          * @param chosen a value of {@link PrefsKey#INSTRUMENT}, which can name an instrument that is
          *     not loaded
-         * @return the default of the preference when the loaded instruments do not include
-         *     {@code chosen}, as when the preference was stored with another sound file
+         * @return {@code chosen} itself while no instruments are loaded, when nothing can sound
          */
         default MidiProgram programFor(MidiProgram chosen) {
             return chosen;
@@ -97,9 +89,16 @@ public final class MidiController {
         record Unavailable() implements InstrumentState {}
 
         /**
+         * The devices are open, so a caller that has it can play.
+         *
          * @param instruments sorted by name, never empty, and no two with one program
          */
-        record Loaded(List<Instrument> instruments) implements InstrumentState {
+        record Loaded(
+            List<Instrument> instruments,
+            MidiOutput output,
+            SequencePlayer player,
+            NotePreview preview
+        ) implements InstrumentState {
 
             public Loaded {
                 if (instruments.isEmpty()) {
@@ -109,6 +108,10 @@ public final class MidiController {
                 instruments = List.copyOf(instruments);
             }
 
+            /**
+             * @return the default of the preference when the loaded instruments do not include
+             *     {@code chosen}, as when the preference was stored with another sound file
+             */
             @Override
             public MidiProgram programFor(MidiProgram chosen) {
                 var isLoaded = instruments.stream().anyMatch(instrument -> instrument.program().equals(chosen));
@@ -121,75 +124,69 @@ public final class MidiController {
 
     private static final String SOUNDFONT_RESOURCE = "/soundfonts/FluidR3_GM.sf2";
 
-    /**
-     * @return {@code null} until MIDI opens, and for good when it cannot open. Once it is not null it
-     *     stays the same object, and it is not null when {@link #isAvailable} is true.
-     */
-    static @Nullable MidiDevices devices() {
-        return devices;
-    }
-
     private static void openMidi(Consumer<? super StartupError> reportError) {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
             reportError.accept(new StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
-            publishInstruments(new InstrumentState.Unavailable());
+            publishUnavailable();
             return;
         }
 
-        MidiDevices openedDevices;
+        MidiDevices devices;
 
         try {
-            openedDevices = MidiDevices.open(soundbank);
+            devices = MidiDevices.open(soundbank);
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
             reportError.accept(new StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED)
             ));
-            publishInstruments(new InstrumentState.Unavailable());
+            publishUnavailable();
             return;
         }
 
-        devices = openedDevices;
-        LOG.info("MIDI initialized");
+        // Before the state is published, so that an exit before the EDT runs that task still closes
+        // the devices.
+        Shutdown.registerJVMTask("midi", () -> {
+            devices.close();
+            LOG.info("MIDI resources released");
+        });
 
-        // A preview can sound before the first playback, and only a playback applies the volume itself.
-        SwingUtilities.invokeLater(MidiController::applyVolumeFromPrefs);
-        publishInstruments(openedDevices.loaded());
+        LOG.info("MIDI initialized");
+        publishLoaded(devices.loaded());
     }
 
-    /**
-     * Read and observe it on the EDT only.
-     */
     public static ObservableValue<InstrumentState> instruments() {
         return instruments;
     }
 
     /**
-     * Call it on the EDT.
-     *
-     * @return the instrument of {@link PrefsKey#INSTRUMENT}, or the default of the preference when
-     *     the loaded instruments do not include it
+     * @return the instrument that {@link InstrumentState#programFor} gives for
+     *     {@link PrefsKey#INSTRUMENT}
      */
     public static MidiProgram chosenProgram() {
         return instruments.get().programFor(Prefs.get(PrefsKey.INSTRUMENT));
     }
 
-    private static void publishInstruments(InstrumentState state) {
+    private static void publishLoaded(InstrumentState.Loaded loaded) {
         // MIDI opens on its own thread, and the binding framework is EDT-only.
         SwingUtilities.invokeLater(() -> {
-            instruments.set(state);
-
-            // Commands start out disabled for want of MIDI, so only its arrival changes them.
-            if (state instanceof InstrumentState.Loaded) {
-                MessageCenter.post(new MidiAvailabilityDidChangeNotification());
-            }
+            // Before the state is published, because a preview can sound as soon as it is, and only a
+            // playback applies the volume itself.
+            applyStoredVolume(loaded.output());
+            instruments.set(loaded);
+            MessageCenter.post(new MidiAvailabilityDidChangeNotification());
         });
     }
 
-    /** Call it on the EDT. */
+    private static void publishUnavailable() {
+        // Commands start out disabled for want of MIDI, so only its arrival changes them, and this
+        // posts no notification.
+        SwingUtilities.invokeLater(() -> instruments.set(new InstrumentState.Unavailable()));
+    }
+
     public static boolean isAvailable() {
         return instruments.get() instanceof InstrumentState.Loaded;
     }
@@ -203,7 +200,6 @@ public final class MidiController {
      */
     public static CountDownLatch openMidiAsync(Consumer<? super StartupError> reportError) {
         var ready = new CountDownLatch(1);
-        Shutdown.registerJVMTask("midi", MidiController::closeMidi);
         var thread = new Thread(() -> {
             try {
                 openMidi(reportError);
@@ -216,52 +212,29 @@ public final class MidiController {
         return ready;
     }
 
-    /** Loading from a File is more reliable than from an InputStream. */
     private static @Nullable Soundbank loadBundledSoundbank() {
-        try {
-            var sf2File = extractSoundfontToTempFile(SOUNDFONT_RESOURCE);
-            return MidiSystem.getSoundbank(sf2File);
-        } catch (FileNotFoundException e) {
-            LOG.warn("Bundled soundfont not found: {}", SOUNDFONT_RESOURCE);
-        } catch (InvalidMidiDataException | IOException e) {
-            LOG.warn("Failed to load bundled soundfont", e);
-        }
-
-        return null;
-    }
-
-    private static File extractSoundfontToTempFile(String resourcePath)
-            throws IOException, FileNotFoundException {
-        try (var in = MidiController.class.getResourceAsStream(resourcePath)) {
-            if (in == null) {
-                throw new FileNotFoundException(
-                        "Resource not found on classpath: " + resourcePath
-                );
+        try (var stream = MidiController.class.getResourceAsStream(SOUNDFONT_RESOURCE)) {
+            if (stream == null) {
+                LOG.warn("Bundled soundfont not found: {}", SOUNDFONT_RESOURCE);
+                return null;
             }
 
-            var tmp = Files.createTempFile("soundfont-", ".sf2");
-            tmp.toFile().deleteOnExit();
-            Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
-            return tmp.toFile();
+            // The Java sound bank readers call mark and reset, which the stream of a jar entry does
+            // not support.
+            return MidiSystem.getSoundbank(new BufferedInputStream(stream));
+        } catch (InvalidMidiDataException | IOException e) {
+            LOG.warn("Failed to load bundled soundfont", e);
+            return null;
         }
     }
 
-    /** Call it on the EDT. */
     static void applyVolumeFromPrefs() {
-        var openDevices = devices;
-
-        if (openDevices != null) {
-            openDevices.setVolume(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
+        if (instruments.get() instanceof InstrumentState.Loaded loaded) {
+            applyStoredVolume(loaded.output());
         }
     }
 
-    private static void closeMidi() {
-        var openDevices = devices;
-
-        if (openDevices != null) {
-            openDevices.close();
-        }
-
-        LOG.info("MIDI resources released");
+    private static void applyStoredVolume(MidiOutput output) {
+        output.setVolume(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
     }
 }

@@ -52,12 +52,14 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.UIManager;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.binding.Transform;
 import songscribe.checks.TestName;
+import songscribe.error.RuntimeError;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.PlaybackNoteDuration;
@@ -80,7 +82,6 @@ import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
-import songscribe.ui.playback.NotePreview;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackVolume;
 import songscribe.ui.playback.ScalePlayer;
@@ -443,6 +444,7 @@ public class PreferencesDialog extends BaseDialog {
         private static final double EQUAL_COLUMN_WEIGHT = 0.5;
 
         private final JList<String> instrumentList = new JList<>();
+        private InstrumentState.@Nullable Loaded loadedState = null;
         private final ScaleAction scaleAction = new ScaleAction();
         private final JButton scaleButton = new JButton(scaleAction) {
             @Override
@@ -548,6 +550,7 @@ public class PreferencesDialog extends BaseDialog {
          * <p>Call at most once: a second call sounds each preview twice.
          */
         private void showLoaded(InstrumentState.Loaded state) {
+            loadedState = state;
             var loaded = state.instruments();
             instrumentList.setEnabled(true);
             instrumentList.setListData(loaded.stream().map(Instrument::name).toArray(String[]::new));
@@ -568,6 +571,16 @@ public class PreferencesDialog extends BaseDialog {
             // rather than to the selection so it runs after the store has it.
             bindings().onNotify(instrument, this::previewChangedInstrument);
             previewOnClickOfStoredInstrument(loaded);
+        }
+
+        private InstrumentState.Loaded requireLoaded() {
+            var state = loadedState;
+
+            if (state == null) {
+                throw RuntimeError.exit("The Instruments tab played a sound before the instruments were loaded");
+            }
+
+            return state;
         }
 
         private void instrumentsDidLoad() {
@@ -631,13 +644,13 @@ public class PreferencesDialog extends BaseDialog {
             }
         }
 
-        private static void previewNote() {
-            NotePreview.play(ScalePlayer.FIRST_PITCH);
+        private void previewNote() {
+            requireLoaded().preview().play(ScalePlayer.FIRST_PITCH, MidiController.chosenProgram());
         }
 
         private void startScale() {
             try {
-                ScalePlayer.start();
+                ScalePlayer.start(requireLoaded().player());
             } catch (InvalidMidiDataException e) {
                 LOG.error("Failed to play the scale", e);
                 OptionDialogs.showErrorMessage(

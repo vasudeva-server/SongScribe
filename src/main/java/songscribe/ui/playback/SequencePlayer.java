@@ -39,174 +39,146 @@ import songscribe.prefs.PrefsKey;
  * <p>
  * Use it on the EDT only. It calls each {@link Use} on the EDT.
  * <p>
- * One use at a time holds the sequencer. A start ends the use that holds it, even when the same use
- * starts again. Each use that started gets exactly one report of its end, also when it stops itself.
+ * One {@link Run} at a time is current. A start ends the run that is current, even when the same use
+ * starts again. The use of each run that started gets exactly one report of its end, also when the
+ * use stops the run itself.
  */
 public final class SequencePlayer {
 
-    private static @Nullable Run currentRun = null;
+    private final Sequencer sequencer;
+    private final MidiOutput output;
+    private final NotePreview preview;
+
+    private @Nullable Run currentRun = null;
+
+    SequencePlayer(Sequencer sequencer, MidiOutput output, NotePreview preview) {
+        this.sequencer = sequencer;
+        this.output = output;
+        this.preview = preview;
+    }
 
     public enum Passes {
         ONE,
         ENDLESS
     }
 
-    /** One of the things that play a sequence. It is told apart from the others by identity. */
+    /** Listens to a run that it started. */
     public interface Use {
 
         /**
-         * @param message from the sequence of this use. The end of the sequence arrives as
+         * @param message from the sequence of the run. The end of the sequence arrives as
          *     {@link #useDidEnd} instead.
          */
         default void metaMessageDidArrive(MetaMessage message) {
         }
 
         /**
-         * The use no longer holds the sequencer: its sequence ended, it stopped, or a use started.
+         * The run ended: its sequence ended, it was stopped, or another run started.
          */
         void useDidEnd();
     }
 
-    /**
-     * The sequencer copies its list of listeners when it queues an event, so an event that is queued
-     * for one run never reaches the listener of a later one.
-     */
-    private static final class Run implements MetaEventListener {
+    /** One playback, from its start to its end. */
+    public final class Run {
 
         private final Use use;
-        private final MidiDevices devices;
+        private LoadListener listener = new LoadListener();
 
-        private Run(Use use, MidiDevices devices) {
+        private Run(Use use) {
             this.use = use;
-            this.devices = devices;
         }
 
-        /** The sequencer calls this on a thread of its own. */
-        @Override
-        public void meta(MetaMessage message) {
-            EventQueue.invokeLater(() -> deliver(message));
-        }
-
-        private void deliver(MetaMessage message) {
-            // A stop or a start can run on the EDT between the event and its delivery.
+        /** Does nothing once the run ended. */
+        public void stop() {
             if (this != currentRun) {
                 return;
             }
 
-            if (message.getType() == MidiMetaMessageTypes.END_OF_TRACK) {
-                endCurrentRun();
-            } else {
-                use.metaMessageDidArrive(message);
+            sequencer.stop();
+            sequencer.removeMetaEventListener(listener);
+            currentRun = null;
+            use.useDidEnd();
+        }
+
+        /**
+         * Plays on from the same position in {@code sequence}, or from its end when it is shorter. The
+         * use is not told that it ended. When the sequencer refuses the sequence, the run is still
+         * current and silent, so the caller must stop it. A run that ended throws
+         * {@link IllegalStateException}.
+         */
+        public void replaceSequence(Sequence sequence, Passes passes) throws InvalidMidiDataException {
+            if (this != currentRun) {
+                throw new IllegalStateException("A run that ended cannot replace its sequence");
+            }
+
+            var tickPosition = sequencer.getTickPosition();
+            sequencer.stop();
+            load(sequence, tickPosition, passes);
+
+            sequencer.removeMetaEventListener(listener);
+            listener = new LoadListener();
+            sequencer.addMetaEventListener(listener);
+
+            // Do not call prepareForPlayback() here. The General MIDI System On that it sends makes the
+            // Java synthesizer silence every voice at once (SoftMainMixer.reset), which cuts off the
+            // release of the notes that sounded.
+            sequencer.start();
+        }
+
+        /**
+         * Hears one loaded sequence. The sequencer copies its list of listeners when it queues an
+         * event, so an event that is queued for one sequence never reaches the listener of a later one.
+         */
+        private final class LoadListener implements MetaEventListener {
+
+            /** The sequencer calls this on a thread of its own. */
+            @Override
+            public void meta(MetaMessage message) {
+                EventQueue.invokeLater(() -> deliver(message));
+            }
+
+            private void deliver(MetaMessage message) {
+                // A stop, a start or a replacement can run on the EDT between the event and its delivery.
+                if (Run.this != currentRun || this != listener) {
+                    return;
+                }
+
+                if (message.getType() == MidiMetaMessageTypes.END_OF_TRACK) {
+                    stop();
+                } else {
+                    use.metaMessageDidArrive(message);
+                }
             }
         }
     }
 
-    private SequencePlayer() {
-    }
-
-    public static boolean isPlaying(Use use) {
-        return currentRun != null && currentRun.use == use;
-    }
-
     /**
-     * Plays from the beginning of {@code sequence}. {@link MidiController#isAvailable} must be true.
-     * When the sequencer refuses the sequence, the use that held the sequencer has ended, and
-     * {@code use} did not start.
+     * Plays from the beginning of {@code sequence}. When the sequencer refuses the sequence, the run
+     * that was current has ended, and there is no current run.
      */
-    public static void start(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
-        var devices = requireDevices();
-        var sequencer = devices.sequencer();
-        endCurrentRun();
-        NotePreview.stop();
+    public Run start(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
+        var earlierRun = currentRun;
 
-        load(sequencer, sequence, 0, passes);
-        holdFor(use, devices);
+        if (earlierRun != null) {
+            earlierRun.stop();
+        }
 
-        devices.prepareForPlayback(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
+        preview.stop();
+        load(sequence, 0, passes);
+
+        var run = new Run(use);
+        currentRun = run;
+        sequencer.addMetaEventListener(run.listener);
+
+        output.prepareForPlayback(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
         sequencer.start();
+
+        return run;
     }
 
-    /** Does nothing when {@code use} does not hold the sequencer. */
-    public static void stop(Use use) {
-        if (isPlaying(use)) {
-            endCurrentRun();
-        }
-    }
-
-    /**
-     * Plays on from the same position in {@code sequence}, or from its end when it is shorter. When
-     * the sequencer refuses the sequence, {@code use} still holds the sequencer, which is silent, so
-     * the caller must stop it.
-     *
-     * @param use must hold the sequencer, and is not told that it ended
-     */
-    public static void replaceSequence(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
-        var run = currentRun;
-
-        if (run == null || run.use != use) {
-            throw new IllegalStateException("Only the use that holds the sequencer can replace its sequence");
-        }
-
-        var devices = run.devices;
-        var sequencer = devices.sequencer();
-        var tickPosition = sequencer.getTickPosition();
-        sequencer.stop();
-
-        load(sequencer, sequence, tickPosition, passes);
-        holdFor(use, devices);
-
-        // Do not call prepareForPlayback() here. The General MIDI System On that it sends makes the Java
-        // synthesizer silence every voice at once (SoftMainMixer.reset), which cuts off the release
-        // of the notes that sounded.
-        // The program is sent because the sequencer can resume past the Program Change at tick 0.
-        devices.selectProgram(MidiController.chosenProgram());
-        MidiController.applyVolumeFromPrefs();
-        sequencer.start();
-    }
-
-    private static MidiDevices requireDevices() {
-        var devices = MidiController.devices();
-
-        if (devices == null) {
-            throw new IllegalStateException("MIDI is not available");
-        }
-
-        return devices;
-    }
-
-    private static void load(
-        Sequencer sequencer,
-        Sequence sequence,
-        long tickPosition,
-        Passes passes
-    ) throws InvalidMidiDataException {
+    private void load(Sequence sequence, long tickPosition, Passes passes) throws InvalidMidiDataException {
         sequencer.setSequence(sequence);
         sequencer.setTickPosition(Math.min(tickPosition, sequencer.getTickLength()));
         sequencer.setLoopCount(passes == Passes.ENDLESS ? Sequencer.LOOP_CONTINUOUSLY : 0);
-    }
-
-    private static void holdFor(Use use, MidiDevices devices) {
-        var sequencer = devices.sequencer();
-
-        if (currentRun != null) {
-            sequencer.removeMetaEventListener(currentRun);
-        }
-
-        currentRun = new Run(use, devices);
-        sequencer.addMetaEventListener(currentRun);
-    }
-
-    private static void endCurrentRun() {
-        var endedRun = currentRun;
-
-        if (endedRun == null) {
-            return;
-        }
-
-        var sequencer = endedRun.devices.sequencer();
-        sequencer.stop();
-        sequencer.removeMetaEventListener(endedRun);
-        currentRun = null;
-        endedRun.use.useDidEnd();
     }
 }

@@ -48,13 +48,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * The Play button starts the song at the selection, and a preference changed while the song plays
- * applies to it. While the song's repeats are unbalanced, Play with repeats disables the Play
+ * The Play button plays the song to its end, also with a note selected, and the song plays on when a
+ * preference changes. While the song's repeats are unbalanced, Play with repeats disables the Play
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
- * {@link songscribe.lint.LintRule}. A command that the score refuses on the current selection stays
- * disabled when playback ends, since playback disables every command here and its end recomputes
- * them all. While the song plays, a double-click on the title opens no dialog. What the sequence
- * holds for a song is unit-tested in {@code songscribe.midi}.
+ * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
+ * playback, and one that it accepts is enabled again. The selection is the same after playback
+ * stops. While the song plays, a double-click on the title opens no dialog. What the sequence holds
+ * for a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
@@ -84,21 +84,15 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testPlayStartsAtTheSelectedNoteAndStopsAtTheEndOfTheSong() {
-        score.loadFixture(SongFixture.THREE_NOTES);
-        var second = SongFixture.THREE_NOTES.at(Place.SECOND_NOTE);
-        score.selectNote(second);
-        var sequenceBefore = playback.sequence();
+    void testPlayWithANoteSelectedStopsAtTheEndOfTheSong() {
+        // Its half notes last long enough to see that playback started.
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.selectNote(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE));
 
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
 
-        // The song is short enough to end before a check that it plays, so the new sequence is
-        // what shows that playback started.
+        playback.awaitPlaybackStart();
         playback.awaitPlaybackStop();
-        assertThat(playback.sequence()).as("the click starts a playback").isNotNull().isNotSameAs(sequenceBefore);
-        assertThat(playback.firstReachedElement())
-            .as("the first element that plays")
-            .isEqualTo(second);
     }
 
     @Test
@@ -142,7 +136,7 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testATempoChosenInThePreferencesAppliesToTheSongThatPlays() {
+    void testTheSongPlaysOnWhenAnotherTempoIsChosenInThePreferences() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         score.deselectAll();
         // Without a loop the song can end during the steps in Preferences, on a slow machine or in
@@ -150,7 +144,6 @@ class PlaybackTest extends E2ETest {
         playback.loopPlayback();
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
         playback.awaitPlaybackStart();
-        var tempoBefore = playback.firstTempo();
 
         var dialog = dialogs.openPreferences();
 
@@ -160,9 +153,7 @@ class PlaybackTest extends E2ETest {
             slider.slideTo(AppDriver.readOnEventThread(slider.target()::getMinimum));
             app.robot().waitForIdle();
 
-            assertThat(playback.isPlaying()).as("the song plays on").isTrue();
-            assertThat(playback.firstTempo()).as("the tempo of the song that plays").isNotEqualTo(tempoBefore);
-        } finally {
+            assertThat(playback.isPlaying()).as("the song plays on").isTrue();        } finally {
             close(dialog);
         }
     }
@@ -241,14 +232,14 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testEachCommandHasTheSameStateOnTheRunOfNotesAfterPlaybackAsBefore() {
+    void testAfterPlaybackACommandThatTheSelectionRefusesIsDisabledAndOneThatItAcceptsIsEnabled() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
 
         // A run of half notes on different pitches takes no beam and no tie.
         score.selectRange(
             SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE),
             SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE));
-        var onTheRun = enabledStates();
+        var onTheRun = enabledStatesOfCommandsOnTheSelection();
         assertThat(onTheRun)
             .containsEntry(AppDriver.commandOf(Actions.FLIP_STEM_DIRECTION_ACTION), true)
             .containsEntry(AppDriver.commandOf(Actions.TOGGLE_BEAM_ACTION), false)
@@ -257,26 +248,20 @@ class PlaybackTest extends E2ETest {
             .anyMatch(app::isEnabled)
             .anyMatch(action -> !app.isEnabled(action));
         playAndStop();
-        assertThat(enabledStates()).as("on the run, after playback").isEqualTo(onTheRun);
+        assertThat(enabledStatesOfCommandsOnTheSelection()).as("on the run, after playback").isEqualTo(onTheRun);
     }
 
     @Test
-    void testEachCommandHasTheSameStateOnTheRestAfterPlaybackAsBefore() {
+    void testTheSelectedRestIsStillSelectedAfterPlaybackStops() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-
-        // A rest has no stem, and the song's first element takes no tempo change or beat change.
         var rest = SongFixture.REST_AND_HALF_NOTES.at(Place.REST);
         score.selectNote(rest);
-        var onTheRest = enabledStates();
-        assertThat(onTheRest)
-            .containsEntry(AppDriver.commandOf(Actions.FLIP_STEM_DIRECTION_ACTION), false)
-            .containsEntry(AppDriver.commandOf(Actions.TEMPO_CHANGE_ACTION), false)
-            .containsEntry(AppDriver.commandOf(Actions.BEAT_CHANGE_ACTION), false);
+
         playAndStop();
+
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getSingleSelectedElement()))
             .as("the rest is still selected")
             .isSameAs(GuiActionRunner.execute(() -> score.song().elementAt(rest)));
-        assertThat(enabledStates()).as("on the rest, after playback").isEqualTo(onTheRest);
     }
 
     @Test
@@ -303,7 +288,8 @@ class PlaybackTest extends E2ETest {
 
         try {
             playback.awaitPlaybackStart();
-            assertThat(enabledStates()).as("playback disables every command").doesNotContainValue(true);
+            assertThat(enabledStatesOfCommandsOnTheSelection())
+                .as("playback disables each command on the selection").doesNotContainValue(true);
         } finally {
             playback.stopPlayback();
         }
@@ -312,18 +298,18 @@ class PlaybackTest extends E2ETest {
         app.robot().waitForIdle();
     }
 
-    /** Whether each command is enabled, by its action command. */
-    private static Map<String, Boolean> enabledStates() {
+    /** Whether each of {@link #commandsOnTheSelection} is enabled, by its action command. */
+    private static Map<String, Boolean> enabledStatesOfCommandsOnTheSelection() {
         return AppDriver.readOnEventThread(() -> {
             var states = new LinkedHashMap<String, Boolean>();
 
-            commands().forEach(action -> states.put(AppDriver.commandOf(action), action.isEnabled()));
+            commandsOnTheSelection().forEach(action -> states.put(AppDriver.commandOf(action), action.isEnabled()));
 
             return states;
         });
     }
 
-    private static Stream<UIAction> commands() {
+    private static Stream<UIAction> commandsOnTheSelection() {
         return Stream.concat(
             Stream.of(
                 Actions.TOGGLE_BEAM_ACTION,

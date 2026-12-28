@@ -24,41 +24,28 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import javax.sound.midi.InvalidMidiDataException;
-import javax.sound.midi.MidiMessage;
 import javax.sound.midi.MidiSystem;
 import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Receiver;
 import javax.sound.midi.Sequencer;
 import javax.sound.midi.Soundbank;
 import javax.sound.midi.Synthesizer;
-import javax.sound.midi.SysexMessage;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.midi.ControlChange;
 import songscribe.midi.MidiProgram;
-import songscribe.midi.PlaybackChannel;
 
 /**
  * The open MIDI devices. What is sent to them and what their sequencer plays both sound on the
  * soundbank that they were opened with.
+ * <p>
+ * They are opened on a thread of their own, and closed on whichever thread runs the exit tasks.
  */
 final class MidiDevices {
 
     private static final Logger LOG = LoggerFactory.getLogger(MidiDevices.class);
-
-    private static final long NO_TIMESTAMP = -1;
-
-    private static final int CENTER_PAN = 64;
-    private static final int DEFAULT_REVERB_SEND = 35;
-    private static final int DEFAULT_CHORUS_SEND = 10;
-
-    // General MIDI System On, a universal non-real-time SysEx message from the MIDI 1.0 specification.
-    private static final byte[] GENERAL_MIDI_SYSTEM_ON =
-            {(byte) 0xF0, 0x7E, 0x7F, 0x09, 0x01, (byte) 0xF7};
 
     private final Synthesizer synthesizer;
     private final Receiver receiver;
@@ -97,44 +84,19 @@ final class MidiDevices {
             openedSequencer.getTransmitter().setReceiver(openedReceiver);
             openedSequencer.open();
 
-            var loaded = new MidiController.InstrumentState.Loaded(loadedInstruments(openedSynthesizer));
+            var output = new MidiOutput(openedReceiver);
+            output.reset();
+            var preview = new NotePreview(output);
+            var player = new SequencePlayer(openedSequencer, output, preview);
+            var loaded = new MidiController.InstrumentState.Loaded(
+                loadedInstruments(openedSynthesizer), output, player, preview);
             var devices = new MidiDevices(openedSynthesizer, openedReceiver, openedSequencer, loaded);
-            devices.resetChannel();
             isComplete = true;
             return devices;
         } finally {
             if (!isComplete) {
-                closeDevices(openedReceiver, openedSequencer, openedSynthesizer);
+                closeDevices(openedSequencer, openedReceiver, openedSynthesizer);
             }
-        }
-    }
-
-    void send(MidiMessage message) {
-        receiver.send(message, NO_TIMESTAMP);
-    }
-
-    /**
-     * Call this before each playback, because the sequencer resets all controllers each time it
-     * stops. It cuts off every note that sounds, and puts the {@link PlaybackChannel} back to its
-     * start values, the instrument included, with {@code volume} as its volume. Select the instrument
-     * after it, or play a sequence that selects one.
-     */
-    void prepareForPlayback(PlaybackVolume volume) {
-        resetChannel();
-        setVolume(volume);
-    }
-
-    void setVolume(PlaybackVolume volume) {
-        try {
-            send(PlaybackChannel.controlChange(ControlChange.VOLUME, volume.controllerValue()));
-        } catch (InvalidMidiDataException e) {
-            throw new IllegalStateException("Cannot build the message that sets the volume", e);
-        }
-    }
-
-    void selectProgram(MidiProgram program) {
-        for (var message : program.selectionMessages()) {
-            send(message);
         }
     }
 
@@ -142,34 +104,8 @@ final class MidiDevices {
         return loaded;
     }
 
-    /** Only {@link SequencePlayer} may drive it, because it keeps account of what holds it. */
-    Sequencer sequencer() {
-        return sequencer;
-    }
-
     void close() {
-        closeDevices(receiver, sequencer, synthesizer);
-    }
-
-    private void resetChannel() {
-        try {
-            var gmOn = new SysexMessage();
-            gmOn.setMessage(GENERAL_MIDI_SYSTEM_ON, GENERAL_MIDI_SYSTEM_ON.length);
-            send(gmOn);
-
-            sendControlChange(ControlChange.BANK_SELECT_MSB, MidiProgram.GENERAL_MIDI_BANK);
-            sendControlChange(ControlChange.BANK_SELECT_LSB, MidiProgram.GENERAL_MIDI_BANK);
-            sendControlChange(ControlChange.PAN, CENTER_PAN);
-            sendControlChange(ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
-            sendControlChange(ControlChange.REVERB_SEND, DEFAULT_REVERB_SEND);
-            sendControlChange(ControlChange.CHORUS_SEND, DEFAULT_CHORUS_SEND);
-        } catch (InvalidMidiDataException e) {
-            throw new IllegalStateException("Cannot build the messages that reset the channel", e);
-        }
-    }
-
-    private void sendControlChange(ControlChange controller, int value) throws InvalidMidiDataException {
-        send(PlaybackChannel.controlChange(controller, value));
+        closeDevices(sequencer, receiver, synthesizer);
     }
 
     /**
@@ -190,41 +126,52 @@ final class MidiDevices {
     private static Synthesizer openSynthesizerWithSoundbank(
             Soundbank soundbank
     ) throws MidiUnavailableException {
-        var candidates = new ArrayList<Synthesizer>();
-        candidates.add(MidiSystem.getSynthesizer());
-        candidates.addAll(findAllSynthesizers());
+        var defaultSynthesizer = MidiSystem.getSynthesizer();
 
-        for (var synth : candidates) {
-            try {
-                synth.open();
+        if (tryOpenWithSoundbank(defaultSynthesizer, soundbank)) {
+            return defaultSynthesizer;
+        }
 
-                // Unload default instruments to avoid mapping conflicts
-                var defaultSb = synth.getDefaultSoundbank();
-
-                if (defaultSb != null) {
-                    try {
-                        synth.unloadAllInstruments(defaultSb);
-                    } catch (Exception ignored) {}
-                }
-
-                if (!synth.loadAllInstruments(soundbank)) {
-                    throw new IllegalStateException("loadAllInstruments returned false");
-                }
-
-                LOG.info("Loaded soundfont: {} into synth: {}",
-                        soundbank.getName(), synth.getDeviceInfo().getName());
-
-                return synth;
-            } catch (Exception e) {
-                LOG.warn("Synthesizer {} could not load the soundbank", synth.getDeviceInfo().getName(), e);
-
-                try {
-                    synth.close();
-                } catch (Exception ignored) {}
+        for (var synthesizer : findAllSynthesizers()) {
+            if (tryOpenWithSoundbank(synthesizer, soundbank)) {
+                return synthesizer;
             }
         }
 
         throw new MidiUnavailableException("No synthesizer could load the soundbank");
+    }
+
+    /** @return whether the synthesizer is open with the soundbank; it is closed when it is not */
+    private static boolean tryOpenWithSoundbank(Synthesizer synthesizer, Soundbank soundbank) {
+        try {
+            synthesizer.open();
+
+            // Unload default instruments to avoid mapping conflicts
+            var defaultSoundbank = synthesizer.getDefaultSoundbank();
+
+            if (defaultSoundbank != null) {
+                try {
+                    synthesizer.unloadAllInstruments(defaultSoundbank);
+                } catch (Exception ignored) {}
+            }
+
+            if (!synthesizer.loadAllInstruments(soundbank)) {
+                throw new IllegalStateException("loadAllInstruments returned false");
+            }
+
+            LOG.info("Loaded soundfont: {} into synth: {}",
+                    soundbank.getName(), synthesizer.getDeviceInfo().getName());
+
+            return true;
+        } catch (Exception e) {
+            LOG.warn("Synthesizer {} could not load the soundbank", synthesizer.getDeviceInfo().getName(), e);
+
+            try {
+                synthesizer.close();
+            } catch (Exception ignored) {}
+
+            return false;
+        }
     }
 
     private static List<Synthesizer> findAllSynthesizers() {
@@ -244,16 +191,18 @@ final class MidiDevices {
     }
 
     private static void closeDevices(
-            @Nullable Receiver receiver,
             @Nullable Sequencer sequencer,
+            @Nullable Receiver receiver,
             @Nullable Synthesizer synthesizer
     ) {
-        if (receiver != null) {
-            receiver.close();
-        }
-
+        // The sequencer closes first. When it closes during playback, its thread sends "all notes
+        // off", and a receiver that is already closed throws on that thread.
         if (sequencer != null) {
             sequencer.close();
+        }
+
+        if (receiver != null) {
+            receiver.close();
         }
 
         if (synthesizer != null) {

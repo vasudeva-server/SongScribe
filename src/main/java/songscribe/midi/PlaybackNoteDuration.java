@@ -29,11 +29,6 @@ import songscribe.prefs.PercentStep;
 /**
  * The share of its written duration a note sounds for, as one of the five steps the user can
  * choose.
- *
- * <p><b>The steps are not evenly spaced</b>, so a slider over them must be built on their
- * {@linkplain #ordinal positions} and not on their percentages.
- *
- * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
 public enum PlaybackNoteDuration implements PercentStep, KeyedLabelStep {
 

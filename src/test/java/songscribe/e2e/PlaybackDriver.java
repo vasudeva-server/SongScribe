@@ -20,27 +20,24 @@
 
 package songscribe.e2e;
 
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import javax.sound.midi.Sequence;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
-import songscribe.midi.MidiSequences;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.playback.SequencerReader;
+import songscribe.ui.playback.ScalePlayer;
 
 import static org.assertj.core.api.Assertions.fail;
 
 /**
- * Stops playback, waits until it starts or stops, and reads what the sequencer plays.
+ * Stops playback, waits until it starts or stops, and reads what the application reports of the song
+ * and the scale that play.
  */
 final class PlaybackDriver {
 
@@ -105,41 +102,15 @@ final class PlaybackDriver {
     }
 
     /**
-     * The event that makes the application stop the sequencer can arrive after the step of the test
-     * that causes it.
+     * The event that makes the application stop the sound can arrive after the step of the test that
+     * causes it.
      */
-    void awaitSequencerStop() {
-        await("the sequencer stops", () -> !isSequencerRunning());
+    void awaitSongAndScaleStop() {
+        await("the song and the scale stop", () -> !isSongOrScalePlaying());
     }
 
-    boolean isSequencerRunning() {
-        return SequencerReader.isRunning();
-    }
-
-    /**
-     * The sequence that the sequencer plays, or played last.
-     *
-     * @return {@code null} when nothing has played yet
-     */
-    @Nullable Sequence sequence() {
-        return SequencerReader.sequence();
-    }
-
-    ElementLocation firstReachedElement() {
-        return MidiSequences.marks(playedSequence()).getFirst().location();
-    }
-
-    /** The microseconds that one quarter note lasts at the first tempo of the sequence. */
-    int firstTempo() {
-        return MidiSequences.firstTempo(playedSequence());
-    }
-
-    int programNumber() {
-        return MidiSequences.programNumber(playedSequence());
-    }
-
-    private Sequence playedSequence() {
-        return Objects.requireNonNull(sequence());
+    boolean isSongOrScalePlaying() {
+        return AppDriver.readOnEventThread(() -> PlaybackController.isPlaying() || ScalePlayer.playing().get());
     }
 
     private static void await(String description, BooleanSupplier isMet) {

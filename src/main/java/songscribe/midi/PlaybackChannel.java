@@ -34,6 +34,12 @@ public final class PlaybackChannel {
      */
     public static final int NORMAL_EXPRESSION = 110;
 
+    public static final int PITCH_BEND_CENTER = 8192;
+    public static final int PITCH_BEND_MAX = 16383;
+
+    private static final int DATA_BITS = 7;
+    private static final int DATA_MASK = 0x7F;
+
     private PlaybackChannel() {}
 
     /**
@@ -50,5 +56,12 @@ public final class PlaybackChannel {
 
     public static ShortMessage noteOff(int pitch) throws InvalidMidiDataException {
         return new ShortMessage(ShortMessage.NOTE_OFF, NUMBER, pitch, 0);
+    }
+
+    /**
+     * @param value 0 to {@value #PITCH_BEND_MAX}, where {@value #PITCH_BEND_CENTER} is no bend
+     */
+    public static ShortMessage pitchBend(int value) throws InvalidMidiDataException {
+        return new ShortMessage(ShortMessage.PITCH_BEND, NUMBER, value & DATA_MASK, value >> DATA_BITS);
     }
 }

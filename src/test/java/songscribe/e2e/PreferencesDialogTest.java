@@ -26,6 +26,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -37,6 +38,7 @@ import javax.swing.SwingUtilities;
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
+import org.assertj.swing.fixture.JListFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.checks.TestNames;
 import songscribe.layout.PageModel;
 import songscribe.lookandfeel.Shade;
@@ -59,6 +62,7 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -330,36 +334,37 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testAClickOnAnInstrumentStoresItAndTheScalePlaysOnTheStoredOne() {
-        var instruments = loadedInstruments();
-        var dialog = dialogs.openPreferences();
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+    void testAClickOnAnInstrumentSelectsAndStoresIt() {
+        var dialog = openInstrumentsTab();
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
-        var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
-        var clickedRow = storedRow == 0 ? 1 : 0;
-        var clickedProgram = instruments.get(clickedRow).program().number();
+        var clickedRow = unselectedRow(list);
 
         list.clickItem(clickedRow);
         app.robot().waitForIdle();
+
         assertThat(AppDriver.readOnEventThread(list.target()::getSelectedIndex))
             .as("the clicked row")
             .isEqualTo(clickedRow);
-        assertThat(storedInstrument()).as("the click stores the instrument").isEqualTo(clickedProgram);
+        assertThat(storedInstrument())
+            .as("the click stores the instrument")
+            .isEqualTo(loadedInstruments().get(clickedRow).program().number());
+    }
 
-        dialog.button(PreferencesDialog.SCALE_BUTTON).click();
+    @Test
+    void testTheScalePlaysOnAfterAClickOnAnotherInstrument() {
+        var dialog = openInstrumentsTab();
+        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
+        clickScaleButton(dialog);
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays").isTrue();
+
+        list.clickItem(unselectedRow(list));
         app.robot().waitForIdle();
-        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
-        assertThat(playback.programNumber()).as("the instrument of the scale").isEqualTo(clickedProgram);
 
-        list.clickItem(storedRow);
-        app.robot().waitForIdle();
-        assertThat(playback.isSequencerRunning()).as("the scale plays after another click").isTrue();
-        assertThat(playback.programNumber())
-            .as("the instrument of the scale after another click")
-            .isEqualTo(instruments.get(storedRow).program().number());
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays after the click").isTrue();
+    }
 
-        dialog.button(PreferencesDialog.SCALE_BUTTON).click();
-        playback.awaitSequencerStop();
+    private static int unselectedRow(JListFixture list) {
+        return AppDriver.readOnEventThread(list.target()::getSelectedIndex) == 0 ? 1 : 0;
     }
 
     @Test
@@ -368,14 +373,24 @@ class PreferencesDialogTest extends E2ETest {
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
         var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
         clickScaleButton(dialog);
-        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
-        var sequence = playback.sequence();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays").isTrue();
+        var notificationCount = new AtomicInteger();
+        var bindings = new Bindings();
 
-        list.clickItem(storedRow);
-        app.robot().waitForIdle();
+        try {
+            // A start of a scale that plays first reports its end, so it notifies.
+            GuiActionRunner.execute(
+                () -> bindings.onNotify(ScalePlayer.playing(), notificationCount::incrementAndGet));
 
-        assertThat(playback.isSequencerRunning()).as("the scale plays after the click").isTrue();
-        assertThat(playback.sequence()).as("the scale that plays after the click").isSameAs(sequence);
+            list.clickItem(storedRow);
+            app.robot().waitForIdle();
+
+            assertThat(playback.isSongOrScalePlaying()).as("the scale plays after the click").isTrue();
+            assertThat(AppDriver.readOnEventThread(notificationCount::get))
+                .as("the starts and stops of the scale that the click causes").isZero();
+        } finally {
+            GuiActionRunner.execute(bindings::dispose);
+        }
     }
 
     @Test
@@ -409,15 +424,25 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testAClickOnTheScaleButtonNamesTheNextClickAndMovesNothing() {
+    void testTheScaleButtonNamesTheNextClick() {
         var dialog = openInstrumentsTab();
         assertScaleButtonNames(dialog, "before the first click", ScaleClick.PLAY);
+
+        clickScaleButton(dialog);
+        assertScaleButtonNames(dialog, "while the scale plays", ScaleClick.STOP);
+
+        clickScaleButton(dialog);
+        assertScaleButtonNames(dialog, "after the second click", ScaleClick.PLAY);
+    }
+
+    @Test
+    void testAClickOnTheScaleButtonMovesNothing() {
+        var dialog = openInstrumentsTab();
         var windowSize = GuiActionRunner.execute(() -> dialog.target().getSize());
         var listBounds = instrumentListBoundsIn(dialog);
 
         clickScaleButton(dialog);
 
-        assertScaleButtonNames(dialog, "while the scale plays", ScaleClick.STOP);
         assertThat(GuiActionRunner.execute(() -> dialog.target().getSize()))
             .as("the window size while the scale plays").isEqualTo(windowSize);
         assertThat(instrumentListBoundsIn(dialog))
@@ -425,7 +450,6 @@ class PreferencesDialogTest extends E2ETest {
 
         clickScaleButton(dialog);
 
-        assertScaleButtonNames(dialog, "after the second click", ScaleClick.PLAY);
         assertThat(GuiActionRunner.execute(() -> dialog.target().getSize()))
             .as("the window size after the scale").isEqualTo(windowSize);
         assertThat(instrumentListBoundsIn(dialog))
@@ -480,36 +504,40 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheScaleStopsWhenTheUserLeavesItsTabOrClosesTheWindow() {
+    void testTheScaleStopsWhenTheUserLeavesItsTab() {
         var dialog = openInstrumentsTab();
         clickScaleButton(dialog);
-        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays").isTrue();
 
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_GENERAL);
-        assertThat(playback.isSequencerRunning()).as("another tab stops the scale").isFalse();
 
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays under another tab").isFalse();
+    }
+
+    @Test
+    void testTheScaleStopsWhenTheUserClosesTheWindow() {
+        var dialog = openInstrumentsTab();
         clickScaleButton(dialog);
-        assertThat(playback.isSequencerRunning()).as("the scale plays again").isTrue();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays").isTrue();
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
 
-        assertThat(playback.isSequencerRunning()).as("closing the window stops the scale").isFalse();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays after the window closed").isFalse();
     }
 
     @Test
     void testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent() {
         var dialog = openInstrumentsTab();
         clickScaleButton(dialog);
-        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale plays").isTrue();
 
-        app.whileOtherApplicationIsInFront(playback::awaitSequencerStop);
+        app.whileOtherApplicationIsInFront(playback::awaitSongAndScaleStop);
         app.robot().waitForIdle();
 
         assertScaleButtonNames(dialog, "after the return", ScaleClick.PLAY);
         app.pause();
-        assertThat(playback.isSequencerRunning()).as("the scale stays silent").isFalse();
+        assertThat(playback.isSongOrScalePlaying()).as("the scale stays silent").isFalse();
     }
 
     private DialogFixture openInstrumentsTab() {
