@@ -45,6 +45,7 @@ import songscribe.dom.Span;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.dom.TupletGrade;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
@@ -74,7 +75,8 @@ import songscribe.message.mutation.TieRemoval;
  * <p>Every method is a pure function of its arguments, so a name may be computed before the
  * edit, after it, or not used.
  *
- * <p>A step that takes something out of the song is named {@code Remove …}, whatever it takes.
+ * <p>A step that takes something out of the song is named {@code Remove …}, whatever it takes,
+ * unless a toggle that keeps one name both ways made it.
  */
 public final class OpNames {
 
@@ -176,6 +178,29 @@ public final class OpNames {
 
     public static OpName removeTupletName() {
         return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TUPLET);
+    }
+
+    public static OpName addTupletName(TupletGrade grade) {
+        return OpName.of(switch (grade) {
+            case DUPLET -> Strings.ACTION_EDIT_OP_ADD_DUPLET;
+            case TRIPLET -> Strings.ACTION_EDIT_OP_ADD_TRIPLET;
+            case QUADRUPLET -> Strings.ACTION_EDIT_OP_ADD_QUADRUPLET;
+            case QUINTUPLET -> Strings.ACTION_EDIT_OP_ADD_QUINTUPLET;
+            case SEXTUPLET -> Strings.ACTION_EDIT_OP_ADD_SEXTUPLET;
+            case SEPTUPLET -> Strings.ACTION_EDIT_OP_ADD_SEPTUPLET;
+        });
+    }
+
+    public static OpName changeTupletGradeName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
+    }
+
+    public static OpName toggleBeamName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_BEAM);
+    }
+
+    public static OpName toggleTieName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TIE);
     }
 
     public static OpName removeTrillName() {

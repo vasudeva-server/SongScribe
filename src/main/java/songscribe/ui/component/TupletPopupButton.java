@@ -25,12 +25,14 @@ import javax.swing.event.PopupMenuEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
+import songscribe.dom.TupletGrade;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.TupletAction;
 import songscribe.ui.menu.TupletMenuItems;
 
 public class TupletPopupButton extends PopupMenuButton {
@@ -40,13 +42,20 @@ public class TupletPopupButton extends PopupMenuButton {
     public TupletPopupButton(ScoreViewController controller) {
         super(
             Actions.TUPLET_ACTIONS,
-            Actions.TUPLET_ACTIONS.get(1),
+            tripletAction(),
             ItemStyle.RADIO,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET)))
         );
         this.controller = controller;
         MessageSubscription.addProcessListener(this);
+    }
+
+    private static TupletAction tripletAction() {
+        return Actions.TUPLET_ACTIONS.stream()
+            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
+            .findFirst()
+            .orElseThrow();
     }
 
     @Override

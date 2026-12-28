@@ -27,10 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.KeyStroke;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
@@ -46,7 +43,6 @@ public final class ToggleNotationAction extends UIAction {
 
     private final Predicate<? super MusicEditOperations> canToggle;
     private final Consumer<? super ToggleNotationAction> operation;
-    private final @Nullable OpName undoOpName;
 
     public static ToggleNotationAction createBeamAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
@@ -59,8 +55,7 @@ public final class ToggleNotationAction extends UIAction {
             new Behavior(
                 SelectionRequirement.MULTIPLE,
                 MusicEditOperations::canToggleBeaming,
-                action -> action.getMusicEditOperations().toggleBeaming(),
-                OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_BEAM)
+                action -> action.getMusicEditOperations().toggleBeaming()
             )
         );
     }
@@ -77,8 +72,7 @@ public final class ToggleNotationAction extends UIAction {
                 // One note is enough: its tie can cross a line break.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleTie,
-                action -> action.getMusicEditOperations().toggleTie(),
-                OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TIE)
+                action -> action.getMusicEditOperations().toggleTie()
             )
         );
     }
@@ -95,8 +89,7 @@ public final class ToggleNotationAction extends UIAction {
                 // One note is enough: it pairs with the note before it.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleGlissando,
-                action -> action.getScoreViewController().toggleGlissando(),
-                null
+                action -> action.getScoreViewController().toggleGlissando()
             )
         );
     }
@@ -113,20 +106,15 @@ public final class ToggleNotationAction extends UIAction {
                 // A fall applies to one note.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleFall,
-                action -> action.getScoreViewController().toggleFall(),
-                null
+                action -> action.getScoreViewController().toggleFall()
             )
         );
     }
 
-    /**
-     * @param undoOpName {@code null} when the operation labels its own bracket
-     */
     private record Behavior(
         SelectionRequirement selection,
         Predicate<? super MusicEditOperations> canToggle,
-        Consumer<? super ToggleNotationAction> operation,
-        @Nullable OpName undoOpName
+        Consumer<? super ToggleNotationAction> operation
     ) {}
 
     private ToggleNotationAction(MainFrame mainFrame, ActionPresentation presentation, Behavior behavior) {
@@ -144,12 +132,6 @@ public final class ToggleNotationAction extends UIAction {
         );
         canToggle = behavior.canToggle();
         operation = behavior.operation();
-        undoOpName = behavior.undoOpName();
-    }
-
-    @Override
-    public @Nullable OpName getUndoOpName() {
-        return undoOpName;
     }
 
     @Override

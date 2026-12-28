@@ -594,7 +594,7 @@ public abstract class UIAction extends AbstractAction {
         );
     }
 
-    protected boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
+    private boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
         if (this instanceof Reflectable<?> reflectable) {
             return reflectable.appliesTo(elementRange);
         }

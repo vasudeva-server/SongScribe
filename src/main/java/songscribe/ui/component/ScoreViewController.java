@@ -86,9 +86,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NoteEntrySelection;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -173,14 +171,7 @@ public final class ScoreViewController {
         score.clearSelection();
     }
 
-    /**
-     * @param targetAction the menu action whose Undo name the edit takes, because the key does not
-     *                     go through that action
-     */
-    private void editLastInsertion(
-        UIAction targetAction,
-        Function<Insertion, EditResult> operation
-    ) {
+    private void editLastInsertion(Function<Insertion, EditResult> operation) {
         // Stands in for the DISABLE_WHEN_PLAYING flag the toggle-beam action carries;
         // this edit arrives from a key binding that no action's enabled state gates.
         if (PlaybackController.isPlaying()) {
@@ -195,10 +186,7 @@ public final class ScoreViewController {
             return;
         }
 
-        var result = score.getUndoHistory().withPendingOpNameResult(
-            targetAction.getUndoOpName(), () -> operation.apply(insertion));
-
-        switch (result) {
+        switch (operation.apply(insertion)) {
             case MODIFIED -> LastInsertion.keep(insertion);
             case REFUSED -> UIUtils.beep();
             case REPORTED -> { }
@@ -206,11 +194,11 @@ public final class ScoreViewController {
     }
 
     public void toggleBeamWithPrevious() {
-        editLastInsertion(Actions.TOGGLE_BEAM_ACTION, MusicEditOperations::toggleBeamWithPredecessor);
+        editLastInsertion(MusicEditOperations::toggleBeamWithPredecessor);
     }
 
     public void toggleTieWithPrevious() {
-        editLastInsertion(Actions.TOGGLE_TIE_ACTION, MusicEditOperations::toggleTieWithPredecessor);
+        editLastInsertion(MusicEditOperations::toggleTieWithPredecessor);
     }
 
     public void toggleGlissando() {
@@ -223,14 +211,12 @@ public final class ScoreViewController {
 
     public void toggleGlissandoWithPrevious() {
         editLastInsertion(
-            Actions.GLISSANDO_ACTION,
             insertion -> MusicEditOperations.toggleGlissandoWithPredecessor(
                 insertion, score.getLyricMeasurement()));
     }
 
     public void toggleFallOnLastInsertion() {
         editLastInsertion(
-            Actions.FALL_ACTION,
             insertion -> MusicEditOperations.toggleFallOnLastInsertion(
                 insertion, score.getLyricMeasurement()));
     }

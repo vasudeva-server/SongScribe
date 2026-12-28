@@ -23,7 +23,6 @@ package songscribe.undo;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -177,21 +176,11 @@ public final class UndoHistory {
      *               step from its changes
      */
     public void withPendingOpName(@Nullable OpName opName, Runnable body) {
-        withPendingOpNameResult(opName, () -> {
-            body.run();
-            return null;
-        });
-    }
-
-    /**
-     * @param opName as for {@link #withPendingOpName}
-     */
-    public <T> T withPendingOpNameResult(@Nullable OpName opName, Supplier<T> body) {
         var priorOpName = pendingOpName;
         pendingOpName = opName != null ? opName : priorOpName;
 
         try {
-            return body.get();
+            body.run();
         } finally {
             pendingOpName = priorOpName;
         }

@@ -27,10 +27,9 @@ import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
-public final class CutAction extends ScoreFocusedEditAction {
+public final class CutAction extends RangeEditAction {
 
     public static CutAction createAction(MainFrame mainFrame) {
         return new CutAction(mainFrame);
@@ -41,24 +40,13 @@ public final class CutAction extends ScoreFocusedEditAction {
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_CUT))
                 .withCommand("edit-cut")
-                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, UIUtils.MENU_SHORTCUT_MASK)),
-            AvailabilityRules.DEFAULT.and(
-                Flag.DISABLE_WHEN_PLAYING,
-                // Acts only on a range selection, and none can exist during a grace note entry: it runs
-                // inside EDIT mode, where a lyric is the only selectable thing.
-                Flag.ENABLED_DURING_GRACE_ENTRY
-            )
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, UIUtils.MENU_SHORTCUT_MASK))
         );
     }
 
     @Override
     public OpName getUndoOpName() {
         return OpName.of(Strings.ACTION_EDIT_OP_CUT);
-    }
-
-    @Override
-    protected boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getRangeSize() > 0;
     }
 
     @Override

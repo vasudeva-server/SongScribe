@@ -23,8 +23,11 @@ package songscribe.ui.action;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
+import net.engio.mbassy.listener.Handler;
+
 import songscribe.Strings;
 import songscribe.dom.OpName;
+import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -44,6 +47,11 @@ public final class PasteAction extends ScoreFocusedEditAction {
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
+    }
+
+    @Handler
+    public void clipboardDidChange(ClipboardDidChangeNotification message) {
+        updateEnabledState();
     }
 
     @Override

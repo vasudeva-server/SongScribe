@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,7 @@ import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
+import songscribe.dom.TupletGrade;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
@@ -242,14 +244,9 @@ public final class Actions {
         GLISSANDO_ACTION = register(ToggleNotationAction.createGlissandoAction(mainFrame));
         FALL_ACTION = register(ToggleNotationAction.createFallAction(mainFrame));
 
-        TUPLET_ACTIONS = List.of(
-            register(TupletAction.createDupletAction(mainFrame)),
-            register(TupletAction.createTripletAction(mainFrame)),
-            register(TupletAction.createQuadrupletAction(mainFrame)),
-            register(TupletAction.createQuintupletAction(mainFrame)),
-            register(TupletAction.createSextupletAction(mainFrame)),
-            register(TupletAction.createSeptupletAction(mainFrame))
-        );
+        TUPLET_ACTIONS = Arrays.stream(TupletGrade.values())
+            .map(grade -> register(TupletAction.createAction(mainFrame, grade)))
+            .toList();
 
         FLIP_STEM_DIRECTION_ACTION = register(StemDirectionAction.createFlipAction(mainFrame));
         AUTO_STEM_DIRECTION_ACTION = register(StemDirectionAction.createAutoAction(mainFrame));

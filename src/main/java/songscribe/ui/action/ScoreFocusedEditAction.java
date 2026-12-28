@@ -20,27 +20,19 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
-import net.engio.mbassy.listener.Handler;
-
-import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.component.ScoreViewController;
 
 /**
  * An edit on the score's selection that runs only while the score holds keyboard focus.
+ *
+ * <p>The terminal may not be copied, cut, pasted over or deleted, so every one of these edits
+ * is disabled while it is selected.
  */
-public abstract class ScoreFocusedEditAction extends UIAction {
+public abstract class ScoreFocusedEditAction extends ScoreFocusedAction {
 
     protected ScoreFocusedEditAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
         super(mainFrame, presentation, rules);
-    }
-
-    @Handler
-    public void clipboardDidChange(ClipboardDidChangeNotification message) {
-        updateEnabledState();
     }
 
     @Override
@@ -48,27 +40,9 @@ public abstract class ScoreFocusedEditAction extends UIAction {
         return !isTerminalSelected() && hasOperand(getScoreView());
     }
 
-    /**
-     * The terminal may not be copied, cut, pasted over or deleted, so every one of these edits
-     * is disabled while it is selected.
-     */
-    protected boolean isTerminalSelected() {
+    private boolean isTerminalSelected() {
         return getScoreView().getSelectionCoordinator().isTerminalSelected();
     }
 
     protected abstract boolean hasOperand(ScoreView scoreView);
-
-    /** Called only while the score holds keyboard focus. */
-    protected abstract void performOn(ScoreViewController controller);
-
-    @Override
-    protected final void performAction(ActionEvent e) {
-        // The menu and the accelerators reach this while another component holds focus, and
-        // the operation then belongs to that component, not to the score's selection.
-        if (!getScoreView().isFocusOwner()) {
-            return;
-        }
-
-        performOn(getScoreViewController());
-    }
 }

@@ -35,24 +35,21 @@ public final class InsertLineAction extends UIAction {
     private final LinePlacement placement;
 
     public static InsertLineAction createAddLineAction(MainFrame mainFrame) {
-        return new InsertLineAction(
-            mainFrame, Strings.get(Strings.MENU_SONG_LINE_AT_END), LinePlacement.ADD_AT_END);
+        return new InsertLineAction(mainFrame, LinePlacement.ADD_AT_END);
     }
 
     public static InsertLineAction createInsertLineBeforeAction(MainFrame mainFrame) {
-        return new InsertLineAction(
-            mainFrame, Strings.get(Strings.MENU_SONG_LINE_BEFORE), LinePlacement.INSERT_BEFORE);
+        return new InsertLineAction(mainFrame, LinePlacement.INSERT_BEFORE);
     }
 
     public static InsertLineAction createInsertLineAfterAction(MainFrame mainFrame) {
-        return new InsertLineAction(
-            mainFrame, Strings.get(Strings.MENU_SONG_LINE_AFTER), LinePlacement.INSERT_AFTER);
+        return new InsertLineAction(mainFrame, LinePlacement.INSERT_AFTER);
     }
 
-    private InsertLineAction(MainFrame mainFrame, String name, LinePlacement placement) {
+    private InsertLineAction(MainFrame mainFrame, LinePlacement placement) {
         super(
             mainFrame,
-            ActionPresentation.named(name)
+            ActionPresentation.named(getName(placement))
                 .withCommand(getActionCommand(placement))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, getAcceleratorModifiers(placement))),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
@@ -63,6 +60,14 @@ public final class InsertLineAction extends UIAction {
     @Override
     public OpName getUndoOpName() {
         return OpName.of(Strings.ACTION_EDIT_OP_INSERT_LINE);
+    }
+
+    private static String getName(LinePlacement placement) {
+        return Strings.get(switch (placement) {
+            case ADD_AT_END -> Strings.MENU_SONG_LINE_AT_END;
+            case INSERT_BEFORE -> Strings.MENU_SONG_LINE_BEFORE;
+            case INSERT_AFTER -> Strings.MENU_SONG_LINE_AFTER;
+        });
     }
 
     private static String getActionCommand(LinePlacement placement) {

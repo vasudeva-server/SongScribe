@@ -85,18 +85,11 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
-  keeps the type. The producers outside `undo` and `dom`:
-  - rows 24d and 24e, actions: `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) answers null, and each action
-    that names its undo step overrides it. `UIAction` holds no name and no setter, by a decision of pass 24a, so that
-    the name cannot change after construction. The overrides of these rows: `CutAction.java:55`,
-    `FirstSecondEndingAction.java:45`, `InsertLineAction.java:64`, `PasteAction.java:50`, `StemDirectionAction.java:84`,
-    `ToggleNotationAction.java:151`, `TrillAction.java:60` and `TupletAction.java:121`.
-    `TupletAction.baseAddKey()` (`:129`) holds a key until then.
-  - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
-    `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
+  keeps the type. The producers of these rows: `ScoreViewController.java:549`, `:582`, `:621` (25v);
+  `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
   out of `ScoreView`: a `ScoreView` with no main window, as a headless conversion makes it, must subscribe no
@@ -113,8 +106,6 @@ the reason for it is still in hand.
   click of `PreviewElementInserter`.
 - **→ Pass 25s.** `e2e/SongSettingsDialogTest.testADoubleClickOnTheBlockOpensTheAttributionTab` is
   untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 24d.** `e2e/CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection`
-  is untriaged: its subject is the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `LyricEditorDriver` (the driver) and `LyricEditorTest` test the lyric editor. Of
   `LyricEditorTest`, pass 9 triaged only the five methods that cross a line break:
@@ -206,23 +197,7 @@ the reason for it is still in hand.
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
   above.
-- **→ Pass 24d.** Pass 20a gave the selection two queries for its elements, both on
-  `SelectionCoordinator`. `getSelectedElementRange` counts a selected line as all of its elements;
-  `getRangeInLine` answers null for a selected line. Both answer a `dom/ElementRangeInLine`, which is a run of
-  elements on one line, selected or not. An operation takes the query that states whether it accepts a selected
-  line. `RangeQueries.canChangeTempo` and `canChangeBeat` are there because a question about what a run may
-  become belongs in `RangeQueries`, and not on `ElementRangeInLine` or on the coordinator.
-  `NoteElement.acceptsStemDirection` is the one statement of which notes a stem command changes.
-  `MusicEditOperations.modifyStemDirection` (`ui/MusicEditOperations.java:434`) turns whole stem groups: a beam, or
-  a note that no beam joins. `dom/StemGroup.groupsOf` (`dom/StemGroup.java:44`) states which notes turn together.
-- **→ Pass 24d.** Pass 20b made `MusicEditOperations` the holder of each question and each edit over the selection,
-  the trill included: `canToggleTrill`, `selectionHasTrill` and `toggleTrill` (`ui/MusicEditOperations.java:410-420`).
-  An action asks it, and imports no question of `RangeQueries`. An edit throws for a selection that its question
-  refuses, so an action gates each route to its edit. `RangeQueries.HairpinResolution`
-  (`ui/selection/RangeQueries.java:405`) keeps `nameKey` and `tooltipKey`, because `HairpinAction` and
-  `addHairpinToSelection` must name one edit in the same way. A sealed answer, such as `TieToggle` or `TrillToggle`,
-  gets no common type with the others: the cases differ, and no caller reads what they share.
-- **→ Pass 24d, Pass 24j, Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
+- **→ Pass 24j, Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
   `makeTuplet` (`ui/MusicEditOperations.java:304`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
   number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*).
@@ -410,10 +385,9 @@ the reason for it is still in hand.
   `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
   OK of the dialog. `MainFrame.performStartupAction` does nothing while a request waits, which depends on
   `OpenRequests.start` opening the requests in a later event than `MainFrame.showWindow`.
-- **→ Pass 24e, Pass 25r.** Pass 18o added three e2e tests of an edit on a line with no room:
-  `SelectionActionStatesTest.testAFallOnALineWithNoRoomForItShowsAnAlertAndAddsNothing` (24e),
+- **→ Pass 25r.** Pass 18o added two e2e tests of an edit on a line with no room:
   `PreviewTest.testAClickOnALineWithNoRoomShowsAnAlertAndEntersNothing` and
-  `GraceEntryTest.testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing` (25r). All are untriaged. Each opens
+  `GraceEntryTest.testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing`. Both are untriaged. Each opens
   the fixture `overfull-line.musicxml`, which shows a modal warning when it opens, so a test on it calls
   `DialogDriver.dismissOverflowWarning` first.
 - **→ Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
@@ -501,10 +475,10 @@ the reason for it is still in hand.
   (`ui/component/ScoreViewController.java:702`) run once, on the line as it was. Pass 21 kept this as a contract, with no
   flag: each caller lands in the edit that follows the preparation. Fresh clones inside `land` are refused, because the
   step that sets the starting mark holds an element that the preparation saw.
-- **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
+- **→ Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
-- **→ Pass 24d, Pass 26f9.** Each action of the Notation menu states in its own rules that a selected line turns it off, with
+- **→ Pass 26f9.** Each action of the Notation menu states in its own rules that a selected line turns it off, with
   `AvailabilityRules.onSelectedLine(LineRule.DISABLES)` (`ui/action/AvailabilityRules.java:45`). `NotationMenu` sets nothing on an
   action, by a decision of pass 24a, because the rule then does not depend on whether the menu was built. An action that a
   later change adds to the menu must state the rule itself.
@@ -680,23 +654,13 @@ the reason for it is still in hand.
 - **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
-- **→ Pass 24d.** `TupletAction` keeps a checked state with `putValue(SELECTED_KEY, …)` (`ui/action/TupletAction.java:112`) and is
-  not a `SelectableUIAction`. Pass 24a left it, because `PopupMenuButton.setCurrentAction`
-  (`ui/component/PopupMenuButton.java:106`) checks every `Selectable` that is chosen, so the change alters what the tuplet
-  button does.
-- **→ Pass 24d, Pass 24e.** `TrillAction.enableFromSelection` (`ui/action/TrillAction.java:65`) and
-  `EditLyricAction.enableFromSelection` (`ui/action/EditLyricAction.java:64`) state the action's own rule in an override of a flag
-  check, and not in `enableFromOwnRule`. The second does not call `super`, so the flag `DISABLE_WHEN_BAR_SELECTED` of its rules is
-  not checked for a selection. A move to `enableFromOwnRule` adds that check: find out first whether a selected element that
-  holds a syllable always passes it. With both moved, `UIAction.enableFromSelection` can be private.
 - **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
   `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:327`),
   `PlaybackController.initialize` (`ui/playback/PlaybackController.java:138-141`) and one helper of `MenuController`
   (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
-- **→ Pass 24d, Pass 25r.** Pass 24a added these e2e tests, which are untriaged:
-  `ScoreMarkSelectionTest.testDeselectInTheMenuIsEnabledForASelectedMarkAndClearsIt` (24d), and, for the entry state and the
-  preview (25r), `PreviewTest.testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState`,
+- **→ Pass 25r.** Pass 24a added these e2e tests for the entry state and the preview, which are untriaged:
+  `PreviewTest.testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState`,
   `PreviewTest.testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview`,
   `GraceEntryTest.testAGraceNoteDraggedOntoAnAccentedNoteShowsItsAccentInTheToolbarAndThePreview` and
   `GraceEntryTest.testAGraceNoteDraggedOntoANoteWithAFermataLeavesTheFermataItemUnchecked`.
@@ -732,16 +696,11 @@ the reason for it is still in hand.
   `Line.setElement`. Do not send it down the general replacement: `ElementSubstitution` refuses the place of the final bar, and
   `EditModeManager.elementWasPlaced` would arm `LastInsertion` with it. The branch relies on `resolveClick`, which rejects an
   element that cannot replace the final bar.
-- **→ Pass 24d.** A fermata may not be placed inside a tuplet, by a decision of the user (*Settled promises*, *Tuplets*).
-  `Tuplet.removeFermatas` (`dom/Tuplet.java`) takes them out when `MusicEditOperations.makeTuplet` makes a tuplet, with no report.
-  `SpanAttachmentRule` does it after every other edit and in a load, with a report. `TupletAction` therefore offers the same
-  numbers for a run with a fermata as for that run without one.
 - **→ Pass 24j.** `Actions.BARLINE_ACTIONS` is a `StickyUIAction[]`, because it holds `FinalDoubleBarlineAction`, which chooses
   nothing for the next click and is no `ElementTypeAction`. The duration entries are held as `ElementTypeAction`, because the
   grace note entry, `GraceNoteAction`, never acts on a selection and is no `DurationTypeAction`.
-- **→ Pass 24d, Pass 25r.** Pass 24b added these e2e tests, which are untriaged:
-  `SelectionActionStatesTest.testATripletOverAFermataRemovesItDisablesTheFermataAndOneUndoRestoresIt` (24d), and, in
-  `BarlineClickTest` (25r), `testARightRepeatClickedOnTheFinalBarlineReplacesItAndOneUndoRestoresIt`,
+- **→ Pass 25r.** Pass 24b added these e2e tests in `BarlineClickTest`, which are untriaged:
+  `testARightRepeatClickedOnTheFinalBarlineReplacesItAndOneUndoRestoresIt`,
   `testTheSelectedFinalBarlineBecomesARightRepeatAndBackAndTwoUndosRestoreIt`,
   `testARightRepeatClickedOnTheFinalBarlineOfAFullLineShowsAnAlertAndChangesNothing` and
   `testABarlineAppliedToANoteAndABarlineNamesItsUndoStepAsAChangeOfBarline`.

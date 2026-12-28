@@ -98,8 +98,10 @@ public final class MusicEditOperations {
         var song = elementRange.line().getSong();
 
         switch (RangeQueries.beamToggle(elementRange)) {
-            case RangeQueries.BeamToggle.Add(var beam) -> song.withModification(beam::addTo);
-            case RangeQueries.BeamToggle.Remove(var beam) -> song.withModification(beam::removeFrom);
+            case RangeQueries.BeamToggle.Add(var beam) ->
+                song.withModification(OpNames.toggleBeamName(), beam::addTo);
+            case RangeQueries.BeamToggle.Remove(var beam) ->
+                song.withModification(OpNames.toggleBeamName(), beam::removeFrom);
             case RangeQueries.BeamToggle.Ineligible() -> throw RuntimeError.exit("the selection cannot be beamed");
         }
     }
@@ -124,12 +126,12 @@ public final class MusicEditOperations {
 
         return switch (RangeQueries.beamToggle(new ElementRangeInLine(line, joined))) {
             case RangeQueries.BeamToggle.Add(var beam) -> {
-                song.withModification(beam::addTo);
+                song.withModification(OpNames.toggleBeamName(), beam::addTo);
                 yield EditResult.MODIFIED;
             }
 
             case RangeQueries.BeamToggle.Remove(var beam) -> {
-                song.withModification(() -> beam.breakBetween(joined));
+                song.withModification(OpNames.toggleBeamName(), () -> beam.breakBetween(joined));
                 yield EditResult.MODIFIED;
             }
 
@@ -156,13 +158,13 @@ public final class MusicEditOperations {
         return switch (toggle) {
             case RangeQueries.TieToggle.Add(var anchor) -> {
                 var line = anchor.requireParentLine();
-                line.getSong().withModification(() -> line.addTie(anchor));
+                line.getSong().withModification(OpNames.toggleTieName(), () -> line.addTie(anchor));
                 yield EditResult.MODIFIED;
             }
 
             case RangeQueries.TieToggle.Remove(var anchor) -> {
                 var line = anchor.requireParentLine();
-                line.getSong().withModification(() -> line.removeTie(anchor));
+                line.getSong().withModification(OpNames.toggleTieName(), () -> line.removeTie(anchor));
                 yield EditResult.MODIFIED;
             }
 
@@ -333,7 +335,9 @@ public final class MusicEditOperations {
             throw RuntimeError.exit("the selection cannot hold a tuplet of this grade");
         }
 
-        site.line().getSong().withModification(() -> {
+        var opName = replaced != null ? OpNames.changeTupletGradeName() : OpNames.addTupletName(grade);
+
+        site.line().getSong().withModification(opName, () -> {
             // Removed before the add, which would otherwise displace it with a report entry.
             if (replaced != null) {
                 replaced.removeFrom();

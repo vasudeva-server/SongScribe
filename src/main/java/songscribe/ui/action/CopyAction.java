@@ -26,10 +26,9 @@ import javax.swing.KeyStroke;
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
-public final class CopyAction extends ScoreFocusedEditAction {
+public final class CopyAction extends RangeEditAction {
 
     public static CopyAction createAction(MainFrame mainFrame) {
         return new CopyAction(mainFrame);
@@ -40,19 +39,8 @@ public final class CopyAction extends ScoreFocusedEditAction {
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_COPY))
                 .withCommand("edit-copy")
-                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, UIUtils.MENU_SHORTCUT_MASK)),
-            AvailabilityRules.DEFAULT.and(
-                Flag.DISABLE_WHEN_PLAYING,
-                // Acts only on a range selection, and none can exist during a grace note entry: it runs
-                // inside EDIT mode, where a lyric is the only selectable thing.
-                Flag.ENABLED_DURING_GRACE_ENTRY
-            )
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, UIUtils.MENU_SHORTCUT_MASK))
         );
-    }
-
-    @Override
-    protected boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getRangeSize() > 0;
     }
 
     @Override

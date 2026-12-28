@@ -11,6 +11,7 @@ Read `FragmentPaste` first.
 - `ClipboardDidChangeNotification`
 - `PastePlacement`
 - `ScoreFocusedEditAction`
+- `RangeEditAction`
 
 ## Rules
 

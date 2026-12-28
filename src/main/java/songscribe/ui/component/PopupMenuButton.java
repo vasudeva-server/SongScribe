@@ -21,7 +21,6 @@
 package songscribe.ui.component;
 
 import java.util.List;
-import javax.swing.Action;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenuItem;
 import javax.swing.JRadioButtonMenuItem;
@@ -42,8 +41,6 @@ public class PopupMenuButton extends BasePopupButton {
         /** The menu can show no item as selected. */
         RADIO
     }
-
-    private @Nullable UIAction currentAction;
 
     public PopupMenuButton(
         List<? extends UIAction> actions,
@@ -90,22 +87,12 @@ public class PopupMenuButton extends BasePopupButton {
         popup().add(item);
     }
 
-    public @Nullable Action getCurrentAction() {
-        return currentAction;
-    }
-
     public void setCurrentAction(@Nullable UIAction action) {
-        currentAction = action;
-
         if (action == null) {
             return;
         }
 
         action.configureButtonWithoutToolTip(this);
-
-        if (action instanceof UIAction.Selectable selectable) {
-            selectable.setSelected(true);
-        }
 
         // This is called when an item is selected from the popup,
         // in which case this button is selected. We want to

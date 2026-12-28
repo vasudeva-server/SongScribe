@@ -23,41 +23,16 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.Locale;
 
-import net.engio.mbassy.listener.Handler;
-
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.TupletGrade;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
-import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
-public final class TupletAction extends UIAction {
+public final class TupletAction extends SelectionMirroredUIAction {
 
     private final TupletGrade grade;
 
-    public static TupletAction createDupletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.DUPLET);
-    }
-
-    public static TupletAction createTripletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.TRIPLET);
-    }
-
-    public static TupletAction createQuadrupletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.QUADRUPLET);
-    }
-
-    public static TupletAction createQuintupletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.QUINTUPLET);
-    }
-
-    public static TupletAction createSextupletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.SEXTUPLET);
-    }
-
-    public static TupletAction createSeptupletAction(MainFrame mainFrame) {
-        return new TupletAction(mainFrame, TupletGrade.SEPTUPLET);
+    public static TupletAction createAction(MainFrame mainFrame, TupletGrade grade) {
+        return new TupletAction(mainFrame, grade);
     }
 
     private TupletAction(MainFrame mainFrame, TupletGrade grade) {
@@ -94,47 +69,14 @@ public final class TupletAction extends UIAction {
         });
     }
 
-    @Handler
-    public void musicSelectionDidChange(
-        MusicSelectionDidChangeNotification message
-    ) {
-        refreshSelectedState();
-    }
-
-    @Handler
-    public void songDidChange(SongDidChangeNotification message) {
-        refreshSelectedState();
-    }
-
-    private void refreshSelectedState() {
-        // The grade stays checked even when the span could not be turned into that grade
-        // again — otherwise a selection that visibly is a tuplet would show nothing checked.
-        putValue(SELECTED_KEY, getScoreViewController().tupletMenuState().checkedGrade() == grade);
+    @Override
+    protected boolean mirroredState() {
+        return getScoreViewController().tupletMenuState().checkedGrade() == grade;
     }
 
     @Override
     protected boolean enableFromOwnRule() {
         return getScoreViewController().tupletMenuState().validGrades().contains(grade);
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        if (getScoreViewController().tupletMenuState().checkedGrade() != null) {
-            return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
-        }
-
-        return OpName.of(baseAddKey());
-    }
-
-    private String baseAddKey() {
-        return switch (grade) {
-            case DUPLET -> Strings.ACTION_EDIT_OP_ADD_DUPLET;
-            case TRIPLET -> Strings.ACTION_EDIT_OP_ADD_TRIPLET;
-            case QUADRUPLET -> Strings.ACTION_EDIT_OP_ADD_QUADRUPLET;
-            case QUINTUPLET -> Strings.ACTION_EDIT_OP_ADD_QUINTUPLET;
-            case SEXTUPLET -> Strings.ACTION_EDIT_OP_ADD_SEXTUPLET;
-            case SEPTUPLET -> Strings.ACTION_EDIT_OP_ADD_SEPTUPLET;
-        };
     }
 
     @Override

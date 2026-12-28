@@ -24,11 +24,10 @@ import java.awt.event.ActionEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
-import songscribe.dom.ElementRangeInLine;
+import songscribe.error.RuntimeError;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 
 import static java.awt.event.KeyEvent.VK_L;
 
@@ -40,7 +39,6 @@ public final class EditLyricAction extends UIAction {
         .and(
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT,
-            Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_SONG_EMPTY
         );
 
@@ -61,8 +59,8 @@ public final class EditLyricAction extends UIAction {
     }
 
     @Override
-    protected boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
-        return scoreView.getSelectionCoordinator().getSelectedSyllableHolder() != null;
+    protected boolean enableFromOwnRule() {
+        return getScoreView().getSelectionCoordinator().getSelectedSyllableHolder() != null;
     }
 
     @Override
@@ -71,8 +69,8 @@ public final class EditLyricAction extends UIAction {
         var holder = scoreView.getSelectionCoordinator().getSelectedSyllableHolder();
 
         if (holder == null) {
-            throw new IllegalStateException(
-                "EditLyricAction fired with no lyric to edit — enableFromSelection should have prevented this");
+            throw RuntimeError.exit(
+                "EditLyricAction fired with no lyric to edit — enableFromOwnRule should have prevented this");
         }
 
         var line = holder.requireParentLine();

@@ -20,15 +20,15 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreViewController;
 
-public final class DeselectAction extends UIAction {
+public final class DeselectAction extends ScoreFocusedAction {
 
     public static DeselectAction createAction(MainFrame mainFrame) {
         return new DeselectAction(mainFrame);
@@ -50,13 +50,7 @@ public final class DeselectAction extends UIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        // The menu and the accelerator reach this while another component holds focus, and the
-        // key then belongs to that component, not to the score's selection.
-        if (!getScoreView().isFocusOwner()) {
-            return;
-        }
-
+    protected void performOn(ScoreViewController controller) {
         getScoreView().clearSelection();
     }
 }

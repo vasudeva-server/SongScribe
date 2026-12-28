@@ -43,8 +43,8 @@ public final class HairpinAction extends UIAction {
     private HairpinAction(MainFrame mainFrame, Hairpin.Kind kind) {
         // DISABLE_IN_REST_MODE is deliberately absent. With it, a selection that contains a
         // rest would disable both hairpins, and a selection with a rest between two notes
-        // must keep them enabled. Because super.updateEnabledState() runs before
-        // resolveHairpinAction(), the resolution could not recover from it.
+        // must keep them enabled. The resolution in enableFromOwnRule() could not recover from
+        // it, because that runs only when every flag already allows the action.
         // resolveHairpinAction() answers for rests through Hairpin.spanning: rests inside
         // the selection are fine, and a rest at either end makes the selection INELIGIBLE.
         super(
@@ -66,19 +66,19 @@ public final class HairpinAction extends UIAction {
 
     @Override
     public boolean updateEnabledState() {
-        var ineligible = new HairpinResolution.Ineligible(kind);
-
         if (!super.updateEnabledState()) {
             // Nothing else resets the label.
-            applyLabel(ineligible);
+            applyLabel(new HairpinResolution.Ineligible(kind));
             return false;
         }
 
-        var resolution = getMusicEditOperations().resolveHairpinAction(kind);
-        applyLabel(resolution);
-        var isEnabled = resolution instanceof HairpinResolution.Applicable;
-        setEnabled(isEnabled);
-        return isEnabled;
+        applyLabel(getMusicEditOperations().resolveHairpinAction(kind));
+        return true;
+    }
+
+    @Override
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().resolveHairpinAction(kind) instanceof HairpinResolution.Applicable;
     }
 
     private void applyLabel(HairpinResolution resolution) {

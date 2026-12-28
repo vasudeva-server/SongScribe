@@ -40,8 +40,6 @@ abstract class UndoRedoAction extends UIAction {
             presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Z, acceleratorModifiers)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-
-        setName(currentLabel());
     }
 
     abstract String currentLabel();

@@ -22,22 +22,16 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import net.engio.mbassy.listener.Handler;
-
 import songscribe.Strings;
-import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.OpName;
 import songscribe.dom.Trill;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
-import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 
 /**
  * Checkable action that toggles a {@link Trill} over the current selection; unchecking removes
  * every trill overlapping the selection.
  */
-public final class TrillAction extends ToggleUIAction {
+public final class TrillAction extends SelectionMirroredUIAction {
 
     public static TrillAction createAction(MainFrame mainFrame) {
         return new TrillAction(mainFrame);
@@ -62,34 +56,17 @@ public final class TrillAction extends ToggleUIAction {
     }
 
     @Override
-    protected boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
-        return super.enableFromSelection(elementRange, scoreView)
-            && getMusicEditOperations().canToggleTrill();
-    }
-
-    @Handler
-    public void musicSelectionDidChange(
-        MusicSelectionDidChangeNotification message
-    ) {
-        refreshSelectedState();
-    }
-
-    /**
-     * A trill that undo or redo adds or removes leaves the selection range intact, so no
-     * {@link MusicSelectionDidChangeNotification} comes, and without this handler the checked
-     * state stays stale.
-     */
-    @Handler
-    public void songDidChange(SongDidChangeNotification message) {
-        refreshSelectedState();
-    }
-
-    private void refreshSelectedState() {
-        setSelected(getMusicEditOperations().selectionHasTrill());
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().canToggleTrill();
     }
 
     @Override
-    protected void applySelectedState(ActionEvent e) {
+    protected boolean mirroredState() {
+        return getMusicEditOperations().selectionHasTrill();
+    }
+
+    @Override
+    protected void performAction(ActionEvent e) {
         getMusicEditOperations().toggleTrill();
     }
 }
