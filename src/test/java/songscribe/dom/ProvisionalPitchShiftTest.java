@@ -49,14 +49,18 @@ class ProvisionalPitchShiftTest extends UnitTest {
     private static final int BEYOND_THE_STAFF = 1000;
 
     @Test
-    void testClampLimitsTheShiftSoThatEveryNoteStaysOnTheStaff() {
+    void testAMoveStopsWhereTheFirstNoteOfTheGroupReachesTheLimitOfTheStaff() {
         var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + " " + PLAIN_NOTE);
-        var shift = ProvisionalPitchShift.of(List.of(SongFactory.noteAt(song, new Cursor(FIRST_LINE, FIRST_ELEMENT)),
-            SongFactory.noteAt(song, new Cursor(FIRST_LINE, SECOND_ELEMENT))));
+        var lower = SongFactory.noteAt(song, new Cursor(FIRST_LINE, FIRST_ELEMENT));
+        var higher = SongFactory.noteAt(song, new Cursor(FIRST_LINE, SECOND_ELEMENT));
+        var shift = ProvisionalPitchShift.of(List.of(lower, higher));
 
-        assertThat(shift.clamp(ONE_STEP_UP)).isEqualTo(ONE_STEP_UP);
-        assertThat(shift.clamp(BEYOND_THE_STAFF)).isEqualTo(StaffPosition.MAX.value() - PLAIN_NOTE);
-        assertThat(shift.clamp(-BEYOND_THE_STAFF)).isEqualTo(StaffPosition.MIN.value() - FLAT_NOTE);
+        assertThat(shift.moveBy(BEYOND_THE_STAFF)).isTrue();
+        assertThat(higher.getStaffPosition()).isEqualTo(StaffPosition.MAX);
+        assertThat(shift.moveBy(BEYOND_THE_STAFF)).as("already at the limit").isFalse();
+
+        assertThat(shift.moveBy(-BEYOND_THE_STAFF)).isTrue();
+        assertThat(lower.getStaffPosition()).isEqualTo(StaffPosition.MIN);
     }
 
     @Test

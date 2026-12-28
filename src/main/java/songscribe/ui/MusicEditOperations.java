@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.Direction;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
@@ -35,6 +36,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.Slide;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
@@ -49,6 +51,7 @@ import songscribe.error.RuntimeError;
 import songscribe.layout.EditFitGate;
 import songscribe.layout.LyricMeasurement;
 import songscribe.ui.edit.Insertion;
+import songscribe.ui.playback.NoteFeedback;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletMenuState;
@@ -58,7 +61,8 @@ import songscribe.undo.OpNames;
  * The music editing operations over the current selection.
  *
  * <p>An instance edit acts on the selected range. The caller must have one selected, and the
- * edit's matching {@code can…} question must hold for it. A static edit acts on the last insertion.
+ * edit's matching {@code can…} question, where it has one, must hold for it. A static edit acts on
+ * the last insertion.
  */
 public final class MusicEditOperations {
 
@@ -82,6 +86,32 @@ public final class MusicEditOperations {
         if (result == EditResult.REFUSED) {
             throw RuntimeError.exit(message);
         }
+    }
+
+    /**
+     * Every note tied to a note in the range moves too, across lines. One undo restores them all.
+     * A moved note takes the accidental in force at its new staff position. A shift is never refused
+     * and never asks the user anything.
+     */
+    public void shiftPitch(Direction direction) {
+        var elementRange = requireSelectedRange();
+        var notes = elementRange.line().notesIn(elementRange.range());
+
+        if (notes.isEmpty()) {
+            return;
+        }
+
+        var shift = ProvisionalPitchShift.of(notes);
+
+        if (!shift.moveBy(direction.ySign())) {
+            return;
+        }
+
+        shift.commit();
+
+        // Played only now, after the song's chain walk run by commit has decided what the moved
+        // note sounds.
+        NoteFeedback.SELECTED.play(notes.getFirst());
     }
 
     public boolean canToggleBeaming() {

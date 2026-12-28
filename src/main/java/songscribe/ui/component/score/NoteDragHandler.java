@@ -28,7 +28,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -56,20 +55,13 @@ public final class NoteDragHandler {
         SELECTED_NOTE
     }
 
-    /**
-     * What the press that began a drag took hold of.
-     *
-     * @param elementIndex the index of the grabbed note in the line of {@code lineComponent}
-     */
-    private record Grab(LineComponent lineComponent, int elementIndex, PressSelection pressSelection) {}
+    /** What the press that began a drag took hold of. */
+    private record Grab(LineComponent lineComponent, NoteElement note, PressSelection pressSelection) {}
 
     /** One drag, from the press that the handler accepts to its end. */
     private static final class Drag {
 
         private final Grab grab;
-        private final Line line;
-        private final int originalStaffPositionSp;
-
         /**
          * Screen-absolute, so an in-drag layout reflow cannot perturb the mouse to staff-position
          * mapping.
@@ -78,28 +70,17 @@ public final class NoteDragHandler {
 
         private final ProvisionalPitchShift shift;
 
-        /**
-         * Non-empty only for a group formed across a cross-line tie.
-         */
-        private final List<LineComponent> foreignLineComponents;
+        private final List<LineComponent> lineComponents;
 
-        private int reachedStaffPositionSp;
         private boolean moved = false;
 
         private Drag(Grab grab, MouseEvent press, ProvisionalPitchShift shift) {
             this.grab = grab;
             this.shift = shift;
-            var lineComponent = grab.lineComponent();
-            line = lineComponent.getLine();
-            originalStaffPositionSp = line.noteAt(grab.elementIndex()).getStaffPosition().value();
-            reachedStaffPositionSp = originalStaffPositionSp;
             pressScreenYViewPx = press.getYOnScreen();
 
-            var scoreView = lineComponent.getScoreView();
-
-            //noinspection ObjectEquality
-            foreignLineComponents = shift.lines().stream()
-                .filter(shiftedLine -> shiftedLine != line)
+            var scoreView = grab.lineComponent().getScoreView();
+            lineComponents = shift.lines().stream()
                 .map(scoreView::requireLineComponent)
                 .toList();
         }
@@ -114,18 +95,11 @@ public final class NoteDragHandler {
             // fixed document scale into a single conversion, so a drag tracks on-screen motion 1:1.
             var deltaYSs = grab.lineComponent().getViewScale().toSs(new ViewPx(deltaYViewPx)).value();
             // A count of half spaces travelled, not a position: the mouse has moved this far from
-            // where it was pressed, which says nothing about where on the grid that lands. What
-            // bounds the travel is the group's own room to move, and the shift's clamp is what
-            // knows it.
-            var clampedDeltaSp = shift.clamp(Staff.ssToHalfSpaces(deltaYSs));
-            var newStaffPositionSp = originalStaffPositionSp + clampedDeltaSp;
-
-            if (newStaffPositionSp == reachedStaffPositionSp) {
+            // where it was pressed, which says nothing about where on the grid that lands.
+            if (!shift.moveBy(Staff.ssToHalfSpaces(deltaYSs))) {
                 return;
             }
 
-            shift.moveBy(clampedDeltaSp);
-            reachedStaffPositionSp = newStaffPositionSp;
             moved = true;
 
             invalidateLines();
@@ -136,9 +110,7 @@ public final class NoteDragHandler {
          * would draw the tie from the stale curve, so its layout must be recomputed.
          */
         private void invalidateLines() {
-            grab.lineComponent().invalidateLayout();
-
-            for (var lineComponent : foreignLineComponents) {
+            for (var lineComponent : lineComponents) {
                 lineComponent.invalidateLayout();
             }
         }
@@ -152,12 +124,14 @@ public final class NoteDragHandler {
 
                 // Nothing sounds during the live drag itself; the grabbed note is played only now,
                 // once the song's chain walk run by commit has decided what it sounds.
-                NoteFeedback.SELECTED.play(line.noteAt(grab.elementIndex()));
+                NoteFeedback.SELECTED.play(grab.note());
             } else if (grab.pressSelection() == PressSelection.KEPT_RANGE) {
                 // Click without drag on a preserved selection — collapse to the clicked note.
                 // Use selectElementAtIndex (not selectAndPlayElement) so we don't re-play the note
                 // that was already played on press.
-                grab.lineComponent().getSelectionHandler().selectElementAtIndex(grab.elementIndex());
+                var lineComponent = grab.lineComponent();
+                var noteIndex = lineComponent.getLine().getElementIndex(grab.note());
+                lineComponent.getSelectionHandler().selectElementAtIndex(noteIndex);
             }
         }
     }
@@ -170,8 +144,8 @@ public final class NoteDragHandler {
      * @return {@code null} when no drag is active.
      */
     @Nullable
-    Integer getDragElementIndex() {
-        return drag == null ? null : drag.grab.elementIndex();
+    NoteElement getDragNote() {
+        return drag == null ? null : drag.grab.note();
     }
 
     /**
@@ -193,17 +167,12 @@ public final class NoteDragHandler {
             return false;
         }
 
+        if (!(hitTarget instanceof HitTarget.Element(NoteElement note))) {
+            return false;
+        }
+
         var line = lineComponent.getLine();
-        var hitIndex = LineComponent.elementIndexOf(hitTarget, line);
-
-        if (hitIndex == null) {
-            return false;
-        }
-
-        if (!(line.getElement(hitIndex) instanceof NoteElement)) {
-            return false;
-        }
-
+        var hitIndex = line.getElementIndex(note);
         var coordinator = scoreView.getSelectionCoordinator();
         var range = coordinator.getRange();
         var selectionHandler = lineComponent.getSelectionHandler();
@@ -225,29 +194,27 @@ public final class NoteDragHandler {
 
         // The range always holds the pressed note, so the list is never empty.
         var shift = ProvisionalPitchShift.of(line.notesIn(dragRange));
-        drag = new Drag(new Grab(lineComponent, hitIndex, pressSelection), e, shift);
+        drag = new Drag(new Grab(lineComponent, note, pressSelection), e, shift);
 
         // Swing can fail to deliver the release to the line. Component.dispatchEvent calls this
         // listener before the component handles the event, so the next press finds the drag ended.
         Toolkit.getDefaultToolkit().addAWTEventListener(
             lostReleaseListener, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
 
-        PreviewElementManager.clearPreviewElement();
-
         return true;
     }
 
-    void handleDrag(MouseEvent e) {
-        if (drag != null) {
-            drag.follow(e);
+    boolean handleDrag(MouseEvent e) {
+        if (drag == null) {
+            return false;
         }
+
+        drag.follow(e);
+        return true;
     }
 
     private void endIfReleaseWasLost(AWTEvent event) {
-        if (!(event instanceof MouseEvent mouseEvent)) {
-            return;
-        }
-
+        var mouseEvent = (MouseEvent) event;
         var id = mouseEvent.getID();
         var isLeftPress = id == MouseEvent.MOUSE_PRESSED && UIUtils.isLeftButton(mouseEvent);
 
@@ -273,7 +240,5 @@ public final class NoteDragHandler {
         Toolkit.getDefaultToolkit().removeAWTEventListener(lostReleaseListener);
 
         endedDrag.finish();
-
-        PreviewElementManager.restorePreviewElement(endedDrag.grab.lineComponent());
     }
 }

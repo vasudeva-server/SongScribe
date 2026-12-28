@@ -38,6 +38,7 @@ import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricPosition;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -108,9 +109,9 @@ public class LineComponent extends ScoreComponent
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
     /**
-     * {@code null} when the most recent press hit no element.
+     * {@code null} when the most recent press began no drag.
      */
-    private @Nullable Integer pressHitIndex;
+    private @Nullable NoteElement pressHitNote;
 
     private PressOwner pressOwner = PressOwner.ORDINARY;
 
@@ -403,8 +404,7 @@ public class LineComponent extends ScoreComponent
 
         var noteDragHandler = getScoreView().getNoteDragHandler();
 
-        if (noteDragHandler.isDragActive()) {
-            noteDragHandler.handleDrag(e);
+        if (noteDragHandler.handleDrag(e)) {
             return;
         }
 
@@ -517,7 +517,7 @@ public class LineComponent extends ScoreComponent
     }
 
     /** {@code null} when the click landed on anything other than an element. */
-    static @Nullable Integer elementIndexOf(@Nullable HitTarget clickHit, Line line) {
+    private static @Nullable Integer elementIndexOf(@Nullable HitTarget clickHit, Line line) {
         if (clickHit instanceof HitTarget.Element(var element)) {
             return line.getElementIndex(element);
         }
@@ -528,7 +528,14 @@ public class LineComponent extends ScoreComponent
     private boolean editLyricOnDoubleClickedElement(@Nullable HitTarget clickHit) {
         // The press already hit-tested this point for every element the drag handler
         // admits; only the cases it declines (a rest, say) still need the resolved hit.
-        var hitIndex = pressHitIndex != null ? pressHitIndex : elementIndexOf(clickHit, line);
+        // The commit at the release can delete the dragged note from the line.
+        Integer hitIndex;
+
+        if (pressHitNote != null && line.contains(pressHitNote)) {
+            hitIndex = line.getElementIndex(pressHitNote);
+        } else {
+            hitIndex = elementIndexOf(clickHit, line);
+        }
 
         if (hitIndex == null) {
             return false;
@@ -690,7 +697,7 @@ public class LineComponent extends ScoreComponent
 
         // Capture before end() clears it. Refreshed on every release, so
         // clicked can never read a value left over from an earlier press.
-        pressHitIndex = noteDragHandler.getDragElementIndex();
+        pressHitNote = noteDragHandler.getDragNote();
 
         if (getGraceEntry().mouseReleased(this, e)) {
             return;

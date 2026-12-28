@@ -68,12 +68,7 @@ public final class ProvisionalPitchShift {
         return new ProvisionalPitchShift(starts.getFirst().line().getSong(), List.copyOf(starts));
     }
 
-    /**
-     * @param delta a count of half spaces, as {@link StaffPosition#value()} counts
-     * @return {@code delta} limited so that every note stays within {@link StaffPosition#MIN} and
-     *     {@link StaffPosition#MAX}
-     */
-    public int clamp(int delta) {
+    private int clamp(int delta) {
         var minDelta = Integer.MIN_VALUE;
         var maxDelta = Integer.MAX_VALUE;
 
@@ -90,14 +85,24 @@ public final class ProvisionalPitchShift {
      * Records nothing, and leaves every accidental state as it is.
      *
      * @param delta a count of half spaces from each note's starting position, as
-     *     {@link StaffPosition#value()} counts; already limited by {@link #clamp}
+     *     {@link StaffPosition#value()} counts; limited so that every note stays within
+     *     {@link StaffPosition#MIN} and {@link StaffPosition#MAX}
+     * @return whether the notes moved from where they stood before this call
      */
-    public void moveBy(int delta) {
-        appliedDelta = delta;
+    public boolean moveBy(int delta) {
+        var limitedDelta = clamp(delta);
+
+        if (limitedDelta == appliedDelta) {
+            return false;
+        }
+
+        appliedDelta = limitedDelta;
 
         for (var start : starts) {
-            start.note().setStaffPosition(new StaffPosition(start.position().value() + delta));
+            start.note().setStaffPosition(new StaffPosition(start.position().value() + limitedDelta));
         }
+
+        return true;
     }
 
     /**

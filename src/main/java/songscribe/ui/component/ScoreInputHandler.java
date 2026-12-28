@@ -36,13 +36,12 @@ import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
-import songscribe.dom.ElementRangeInLine;
+import songscribe.dom.Direction;
 import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.Mode;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.ToggleNotationAction;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PitchShifter;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -228,12 +227,6 @@ public final class ScoreInputHandler extends KeyAdapter
 
     private static class KeyAction extends AbstractAction {
 
-        /** Signed staff-position delta that raises a pitch by one position (up on the staff). */
-        private static final int RAISE_PITCH_DELTA_SP = -1;
-
-        /** Signed staff-position delta that lowers a pitch by one position (down on the staff). */
-        private static final int LOWER_PITCH_DELTA_SP = 1;
-
         private final InputHandlerCallback callback;
         private final int code;
         private final boolean shift;
@@ -276,7 +269,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
             // With an active selection, arrow keys control that selection.
             if (elementRange != null) {
-                handleSelectionArrow(coordinator, elementRange);
+                handleSelectionArrow(coordinator);
             }
         }
 
@@ -295,13 +288,10 @@ public final class ScoreInputHandler extends KeyAdapter
             }
         }
 
-        private void handleSelectionArrow(SelectionCoordinator coordinator, ElementRangeInLine elementRange) {
-            var line = elementRange.line();
-            var bounds = elementRange.range();
-
+        private void handleSelectionArrow(SelectionCoordinator coordinator) {
             switch (code) {
-                case KeyEvent.VK_UP -> PitchShifter.shiftPitch(line, bounds, RAISE_PITCH_DELTA_SP);
-                case KeyEvent.VK_DOWN -> PitchShifter.shiftPitch(line, bounds, LOWER_PITCH_DELTA_SP);
+                case KeyEvent.VK_UP -> callback.getController().shiftSelectionPitch(Direction.UP);
+                case KeyEvent.VK_DOWN -> callback.getController().shiftSelectionPitch(Direction.DOWN);
                 case KeyEvent.VK_LEFT -> moveSelection(coordinator, Selection.Step.PREVIOUS);
                 case KeyEvent.VK_RIGHT -> moveSelection(coordinator, Selection.Step.NEXT);
                 default -> { }

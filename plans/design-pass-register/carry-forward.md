@@ -123,30 +123,18 @@ the reason for it is still in hand.
   untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
-- **→ Pass 25q, Pass 25r, Pass 25v.** Two decisions of pass 13 bind the score components. The
-  first binds row 25q. The second binds rows 25r and 25v.
-  - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
-    no accidental sign changes while the mouse moves, and `commit()` records one undo step across
-    every line of the group. `commit()` records nothing and leaves no undo step when the last
-    `moveBy` distance is zero, so a caller commits at every release and never tests for movement
-    itself. It has no `abort()`, because nothing cancels a drag. It has two callers:
-    `NoteDragHandler` holds one from the press to the end of the drag
-    (`ui/component/score/NoteDragHandler.java:227`, `:151`), and `PitchShifter.shiftPitch`
-    (`ui/component/score/PitchShifter.java:42`) makes, moves and commits one for an arrow key. A
-    cancelable drag adds the abort to the type, never a second live-write path in the UI.
-    `ProvisionalPitchShift.of` (`dom/ProvisionalPitchShift.java:55`) adds every note tied to a given one, so a
-    caller passes `Line.notesIn` (`dom/Line.java:466`) and collects no tied notes itself.
-  - The previews write their detached copies through `ElementWrite.writeDetached`
-    (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
-    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:329`) is
-    an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
-    Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
-    footnotes or the row height adjustment, which no plan names yet. `LyricsChange`, `FootnotesChange`
-    and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
-    height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
-    on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
-- **→ Pass 25q, Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
+- **→ Pass 25r, Pass 25v.** A decision of pass 13 binds the score components. The previews write their
+  detached copies through `ElementWrite.writeDetached`
+  (`ui/component/score/PreviewElementInserter.java:278-279`,
+  `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
+  `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:329`) is
+  an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
+  Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
+  footnotes or the row height adjustment, which no plan names yet. `LyricsChange`, `FootnotesChange`
+  and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
+  height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
+  on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
+- **→ Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
   `NoteDragHandler` (`ui/component/ScoreView.java:164`), and `NoteDragHandler.end`
   (`ui/component/score/NoteDragHandler.java:264`) is the one end of a drag. The release calls it, and so does
   `ScoreView.finishPendingEntry` (`:635`). A listener that exists only during a drag calls it when Swing did not deliver the
@@ -156,14 +144,10 @@ the reason for it is still in hand.
   (`ui/action/UIAction.java:491`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
   ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
-- **→ Pass 25q, Pass 25s.** These e2e tests of pass 23h are untriaged:
-  `PitchMoveSignsTest.testACommandDuringADragDoesNothingAndTheDragGoesOn` and
-  `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q), and
-  `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25s).
-- **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and
-  `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce` are
-  untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
-  preview (25r).
+- **→ Pass 25s.** `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote`, an e2e test
+  of pass 23h, is untriaged.
+- **→ Pass 25r.** `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce`
+  is untriaged: its subject is the hover preview.
 - **→ Pass 28e.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
   (`message/MessageCenter.java:35-36`, held by the private record `Installed`), and the
@@ -386,7 +370,7 @@ the reason for it is still in hand.
   `GraceEntryTest.testAPressOnALineWithNoRoomForTheGraceNoteShowsAnAlertAndEntersNothing`. Both are untriaged. Each opens
   the fixture `overfull-line.musicxml`, which shows a modal warning when it opens, so a test on it calls
   `DialogDriver.dismissOverflowWarning` first.
-- **→ Pass 25q, Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind

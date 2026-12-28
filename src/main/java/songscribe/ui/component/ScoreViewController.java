@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.dom.Direction;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Fragment;
@@ -171,11 +172,21 @@ public final class ScoreViewController {
         score.clearSelection();
     }
 
-    private void editLastInsertion(Function<Insertion, EditResult> operation) {
-        // Stands in for the DISABLE_WHEN_PLAYING flag of ToggleNotationAction: these edits
-        // arrive from key bindings that no action's enabled state gates.
+    /**
+     * Beeps when it refuses. For an edit that arrives from a key binding, which no action's enabled
+     * state gates.
+     */
+    private static boolean refusesEditDuringPlayback() {
         if (PlaybackController.isPlaying()) {
             UIUtils.beep();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void editLastInsertion(Function<Insertion, EditResult> operation) {
+        if (refusesEditDuringPlayback()) {
             return;
         }
 
@@ -191,6 +202,14 @@ public final class ScoreViewController {
             case REFUSED -> UIUtils.beep();
             case REPORTED -> { }
         }
+    }
+
+    public void shiftSelectionPitch(Direction direction) {
+        if (refusesEditDuringPlayback()) {
+            return;
+        }
+
+        operations.shiftPitch(direction);
     }
 
     public void toggleBeamWithPrevious() {
