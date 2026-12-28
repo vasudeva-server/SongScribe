@@ -37,7 +37,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreViewController;
+import songscribe.ui.edit.EditModeManager;
 
 import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
 
@@ -77,8 +77,7 @@ public final class Actions {
     public static ElementTypeAction HALF_NOTE_ACTION;
     public static ElementTypeAction WHOLE_NOTE_ACTION;
 
-    public static List<ElementTypeAction> NOTE_DURATION_ACTIONS;
-    public static DurationActionGroup DURATION_ACTION_GROUP;
+    public static ActionGroup<ElementTypeAction> DURATION_ACTION_GROUP;
 
     public static DotAction<?> DOT_ACTION;
     public static DotAction<?> DOUBLE_DOT_ACTION;
@@ -102,7 +101,6 @@ public final class Actions {
     public static FinalDoubleBarlineAction FINAL_DOUBLE_BARLINE_ACTION;
 
     public static ElementTypeAction BREATH_MARK_ACTION;
-    public static ActionGroup<ElementTypeAction> NON_DURATION_ACTION_GROUP;
 
     public static FirstSecondEndingAction MAKE_ENDING_ACTION;
     public static ArticulationAction ACCENT_ACTION;
@@ -173,12 +171,12 @@ public final class Actions {
     /**
      * Called once per process, before any constant in this class is first referenced.
      * Requires {@code mainFrame} to hold its score view, and
-     * {@link songscribe.ui.edit.EditModeManager#init} to have run.
+     * {@link EditModeManager#init} to have run.
      */
     public static void initialize(MainFrame mainFrame) {
         // Constructed here rather than in a static initializer so that merely loading this
         // class cannot register the handler before the constants it dereferences exist.
-        new ResetHandler(mainFrame.getScoreViewController());
+        new ResetHandler();
 
         SELECT_MODE_ACTION = register(ModeAction.createSelectModeAction(mainFrame));
         EDIT_MODE_ACTION = register(ModeAction.createEditModeAction(mainFrame));
@@ -193,17 +191,7 @@ public final class Actions {
         HALF_NOTE_ACTION = register(ElementTypeAction.createHalfNoteAction(mainFrame));
         WHOLE_NOTE_ACTION = register(ElementTypeAction.createWholeNoteAction(mainFrame));
 
-        NOTE_DURATION_ACTIONS = List.of(
-            GRACE_EIGHTH_NOTE_ACTION,
-            THIRTY_SECOND_NOTE_ACTION,
-            SIXTEENTH_NOTE_ACTION,
-            EIGHTH_NOTE_ACTION,
-            QUARTER_NOTE_ACTION,
-            HALF_NOTE_ACTION,
-            WHOLE_NOTE_ACTION
-        );
-
-        DURATION_ACTION_GROUP = new DurationActionGroup(
+        DURATION_ACTION_GROUP = new ActionGroup<>(
             GRACE_EIGHTH_NOTE_ACTION,
             THIRTY_SECOND_NOTE_ACTION,
             SIXTEENTH_NOTE_ACTION,
@@ -244,7 +232,6 @@ public final class Actions {
             FINAL_DOUBLE_BARLINE_ACTION,
         };
         BREATH_MARK_ACTION = register(ElementTypeAction.createBreathMarkAction(mainFrame));
-        NON_DURATION_ACTION_GROUP = new NonDurationActionGroup();
 
         MAKE_ENDING_ACTION = register(new FirstSecondEndingAction(mainFrame));
         ACCENT_ACTION = register(ArticulationAction.createAccentAction(mainFrame));
@@ -335,6 +322,9 @@ public final class Actions {
             .filter(AppMenuAction.class::isInstance)
             .map(AppMenuAction.class::cast)
             .toList();
+
+        // Not in register: an action evaluated there could read one that does not exist yet.
+        registeredActions.forEach(UIAction::updateEnabledState);
     }
 
     private static <A extends UIAction> A register(A action) {
@@ -342,7 +332,6 @@ public final class Actions {
         return action;
     }
 
-    /** Every action that {@link #initialize} builds, each one once, in construction order. */
     public static List<UIAction> allActions() {
         return Collections.unmodifiableList(registeredActions);
     }
@@ -361,26 +350,9 @@ public final class Actions {
             .findFirst();
     }
 
-    private static void resetToDefaults(ScoreViewController controller) {
-        // Non-silent resets — these need perform() to update downstream state
-        // (ScoreView.mode via ModeDidChangeNotification, preview element via
-        // ScoreViewController.rebuildPreviewElement)
-        MODE_ACTION_GROUP.select(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
-        DURATION_ACTION_GROUP.select(QUARTER_NOTE_ACTION, QUARTER_NOTE_ACTION);
-
-        NoteEntrySelection.clearNoteDecorations();
-        DYNAMIC_MARKING_ACTION_GROUP.clearSelection();
-        NON_DURATION_ACTION_GROUP.clearSelection();
-
-        REST_ACTION.setSelected(false);
-        FERMATA_ACTION.setSelected(false);
-        TRILL_ACTION.setSelected(false);
-
-        // The select() above does nothing when the quarter note is already selected, and the
-        // resets after it are silent, so without this the preview keeps the previous
-        // document's decorations. The element is rebuilt, not just redecorated, because a
-        // rest or barline preview cannot be decorated back into a note.
-        controller.rebuildPreviewElement();
+    private static void resetToDefaults() {
+        MODE_ACTION_GROUP.checkAndPerformIfUnchecked(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
+        EditModeManager.getEntryState().reset();
     }
 
     public static List<AppMenuAction> getAppMenuActions() {
@@ -393,16 +365,13 @@ public final class Actions {
     /** Lives for the process. */
     private static final class ResetHandler {
 
-        private final ScoreViewController controller;
-
-        private ResetHandler(ScoreViewController controller) {
-            this.controller = controller;
+        private ResetHandler() {
             MessageSubscription.addProcessListener(this);
         }
 
         @Handler(priority = HandlerPriority.HIGH)
         public void documentDidLoad(DocumentDidLoadNotification message) {
-            resetToDefaults(controller);
+            resetToDefaults();
         }
     }
 }

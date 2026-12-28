@@ -20,8 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementWrite;
@@ -51,11 +49,6 @@ public final class FermataAction extends NoteOnlyAction {
     @Override
     public OpName getUndoOpName() {
         return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA);
-    }
-
-    @Override
-    protected void applySelectedState(ActionEvent e) {
-        SelectionActionApplier.applyToSelection(getScoreView(), this);
     }
 
     @Override

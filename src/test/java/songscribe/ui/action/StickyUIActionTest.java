@@ -89,6 +89,7 @@ class StickyUIActionTest extends UnitTest {
     @BeforeEach
     void setUp() {
         action = new CountingAction(MockEnvHelper.setupMockEnv().frame());
+        action.updateEnabledState();
         menuItem = new JCheckBoxMenuItem(action);
     }
 

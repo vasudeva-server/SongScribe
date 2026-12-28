@@ -86,7 +86,6 @@ class PreferencesDialogTest extends E2ETest {
         PrefsKey.PLAYBACK_VOLUME,
         PrefsKey.PLAYBACK_TEMPO,
         PrefsKey.INSTRUMENT,
-        PrefsKey.LOOP_PLAYBACK,
         PrefsKey.DIALOG_GEOMETRY
     );
 
@@ -123,7 +122,16 @@ class PreferencesDialogTest extends E2ETest {
     @BeforeEach
     void rememberPreferences() {
         restorers = AppDriver.readOnEventThread(
-            () -> WRITTEN_KEYS.stream().map(PreferencesDialogTest::restorer).toList());
+            () -> Stream.concat(
+                WRITTEN_KEYS.stream().map(PreferencesDialogTest::restorer),
+                Stream.of(loopButtonRestorer())).toList());
+    }
+
+    private static Runnable loopButtonRestorer() {
+        var loop = PlaybackController.LOOP_PLAYBACK_ACTION;
+        var wasSelected = loop.isSelected();
+
+        return () -> loop.setSelected(wasSelected);
     }
 
     private static <T> Runnable restorer(PrefsKey<T> key) {

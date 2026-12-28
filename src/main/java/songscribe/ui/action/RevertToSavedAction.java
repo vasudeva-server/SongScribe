@@ -39,12 +39,6 @@ public final class RevertToSavedAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_REVERT_TO_SAVED)).withCommand("revert-to-saved"),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
-
-        // UIAction's constructor never calls updateEnabledState(), so a fresh action stays
-        // enabled (AbstractAction's default) until a notification this action listens for
-        // fires. Nothing does at launch — there's no save, undo, or song change yet — so
-        // without this call the action is wrongly enabled from startup until one occurs.
-        updateEnabledState();
     }
 
     @Override

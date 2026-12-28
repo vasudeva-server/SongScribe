@@ -47,8 +47,6 @@ import songscribe.message.notification.GraceEntryDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.ActionReflector;
-import songscribe.ui.action.Actions;
-import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.LineComponent;
@@ -444,16 +442,7 @@ public final class GraceEntry {
         // the line's layout directly to lay out and render the new grace note.
         lineComponent.invalidateLayout();
 
-        // Deselect all embellishment actions. This must precede the duration selection
-        // below: that selection synchronously rebuilds the preview element, decorating it
-        // from whatever toggles are selected at that moment. Clearing afterwards would
-        // leave the already-built preview — the very object handleClick inserts as the
-        // host — carrying the grace note's decorations.
-        NoteEntrySelection.clearNoteDecorations();
-
-        // Select crotchet duration for the host note via the action group so the
-        // grace note button is properly deselected.
-        Actions.DURATION_ACTION_GROUP.select(Actions.QUARTER_NOTE_ACTION, this);
+        EditModeManager.getEntryState().reset();
 
         // The entry must be in progress before the message is posted, so that
         // UIAction.enableFromGraceEntry disables the actions lacking ENABLED_DURING_GRACE_ENTRY.
@@ -461,9 +450,8 @@ public final class GraceEntry {
 
         post(new GraceEntryDidChangeNotification());
 
-        // Hide the preview element that was shown by the DurationSelectedMessage
-        // handler triggered by perform() above. It will be re-shown at the correct
-        // locked x-position when the grace note starts to await its host.
+        // The reset of the entry state above showed a new preview element under the pointer. It is
+        // shown again, at the place of the host, when the grace note starts to await its host.
         PreviewElementManager.hidePreviewElement();
     }
 
@@ -564,7 +552,9 @@ public final class GraceEntry {
             // Runs after the glissando: the pair must be established for the sync to converge.
             line.normalizeGracePair(graceNoteIndex);
 
-            line.getSong().whenAccepted(() -> actionReflector.reflectElement(hostNote));
+            // The entry must still be a Pairing when this runs: the layout of the line is stale then,
+            // and only an entry in progress keeps the new preview element from being placed on it.
+            line.getSong().whenAccepted(() -> actionReflector.takeChoicesFrom(hostNote));
         });
 
         resetState();

@@ -22,13 +22,15 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import net.engio.mbassy.listener.Handler;
+
 import songscribe.Strings;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
 
-public final class ModeAction extends ToggleUIAction {
+public final class ModeAction extends MirroredUIAction {
 
     private static final int ICON_SIZE = 22;
 
@@ -59,6 +61,7 @@ public final class ModeAction extends ToggleUIAction {
     private ModeAction(MainFrame mainFrame, Mode mode, ActionPresentation presentation) {
         super(mainFrame, presentation, AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING));
         this.mode = mode;
+        setSelected(getScoreView().getMode() == mode);
     }
 
     public Mode getMode() {
@@ -66,7 +69,12 @@ public final class ModeAction extends ToggleUIAction {
     }
 
     @Override
-    protected void applySelectedState(ActionEvent e) {
+    protected void performAction(ActionEvent e) {
         MessageCenter.post(new ModeDidChangeNotification(mode));
+    }
+
+    @Handler
+    public void modeDidChange(ModeDidChangeNotification message) {
+        setSelected(message.getMode() == mode);
     }
 }

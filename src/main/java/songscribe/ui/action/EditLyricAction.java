@@ -25,16 +25,16 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.dom.ElementRangeInLine;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
-import static java.awt.event.KeyEvent.META_DOWN_MASK;
 import static java.awt.event.KeyEvent.VK_L;
 
 public final class EditLyricAction extends UIAction {
 
-    public static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
+    private static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
         .requiring(SelectionRequirement.SINGLE)
         .onSelectedLine(LineRule.DISABLES)
         .and(
@@ -55,7 +55,7 @@ public final class EditLyricAction extends UIAction {
                 .withGlyphIcon("\uEF6E", 22)
                 .withCommand("edit-lyric")
                 .withTooltip(Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP))
-                .withAccelerator(KeyStroke.getKeyStroke(VK_L, META_DOWN_MASK)),
+                .withAccelerator(KeyStroke.getKeyStroke(VK_L, UIUtils.MENU_SHORTCUT_MASK)),
             RULES
         );
     }

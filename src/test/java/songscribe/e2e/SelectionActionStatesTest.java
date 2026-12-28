@@ -38,7 +38,6 @@ class SelectionActionStatesTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
-    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
 
     @Test
     void testAnAccidentalIsEnabledForANoteSelectedAfterARest() {
@@ -95,21 +94,6 @@ class SelectionActionStatesTest extends E2ETest {
 
         assertThat(app.isMenuItemChecked(Actions.FALL_ACTION)).as("the fall is lit after the refusal").isFalse();
         assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
-    }
-
-    @Test
-    void testADurationChosenWhileATieIsSelectedIsKeptWhenTheTieIsDeselected() {
-        var fixture = SongFixture.TIE_ACROSS_LINE_BREAK;
-        score.loadFixture(fixture);
-        var tie = hitRegions.tieTarget(fixture.at(SongFixture.Place.LAST_NOTE_OF_FIRST_LINE));
-        assertThat(isEighthNoteChosen()).as("the eighth note is not chosen at the start").isFalse();
-        hitRegions.selectDecoration(ScoreDriver.FIRST_LINE, tie);
-        assertThat(hitRegions.selectedTarget()).as("the click selects the tie").isEqualTo(tie);
-
-        app.clickMenuItem(Actions.EIGHTH_NOTE_ACTION);
-        score.deselectAll();
-
-        assertThat(isEighthNoteChosen()).as("the eighth note is still chosen").isTrue();
     }
 
     private static boolean isEighthNoteChosen() {

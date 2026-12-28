@@ -40,12 +40,13 @@ public final class DeselectAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DESELECT))
                 .withCommand("deselect")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, UIUtils.MENU_SHORTCUT_MASK)),
-            AvailabilityRules.DEFAULT
-                .requiring(SelectionRequirement.AT_LEAST_ONE)
-                // A selected line is still a selection this action must be able to dismiss.
-                .onSelectedLine(LineRule.SATISFIES)
-                .and(Flag.DISABLE_WHEN_PLAYING)
+            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
+    }
+
+    @Override
+    protected boolean enableFromOwnRule() {
+        return getScoreView().getSelectionCoordinator().hasSelection();
     }
 
     @Override

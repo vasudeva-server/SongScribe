@@ -54,6 +54,7 @@ import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 
@@ -111,21 +112,26 @@ public class MenuController {
         }
     }
 
+    private static <A extends UIAction> A evaluated(A action) {
+        action.updateEnabledState();
+        return action;
+    }
+
     @Initializer
     JMenu initFileMenu() {
         var menu = new JMenu(Strings.get(Strings.MENU_FILE));
-        menu.add(NewAction.createAction(mainFrame));
-        menu.add(OpenAction.createAction(mainFrame));
+        menu.add(evaluated(NewAction.createAction(mainFrame)));
+        menu.add(evaluated(OpenAction.createAction(mainFrame)));
         openRecentMenu = new JMenu(Strings.get(Strings.MENU_FILE_OPEN_RECENT));
         rebuildOpenRecentMenu();
         menu.add(openRecentMenu);
-        menu.add(CloseWindowAction.createAction(mainFrame));
+        menu.add(evaluated(CloseWindowAction.createAction(mainFrame)));
 
         menu.addSeparator();
 
-        menu.add(SaveAction.createAction(mainFrame));
-        menu.add(SaveAsAction.createAction(mainFrame));
-        menu.add(RevertToSavedAction.createAction(mainFrame));
+        menu.add(evaluated(SaveAction.createAction(mainFrame)));
+        menu.add(evaluated(SaveAsAction.createAction(mainFrame)));
+        menu.add(evaluated(RevertToSavedAction.createAction(mainFrame)));
 
         menu.addSeparator();
 
@@ -160,7 +166,7 @@ public class MenuController {
             var actions = new ArrayList<OpenRecentAction>(recents.size());
 
             for (var i = 0; i < recents.size(); i++) {
-                actions.add(new OpenRecentAction(mainFrame, labels.get(i), recents.get(i)));
+                actions.add(evaluated(new OpenRecentAction(mainFrame, labels.get(i), recents.get(i))));
             }
 
             openRecentActions = List.copyOf(actions);
@@ -298,9 +304,9 @@ public class MenuController {
         menu.addSeparator();
 
         var lineMenu = new JMenu(Strings.get(Strings.MENU_SONG_LINE));
-        lineMenu.add(InsertLineAction.createAddLineAction(mainFrame));
-        lineMenu.add(InsertLineAction.createInsertLineBeforeAction(mainFrame));
-        lineMenu.add(InsertLineAction.createInsertLineAfterAction(mainFrame));
+        lineMenu.add(evaluated(InsertLineAction.createAddLineAction(mainFrame)));
+        lineMenu.add(evaluated(InsertLineAction.createInsertLineBeforeAction(mainFrame)));
+        lineMenu.add(evaluated(InsertLineAction.createInsertLineAfterAction(mainFrame)));
         menu.add(lineMenu);
 
         if (!SystemInfo.isMacOS) {

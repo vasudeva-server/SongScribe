@@ -72,6 +72,7 @@ import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryChoices;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -342,8 +343,10 @@ final class ScoreDriver {
     }
 
     private static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
+        var choices = EntryChoices.DEFAULT.withType(type);
+
         return Arrays.stream(actions)
-            .filter(action -> action.getType() == type)
+            .filter(action -> action.isChosenIn(choices))
             .findFirst()
             .orElseThrow();
     }

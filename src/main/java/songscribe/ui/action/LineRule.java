@@ -26,7 +26,10 @@ package songscribe.ui.action;
  */
 public enum LineRule {
 
-    /** A selected line counts as no selected element. */
+    /**
+     * A selected line is judged against the action's {@link SelectionRequirement} as no selected
+     * element. Each {@link UIAction.Flag} still sees the elements of the line.
+     */
     JUDGED_BY_COUNT,
 
     DISABLES,

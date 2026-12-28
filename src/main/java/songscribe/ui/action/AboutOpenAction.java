@@ -27,8 +27,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AboutDialog;
 
 /**
- * Opens the About window. Not a {@link DialogOpenAction}: {@link AboutDialog} disposes itself on
- * dismissal and is built fresh each time.
+ * Opens the About window.
  */
 public final class AboutOpenAction extends UIAction implements UIAction.AppMenuAction {
 

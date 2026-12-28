@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.Action;
@@ -84,12 +85,12 @@ class CommandUndoTest extends E2ETest {
     }
 
     /**
+     * One command on the selected note.
+     *
      * @param action answers the action, which exists only once the frame is built
-     * @param place  the note that the command acts on
      */
     private record ActionCase(
-        String description, SongFixture fixture, Place place, Control control, OtherNotes otherNotes,
-        Supplier<UIAction> action) {
+        String description, Control control, OtherNotes otherNotes, Supplier<UIAction> action) {
 
         @Override
         public String toString() {
@@ -107,37 +108,30 @@ class CommandUndoTest extends E2ETest {
         List<String> marks) {}
 
     static Stream<ActionCase> actionCases() {
-        var three = SongFixture.THREE_NOTES;
-
         var unchanged = OtherNotes.UNCHANGED;
 
         return Stream.of(
             new ActionCase(
-                "a sharp", three, Place.FIRST_NOTE, Control.TOOLBAR_BUTTON, OtherNotes.SIGNS_FOLLOW,
-                () -> Actions.SHARP_ACTION),
+                "a sharp", Control.TOOLBAR_BUTTON, OtherNotes.SIGNS_FOLLOW, () -> Actions.SHARP_ACTION),
+            new ActionCase("an accent", Control.MENU_ITEM, unchanged, () -> Actions.ACCENT_ACTION),
+            new ActionCase("a fall added", Control.MENU_ITEM, unchanged, () -> Actions.FALL_ACTION),
             new ActionCase(
-                "an accent", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.ACCENT_ACTION),
-            new ActionCase(
-                "a fall added", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.FALL_ACTION),
-            new ActionCase(
-                "a flipped stem", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged,
-                () -> Actions.FLIP_STEM_DIRECTION_ACTION));
+                "a flipped stem", Control.MENU_ITEM, unchanged, () -> Actions.FLIP_STEM_DIRECTION_ACTION));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("actionCases")
     void testOneUndoTakesBackTheChangeToTheNoteAndRedoMakesItAgain(ActionCase actionCase) {
-        score.loadFixture(actionCase.fixture());
-        var index = actionCase.fixture().at(actionCase.place()).elementIndex();
-        score.selectNote(actionCase.fixture().at(actionCase.place()));
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var note = fixture.at(Place.FIRST_NOTE);
+        var index = note.elementIndex();
+        score.selectNote(note);
         var action = actionCase.action().get();
         assertThat(app.isEnabled(action)).as("the selected note takes the command %s", action).isTrue();
         var start = looks();
 
-        switch (actionCase.control()) {
-            case TOOLBAR_BUTTON -> app.clickToolbarButton(action);
-            case MENU_ITEM -> app.clickMenuItem(action);
-        }
+        click(actionCase.control(), action);
 
         var end = looks();
         assertThat(end.get(index)).as("the command changes the note").isNotEqualTo(start.get(index));
@@ -152,6 +146,13 @@ class CommandUndoTest extends E2ETest {
 
         undo.redo();
         assertThat(looks()).as("Redo makes the change again").isEqualTo(end);
+    }
+
+    private void click(Control control, UIAction action) {
+        switch (control) {
+            case TOOLBAR_BUTTON -> app.clickToolbarButton(action);
+            case MENU_ITEM -> app.clickMenuItem(action);
+        }
     }
 
     /**
@@ -220,88 +221,67 @@ class CommandUndoTest extends E2ETest {
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
 
-    @Test
-    void testToggleTieOnTwoNotesOfOnePitchTiesThemAndOneUndoRemovesTheTie() {
-        var fixture = SongFixture.THREE_NOTES;
+    /**
+     * One command that adds a mark over a range of notes.
+     *
+     * @param action  answers the action, which exists only once the frame is built
+     * @param hasMark whether the score of the test that it is given shows the mark
+     */
+    private record AddedMarkCase(
+        String description, SongFixture fixture, Place from, Place to, Control control,
+        Supplier<UIAction> action, Predicate<CommandUndoTest> hasMark) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<AddedMarkCase> addedMarkCases() {
+        var three = SongFixture.THREE_NOTES;
+        var ending = SongFixture.NOTE_BETWEEN_REPEATS;
+        var eighths = SongFixture.TWO_EIGHTH_NOTES;
+
+        return Stream.of(
+            new AddedMarkCase(
+                "a tie", three, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
+                () -> Actions.TOGGLE_TIE_ACTION, test -> test.isTiedToNext(three.at(Place.FIRST_NOTE))),
+            new AddedMarkCase(
+                "a first/second ending", ending, Place.FIRST_NOTE, Place.FIRST_NOTE_AFTER_REPEAT, Control.MENU_ITEM,
+                () -> Actions.MAKE_ENDING_ACTION, test -> test.endingCount() == 1),
+            new AddedMarkCase(
+                "a crescendo", three, Place.FIRST_NOTE, Place.THIRD_NOTE, Control.MENU_ITEM,
+                () -> Actions.HAIRPIN_CRESCENDO_ACTION, test -> test.hasHairpinOf(Hairpin.Kind.CRESCENDO)),
+            new AddedMarkCase(
+                "a beam", eighths, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
+                () -> Actions.TOGGLE_BEAM_ACTION,
+                test -> test.isOneBeamOver(eighths.at(Place.FIRST_NOTE), eighths.at(Place.SECOND_NOTE))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("addedMarkCases")
+    void testTheCommandAddsItsMarkOverTheSelectionAndOneUndoRemovesIt(AddedMarkCase markCase) {
+        var fixture = markCase.fixture();
         score.loadFixture(fixture);
-        var anchor = fixture.at(Place.FIRST_NOTE);
-        score.selectRange(anchor, fixture.at(Place.SECOND_NOTE));
-        var action = Actions.TOGGLE_TIE_ACTION;
-        assertThat(app.isEnabled(action)).as("two notes on one pitch take a tie").isTrue();
-        assertThat(isTiedToNext(anchor)).as("before the command").isFalse();
+        score.selectRange(fixture.at(markCase.from()), fixture.at(markCase.to()));
+        var action = markCase.action().get();
+        var hasMark = markCase.hasMark();
+        assertThat(app.isEnabled(action)).as("the selection takes the command %s", action).isTrue();
+        assertThat(hasMark.test(this)).as("before the command").isFalse();
 
-        app.clickToolbarButton(action);
+        click(markCase.control(), action);
 
-        assertThat(isTiedToNext(anchor)).as("the command ties the two notes").isTrue();
+        assertThat(hasMark.test(this)).as("the command adds its mark").isTrue();
 
         undo.undo();
 
-        assertThat(isTiedToNext(anchor)).as("one Undo removes the tie").isFalse();
+        assertThat(hasMark.test(this)).as("one Undo removes the mark").isFalse();
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
 
     private boolean isTiedToNext(ElementLocation location) {
         return AppDriver.readOnEventThread(
             () -> score.song().elementAt(location) instanceof NoteElement note && note.isTiedToNext());
-    }
-
-    @Test
-    void testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt() {
-        var fixture = SongFixture.NOTE_BETWEEN_REPEATS;
-        score.loadFixture(fixture);
-        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.FIRST_NOTE_AFTER_REPEAT));
-        var action = Actions.MAKE_ENDING_ACTION;
-        assertThat(app.isEnabled(action)).as("a note, a right repeat and a note take an ending").isTrue();
-        assertThat(endingCount()).as("before the command").isZero();
-
-        app.clickMenuItem(action);
-
-        assertThat(endingCount()).as("the command adds the ending").isOne();
-
-        undo.undo();
-
-        assertThat(endingCount()).as("one Undo removes the ending").isZero();
-        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
-    }
-
-    @Test
-    void testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt() {
-        var fixture = SongFixture.THREE_NOTES;
-        score.loadFixture(fixture);
-        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
-        var action = Actions.HAIRPIN_CRESCENDO_ACTION;
-        assertThat(app.isEnabled(action)).as("the three notes take a crescendo").isTrue();
-        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("before the command").isFalse();
-
-        app.clickMenuItem(action);
-
-        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("the command adds the hairpin").isTrue();
-
-        undo.undo();
-
-        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("one Undo removes the hairpin").isFalse();
-        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
-    }
-
-    @Test
-    void testToggleBeamOverTwoEighthNotesBeamsThemAndOneUndoRemovesTheBeam() {
-        var fixture = SongFixture.TWO_EIGHTH_NOTES;
-        score.loadFixture(fixture);
-        var first = fixture.at(Place.FIRST_NOTE);
-        var second = fixture.at(Place.SECOND_NOTE);
-        score.selectRange(first, second);
-        var action = Actions.TOGGLE_BEAM_ACTION;
-        assertThat(app.isEnabled(action)).as("two eighth notes take a beam").isTrue();
-        assertThat(isOneBeamOver(first, second)).as("before the command").isFalse();
-
-        app.clickToolbarButton(action);
-
-        assertThat(isOneBeamOver(first, second)).as("the command beams the two notes").isTrue();
-
-        undo.undo();
-
-        assertThat(isOneBeamOver(first, second)).as("one Undo removes the beam").isFalse();
-        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
 
     private boolean isOneBeamOver(ElementLocation first, ElementLocation last) {

@@ -30,8 +30,9 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.edit.EntryChoices;
 
-public final class ArticulationAction extends NoteOnlyAction {
+public final class ArticulationAction extends NoteOnlyAction implements UIAction.EntryChooser<NoteElement> {
 
     private static final int ICON_SIZE = 22;
 
@@ -94,6 +95,19 @@ public final class ArticulationAction extends NoteOnlyAction {
     @Override
     public boolean matchesElement(NoteElement element) {
         return element.hasArticulation(articulationType);
+    }
+
+    @Override
+    public boolean isChosenIn(EntryChoices choices) {
+        return choices.articulations().contains(articulationType);
+    }
+
+    @Override
+    public EntryChoices chosenIn(EntryChoices choices, Toggle toggle) {
+        return switch (toggle) {
+            case APPLY -> choices.withArticulation(articulationType);
+            case REMOVE -> choices.withoutArticulation(articulationType);
+        };
     }
 
     @Override

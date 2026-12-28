@@ -23,7 +23,6 @@ package songscribe.ui.component.score;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.util.List;
-import java.util.Objects;
 import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
@@ -151,9 +150,9 @@ public final class PreviewElementManager {
     }
 
     /**
-     * Call it also after the preview element is redecorated in place. A new element takes the staff
-     * position of the preview note that it replaces, until it is placed. The preview is placed
-     * under the pointer at once, so after a change of a line, discard the layout of that line first.
+     * A new element takes the staff position of the preview note that it replaces, until it is
+     * placed. The preview is placed under the pointer at once, so after a change of a line, discard
+     * the layout of that line first.
      *
      * @param element null to clear it
      */
@@ -174,14 +173,15 @@ public final class PreviewElementManager {
     }
 
     /**
-     * Gives the preview a new element of the same type, after the preview element was placed on a
-     * line. The preview is not placed. Inside an edit, the change of the song then places it.
-     * Elsewhere, discard the layout of the changed line, then place the preview.
+     * Gives the preview a new element, made from what the user chose for the next click, after the
+     * preview element was placed on a line. The preview is not placed. Inside an edit, the change of
+     * the song then places it. Elsewhere, discard the layout of the changed line, then place the
+     * preview.
      */
     public static void renewPreviewElement() {
         // Nothing here may ask what is under the pointer: the layout of the line does not hold the
         // placed element yet.
-        replaceElement(NoteEntrySelection.newElement(Objects.requireNonNull(previewElement).getType()));
+        replaceElement(NoteEntrySelection.newElement());
         PreviewOverlayRegistry.repaintHost();
     }
 

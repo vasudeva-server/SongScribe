@@ -31,12 +31,11 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.BarWasSelectedNotification;
-import songscribe.message.notification.DurationWasSelectedNotification;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.edit.EntryChoices;
 
-public class ElementTypeAction extends StickyUIAction implements UIAction.ElementReplaceable<StaffElement> {
+public class ElementTypeAction extends StickyUIAction
+    implements UIAction.ElementReplaceable<StaffElement>, UIAction.EntryChooser<StaffElement> {
 
     public enum Role {DURATION, NON_DURATION}
 
@@ -46,9 +45,8 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT);
 
     // The six plain durations stay live during a grace note entry: with no staff selection possible there
-    // they reach neither replaceTerminalIfSelected nor applyToSelection and only re-arm
-    // the preview duration, which is how the host note's duration is chosen — enterGraceNote
-    // itself selects one through DURATION_ACTION_GROUP, which runs perform.
+    // they change no element and only choose what the next click enters, which is how the user
+    // chooses the duration of the host note.
     private static final AvailabilityRules PLAIN_DURATION_RULES =
         DURATION_RULES.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
@@ -243,10 +241,6 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         undoOpName = entry.undoOpName();
     }
 
-    public ElementType getType() {
-        return type;
-    }
-
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
         if (role == Role.DURATION) {
@@ -276,6 +270,17 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     @Override
     public boolean matchesElement(StaffElement element) {
         return element.getType().toNote() == type;
+    }
+
+    @Override
+    public boolean isChosenIn(EntryChoices choices) {
+        return choices.type() == type;
+    }
+
+    @Override
+    public EntryChoices chosenIn(EntryChoices choices, Toggle toggle) {
+        // A sticky action cannot be unchecked, so there is no type to take away.
+        return choices.withType(type);
     }
 
     @Override
@@ -336,14 +341,8 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         }
 
         if (SelectionActionApplier.applyToSelection(getScoreView(), this)
-                != SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
-            return;
-        }
-
-        if (role == Role.DURATION) {
-            MessageCenter.post(new DurationWasSelectedNotification(type));
-        } else {
-            MessageCenter.post(new BarWasSelectedNotification(type));
+                == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
+            choose();
         }
     }
 }

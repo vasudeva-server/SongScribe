@@ -69,11 +69,10 @@ import songscribe.message.mutation.TempoChange;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 import songscribe.message.notification.EditWasRefusedNotification;
-import songscribe.message.notification.ElementTypeWasSelectedNotification;
+import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
@@ -148,32 +147,12 @@ public final class ScoreViewController {
     }
 
     @Handler
-    public void elementTypeWasSelected(ElementTypeWasSelectedNotification message) {
-        PreviewElementManager.setPreviewElement(NoteEntrySelection.newElement(message.getNoteType()));
-    }
-
-    @Handler
-    public void restModeDidChange(RestModeDidChangeNotification message) {
+    public void entryStateDidChange(EntryStateDidChangeNotification message) {
         rebuildPreviewElement();
     }
 
-    /**
-     * Required whenever the element's type may have changed; decorating in place cannot turn a
-     * rest back into a note.
-     */
-    public void rebuildPreviewElement() {
+    private static void rebuildPreviewElement() {
         PreviewElementManager.setPreviewElement(NoteEntrySelection.newElement());
-    }
-
-    public void updatePreviewDecorations() {
-        var previewElement = PreviewElementManager.getPreviewElement();
-
-        if (previewElement != null) {
-            NoteEntrySelection.decorate(previewElement);
-            PreviewElementManager.setPreviewElement(previewElement);
-        } else {
-            rebuildPreviewElement();
-        }
     }
 
     /** A placement for which {@link LinePlacement#requiresLineSelection} holds needs a selected line. */
@@ -426,9 +405,7 @@ public final class ScoreViewController {
         var mode = message.getMode();
         score.setMode(mode);
 
-        // Entering edit mode drops any selection and syncs the preview element with the
-        // currently selected duration button. Reflection may have changed the selected
-        // button while in select mode without posting a DurationSelectedMessage.
+        // Select mode takes the preview element away.
         if (mode == Mode.EDIT) {
             score.clearSelection();
             rebuildPreviewElement();

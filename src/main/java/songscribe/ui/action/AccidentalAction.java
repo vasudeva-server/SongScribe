@@ -33,11 +33,11 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.NoteFeedback;
 
 /**
- * The toolbar control for one accidental. The song's chain walk, not this action, decides what is
- * written.
+ * The toolbar control for one accidental.
  *
  * <p>Selected and enabled state follow the note's {@link ChainedAccidental}, with {@code a} this
  * action's accidental, {@code s} the note's sounding alteration and {@code k} the key's alteration
@@ -53,7 +53,8 @@ import songscribe.ui.playback.NoteFeedback;
  * </table>
  */
 // Widens: the accidental glyph is drawn to the left of the notehead, inside the note's column.
-public final class AccidentalAction extends NoteOnlyAction implements UIAction.WidensColumn<NoteElement> {
+public final class AccidentalAction extends NoteOnlyAction
+    implements UIAction.WidensColumn<NoteElement>, UIAction.EntryChooser<NoteElement> {
 
     /**
      * Live during a grace note entry, where no staff selection is possible, so the toggle only decorates
@@ -159,10 +160,6 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return undoOpName;
     }
 
-    public Accidental getAccidental() {
-        return accidental;
-    }
-
     /**
      * Whether this action's accidental is the one {@code element} sounds, by the table in the
      * class Javadoc: never for an {@code IN_KEY} note, whose sounding is its key's.
@@ -203,6 +200,16 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
     }
 
     @Override
+    public boolean isChosenIn(EntryChoices choices) {
+        return choices.accidental() == accidental;
+    }
+
+    @Override
+    public EntryChoices chosenIn(EntryChoices choices, Toggle toggle) {
+        return choices.withAccidental(toggle == Toggle.APPLY ? accidental : null);
+    }
+
+    @Override
     public ElementWrite<NoteElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
         return new ElementWrite.Choose(
             toggle == Toggle.APPLY ? accidental : keyAlterationAt(line, index, element));
@@ -215,7 +222,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
     @Override
     protected void applySelectedState(ActionEvent e) {
         switch (SelectionActionApplier.applyToSelection(getScoreView(), this)) {
-            case NO_ELEMENTS_SELECTED -> getScoreViewController().updatePreviewDecorations();
+            case NO_ELEMENTS_SELECTED -> choose();
             case CHANGED -> playSelectedNote();
             case NOTHING_TO_CHANGE, REFUSED -> {
             }

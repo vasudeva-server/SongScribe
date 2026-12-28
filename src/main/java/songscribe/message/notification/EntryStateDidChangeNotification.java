@@ -17,16 +17,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.ui.playback;
 
-import songscribe.ui.action.ActionPresentation;
-import songscribe.ui.action.AvailabilityRules;
-import songscribe.ui.action.UIAction;
-import songscribe.ui.component.MainFrame;
+package songscribe.message.notification;
 
-abstract class SequencerAction extends UIAction {
-
-    protected SequencerAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
-    }
-}
+/**
+ * Posted when what the next click in the score enters has changed, and when it is reset, even to
+ * what it already was.
+ */
+public final class EntryStateDidChangeNotification extends CommandAvailabilityDidChangeNotification {}

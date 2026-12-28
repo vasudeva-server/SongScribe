@@ -33,10 +33,11 @@ import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.edit.EntryChoices;
 
 // Widens: each dot is drawn to the right of the notehead, inside the note's column.
 public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction<E>
-    implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E> {
+    implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E>, UIAction.EntryChooser<E> {
 
     private static final int ICON_SIZE = 18;
 
@@ -101,13 +102,6 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
         return undoOpName;
     }
 
-    public Dots dots() {
-        return dots;
-    }
-
-    /**
-     * A duration-typed element is always {@link Dottable}.
-     */
     @Override
     @SuppressWarnings("unchecked") // safe: every element of a duration type is Dottable
     public @Nullable E admit(StaffElement element) {
@@ -120,7 +114,21 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
     }
 
     @Override
+    public boolean isChosenIn(EntryChoices choices) {
+        return choices.dots() == dots;
+    }
+
+    @Override
+    public EntryChoices chosenIn(EntryChoices choices, Toggle toggle) {
+        return choices.withDots(dotsAfter(toggle));
+    }
+
+    @Override
     public ElementWrite<E> writeFor(Line line, int index, E element, Toggle toggle) {
-        return new ElementWrite.SetDots<>(toggle == Toggle.APPLY ? dots : Dots.NONE);
+        return new ElementWrite.SetDots<>(dotsAfter(toggle));
+    }
+
+    private Dots dotsAfter(Toggle toggle) {
+        return toggle == Toggle.APPLY ? dots : Dots.NONE;
     }
 }

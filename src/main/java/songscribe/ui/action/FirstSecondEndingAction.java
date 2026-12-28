@@ -27,8 +27,7 @@ import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Makes a first/second ending from the selection. It judges the selection again when
- * it runs, so it acts on the selection as it is then.
+ * Makes a first/second ending from the selection.
  */
 public final class FirstSecondEndingAction extends UIAction {
 

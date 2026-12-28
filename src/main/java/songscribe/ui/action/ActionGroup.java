@@ -5,8 +5,6 @@ import java.beans.PropertyChangeListener;
 import java.util.List;
 import javax.swing.Action;
 
-import org.jspecify.annotations.Nullable;
-
 /**
  * A set of actions of which at most one is selected at a time.
  *
@@ -19,7 +17,7 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
     private final List<T> actions;
 
     /**
-     * @param actions each of them unchecked
+     * @param actions at most one of them checked
      */
     @SafeVarargs
     public ActionGroup(T... actions) {
@@ -32,27 +30,9 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
     }
 
     /**
-     * @return the checked member, or {@code null} when no member is checked
-     */
-    @Nullable
-    public T getSelected() {
-        return actions.stream().filter(SelectableUIAction::isSelected).findFirst().orElse(null);
-    }
-
-    public void clearSelection() {
-        actions.forEach(action -> action.setSelected(false));
-    }
-
-    public boolean anySelected() {
-        return actions.stream().anyMatch(SelectableUIAction::isSelected);
-    }
-
-    /**
-     * Checks {@code action}, and performs it only when it was not already checked.
-     *
      * @param source as for {@link UIAction#perform}
      */
-    public void select(T action, Object source) {
+    public void checkAndPerformIfUnchecked(T action, Object source) {
         var changed = !action.isSelected();
         action.setSelected(true);
 

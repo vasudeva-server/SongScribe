@@ -134,6 +134,12 @@ public final class PlaybackController {
         REWIND_ACTION = RewindAction.createAction(mainFrame);
         PLAY_WITH_REPEATS_ACTION = PlayWithRepeatsAction.createAction(mainFrame);
         LOOP_PLAYBACK_ACTION = LoopPlaybackAction.createAction(mainFrame);
+
+        PLAY_STOP_ACTION.updateEnabledState();
+        REWIND_ACTION.updateEnabledState();
+        PLAY_WITH_REPEATS_ACTION.updateEnabledState();
+        LOOP_PLAYBACK_ACTION.updateEnabledState();
+
         observePreferences();
     }
 

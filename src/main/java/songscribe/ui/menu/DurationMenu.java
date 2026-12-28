@@ -30,7 +30,7 @@ public class DurationMenu extends JMenu {
     public DurationMenu() {
         super(Strings.get(Strings.MENU_NOTATION_DURATION));
 
-        for (var action : Actions.NOTE_DURATION_ACTIONS) {
+        for (var action : Actions.DURATION_ACTION_GROUP.getActions()) {
             add(new JRadioButtonMenuItem(action));
         }
     }

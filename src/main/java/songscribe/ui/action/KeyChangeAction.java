@@ -22,7 +22,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.ui.component.InsertionPointOverlay;
 import songscribe.ui.component.MainFrame;
@@ -36,8 +35,6 @@ import songscribe.ui.edit.InsertionPointMode;
  * <p>The dialog opens from {@link #insertionPointModeDidEnd}, not from
  * {@link #insertionPointChosen}: opening it there would put a modal dialog in front of a banner
  * still telling the user to click.
- *
- * <p>{@link KeyChangeElement}'s position invariant is why some positions are refused.
  */
 public final class KeyChangeAction extends UIAction implements InsertionPointMode.Client {
 
@@ -74,10 +71,6 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
         return line.canInsertKeyChangeAt(index);
     }
 
-    /**
-     * Always completes the placement: {@link #acceptsInsertionIndex} has already refused every
-     * position a key change cannot take.
-     */
     @Override
     public InsertionPointMode.Placement insertionPointChosen(Line line, int index) {
         return InsertionPointMode.Placement.COMPLETED;

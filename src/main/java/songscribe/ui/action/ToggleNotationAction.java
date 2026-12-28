@@ -65,11 +65,6 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    /**
-     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a tie
-     * across a line break is offered on a single selected note, and the size requirement is
-     * checked before {@code canToggle}.
-     */
     public static ToggleNotationAction createTieAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
@@ -79,6 +74,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP))
                 .withAccelerator(TIE_KEYSTROKE),
             new Behavior(
+                // One note is enough: its tie can cross a line break.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleTie,
                 action -> action.getMusicEditOperations().toggleTie(),
@@ -87,13 +83,6 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    /**
-     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a
-     * single selected note pairs with the note before it.
-     * <p>
-     * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
-     * the action must not impose a static label.
-     */
     public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
@@ -103,6 +92,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP))
                 .withAccelerator(GLISSANDO_KEYSTROKE),
             new Behavior(
+                // One note is enough: it pairs with the note before it.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleGlissando,
                 action -> action.getScoreViewController().toggleGlissando(),
@@ -111,13 +101,6 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    /**
-     * Takes {@link SelectionRequirement#AT_LEAST_ONE}, not {@link SelectionRequirement#MULTIPLE}: a
-     * fall applies to a single note.
-     * <p>
-     * The undo-op-name key is {@code null}: {@code MusicEditOperations} labels its own bracket, so
-     * the action must not impose a static label.
-     */
     public static ToggleNotationAction createFallAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
@@ -127,6 +110,7 @@ public final class ToggleNotationAction extends UIAction {
                 .withTooltip(Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP))
                 .withAccelerator(FALL_KEYSTROKE),
             new Behavior(
+                // A fall applies to one note.
                 SelectionRequirement.AT_LEAST_ONE,
                 MusicEditOperations::canToggleFall,
                 action -> action.getScoreViewController().toggleFall(),

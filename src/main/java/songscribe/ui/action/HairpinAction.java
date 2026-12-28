@@ -64,15 +64,12 @@ public final class HairpinAction extends UIAction {
         this.kind = kind;
     }
 
-    /**
-     * Single writer of both the enabled flag and the menu label. Every disabling path relabels
-     * before returning, because nothing else resets the label.
-     */
     @Override
     public boolean updateEnabledState() {
         var ineligible = new HairpinResolution.Ineligible(kind);
 
         if (!super.updateEnabledState()) {
+            // Nothing else resets the label.
             applyLabel(ineligible);
             return false;
         }

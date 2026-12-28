@@ -26,7 +26,8 @@ import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Superclass for all actions that change the preview element.
+ * An action that changes the selected elements. One that is a {@link UIAction.EntryChooser} changes
+ * what the next click enters while no element is selected.
  */
 public abstract class PreviewElementAction<E extends StaffElement> extends ToggleUIAction
     implements UIAction.SelectionApplicable<E> {
@@ -38,8 +39,9 @@ public abstract class PreviewElementAction<E extends StaffElement> extends Toggl
     @Override
     protected void applySelectedState(ActionEvent e) {
         if (SelectionActionApplier.applyToSelection(getScoreView(), this)
-                == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED) {
-            getScoreViewController().updatePreviewDecorations();
+                == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED
+            && this instanceof UIAction.EntryChooser<?> chooser) {
+            chooser.choose();
         }
     }
 }

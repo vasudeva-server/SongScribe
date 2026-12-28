@@ -29,9 +29,7 @@ import static songscribe.ui.action.Actions.FINAL_DOUBLE_BARLINE_ACTION;
 
 /**
  * The barline palette. The final double barline trails the drawable barlines because it acts on
- * the song's auto-maintained terminal alone. What keeps it from acting as a drawing pen is the
- * {@code score.clearSelection()}-before-{@code syncPreviewElementWithSelectedDuration()}
- * ordering in {@code ScoreViewController.modeDidChange}, not its enablement.
+ * the song's auto-maintained terminal alone.
  */
 public class BarlineMenu extends JMenu {
 

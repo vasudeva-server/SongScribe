@@ -32,9 +32,10 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
-public final class PlayStopAction extends SequencerAction {
+public final class PlayStopAction extends UIAction {
 
     private static final String PLAY_NAME = Strings.get(Strings.ACTION_PLAY_PLAY);
     private static final String PLAY_TOOLTIP = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
@@ -91,9 +92,9 @@ public final class PlayStopAction extends SequencerAction {
     /** Also shows why Play is disabled while a lint finding blocks playback. */
     @Override
     public boolean updateEnabledState() {
-        var enabled = super.updateEnabledState();
+        var isEnabled = super.updateEnabledState();
         applyTooltip();
-        return enabled;
+        return isEnabled;
     }
 
     @Override
@@ -119,13 +120,11 @@ public final class PlayStopAction extends SequencerAction {
     private void toggleToPlay() {
         setName(PLAY_NAME);
         setIcon(PLAY_ICON);
-        applyTooltip();
     }
 
     private void toggleToStop() {
         setName(STOP_NAME);
         setIcon(STOP_ICON);
-        applyTooltip();
     }
 
     private void applyTooltip() {

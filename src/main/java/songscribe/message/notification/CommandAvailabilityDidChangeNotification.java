@@ -23,8 +23,7 @@ import songscribe.message.Message;
 
 /** The notification that state on which the availability of commands depends has changed. */
 public abstract sealed class CommandAvailabilityDidChangeNotification extends Message
-    permits ModeDidChangeNotification, MusicSelectionDidChangeNotification, RestModeDidChangeNotification,
+    permits ModeDidChangeNotification, MusicSelectionDidChangeNotification, EntryStateDidChangeNotification,
     PlaybackStateDidChangeNotification, DialogVisibilityDidChangeNotification, GraceEntryDidChangeNotification,
-    InsertionPointModeDidChangeNotification, TextEditingDidChangeNotification, ElementTypeWasSelectedNotification,
-    LintInputsDidChangeNotification {
+    InsertionPointModeDidChangeNotification, TextEditingDidChangeNotification, LintInputsDidChangeNotification {
 }

@@ -28,11 +28,10 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.edit.EntryChoices;
 
-public final class RestModeAction extends ToggleUIAction implements UIAction.Reflectable<StaffElement> {
+public final class RestModeAction extends ToggleUIAction implements UIAction.EntryChooser<StaffElement> {
 
     public static RestModeAction createAction(MainFrame mainFrame) {
         return new RestModeAction(mainFrame);
@@ -69,7 +68,17 @@ public final class RestModeAction extends ToggleUIAction implements UIAction.Ref
     }
 
     @Override
+    public boolean isChosenIn(EntryChoices choices) {
+        return choices.restMode();
+    }
+
+    @Override
+    public EntryChoices chosenIn(EntryChoices choices, Toggle toggle) {
+        return choices.withRestMode(toggle == Toggle.APPLY);
+    }
+
+    @Override
     protected void applySelectedState(ActionEvent e) {
-        MessageCenter.post(new RestModeDidChangeNotification());
+        choose();
     }
 }

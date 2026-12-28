@@ -41,7 +41,7 @@ abstract class UndoRedoAction extends UIAction {
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
 
-        refreshLabelAndState();
+        setName(currentLabel());
     }
 
     abstract String currentLabel();

@@ -28,7 +28,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | Review complete, 36 fixes made. `EntryState` (`ui/edit`) now owns what the next click enters, and the check marks only show it. The score view alone holds the mode. An action is built off, and its builder evaluates it. **Visible:** Deselect is on for a selected mark; Edit Lyric uses the menu key of the platform; after a grace note gets its host, the preview takes on at once what the toolbar shows; after a drag to a note with a fermata or a dynamic, that button does not stay lit with nothing selected. **Advisor:** the entry state gets its owner now and does not wait for 24b + 24c; the builder evaluates an action, because a constructor cannot run the rule of a subclass; the promise in the Javadoc of `enableFromOwnRule` stays (that finding was declined). The final check only compiled: every new and changed test is not run yet. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -136,9 +136,14 @@ findings document rather than argued where it was found. Harvested at step 9 to
   `DISABLE_WHEN_BAR_SELECTED` of `EditLyricAction.RULES` is not checked for a selection. It waits, because a move
   to `enableFromOwnRule` adds that check, and whether a selected syllable holder always passes it is a question of
   that row.
-- (For 24j.) Three flag checks of `UIAction` read the registry: `Actions.REST_ACTION`
-  (`ui/action/UIAction.java:528`), `Actions.NON_DURATION_ACTION_GROUP` (`:565`), and
-  `Actions.DURATION_ACTION_GROUP` with `Actions.GRACE_EIGHTH_NOTE_ACTION` (`:585`).
+- **→ Step 9.** The entry of `plans/design-pass-register/carry-forward.md` tagged *Pass 24b, Pass 24c* about the two
+  lists of `NoteEntrySelection` is settled: `EntryChoices` holds each choice once. Remove that entry. The entry tagged
+  *Pass 24b, Pass 24j* about process listeners names `NonDurationActionGroup` and `DurationActionGroup` as callers, which
+  no longer exist: remove the two names, and the tag *Pass 24b*.
+- **→ Step 9.** Rows 24b + 24c, 25r and 26f11 of `plans/design-pass-register.md` name types that the review of this pass
+  deleted: `DurationActionGroup`, `NonDurationActionGroup`, `ElementTypeWasSelectedNotification`,
+  `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `RestModeDidChangeNotification` and
+  `SequencerAction`. Remove those names, and name `EntryState`, `EntryChoices` and `EntryStateDidChangeNotification`.
 
 ## Domain promises decided
 

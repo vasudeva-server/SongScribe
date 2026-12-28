@@ -84,7 +84,6 @@ public final class ZoomAction extends UIAction {
         );
 
         this.nextStop = nextStop;
-        setEnabled(enableFromOwnRule());
         bindings.onNotify(getScoreView().zoomPercent(), this::updateEnabledState);
     }
 

@@ -48,7 +48,7 @@ public final class SelectionActionApplier {
     private SelectionActionApplier() {}
 
     /**
-     * What an action on the selection did, for a caller that goes on only after some outcomes.
+     * What an action on the selection did.
      */
     public enum Outcome {
 
@@ -146,10 +146,9 @@ public final class SelectionActionApplier {
     }
 
     /**
-     * Applies {@code action} to the selected elements, removing what it applies when the action is
-     * not checked. The undo step takes the pending op-name, which the caller has set. A refusal
-     * leaves the score untouched, creates no undo step, and has already told the user. No
-     * modification bracket may be open.
+     * An action that is not checked removes what it gives. The caller has set the pending undo name,
+     * and no edit is open. A refusal changes nothing, makes no undo step, and has already told the
+     * user.
      */
     static Outcome applyToSelection(ScoreView score, UIAction.SelectionApplicable<?> action) {
         var elementRange = score.getSelectionCoordinator().getSelectedElementRange();

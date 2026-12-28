@@ -23,81 +23,85 @@ package songscribe.ui.action;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
 import songscribe.dom.AccidentalState;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Dots;
-import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryChoices;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class NoteEntrySelectionTest extends UnitTest {
 
-    private record DecorationCase(String description, SelectableUIAction action, Predicate<NoteElement> isCarried) {}
+    private record DecorationCase(String description, EntryChoices choices, Predicate<NoteElement> isCarried) {
 
-    @BeforeAll
-    void initializeActions() {
-        Actions.initialize(MockEnvHelper.setupMockEnv().frame());
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    private Stream<DecorationCase> decorationCases() {
-        var dotCases = Actions.DOT_ACTION_GROUP.getActions()
-            .stream()
-            .map(action -> new DecorationCase(
-                action.dots().name(),
-                action,
-                note -> note.dots() == action.dots()
+    @BeforeAll
+    void setUpEditMode() {
+        MockEnvHelper.setupMockEnv();
+    }
+
+    /** The entry state lives for the process, so other test classes read it too. */
+    @AfterEach
+    void resetEntryState() {
+        EditModeManager.getEntryState().reset();
+    }
+
+    static Stream<DecorationCase> decorationCases() {
+        var dotCases = Stream.of(Dots.values())
+            .filter(dots -> dots != Dots.NONE)
+            .map(dots -> new DecorationCase(
+                dots.name(),
+                EntryChoices.DEFAULT.withDots(dots),
+                note -> note.dots() == dots
             ));
-        var accidentalCases = Actions.ACCIDENTAL_ACTION_GROUP.getActions()
-            .stream()
-            .map(action -> new DecorationCase(
-                action.getAccidental().name(),
-                action,
+        var accidentalCases = Stream.of(Accidental.values())
+            .map(accidental -> new DecorationCase(
+                accidental.name(),
+                EntryChoices.DEFAULT.withAccidental(accidental),
                 note -> note.accidentalState() instanceof AccidentalState.Chosen chosen
-                    && chosen.sounding() == action.getAccidental()
+                    && chosen.sounding() == accidental
             ));
-        var articulationCases = Stream.of(
-            new DecorationCase(
-                ArticulationType.ACCENT.name(),
-                Actions.ACCENT_ACTION,
-                note -> note.hasArticulation(ArticulationType.ACCENT)
-            ),
-            new DecorationCase(
-                ArticulationType.STACCATO.name(),
-                Actions.STACCATO_ACTION,
-                note -> note.hasArticulation(ArticulationType.STACCATO)
-            )
-        );
+        var articulationCases = Stream.of(ArticulationType.values())
+            .map(articulation -> new DecorationCase(
+                articulation.name(),
+                EntryChoices.DEFAULT.withArticulation(articulation),
+                note -> note.hasArticulation(articulation)
+            ));
 
         return Stream.of(dotCases, accidentalCases, articulationCases).flatMap(cases -> cases);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("decorationCases")
-    void testClearedDecorationsLeaveTheNextNoteUndecorated(DecorationCase testCase) {
-        var action = testCase.action();
+    void testAResetLeavesTheNextNoteUndecorated(DecorationCase testCase) {
+        var entryState = EditModeManager.getEntryState();
 
-        try {
-            action.setSelected(true);
-            assertThat(testCase.isCarried().test(newCrotchet())).isTrue();
+        entryState.choose(testCase.choices());
+        assertThat(testCase.isCarried().test(newNote())).as("the next note carries the choice").isTrue();
 
-            NoteEntrySelection.clearNoteDecorations();
+        entryState.reset();
 
-            var note = newCrotchet();
-            assertThat(note.dots()).isEqualTo(Dots.NONE);
-            assertThat(note.accidentalState()).isInstanceOf(AccidentalState.Adopting.class);
-            assertThat(note.getArticulations()).isEmpty();
-        } finally {
-            action.setSelected(false);
-        }
+        var note = newNote();
+        assertThat(note.dots()).isEqualTo(Dots.NONE);
+        assertThat(note.accidentalState()).isInstanceOf(AccidentalState.Adopting.class);
+        assertThat(note.getArticulations()).isEmpty();
     }
 
-    private static NoteElement newCrotchet() {
-        return (NoteElement) NoteEntrySelection.newElement(ElementType.CROTCHET);
+    private static NoteElement newNote() {
+        return (NoteElement) NoteEntrySelection.newElement();
     }
 }

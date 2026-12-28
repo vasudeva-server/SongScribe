@@ -20,9 +20,8 @@
 
 package songscribe.ui.action;
 
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import net.engio.mbassy.listener.Handler;
@@ -30,19 +29,19 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.StaffElement;
-import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
+import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
- * Keeps the toolbar actions in step with what the score describes: the selection, or in grace
- * mode the host note.
- * <p>
- * While the actions describe a selection, the user's choices are saved, and they come back when
- * the selection goes.
+ * Keeps the toolbar actions in step with the score. While a run of elements is selected, an action
+ * is on when it describes the run. While a whole line is selected, every action is off. Otherwise an
+ * action is on when what the next click enters has what the action gives.
  * <p>
  * An instance lives for the process and cannot be disposed.
  */
@@ -52,24 +51,8 @@ public final class ActionReflector {
 
     private final Supplier<List<UIAction>> actions;
 
-    /** Null while the actions show the user's choices. */
-    private @Nullable Map<UIAction.Reflectable<?>, Boolean> savedChoices = null;
-
     @Nullable
     private ElementRangeInLine lastReflectedElementRange = null;
-
-    /** What the selection does to the actions. */
-    private sealed interface Effect {
-
-        /** The user's choices are saved, and the actions describe the run. */
-        record DescribeRun(ElementRangeInLine run) implements Effect {}
-
-        /** The user's choices are saved, and every action is off. */
-        record TurnOff() implements Effect {}
-
-        /** The user's choices come back. */
-        record Restore() implements Effect {}
-    }
 
     /**
      * @param actions read on each use, because the list is still empty when the reflector is
@@ -88,53 +71,13 @@ public final class ActionReflector {
             .toList();
     }
 
-    private void saveChoices() {
-        if (savedChoices != null) {
-            return;
-        }
-
-        var choices = new IdentityHashMap<UIAction.Reflectable<?>, Boolean>();
-
-        for (var reflectable : getReflectableActions()) {
-            choices.put(reflectable, reflectable.isSelected());
-        }
-
-        savedChoices = choices;
-    }
-
-    private void restoreChoices() {
-        if (savedChoices == null) {
-            return;
-        }
-
-        savedChoices.forEach(UIAction.Selectable::setSelected);
-        savedChoices = null;
-    }
-
-    private Effect effectOfSelection() {
-        return switch (coordinator.selection()) {
-            case null -> new Effect.Restore();
-            case Selection.Range range -> new Effect.DescribeRun(range.elementRange());
-            case Selection.WholeLine _ -> new Effect.TurnOff();
-            case Selection.Target _ -> new Effect.Restore();
-        };
-    }
-
-    /**
-     * Runs before every handler that works out the enabled state of an action, because with
-     * nothing selected that state depends on which buttons the user chose. {@code TupletAction}
-     * has one at {@link HandlerPriority#HIGH}.
-     */
-    @Handler(priority = HandlerPriority.ABOVE_HIGH)
-    public void musicSelectionDidChangeSaveRestoreActionStates(MusicSelectionDidChangeNotification message) {
-        switch (effectOfSelection()) {
-            case Effect.DescribeRun _, Effect.TurnOff _ -> saveChoices();
-            case Effect.Restore _ -> restoreChoices();
-        }
+    @Handler
+    public void musicSelectionDidChange(MusicSelectionDidChangeNotification message) {
+        triggerReflection();
     }
 
     @Handler
-    public void musicSelectionDidChangeReflectSelection(MusicSelectionDidChangeNotification message) {
+    public void entryStateDidChange(EntryStateDidChangeNotification message) {
         triggerReflection();
     }
 
@@ -161,43 +104,57 @@ public final class ActionReflector {
     }
 
     private void triggerReflection() {
-        switch (effectOfSelection()) {
-            case Effect.DescribeRun(var run) -> {
+        switch (coordinator.selection()) {
+            case Selection.Range range -> {
+                var run = range.elementRange();
+
                 if (!run.equals(lastReflectedElementRange)) {
                     lastReflectedElementRange = run;
-                    reflect(run);
+                    selectActionsThat(reflectable -> reflectable.describes(run));
                 }
             }
 
-            case Effect.TurnOff _ -> {
+            case Selection.WholeLine _ -> {
                 lastReflectedElementRange = null;
-                turnOffActions();
+                selectActionsThat(_ -> false);
             }
 
-            case Effect.Restore _ -> lastReflectedElementRange = null;
+            case Selection.Target _ -> showEntryChoices();
+            case null -> showEntryChoices();
         }
     }
 
-    private void turnOffActions() {
+    private void showEntryChoices() {
+        lastReflectedElementRange = null;
+        var choices = EditModeManager.getEntryState().choices();
+
+        selectActionsThat(reflectable ->
+            reflectable instanceof UIAction.EntryChooser<?> chooser && chooser.isChosenIn(choices));
+    }
+
+    private void selectActionsThat(Predicate<UIAction.Reflectable<?>> test) {
         for (var reflectable : getReflectableActions()) {
-            reflectable.setSelected(false);
+            reflectable.setSelected(test.test(reflectable));
         }
     }
 
     /**
-     * What the actions then show becomes the user's choice. Call it only while no element or line
-     * is selected.
+     * What the next click enters becomes what {@code element} has. Call it only while no element
+     * and no line is selected.
      *
      * @param element an element on a line
      */
-    public void reflectElement(StaffElement element) {
+    public void takeChoicesFrom(StaffElement element) {
         var line = element.requireParentLine();
-        reflect(ElementRangeInLine.single(line, line.getElementIndex(element)));
-    }
+        var run = ElementRangeInLine.single(line, line.getElementIndex(element));
+        var choices = EntryChoices.DEFAULT;
 
-    private void reflect(ElementRangeInLine elementRange) {
         for (var reflectable : getReflectableActions()) {
-            reflectable.setSelected(reflectable.describes(elementRange));
+            if (reflectable instanceof UIAction.EntryChooser<?> chooser && chooser.describes(run)) {
+                choices = chooser.chosenIn(choices, UIAction.Toggle.APPLY);
+            }
         }
+
+        EditModeManager.getEntryState().choose(choices);
     }
 }

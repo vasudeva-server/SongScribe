@@ -29,7 +29,7 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Moves keyboard focus to the score. {@link MainFrame#syncScoreAction()} keeps its selected state.
+ * Moves keyboard focus to the score.
  */
 public final class FocusScoreAction extends MirroredUIAction {
 

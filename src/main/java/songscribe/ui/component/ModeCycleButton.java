@@ -62,7 +62,6 @@ public class ModeCycleButton extends ToolbarToggleButton {
     }
 
     private void updateButton(ModeAction action) {
-        action.setSelected(true);
         action.configureButton(this);
         setSelected(false);
     }

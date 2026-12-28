@@ -25,8 +25,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * The rules that every action states about when it is enabled. An instance never changes: each
- * method answers a changed copy.
+ * The rules that every action states about when it is enabled. An instance never changes.
  */
 public record AvailabilityRules(SelectionRequirement selection, LineRule line, Set<UIAction.Flag> flags) {
 

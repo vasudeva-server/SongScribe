@@ -49,6 +49,7 @@ public final class EditModeManager {
         return INSTANCE;
     }
 
+    private final EntryState entryState = new EntryState();
     private final GraceEntry graceEntry;
     private final InsertionPointMode insertionPointMode;
     private final PastePlacement pastePlacement;
@@ -57,6 +58,10 @@ public final class EditModeManager {
         graceEntry = new GraceEntry(scoreView.getActionReflector());
         insertionPointMode = new InsertionPointMode(scoreView);
         pastePlacement = new PastePlacement(scoreView, insertionPointMode);
+    }
+
+    public static EntryState getEntryState() {
+        return instance().entryState;
     }
 
     public static GraceEntry getGraceEntry() {
@@ -86,7 +91,7 @@ public final class EditModeManager {
      * when the edit commits. A refused edit leaves the preview element as it was.
      *
      * <p>The placed element was made from the preview element, which must still be set when the edit
-     * commits, because the next preview is an element of the same type.
+     * commits, because the next preview takes its staff position.
      *
      * @param elementIndex the index the placed element has now
      */

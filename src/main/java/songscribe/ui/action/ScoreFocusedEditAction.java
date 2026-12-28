@@ -56,7 +56,6 @@ public abstract class ScoreFocusedEditAction extends UIAction {
         return getScoreView().getSelectionCoordinator().isTerminalSelected();
     }
 
-    /** Whether the score holds what this operation acts on. */
     protected abstract boolean hasOperand(ScoreView scoreView);
 
     /** Called only while the score holds keyboard focus. */

@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementChange;
 import songscribe.dom.ElementRangeInLine;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
@@ -52,6 +53,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
@@ -173,6 +175,24 @@ public abstract class UIAction extends AbstractAction {
         record Admitted<E extends StaffElement>(E element, int index) {}
     }
 
+    /**
+     * A reflectable action that, while no element is selected, chooses what the next click enters.
+     */
+    public interface EntryChooser<E extends StaffElement> extends Reflectable<E> {
+        boolean isChosenIn(EntryChoices choices);
+
+        /**
+         * @return {@code choices} with this action's choice made or taken away
+         */
+        EntryChoices chosenIn(EntryChoices choices, Toggle toggle);
+
+        /** Call it only while no element is selected, after the check mark has its new state. */
+        default void choose() {
+            var entryState = EditModeManager.getEntryState();
+            entryState.choose(chosenIn(entryState.choices(), Toggle.of(isSelected())));
+        }
+    }
+
     /** An action that also answers an item of the application menu that the platform provides. */
     @FunctionalInterface
     public interface AppMenuAction {
@@ -286,6 +306,11 @@ public abstract class UIAction extends AbstractAction {
 
     private final MessageSubscription subscription;
 
+    /**
+     * The action is off when it is built. The code that builds it must call
+     * {@link #updateEnabledState} after the constructor of its class returns. An action that is not
+     * evaluated stays off until the next {@link CommandAvailabilityDidChangeNotification}.
+     */
     protected UIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
         super(presentation.name());
         this.mainFrame = mainFrame;
@@ -305,12 +330,7 @@ public abstract class UIAction extends AbstractAction {
         }
 
         this.rules = rules;
-
-        // There is no selection and no song content at construction.
-        if (!rules.acceptsSelection(false, 0) || hasFlag(Flag.DISABLE_WHEN_SONG_EMPTY)) {
-            setEnabled(false);
-        }
-
+        setEnabled(false);
         subscription = new MessageSubscription(this);
     }
 
@@ -531,11 +551,9 @@ public abstract class UIAction extends AbstractAction {
             return true;
         }
 
-        // While elements are selected, the Rest button describes them, and it can still describe
-        // the selection before this one.
         return activeSelection
             ? !getScoreView().getSelectionCoordinator().selectionHasRests()
-            : !Actions.REST_ACTION.isSelected();
+            : !EditModeManager.getEntryState().choices().restMode();
     }
 
     private boolean enableFromPlaybackState() {
@@ -572,7 +590,7 @@ public abstract class UIAction extends AbstractAction {
 
         return (
             !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED) ||
-                !Actions.NON_DURATION_ACTION_GROUP.anySelected()
+                !EditModeManager.getEntryState().choices().type().isNonDuration()
         );
     }
 
@@ -585,19 +603,18 @@ public abstract class UIAction extends AbstractAction {
             || scoreView.getSelectionCoordinator().selectionHasDurations();
     }
 
-    @SuppressWarnings("ObjectEquality")
     private boolean enableFromDurationSelection(boolean activeSelection) {
         // A grace note is always a single undotted pitched note, so rests and dots cannot
         // apply to it. Accidentals and articulations can, and stay enabled so the grace
         // note can be decorated before it is placed.
         return activeSelection
             || !hasFlag(Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED)
-            || Actions.DURATION_ACTION_GROUP.getSelected() != Actions.GRACE_EIGHTH_NOTE_ACTION;
+            || EditModeManager.getEntryState().choices().type() != ElementType.GRACE_QUAVER;
     }
 
     /**
-     * The action's own rule for whether it is enabled. It is asked only when every other check
-     * allows the action.
+     * Every other rule of the action already allows it when this is called, so an override can rely
+     * on them.
      *
      * @implSpec An override states the rule over the score, the selection or the document, and
      *     changes nothing.

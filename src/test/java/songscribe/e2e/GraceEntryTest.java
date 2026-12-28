@@ -488,9 +488,6 @@ class GraceEntryTest extends E2ETest {
         var pair = lineNotes();
         assertThat(pair).as("the line holds one grace-host pair").hasSize(NOTES_IN_A_PAIR);
         assertThat(pair.getFirst().getType()).isEqualTo(ElementType.GRACE_QUAVER);
-        assertThat(GuiActionRunner.execute(() -> Actions.DURATION_ACTION_GROUP.getSelected()))
-            .as("the host leaves the crotchet as the current duration")
-            .isSameAs(Actions.QUARTER_NOTE_ACTION);
         assertThat(isButtonSelected(Actions.GRACE_EIGHTH_NOTE_ACTION))
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();

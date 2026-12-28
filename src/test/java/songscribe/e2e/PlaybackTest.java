@@ -21,10 +21,8 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 
@@ -41,7 +39,6 @@ import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.PreferencesDialog;
@@ -67,40 +64,25 @@ class PlaybackTest extends E2ETest {
     private final PlaybackDriver playback = new PlaybackDriver();
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final Map<PrefsKey<Boolean>, Boolean> startValues = new HashMap<>();
+    private boolean wasLoopSelected;
+    private boolean wasPlayWithRepeatsSelected;
     private PlaybackTempo startTempo;
-
-    /**
-     * @param action answers the action, which exists only once the frame is built
-     * @param key    the preference that the action stores
-     */
-    private record PreferenceToggle(Supplier<PreferenceToggleAction> action, PrefsKey<Boolean> key) {}
-
-    private static Stream<PreferenceToggle> preferenceToggles() {
-        return Stream.of(
-            new PreferenceToggle(() -> PlaybackController.LOOP_PLAYBACK_ACTION, PrefsKey.LOOP_PLAYBACK),
-            new PreferenceToggle(() -> PlaybackController.PLAY_WITH_REPEATS_ACTION, PrefsKey.PLAY_WITH_REPEATS));
-    }
 
     @BeforeEach
     void rememberPreferences() {
-        preferenceToggles().forEach(toggle ->
-            startValues.put(toggle.key(), AppDriver.readOnEventThread(() -> Prefs.get(toggle.key()))));
+        wasLoopSelected = AppDriver.readOnEventThread(PlaybackController.LOOP_PLAYBACK_ACTION::isSelected);
+        wasPlayWithRepeatsSelected =
+            AppDriver.readOnEventThread(PlaybackController.PLAY_WITH_REPEATS_ACTION::isSelected);
         startTempo = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO));
     }
 
     @AfterEach
     void stopAndRestoreThePreferences() {
         playback.stopPlayback();
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, startTempo));
-        startValues.forEach((key, value) -> {
-            var action = preferenceToggles().filter(toggle -> toggle.key() == key)
-                .findFirst().orElseThrow().action().get();
-
-            GuiActionRunner.execute(() -> {
-                Prefs.put(key, value);
-                action.setSelected(value);
-            });
+        GuiActionRunner.execute(() -> {
+            Prefs.put(PrefsKey.PLAYBACK_TEMPO, startTempo);
+            PlaybackController.LOOP_PLAYBACK_ACTION.setSelected(wasLoopSelected);
+            PlaybackController.PLAY_WITH_REPEATS_ACTION.setSelected(wasPlayWithRepeatsSelected);
         });
     }
 
@@ -232,6 +214,8 @@ class PlaybackTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var button = app.requireButtonOf(PlaybackController.PLAY_STOP_ACTION);
         var playSign = AppDriver.readOnEventThread(button::getText);
+        // Without a loop the song can end before the second click, which then starts it again.
+        playback.loopPlayback();
 
         app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
         var signWhilePlaying = AppDriver.readOnEventThread(button::getText);
@@ -269,10 +253,7 @@ class PlaybackTest extends E2ETest {
     @Test
     void testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay() {
         var playWithRepeats = PlaybackController.PLAY_WITH_REPEATS_ACTION;
-        GuiActionRunner.execute(() -> {
-            Prefs.put(PrefsKey.PLAY_WITH_REPEATS, false);
-            playWithRepeats.setSelected(false);
-        });
+        GuiActionRunner.execute(() -> playWithRepeats.setSelected(false));
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION)).as("without repeats").isTrue();
 
@@ -285,7 +266,7 @@ class PlaybackTest extends E2ETest {
 
     /** Unbalanced repeats block only a playback that plays the repeats. */
     private static void playWithRepeats() {
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_WITH_REPEATS, true));
+        GuiActionRunner.execute(() -> PlaybackController.PLAY_WITH_REPEATS_ACTION.setSelected(true));
     }
 
     private String playButtonToolTip() {

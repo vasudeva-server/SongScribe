@@ -85,15 +85,15 @@ class ActionGroupTest extends UnitTest {
         testCase.check().accept(second);
 
         assertThat(first.isSelected()).as("the member checked before").isFalse();
-        assertThat(group.getSelected()).isSameAs(second);
+        assertThat(second.isSelected()).as("the member checked last").isTrue();
     }
 
     @ParameterizedTest(name = "already checked: {0}")
     @ValueSource(booleans = {false, true})
-    void testSelectPerformsAMemberOnlyWhenItWasNotChecked(boolean checked) {
+    void testCheckAndPerformIfUncheckedPerformsAMemberOnlyWhenItWasNotChecked(boolean checked) {
         first.setSelected(checked);
 
-        group.select(first, this);
+        group.checkAndPerformIfUnchecked(first, this);
 
         assertThat(first.isSelected()).isTrue();
         assertThat(first.performCount).isEqualTo(checked ? 0 : 1);

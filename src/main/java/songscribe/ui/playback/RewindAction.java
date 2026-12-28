@@ -27,9 +27,10 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
-public final class RewindAction extends SequencerAction {
+public final class RewindAction extends UIAction {
 
     private static final int ICON_SIZE = 20;
 
