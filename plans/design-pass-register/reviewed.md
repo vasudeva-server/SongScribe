@@ -29,9 +29,9 @@ reviewed.
 - `ui/playback`: `NoteFeedback`, `NotePreview`, `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
-  `DialogGeometryStore`, `DialogOps`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
+  `DialogGeometryStore`, `DialogOps`, `FileDialogStateStore`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
   `MetronomeDialogController`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
-  `OtherValuePrompt`, `PreferencesDialog`, `SingleValueController`, `SongSettings`, `SongSettingsAttributionTab`, `SongSettingsController`,
+  `OtherValuePrompt`, `PlatformFileDialog`, `PreferencesDialog`, `SingleValueController`, `SongSettings`, `SongSettingsAttributionTab`, `SongSettingsController`,
   `SongSettingsDateInputRow`, `SongSettingsDialog`, `SongSettingsFontTab`, `SongSettingsInput`,
   `SongSettingsPreviewPadding`, `SongSettingsPreviewRow`, `SongSettingsPreviewSection`, `SongSettingsTitleTab`,
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,

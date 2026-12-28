@@ -374,10 +374,14 @@ the reason for it is still in hand.
   chooses its text). `SongFileLoaderTest` proves which result each file gives. Add no e2e method for another
   result, and no unit test that lists the alert of each result: choosing a message for a result is display
   wiring.
-- **→ Pass 25z (Main window).** `MainFrame.openFilters` builds the Open dialog's filters from
-  `SongFormat.values()` and labels each through an exhaustive `switch`, so a format the loader reads cannot
-  be missing from the dialog; the labels stay in `MainFrame` because the user reads them, and the save
-  dialog keeps `SongFormat.savedExtension()`, which is what a save appends. A failed save stays one
+- **→ Pass 25z (Main window).** `ui/dialog/PlatformFileDialog` alone shows the Open and Save As windows, and owns
+  their titles and filters. Pass 23j made each of its methods take the `MainFrame` and show its window inside
+  `MainFrame.holdOpenRequests` (`ui/component/MainFrame.java:1022`), so no caller can show one without the hold on
+  `OpenRequests`. `OpenRequests` stays package-private for this reason. The two calls are at `MainFrame.java:999` and
+  `:1100`. The e2e tests `SwingFileChooserTest.testReplaceAtTheSaveAsQuestionWritesTheFileThatTheAddedExtensionNames`,
+  `SwingFileChooserTest.testCancelAtTheSaveAsQuestionReturnsToTheWindowAndWritesNothing`,
+  `SwingFileChooserTest.testTheOpenWindowStartsInTheFolderOfTheLastSaveAs` and
+  `SwingFileChooserTest.testTheOpenWindowOffersAllSupportedFilesFirstThenEachFormat` are untriaged. A failed save stays one
   `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
   sealed result for the save, because a caller that ignores a returned value compiles and would go on to
   `document.markSavedTo`.
