@@ -340,6 +340,8 @@ when the user changes the decision.
   hairpin and an ending do not light up with a note, so a selected one keeps the selection color.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
+- When a note that is selected, moved, entered or played by a click on an instrument starts while an earlier
+  such note still sounds, the earlier one stops, whatever its pitch. The new note sounds for its full length.
 - In Preferences, a click on the instrument that is already selected plays one note on it. While the
   instrument scale plays, that click does nothing, and the scale goes on without a restart.
 - In Preferences, the label and the tooltip of the scale button name what the next click does, to play
@@ -411,6 +413,8 @@ when the user changes the decision.
 
 **Dragging notes**
 
+- While the user holds the mouse button in a drag of notes, a command does nothing, from the keyboard, the menus or the
+  toolbar. The drag goes on, and commands act again after the release.
 - While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
   The song decides them once, at the release.
 

@@ -106,7 +106,10 @@ final class PlaybackDriver {
         await("playback stops", () -> !isPlaying());
     }
 
-    /** The sequencer stops some time after it is told to. */
+    /**
+     * The event that makes the application stop the sequencer can arrive after the step of the test
+     * that causes it.
+     */
     void awaitSequencerStop() {
         await("the sequencer stops", () -> !isSequencerRunning());
     }

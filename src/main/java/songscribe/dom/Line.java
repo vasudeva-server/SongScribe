@@ -462,6 +462,14 @@ public final class Line implements LyricRun<Line>, EditableRun {
         return elements.subList(range.begin(), range.end() + 1);
     }
 
+    /** In order, grace notes included. */
+    public List<NoteElement> notesIn(ElementRange range) {
+        return getElements(range).stream()
+            .filter(NoteElement.class::isInstance)
+            .map(NoteElement.class::cast)
+            .toList();
+    }
+
     /**
      * Repairs nothing around the removed elements; an edit uses {@link #deleteRange}. The change must
      * not break the song's rule for its final barline.

@@ -23,14 +23,10 @@ package songscribe.ui.edit;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.playback.NotePreview;
+import songscribe.ui.playback.NoteFeedback;
 
 /**
  * The edit mode of the score. Call {@link #init} before any other member.
@@ -100,7 +96,7 @@ public final class EditModeManager {
         line.getSong().whenAccepted(() -> {
             LastInsertion.arm(placedElement);
             PreviewElementManager.renewPreviewElement();
-            playPlacedNote(placedElement);
+            NoteFeedback.INSERTED.play(placedElement);
         });
     }
 
@@ -115,12 +111,6 @@ public final class EditModeManager {
      */
     public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
         PreviewElementManager.renewPreviewElement();
-        playPlacedNote(line.getElement(elementIndex));
-    }
-
-    private static void playPlacedNote(StaffElement placedElement) {
-        if (placedElement instanceof NoteElement note && Prefs.get(PrefsKey.PLAY_INSERTED_NOTE)) {
-            new NotePreview(note.getPitch()).start();
-        }
+        NoteFeedback.INSERTED.play(line.getElement(elementIndex));
     }
 }

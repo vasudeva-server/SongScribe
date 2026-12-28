@@ -16,7 +16,7 @@ Run by `/design-pass 23h` — register row `23h`, *Preferences dialog*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result of the review, compiled and not yet tested: `NotePreview` owns the one preview note that sounds, and `NoteFeedback` holds the preference rule. `ProvisionalPitchShift.of` adds every tied note. `ScoreView` holds the one `NoteDragHandler`, and no command acts during a drag, except that a quit (Cmd+Q included) ends the drag, records the move and asks whether to save, because the app cannot tell it from a logout; the user was told of this exception and has not answered. The appearance pictures and the instrument list react to the left button only. The wait after a stop of the sequencer is deleted. Advisor: the finding that two e2e checks read the sequencer too early is declined, because `RealTimeSequencer.stop()` returns with the sequencer not running. Not verified: that macOS gives menu bar shortcuts to Java first. Two answers of the user are in *Settled promises*. |
 | 8a Suite gate | ⏳ | n/a | — | No e2e method of `PreferencesDialogTest` that steps 4 to 6 added or changed has run: `testAStoredInstrumentThatIsNotLoadedShowsTheDefaultAndStaysStored`, `testAClickOnAnInstrumentStoresItAndTheScalePlaysOnTheStoredOne`, and, through `assertScaleButtonNames`, `testAClickOnTheScaleButtonNamesTheNextClickAndMovesNothing`, `testTheScaleButtonKeepsItsPlayingColorAfterAThemeChange` and `testTheScaleStopsWhenTheUserGoesToAnotherAppAndStaysSilent` |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

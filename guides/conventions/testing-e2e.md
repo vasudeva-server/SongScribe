@@ -34,7 +34,8 @@ here.
   the front makes the next press do nothing.
 - Switch to another application and back through `AppDriver.switchToOtherApplicationAndBack`, never
   with a script in the test. When the click that brings the application back is the promise, use
-  `AppDriver.returnFromOtherApplicationWithClickAt`.
+  `AppDriver.returnFromOtherApplicationWithClickAt`. When the promise is what the application does
+  while another one is in front, use `AppDriver.whileOtherApplicationIsInFront`.
 - Load a fixture for every edit that the test is not about, such as a note, a line, a mark, a
   lyric, a tie or a key.
 - Make an edit through the UI only when the edit, its undo step or the modified state it leaves is

@@ -21,54 +21,45 @@ package songscribe.ui.playback;
 
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.ShortMessage;
+import javax.swing.Timer;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.midi.ControlChange;
-import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackChannel;
 
 /**
- * Sounds one note for a moment, apart from any playback.
+ * Sounds one note for a moment, apart from any playback. One preview sounds at a time: a new one
+ * ends the earlier one, whatever its pitch. Use it on the EDT only.
  */
-public class NotePreview {
+public final class NotePreview {
 
     private static final Logger LOG = LoggerFactory.getLogger(NotePreview.class);
 
     private static final int NOTE_DURATION_MS = 700;
     private static final int NOTE_VELOCITY = 100;
+    private static final double PREVIEW_VOLUME_FRACTION = PlaybackVolume.PERCENT_75.fraction();
+    private static final int PREVIEW_VELOCITY = (int) Math.round(NOTE_VELOCITY * PREVIEW_VOLUME_FRACTION);
 
-    // Matches the "Soft" stop on the Prefs volume slider.
-    private static final double SELECTED_NOTE_VOLUME_FRACTION = 0.75;
-    private static final int SELECTED_NOTE_VELOCITY =
-        (int) Math.round(NOTE_VELOCITY * SELECTED_NOTE_VOLUME_FRACTION);
+    private static final Timer END_TIMER = createEndTimer();
 
-    private final int pitch;
-    private final MidiProgram instrument;
+    private static @Nullable Integer soundingPitch = null;
 
-    /** Call it on the EDT. */
-    public NotePreview(int pitch) {
-        this.pitch = pitch;
-        this.instrument = MidiController.chosenProgram();
+    private NotePreview() {
     }
 
-    public void start() {
-        new Thread(this::sound).start();
+    private static Timer createEndTimer() {
+        var timer = new Timer(NOTE_DURATION_MS, _ -> stop());
+        timer.setRepeats(false);
+        return timer;
     }
 
-    private void sound() {
-        sendNoteOn();
+    /** Asks no preference. Sound a note that the user selected or inserted through {@link NoteFeedback}. */
+    public static void play(int pitch) {
+        stop();
 
-        try {
-            Thread.sleep(NOTE_DURATION_MS);
-        } catch (InterruptedException ignored) {
-        }
-
-        sendNoteOff();
-    }
-
-    private void sendNoteOn() {
         var receiver = MidiController.midiReceiver;
 
         if (receiver == null) {
@@ -76,7 +67,7 @@ public class NotePreview {
         }
 
         try {
-            MidiController.selectInstrument(receiver, instrument);
+            MidiController.selectInstrument(receiver, MidiController.chosenProgram());
 
             // The Java sequencer resets all controllers each time it stops, which sets the
             // expression to its maximum.
@@ -85,19 +76,28 @@ public class NotePreview {
                 MidiController.NO_TIMESTAMP);
 
             receiver.send(
-                new ShortMessage(ShortMessage.NOTE_ON, PlaybackChannel.NUMBER, pitch, SELECTED_NOTE_VELOCITY),
+                new ShortMessage(ShortMessage.NOTE_ON, PlaybackChannel.NUMBER, pitch, PREVIEW_VELOCITY),
                 MidiController.NO_TIMESTAMP);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to start the preview of pitch {}", pitch, e);
-        }
-    }
-
-    private void sendNoteOff() {
-        var receiver = MidiController.midiReceiver;
-
-        if (receiver == null) {
             return;
         }
+
+        soundingPitch = pitch;
+        END_TIMER.start();
+    }
+
+    static void stop() {
+        END_TIMER.stop();
+
+        var pitch = soundingPitch;
+        var receiver = MidiController.midiReceiver;
+
+        if (pitch == null || receiver == null) {
+            return;
+        }
+
+        soundingPitch = null;
 
         try {
             receiver.send(

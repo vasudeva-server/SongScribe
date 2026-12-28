@@ -113,7 +113,7 @@ class PreferencesDialogTest extends E2ETest {
             new RadioGroup<>("startup action", startupActionRadios(), PrefsKey.STARTUP_ACTION, StartupAction.class));
     }
 
-    /** A list must have more than one instrument for the stored one to need scrolling to. */
+    /** A test that clicks another instrument needs a second row. */
     private static final int MIN_INSTRUMENT_COUNT = 2;
 
     private static final String SETTINGS_ITEM_PREFIX = "Settings";
@@ -257,7 +257,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testADragLandingOnAStopChangesTheSetting() {
+    void testADragChangesTheSettingAtAStopBeforeTheRelease() {
         var dialog = dialogs.openPreferences();
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
@@ -272,25 +272,27 @@ class PreferencesDialogTest extends E2ETest {
         });
         app.robot().waitForIdle();
 
-        assertThat(tempoPosition()).as("the drag landing on a stop changes the setting").isEqualTo(target);
+        assertThat(tempoPosition()).as("the setting at a stop, before the release").isEqualTo(target);
 
         GuiActionRunner.execute(() -> slider.setValueIsAdjusting(false));
     }
 
     @Test
-    void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() {
-        var instruments = loadedInstruments();
-        var lastRow = instruments.size() - 1;
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program()));
+    void testTheInstrumentsTabShowsTheStoredInstrumentSelected() {
+        var loaded = loadedInstruments().stream().map(Instrument::program).toList();
+        var defaultProgram = Prefs.getDefault(PrefsKey.INSTRUMENT);
+        var stored = loaded.stream()
+            .filter(program -> !program.equals(defaultProgram))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("the sound file has only the default instrument"));
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, stored));
 
-        var dialog = dialogs.openPreferences();
-        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        var dialog = openInstrumentsTab();
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST).target();
 
-        assertThat(GuiActionRunner.execute(list::getSelectedIndex)).isEqualTo(lastRow);
-        assertThat(GuiActionRunner.execute(() -> list.getVisibleRect().contains(list.getCellBounds(lastRow, lastRow))))
-            .as("the stored instrument's row is in view")
-            .isTrue();
+        assertThat(AppDriver.readOnEventThread(list::getSelectedIndex))
+            .as("the row of the stored instrument")
+            .isEqualTo(loaded.indexOf(stored));
     }
 
     @Test
@@ -349,6 +351,22 @@ class PreferencesDialogTest extends E2ETest {
 
         dialog.button(PreferencesDialog.SCALE_BUTTON).click();
         playback.awaitSequencerStop();
+    }
+
+    @Test
+    void testAClickOnTheStoredInstrumentLetsTheScaleContinue() {
+        var dialog = openInstrumentsTab();
+        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
+        var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
+        clickScaleButton(dialog);
+        assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
+        var sequence = playback.sequence();
+
+        list.clickItem(storedRow);
+        app.robot().waitForIdle();
+
+        assertThat(playback.isSequencerRunning()).as("the scale plays after the click").isTrue();
+        assertThat(playback.sequence()).as("the scale that plays after the click").isSameAs(sequence);
     }
 
     private static List<Instrument> loadedInstruments() {
@@ -456,10 +474,9 @@ class PreferencesDialogTest extends E2ETest {
         clickScaleButton(dialog);
         assertThat(playback.isSequencerRunning()).as("the scale plays").isTrue();
 
-        app.switchToOtherApplicationAndBack();
+        app.whileOtherApplicationIsInFront(playback::awaitSequencerStop);
         app.robot().waitForIdle();
 
-        playback.awaitSequencerStop();
         assertScaleButtonNames(dialog, "after the return", ScaleClick.PLAY);
         app.pause();
         assertThat(playback.isSequencerRunning()).as("the scale stays silent").isFalse();

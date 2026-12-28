@@ -20,14 +20,17 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -36,6 +39,7 @@ import songscribe.dom.Accidental;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
+import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -49,6 +53,8 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
  *
  * <p>In every row the first F♯ leaves its staff position, so the second F♯, which wrote no sign,
  * must write the sharp at the end of the move, and the moved notes write none.
+ *
+ * <p>A command that the user gives during a drag does nothing, and the drag goes on.
  */
 class PitchMoveSignsTest extends E2ETest {
 
@@ -97,7 +103,8 @@ class PitchMoveSignsTest extends E2ETest {
     void testTheSignsStayUntilTheMoveEndsAndOneUndoTakesItBack(MoveCase moveCase) {
         score.loadFixture(SONG);
         var start = looks();
-        var end = moved(start, moveCase, moveCase.delta(), SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT);
+        var end = moved(
+            start, moveCase.movedNotes(), moveCase.delta(), SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT);
 
         switch (moveCase.gesture()) {
             case DRAG -> drag(moveCase, start);
@@ -117,6 +124,43 @@ class PitchMoveSignsTest extends E2ETest {
         assertThat(looks()).as("Redo makes the move again").isEqualTo(end);
     }
 
+    @Test
+    void testACommandDuringADragDoesNothingAndTheDragGoesOn() {
+        score.loadFixture(SONG);
+        var start = looks();
+        var startSigns = signsOf(start);
+        var draggedNote = List.of(Place.FIRST_NOTE);
+        var oneUp = moved(start, draggedNote, ONE_POSITION_UP, startSigns);
+        score.enterSelectMode();
+
+        whileHolding(Place.FIRST_NOTE, press -> {
+            moveMouseFrom(press, ONE_POSITION_UP);
+            assertThat(looks()).as("the note follows the mouse").isEqualTo(oneUp);
+
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0));
+            assertThat(looks()).as("the down arrow does nothing during the drag").isEqualTo(oneUp);
+
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
+            assertThat(looks()).as("the Delete key does nothing during the drag").isEqualTo(oneUp);
+
+            app.clickMenuItem(Actions.DELETE_ACTION);
+            assertThat(looks()).as("Delete in the menu does nothing during the drag").isEqualTo(oneUp);
+
+            moveMouseFrom(press, 2 * ONE_POSITION_UP);
+            assertThat(looks()).as("the drag goes on after the commands")
+                .isEqualTo(moved(start, draggedNote, 2 * ONE_POSITION_UP, startSigns));
+
+            moveMouseFrom(press, ONE_POSITION_UP);
+        });
+
+        assertThat(looks()).as("the release lands the note where the mouse left it")
+            .isEqualTo(moved(start, draggedNote, ONE_POSITION_UP, SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT));
+
+        undo.undo();
+        assertThat(looks()).as("one Undo takes back the move").isEqualTo(start);
+        assertThat(undo.canUndo()).as("the commands made no undo step").isFalse();
+    }
+
     /**
      * The drag goes past the landing pitch, back across the starting pitch, and ends on the landing
      * pitch, so the signs are read at pitches on both sides of the start.
@@ -131,23 +175,46 @@ class PitchMoveSignsTest extends E2ETest {
         }
 
         var delta = moveCase.delta();
-        var startSigns = start.stream().<@Nullable Accidental>map(NoteLook::sign).toList();
-        var press = score.elementScreenPoint(SONG.at(movedNotes.getLast()));
+        var startSigns = signsOf(start);
 
-        app.robot().pressMouse(press, LEFT_BUTTON);
-        app.pause();
+        whileHolding(movedNotes.getLast(), press -> {
+            for (var stepDelta : List.of(delta, 2 * delta, -delta, delta)) {
+                moveMouseFrom(press, stepDelta);
 
-        for (var stepDelta : List.of(delta, 2 * delta, -delta, delta)) {
-            app.robot().moveMouse(score.pointStaffPositionsAway(press, stepDelta));
+                assertThat(looks())
+                    .as("dragged %d staff positions, the notes follow and no sign changes", stepDelta)
+                    .isEqualTo(moved(start, movedNotes, stepDelta, startSigns));
+            }
+        });
+    }
+
+    /**
+     * Releases the button also when {@code gesture} fails, so the button is not down for the next
+     * test.
+     *
+     * @param gesture receives the screen point of the press
+     */
+    private void whileHolding(Place note, Consumer<Point> gesture) {
+        var press = score.elementScreenPoint(SONG.at(note));
+
+        try {
+            app.robot().pressMouse(press, LEFT_BUTTON);
             app.pause();
-
-            assertThat(looks())
-                .as("dragged %d staff positions, the notes follow and no sign changes", stepDelta)
-                .isEqualTo(moved(start, moveCase, stepDelta, startSigns));
+            gesture.accept(press);
+        } finally {
+            app.robot().releaseMouseButtons();
+            app.pause();
         }
+    }
 
-        app.robot().releaseMouseButtons();
+    /** @param delta how far from {@code press} the mouse goes, in staff positions */
+    private void moveMouseFrom(Point press, int delta) {
+        app.robot().moveMouse(score.pointStaffPositionsAway(press, delta));
         app.pause();
+    }
+
+    private static List<@Nullable Accidental> signsOf(List<NoteLook> looks) {
+        return looks.stream().<@Nullable Accidental>map(NoteLook::sign).toList();
     }
 
     private void pressArrowKey(MoveCase moveCase) {
@@ -187,14 +254,14 @@ class PitchMoveSignsTest extends E2ETest {
      *     {@code signs}
      */
     private static List<NoteLook> moved(
-        List<NoteLook> start, MoveCase moveCase, int delta, List<@Nullable Accidental> signs) {
+        List<NoteLook> start, List<Place> movedNotes, int delta, List<@Nullable Accidental> signs) {
         var looks = new ArrayList<NoteLook>(start.size());
 
         for (var i = 0; i < start.size(); i++) {
             looks.add(new NoteLook(start.get(i).position(), signs.get(i)));
         }
 
-        for (var place : moveCase.movedNotes()) {
+        for (var place : movedNotes) {
             var index = SONG.at(place).elementIndex();
             var position = looks.get(index).position();
             looks.set(index, new NoteLook(new StaffPosition(position.value() + delta), signs.get(index)));

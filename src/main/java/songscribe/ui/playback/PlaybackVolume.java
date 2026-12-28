@@ -53,6 +53,11 @@ public enum PlaybackVolume implements SliderStep {
         return percent;
     }
 
+    /** @return the step's share of full volume, 1 for full volume */
+    public double fraction() {
+        return (double) percent / PERCENT_100.percent;
+    }
+
     @Override
     public @Nullable String label() {
         return labelKey == null ? null : Strings.get(labelKey);

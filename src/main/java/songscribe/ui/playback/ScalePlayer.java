@@ -65,11 +65,10 @@ public final class ScalePlayer {
     }
 
     /**
-     * Starts at the first note, also when the scale already plays.
-     * {@link MidiController#isAvailable} must be true.
-     *
-     * @throws InvalidMidiDataException when the sequencer refuses the scale, which then does not
-     *     play
+     * Starts at the first note, also when the scale already plays, on the instrument that is chosen
+     * at that moment; a later choice is heard only after another start.
+     * {@link MidiController#isAvailable} must be true. A scale that the sequencer refuses does not
+     * play.
      */
     public static void start() throws InvalidMidiDataException {
         SequencePlayer.start(SCALE_USE, buildSequence(), SequencePlayer.Passes.ENDLESS);

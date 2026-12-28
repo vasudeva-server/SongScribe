@@ -28,6 +28,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
 import java.util.LinkedHashMap;
@@ -90,6 +91,7 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.LintCalloutController;
 import songscribe.ui.component.score.MainPanel;
+import songscribe.ui.component.score.NoteDragHandler;
 import songscribe.ui.component.score.OverlayHost;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.ScorePanel;
@@ -158,6 +160,8 @@ public final class ScoreView
     private final ScoreViewController controller;
 
     private final ScoreInputHandler inputHandler;
+
+    private final NoteDragHandler noteDragHandler = new NoteDragHandler();
 
     // The currently-open lyric editor overlay, if any. Set by LyricEditor.openOn /
     // dismiss so getActiveLyricEditor() doesn't have to scan getComponents() per paint.
@@ -368,6 +372,30 @@ public final class ScoreView
         } else {
             scoreKeyBindings.keySet().forEach(keyStroke -> inputMap.put(keyStroke, DISABLED_KEY_BINDING));
         }
+    }
+
+    public NoteDragHandler getNoteDragHandler() {
+        return noteDragHandler;
+    }
+
+    /** True from the press on a note, before any note moves, until the drag ends. */
+    public boolean isDraggingNotes() {
+        return noteDragHandler.isDragActive();
+    }
+
+    @Override
+    protected void processKeyEvent(KeyEvent e) {
+        // The key listener keeps the state of the Alt key, so it must see each change of it.
+        var isKeyState = e.getID() == KeyEvent.KEY_RELEASED || e.getKeyCode() == KeyEvent.VK_ALT;
+
+        // A command must not act while the notes stand at positions that undo does not know about.
+        // Swing runs the bindings of the window from here too, so this stops every shortcut.
+        if (isDraggingNotes() && !isKeyState) {
+            e.consume();
+            return;
+        }
+
+        super.processKeyEvent(e);
     }
 
     public JScrollPane getScrollPane() {
@@ -596,20 +624,25 @@ public final class ScoreView
     }
 
     /**
-     * Commits the lyric in an open editor, removes a grace note that has no host yet, and cancels
-     * a placement that waits for a click. Call it before the question whether the song is modified,
-     * because the lyric changes the song.
+     * Ends an open drag of notes and records its move, commits the lyric in an open editor, removes
+     * a grace note that has no host yet, and cancels a placement that waits for a click. Call it
+     * before the question whether the song is modified, because the move and the lyric change the
+     * song.
      *
      * @return false when the lyric does not fit on its line: the user has seen the alert and the
      *     editor is still open, so the caller must stop
      */
     boolean finishPendingEntry() {
+        noteDragHandler.end();
         EditModeManager.cancelGraceEntryAndPlacement();
 
         return activeLyricEditor == null || activeLyricEditor.finish();
     }
 
-    /** Discards what {@link #finishPendingEntry} ends, and records nothing. */
+    /**
+     * Discards what {@link #finishPendingEntry} ends, and records nothing. No drag of notes may be
+     * open, because this does not end one.
+     */
     private void cancelPendingEntry() {
         EditModeManager.cancelGraceEntryAndPlacement();
 

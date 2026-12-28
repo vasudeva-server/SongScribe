@@ -847,6 +847,34 @@ final class AppDriver {
     }
 
     /**
+     * This application must be in front. When this returns, also when the step fails, it is in front
+     * again and the next click acts on what it hits.
+     * <p>
+     * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
+     */
+    void whileOtherApplicationIsInFront(Runnable step) {
+        try {
+            runOsascript(SWITCH_TO_FINDER_STEP);
+            step.run();
+        } catch (Throwable e) {
+            try {
+                returnToFront();
+            } catch (Throwable returnFailure) {
+                e.addSuppressed(returnFailure);
+            }
+
+            throw e;
+        }
+
+        returnToFront();
+    }
+
+    private void returnToFront() {
+        bringToFront();
+        awaitReturn();
+    }
+
+    /**
      * Brings another application to the front, then clicks this one, which brings it back. When
      * this returns, the next click acts on what it hits. This application must be in front, and the
      * point must be in one of its windows. It closes every Finder window.

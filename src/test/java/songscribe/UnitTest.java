@@ -122,9 +122,9 @@ public abstract class UnitTest {
 
     @AfterEach
     void teardown() {
-        // Fail loudly if a background thread (e.g. NotePreview's thread, a poll thread)
-        // threw and nothing joined it — the JVM's default handler would otherwise just
-        // print the stack trace and let the test pass.
+        // Fail loudly if a background thread (e.g. a poll thread) threw and nothing joined it —
+        // the JVM's default handler would otherwise just print the stack trace and let the test
+        // pass.
         UncaughtExceptionTestHelper.assertNoUncaughtExceptions();
     }
 

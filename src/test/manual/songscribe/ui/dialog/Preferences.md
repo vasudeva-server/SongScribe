@@ -1,6 +1,6 @@
 # Preferences
 
-Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PageModel`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`, `ScalePlayer`, `NotePreview`, `PlaybackController`
+Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PageModel`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`, `ScalePlayer`, `NotePreview`, `NoteFeedback`, `PlaybackController`
 
 ## Units
 
@@ -26,4 +26,4 @@ Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `P
 12. Selecting an instrument previews a note on that instrument.
 13. Clicking an instrument that is already selected while no scale is playing previews it again, also after the arrow keys selected it, and also with Command held.
 14. Selecting a different instrument while the scale is playing starts the scale again at its first note.
-18. Clicking the instrument that is already selected while the scale is playing lets the scale continue without a restart.
+20. Selecting instruments faster than a preview lasts sounds one preview at a time, and the last instrument selected still sounds for its full length.

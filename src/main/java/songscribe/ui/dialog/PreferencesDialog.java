@@ -283,7 +283,9 @@ public class PreferencesDialog extends BaseDialog {
             iconLabel.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    radio.doClick();
+                    if (UIUtils.isLeftButton(e)) {
+                        radio.doClick();
+                    }
                 }
             });
             radio.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -570,17 +572,11 @@ public class PreferencesDialog extends BaseDialog {
         private void instrumentsDidLoad() {
             showInstruments();
             repackToContent();
-            instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
         }
 
         @Override
         protected void tabWillShow() {
             PlaybackController.stop();
-
-            // The selection itself is bound, so it already holds the stored instrument;
-            // only scrolling it into view waits for the tab to be shown, because a list
-            // that has never been laid out cannot scroll.
-            instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
         }
 
         @Override
@@ -610,7 +606,8 @@ public class PreferencesDialog extends BaseDialog {
                     // Compared with the preference and not with the selection of the list: Swing's
                     // own listener has already selected the pressed row, but Controls.selectedIndex
                     // stores nothing until the mouse button is released.
-                    pressedStoredInstrument = pressed.program().equals(MidiController.chosenProgram());
+                    pressedStoredInstrument = UIUtils.isLeftButton(e)
+                        && pressed.program().equals(MidiController.chosenProgram());
                 }
 
                 @Override
@@ -618,7 +615,7 @@ public class PreferencesDialog extends BaseDialog {
                     // A click that chooses another instrument needs no preview here, because the
                     // change of the preference previews it. A scale that plays is already heard on
                     // the stored instrument.
-                    if (pressedStoredInstrument && !ScalePlayer.playing().get()) {
+                    if (UIUtils.isLeftButton(e) && pressedStoredInstrument && !ScalePlayer.playing().get()) {
                         previewNote();
                     }
                 }
@@ -634,7 +631,7 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private static void previewNote() {
-            new NotePreview(ScalePlayer.FIRST_PITCH).start();
+            NotePreview.play(ScalePlayer.FIRST_PITCH);
         }
 
         private void startScale() {

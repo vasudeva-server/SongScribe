@@ -113,8 +113,6 @@ public class LineComponent extends ScoreComponent
 
     private final LineSelectionHandler selectionHandler = new LineSelectionHandler(this);
 
-    private final NoteDragHandler noteDragHandler = new NoteDragHandler(this);
-
     private final LineRenderer lineRenderer = new LineRenderer(this);
 
     /**
@@ -404,6 +402,8 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
+        var noteDragHandler = getScoreView().getNoteDragHandler();
+
         if (noteDragHandler.isDragActive()) {
             noteDragHandler.handleDrag(e);
             return;
@@ -681,7 +681,7 @@ public class LineComponent extends ScoreComponent
         // In SELECT mode, a note head press starts a pitch drag. The drag handler reads this same
         // cascade result rather than hit-testing again, so a lyric that outranked an element
         // rectangle reaching into the lyric row can never be mistaken for a note to drag.
-        if (noteDragHandler.handlePress(e, pressHit)) {
+        if (scoreView.getNoteDragHandler().handlePress(this, e, pressHit)) {
             return;
         }
 
@@ -694,7 +694,9 @@ public class LineComponent extends ScoreComponent
     protected void released(MouseEvent e) {
         selectionHandler.endBand();
 
-        // Capture before handleRelease() clears it. Refreshed on every release, so
+        var noteDragHandler = getScoreView().getNoteDragHandler();
+
+        // Capture before end() clears it. Refreshed on every release, so
         // clicked can never read a value left over from an earlier press.
         pressHitIndex = noteDragHandler.getDragElementIndex();
 
@@ -702,9 +704,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        if (noteDragHandler.isDragActive()) {
-            noteDragHandler.handleRelease();
-        }
+        noteDragHandler.end();
     }
 
     @Override

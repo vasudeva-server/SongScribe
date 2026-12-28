@@ -32,10 +32,8 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.playback.NotePreview;
+import songscribe.ui.playback.NoteFeedback;
 
 /**
  * The toolbar control for one accidental. The song's chain walk, not this action, decides what is
@@ -200,10 +198,6 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         };
     }
 
-    /**
-     * Removal reaches here only on an {@code ANCHOR}, the one state {@link #canToggle} allows it
-     * on.
-     */
     @Override
     public ElementWrite<NoteElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
         return new ElementWrite.Choose(
@@ -225,12 +219,12 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
     }
 
     private void playSelectedNote() {
-        // The modification bracket has closed and the song's chain walk has stamped the note,
-        // so its pitch is the one it now sounds.
-        if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
-            if (getScoreView().getSingleSelectedElement() instanceof NoteElement note) {
-                new NotePreview(note.getPitch()).start();
-            }
+        var element = getScoreView().getSingleSelectedElement();
+
+        if (element != null) {
+            // The modification bracket has closed and the song's chain walk has stamped the note,
+            // so its pitch is the one it now sounds.
+            NoteFeedback.SELECTED.play(element);
         }
     }
 }

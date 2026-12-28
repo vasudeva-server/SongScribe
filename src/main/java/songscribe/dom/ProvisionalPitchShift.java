@@ -49,12 +49,19 @@ public final class ProvisionalPitchShift {
     }
 
     /**
-     * @param notes not empty; each is in a line, and every line is in one song
+     * @param notes not empty; each is in a line, and every line is in one song. Every note tied to one
+     *     of them moves too, across lines.
      */
     public static ProvisionalPitchShift of(List<NoteElement> notes) {
-        var starts = new ArrayList<Start>(notes.size());
+        var movedNotes = new LinkedHashSet<NoteElement>();
 
         for (var note : notes) {
+            movedNotes.addAll(note.tieChain());
+        }
+
+        var starts = new ArrayList<Start>(movedNotes.size());
+
+        for (var note : movedNotes) {
             starts.add(new Start(note, note.requireParentLine(), note.getStaffPosition()));
         }
 
@@ -94,7 +101,7 @@ public final class ProvisionalPitchShift {
     }
 
     /**
-     * The distinct lines of the notes, in no particular order.
+     * The distinct lines of all the notes that move, the tied ones included, in no particular order.
      */
     public List<Line> lines() {
         var lines = new LinkedHashSet<Line>();

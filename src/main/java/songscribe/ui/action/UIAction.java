@@ -525,9 +525,18 @@ public class UIAction extends AbstractAction {
         return undoOpName;
     }
 
+    /**
+     * Does nothing while the user drags notes, because undo does not know about their move until
+     * the release.
+     */
     @Override
     public void actionPerformed(ActionEvent e) {
         var scoreView = getScoreView();
+
+        if (scoreView.isDraggingNotes()) {
+            return;
+        }
+
         scoreView.getUndoHistory().withPendingOpName(getUndoOpName(), () -> performAction(e));
 
         if (this instanceof Reflectable<?>) {

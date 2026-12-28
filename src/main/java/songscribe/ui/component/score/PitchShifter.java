@@ -20,26 +20,16 @@
 
 package songscribe.ui.component.score;
 
-import java.util.LinkedHashSet;
-import java.util.List;
-
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
 import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
-import songscribe.ui.playback.NotePreview;
+import songscribe.ui.playback.NoteFeedback;
 
 /**
- * Shifts the pitch of a range of notes as a single recorded mutation, for the arrow-key press.
- * {@link ProvisionalPitchShift} is the one definition of moving a selection's pitch, shared with
- * the mouse drag ({@link NoteDragHandler}).
+ * Shifts the pitch of a range of notes as one edit.
  * <p>
- * A moved note has no pitch of its own at its new staff position: it adopts whatever the song's
- * chain walk decides is in force there once the shift is committed. There is no prompt and no fit
- * gate, because a pitch shift changes no element's horizontal extent. The anchor note is played
- * only after that walk has run, since only then is its sounding pitch known.
+ * A moved note takes the accidental in force at its new staff position. A shift is never refused and
+ * never asks the user anything.
  */
 public final class PitchShifter {
 
@@ -47,12 +37,10 @@ public final class PitchShifter {
     }
 
     /**
-     * A tie chain reaching {@code line}'s edge through a cross-line tie pulls the partner note in
-     * the adjacent line into the group, so both endpoints move together. The whole move, across
-     * both lines, is one modification bracket, so one undo restores every note it touched.
+     * Every note tied to a note in the range moves too, across lines. One undo restores them all.
      */
     public static void shiftPitch(Line line, ElementRange range, int deltaSp) {
-        var notes = buildPitchShiftGroup(line, range);
+        var notes = line.notesIn(range);
 
         if (notes.isEmpty()) {
             return;
@@ -65,36 +53,11 @@ public final class PitchShifter {
             return;
         }
 
-        // The first note in the range is the arrow-key analog of the grabbed note in a
-        // drag: the group's anchor, the only note played as feedback.
-        var anchor = notes.getFirst();
-
         shift.moveBy(clampedDeltaSp);
         shift.commit();
 
         // Played only now, after the song's chain walk run by commit has decided what the moved
-        // anchor sounds.
-        if (Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
-            new NotePreview(anchor.getPitch()).start();
-        }
-    }
-
-    /**
-     * Every note in the range, grace notes included, comes with its whole tie chain
-     * ({@link NoteElement#tieChain()}), so tied notes move together, across lines too.
-     */
-    static List<NoteElement> buildPitchShiftGroup(Line line, ElementRange range) {
-        // Collected by note identity, not index arithmetic: a tie's two notes can sit in two
-        // different lines, so an index only ever means something once it is paired with the
-        // line it belongs to.
-        var groupNotes = new LinkedHashSet<NoteElement>();
-
-        for (var element : line.getElements(range)) {
-            if (element instanceof NoteElement note && note.getType().isNote()) {
-                groupNotes.addAll(note.tieChain());
-            }
-        }
-
-        return List.copyOf(groupNotes);
+        // note sounds.
+        NoteFeedback.SELECTED.play(notes.getFirst());
     }
 }

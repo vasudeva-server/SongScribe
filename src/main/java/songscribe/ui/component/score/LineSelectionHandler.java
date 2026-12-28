@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -40,11 +39,9 @@ import songscribe.layout.LintMarkGeometry;
 import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
-import songscribe.ui.playback.NotePreview;
+import songscribe.ui.playback.NoteFeedback;
 import songscribe.ui.playback.PlaybackController;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
@@ -354,7 +351,7 @@ class LineSelectionHandler {
 
             var elementIndex = lc.getLine().getElementIndex(extensionTarget);
             scoreView.extendSelectionTo(elementIndex);
-            playNoteIfPitched(elementIndex);
+            playSelectionFeedback(elementIndex);
         }
 
         return true;
@@ -414,7 +411,7 @@ class LineSelectionHandler {
 
     void selectAndPlayElement(int elementIndex) {
         selectElementAtIndex(elementIndex);
-        playNoteIfPitched(elementIndex);
+        playSelectionFeedback(elementIndex);
     }
 
     private boolean selectAndPlayElement(StaffElement element) {
@@ -428,14 +425,8 @@ class LineSelectionHandler {
         return true;
     }
 
-    void playNoteIfPitched(int elementIndex) {
-        if (!Prefs.get(PrefsKey.PLAY_SELECTED_NOTE)) {
-            return;
-        }
-
-        if (lc.getLine().getElement(elementIndex) instanceof NoteElement note) {
-            new NotePreview(note.getPitch()).start();
-        }
+    void playSelectionFeedback(int elementIndex) {
+        NoteFeedback.SELECTED.play(lc.getLine().getElement(elementIndex));
     }
 
     private boolean isWithinHeaderXSs(double xSs) {

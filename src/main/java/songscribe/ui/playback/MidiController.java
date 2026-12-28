@@ -122,7 +122,6 @@ public final class MidiController {
     private static final int CENTER_PAN = 64;
     private static final int DEFAULT_REVERB_SEND = 35;
     private static final int DEFAULT_CHORUS_SEND = 10;
-    private static final float FULL_PERCENT = 100f;
 
     // General MIDI System On, a universal non-real-time SysEx message from the MIDI 1.0 specification.
     private static final byte[] GENERAL_MIDI_SYSTEM_ON =
@@ -390,7 +389,7 @@ public final class MidiController {
         }
 
         var volume = Prefs.get(PrefsKey.PLAYBACK_VOLUME);
-        var midiValue = Math.round(volume.percent() / FULL_PERCENT * MIDI_DATA_MAX);
+        var midiValue = (int) Math.round(volume.fraction() * MIDI_DATA_MAX);
 
         try {
             sendToEveryChannel(midiReceiver, ControlChange.VOLUME, midiValue);

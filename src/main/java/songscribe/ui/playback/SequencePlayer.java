@@ -21,7 +21,6 @@
 package songscribe.ui.playback;
 
 import java.awt.EventQueue;
-import java.util.concurrent.TimeUnit;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaEventListener;
 import javax.sound.midi.MetaMessage;
@@ -29,8 +28,6 @@ import javax.sound.midi.Sequence;
 import javax.sound.midi.Sequencer;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.midi.MidiMetaMessageTypes;
 
@@ -44,11 +41,6 @@ import songscribe.midi.MidiMetaMessageTypes;
  * starts again. Each use that started gets exactly one report of its end, also when it stops itself.
  */
 public final class SequencePlayer {
-
-    private static final Logger LOG = LoggerFactory.getLogger(SequencePlayer.class);
-
-    // Generous relative to the sub-millisecond wait actually observed.
-    private static final long SEQUENCER_STOP_TIMEOUT_MILLIS = 250;
 
     private static @Nullable Run currentRun = null;
 
@@ -114,14 +106,13 @@ public final class SequencePlayer {
 
     /**
      * Plays from the beginning of {@code sequence}. {@link MidiController#isAvailable} must be true.
-     *
-     * @throws InvalidMidiDataException when the sequencer refuses the sequence. The use that held the
-     *     sequencer has ended, and {@code use} did not start.
+     * When the sequencer refuses the sequence, the use that held the sequencer has ended, and
+     * {@code use} did not start.
      */
     public static void start(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
         var sequencer = requireSequencer();
         endCurrentRun();
-        awaitStopped(sequencer);
+        NotePreview.stop();
 
         load(sequencer, sequence, 0, passes);
         holdFor(use, sequencer);
@@ -139,11 +130,11 @@ public final class SequencePlayer {
     }
 
     /**
-     * Plays on from the same position in {@code sequence}, or from its end when it is shorter.
+     * Plays on from the same position in {@code sequence}, or from its end when it is shorter. When
+     * the sequencer refuses the sequence, {@code use} still holds the sequencer, which is silent, so
+     * the caller must stop it.
      *
      * @param use must hold the sequencer, and is not told that it ended
-     * @throws InvalidMidiDataException when the sequencer refuses the sequence. {@code use} still holds
-     *     the sequencer, which is silent, so the caller must stop it.
      */
     public static void replaceSequence(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
         if (!isPlaying(use)) {
@@ -153,14 +144,13 @@ public final class SequencePlayer {
         var sequencer = requireSequencer();
         var tickPosition = sequencer.getTickPosition();
         sequencer.stop();
-        awaitStopped(sequencer);
 
         load(sequencer, sequence, tickPosition, passes);
         holdFor(use, sequencer);
 
-        // Skip reinitChannels() here — the GM System On reset invalidates the
-        // SoftSynthesizer's receiver while the sequencer thread is still sending
-        // notes-off. Just restore the instrument and volume directly.
+        // Do not call reinitChannels() here. The General MIDI System On that it sends makes the Java
+        // synthesizer silence every voice at once (SoftMainMixer.reset), which cuts off the release
+        // of the notes that sounded.
         MidiController.setPlaybackInstrument(MidiController.chosenProgram());
         MidiController.applyVolumeFromPrefs();
         sequencer.start();
@@ -208,29 +198,5 @@ public final class SequencePlayer {
         sequencer.removeMetaEventListener(endedRun);
         currentRun = null;
         endedRun.use.useDidEnd();
-    }
-
-    /**
-     * {@link Sequencer#stop()} is asynchronous: without this gate, loading and starting a
-     * sequence can race with the winding-down play thread, causing missed note-offs or silence.
-     * The deadline only keeps a wedged sequencer from freezing the EDT; proceeding after it
-     * reopens the race.
-     */
-    private static void awaitStopped(Sequencer sequencer) {
-        var deadlineNanos =
-            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SEQUENCER_STOP_TIMEOUT_MILLIS);
-
-        while (sequencer.isRunning()) {
-            // Subtract rather than compare, so the check survives nanoTime's wraparound.
-            if (System.nanoTime() - deadlineNanos >= 0) {
-                LOG.warn(
-                    "Sequencer still running {} ms after stop(); continuing anyway",
-                    SEQUENCER_STOP_TIMEOUT_MILLIS
-                );
-                return;
-            }
-
-            Thread.onSpinWait();
-        }
     }
 }

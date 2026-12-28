@@ -102,6 +102,30 @@ class ProvisionalPitchShiftTest extends UnitTest {
     }
 
     @Test
+    void testAShiftOfOneEndOfATieAcrossTwoLinesMovesBothNotesAndOneUndoPutsBothBack() {
+        var song = compactSong(Key.NO_ACCIDENTALS, PLAIN_NOTE + " ~", String.valueOf(PLAIN_NOTE));
+        var anchor = SongFactory.noteAt(song, new Cursor(FIRST_LINE, FIRST_ELEMENT));
+        var end = SongFactory.noteAt(song, new Cursor(SECOND_LINE, FIRST_ELEMENT));
+
+        assertThat(anchor.isTiedTo(end)).as("the fixture reaches the case only if the notes are tied").isTrue();
+
+        var shift = ProvisionalPitchShift.of(List.of(anchor));
+        BatchRecorder.whileRecording(song, recorder -> {
+            shift.moveBy(ONE_STEP_DOWN);
+            shift.commit();
+
+            assertThat(anchor.getStaffPosition()).isEqualTo(new StaffPosition(PLAIN_NOTE + ONE_STEP_DOWN));
+            assertThat(end.getStaffPosition()).isEqualTo(new StaffPosition(PLAIN_NOTE + ONE_STEP_DOWN));
+            assertThat(recorder.edits()).as("one edit for both lines").hasSize(1);
+
+            recorder.edits().getFirst().undo();
+
+            assertThat(anchor.getStaffPosition()).isEqualTo(new StaffPosition(PLAIN_NOTE));
+            assertThat(end.getStaffPosition()).isEqualTo(new StaffPosition(PLAIN_NOTE));
+        });
+    }
+
+    @Test
     void testLinesAreTheDistinctLinesOfTheNotes() {
         var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + " " + PLAIN_NOTE, String.valueOf(OTHER_LINE_NOTE));
         var shift = ProvisionalPitchShift.of(List.of(SongFactory.noteAt(song, new Cursor(FIRST_LINE, FIRST_ELEMENT)),
