@@ -269,6 +269,18 @@ class ClickGestureTest extends E2ETest {
     }
 
     @Test
+    void testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var firstNote = fixture.at(Place.FIRST_NOTE);
+        score.selectRange(firstNote, fixture.at(Place.SECOND_NOTE));
+
+        app.clickAt(score.elementScreenPoint(firstNote));
+
+        assertSelected("only the clicked note is selected", ElementRange.single(firstNote.elementIndex()));
+    }
+
+    @Test
     void testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection() {
         var fixture = SongFixture.THREE_NOTES;
         score.loadFixture(fixture);

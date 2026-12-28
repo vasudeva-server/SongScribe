@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 
@@ -58,6 +59,7 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.PreviewRecorder;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -367,6 +369,50 @@ class PreferencesDialogTest extends E2ETest {
 
         assertThat(playback.isSequencerRunning()).as("the scale plays after the click").isTrue();
         assertThat(playback.sequence()).as("the scale that plays after the click").isSameAs(sequence);
+    }
+
+    @Test
+    void testOnlyTheLeftButtonOnTheStoredInstrumentPreviewsIt() {
+        var dialog = openInstrumentsTab();
+        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
+        var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
+        var recorder = AppDriver.readOnEventThread(PreviewRecorder::install);
+
+        try {
+            list.item(storedRow).rightClick();
+            app.robot().waitForIdle();
+            assertThat(AppDriver.readOnEventThread(recorder::sent)).as("after a right click").isEmpty();
+
+            list.clickItem(storedRow);
+            app.robot().waitForIdle();
+            assertThat(AppDriver.readOnEventThread(recorder::sent))
+                .as("after a left click")
+                .extracting(PreviewRecorder.Sent::kind)
+                .startsWith(PreviewRecorder.Kind.NOTE_ON);
+        } finally {
+            GuiActionRunner.execute(recorder::close);
+        }
+    }
+
+    @Test
+    void testOnlyTheLeftButtonOnAnAppearancePictureSelectsItsAppearance() {
+        appearance.restoringAppearance(() -> {
+            appearance.switchTo(Appearance.LIGHT);
+            var dialog = dialogs.openPreferences();
+            var radio = dialog.radioButton(PreferencesDialog.DARK_APPEARANCE_RADIO).target();
+            var picture = AppDriver.readOnEventThread(() -> Stream.of(radio.getParent().getComponents())
+                .filter(JLabel.class::isInstance)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the radio has no picture")));
+
+            app.robot().rightClick(picture);
+            app.robot().waitForIdle();
+            assertThat(AppearanceDriver.themeShade()).as("after a right click").isEqualTo(Shade.LIGHT);
+
+            app.robot().click(picture);
+            app.robot().waitForIdle();
+            assertThat(AppearanceDriver.themeShade()).as("after a left click").isEqualTo(Shade.DARK);
+        });
     }
 
     private static List<Instrument> loadedInstruments() {

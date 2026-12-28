@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +41,7 @@ import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.ui.action.Actions;
+import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -59,6 +61,8 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 class PitchMoveSignsTest extends E2ETest {
 
     private static final SongFixture SONG = SongFixture.SHARP_CHAIN_AROUND_G;
+
+    private final DialogDriver dialogs = new DialogDriver(app);
 
     /** A staff position's value falls as the pitch rises. */
     private static final int ONE_POSITION_UP = -1;
@@ -159,6 +163,31 @@ class PitchMoveSignsTest extends E2ETest {
         undo.undo();
         assertThat(looks()).as("one Undo takes back the move").isEqualTo(start);
         assertThat(undo.canUndo()).as("the commands made no undo step").isFalse();
+    }
+
+    /** A quit is the one command that acts during a drag. */
+    @Test
+    void testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave() {
+        score.loadFixture(SONG);
+        var start = looks();
+        var landed = moved(
+            start, List.of(Place.FIRST_NOTE), ONE_POSITION_UP, SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT);
+        score.enterSelectMode();
+        var frame = MainFrame.getInstance();
+
+        whileHolding(Place.FIRST_NOTE, press -> {
+            moveMouseFrom(press, ONE_POSITION_UP);
+            var saveChanges = dialogs.awaitAlert(
+                () -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
+            saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+            assertThat(looks()).as("the move is recorded before the question").isEqualTo(landed);
+
+            app.robot().releaseMouseButtons();
+            dialogs.pressCancel(saveChanges);
+        });
+
+        undo.undo();
+        assertThat(looks()).as("one Undo takes back the move").isEqualTo(start);
     }
 
     /**
