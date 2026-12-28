@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Direction;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
@@ -90,13 +91,13 @@ public final class MusicEditOperations {
     }
 
     /**
-     * A shift is never refused and never asks the user anything.
+     * The notes of the range move one staff position in {@code direction}. When one of them, or a
+     * note tied to one, is already at {@link StaffPosition#MIN} or {@link StaffPosition#MAX} in that
+     * direction, or the range holds no note, nothing changes, nothing sounds and there is no undo
+     * step.
      *
-     * @invariant Every note tied to a note in the range moves with the range, across lines.
-     * @effects The notes move one staff position in {@code direction}, and one undo restores them all. Each takes the
-     *     accidental in force at its new position. When one of them would pass
-     *     {@link StaffPosition#MIN} or {@link StaffPosition#MAX}, or the range holds no note, nothing
-     *     changes and there is no undo step.
+     * <p>The move is recorded as {@link ProvisionalPitchShift#commit} states, which can delete a note
+     * of the range. Nothing sounds when the song refuses the move.
      */
     public void shiftPitch(Direction direction) {
         var elementRange = requireSelectedRange();
@@ -112,11 +113,9 @@ public final class MusicEditOperations {
             return;
         }
 
-        shift.commit();
-
-        // Played only now, after the song's chain walk run by commit has decided what the moved
-        // note sounds.
-        NoteFeedback.SELECTED.play(notes.getFirst());
+        if (shift.commit() == EditOutcome.ACCEPTED) {
+            NoteFeedback.SELECTED.play(notes.getFirst());
+        }
     }
 
     public boolean canToggleBeaming() {

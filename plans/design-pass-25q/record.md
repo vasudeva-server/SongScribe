@@ -16,7 +16,7 @@ Run by `/design-pass 25q` — register row `25q`, *Pitch moves*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result: ten findings, all fixed, none declined, none for the advisor. `ProvisionalPitchShift.commit` answers whether the song kept the move, and both callers play the note only then. The other nine corrected Javadocs, comments, `guides/subsystems/undo.md` and `ProvisionalPitchShiftTest`. The new refusal test and the changed tests of that class compile and did not run yet. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

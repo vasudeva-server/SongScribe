@@ -28,6 +28,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.EditOutcome;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -40,9 +41,6 @@ import songscribe.ui.playback.NoteFeedback;
 /**
  * The pitch drag of a note head in SELECT mode. One instance serves every line of the score, so at
  * most one drag is open.
- *
- * <p>While a drag is open the notes stand at positions that undo does not know about, so no command
- * may act until {@link #end}.
  */
 public final class NoteDragHandler {
 
@@ -113,10 +111,9 @@ public final class NoteDragHandler {
 
         private void finish() {
             if (moved) {
-                shift.commit();
-
-                // Played only after the commit, which decides what the note sounds.
-                NoteFeedback.SELECTED.play(grab.note());
+                if (shift.commit() == EditOutcome.ACCEPTED) {
+                    NoteFeedback.SELECTED.play(grab.note());
+                }
             } else if (grab.pressSelection() == PressSelection.KEPT_RANGE) {
                 // Not selectAndPlayElement: the press already played the note.
                 var lineComponent = grab.lineComponent();
@@ -191,6 +188,9 @@ public final class NoteDragHandler {
         return true;
     }
 
+    /**
+     * @return whether a pitch drag is open, so that the event belongs to it
+     */
     boolean handleDrag(MouseEvent e) {
         if (drag == null) {
             return false;
@@ -212,9 +212,8 @@ public final class NoteDragHandler {
     }
 
     /**
-     * @effects Closes the open drag, if there is one. A move is recorded as
-     *     {@link ProvisionalPitchShift#commit} states, which can delete the dragged note from its
-     *     line.
+     * A call with no drag open is allowed and does nothing. A move is recorded as
+     * {@link ProvisionalPitchShift#commit} states, which can delete the dragged note from its line.
      */
     public void end() {
         if (drag == null) {

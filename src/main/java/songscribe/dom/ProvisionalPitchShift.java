@@ -30,8 +30,10 @@ import songscribe.engraving.StaffPosition;
 /**
  * A pitch change that shows on its notes before it is recorded.
  *
- * <p>Until {@link #commit} the song holds staff positions that undo does not know about.
- * {@link #commit} is one undo step across every line of the group, and ends the shift.
+ * <p>Until {@link #commit} the song holds staff positions that undo does not know about. A move that
+ * the song keeps is one undo step across every line of the group. {@link #commit} is the last call
+ * on a shift: after it, neither {@link #moveBy} nor {@link #commit} may be called, because each
+ * distance is measured from where the notes stood before the move was recorded.
  */
 public final class ProvisionalPitchShift {
 
@@ -119,17 +121,23 @@ public final class ProvisionalPitchShift {
     }
 
     /**
-     * Every note adopts the accidental the song decides at its new staff position. A shift whose
+     * No modification bracket may be open.
+     *
+     * <p>Every note adopts the accidental the song decides at its new staff position. A shift whose
      * last {@link #moveBy} distance is zero records nothing and leaves no undo step. The same undo
      * step can delete a grace note that the move leaves at the pitch of its host, so a moved note can
-     * be gone from its line.
+     * be gone from its line. When the song refuses the move, every note is at its starting position
+     * and there is no undo step.
+     *
+     * @return whether the song kept the move; {@link EditOutcome#ACCEPTED} also when the distance is
+     *     zero
      */
-    public void commit() {
+    public EditOutcome commit() {
         if (appliedDelta == 0) {
-            return;
+            return EditOutcome.ACCEPTED;
         }
 
-        song.withModification(OpName.of(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
+        return song.edit(OpName.of(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
             // Every note goes back before any move is recorded: a record's before-element is the
             // note as it stands when the record is made, and the chain walk run by an earlier
             // record reads the later notes where they really were.
