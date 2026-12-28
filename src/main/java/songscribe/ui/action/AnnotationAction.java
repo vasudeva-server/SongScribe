@@ -23,6 +23,9 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
+/**
+ * Adds or edits the annotation of the selected element.
+ */
 public final class AnnotationAction extends AttachmentOpenAction {
 
     public static AnnotationAction createAction(MainFrame mainFrame) {

@@ -28,6 +28,9 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Saves the open song to a file that the user chooses.
+ */
 public final class SaveAsAction extends UIAction {
 
     public static SaveAsAction createAction(MainFrame mainFrame) {

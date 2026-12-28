@@ -23,6 +23,9 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
+/**
+ * Adds or edits the beat change of the selected element.
+ */
 public final class BeatChangeAction extends AttachmentOpenAction {
 
     public static BeatChangeAction createAction(MainFrame mainFrame) {

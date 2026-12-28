@@ -25,6 +25,9 @@ import songscribe.Strings;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Empties the list of recent files.
+ */
 public final class ClearRecentsAction extends UIAction {
 
     public static ClearRecentsAction createAction(MainFrame mainFrame) {

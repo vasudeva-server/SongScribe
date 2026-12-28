@@ -25,9 +25,9 @@ other e2e tests that perform these actions (`OpenFileTest`, `SaveFileTest`, `Swi
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -90,8 +90,8 @@ each turned out to be. Deleted from that file when claimed.
   handler. `LineComponent.clicked` keeps its playback check, for the editors, the other dialogs and the insertion. The
   factory of the action (24f) reads the song and the active script and gives them to `SongSettingsController`, which
   holds no `MainFrame`. (Also tagged 25s, which keeps its own line.)
-- **→ Step 5.** Pass 23g added `e2e/GraceEntryTest.testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog`. It is
-  untriaged: its subject is the refusal of `SongSettingsOpenAction.openAt`.
+- **→ Step 5.** Pass 23g added `e2e/GraceEntryTest.testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog`. Step 5
+  kept it: its subject is the refusal of `SongSettingsOpenAction.openAt`, which the `@return` of that method states.
 
 ## Findings raised
 

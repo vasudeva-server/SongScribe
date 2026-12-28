@@ -27,6 +27,9 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Opens a song file that the user chooses.
+ */
 public final class OpenAction extends UIAction {
 
     public static OpenAction createAction(MainFrame mainFrame) {

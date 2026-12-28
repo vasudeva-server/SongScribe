@@ -76,10 +76,6 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
         return InsertionPointMode.Placement.COMPLETED;
     }
 
-    /**
-     * Cancelling the dialog does not reopen the position mode; a second key change starts from
-     * the action again.
-     */
     @Override
     public void insertionPointModeDidEnd(InsertionPointMode.Outcome outcome) {
         if (outcome instanceof InsertionPointMode.Outcome.Placed placed) {

@@ -28,6 +28,9 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Minimizes the main window.
+ */
 public final class MinimizeWindowAction extends UIAction {
 
     public static MinimizeWindowAction createAction(MainFrame mainFrame) {

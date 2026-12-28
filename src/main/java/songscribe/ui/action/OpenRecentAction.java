@@ -25,6 +25,9 @@ import java.nio.file.Path;
 import songscribe.lifecycle.Disposable;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Opens one recent file. Whoever builds an instance must dispose it when its menu item is discarded.
+ */
 public final class OpenRecentAction extends UIAction implements Disposable {
 
     private final Path path;

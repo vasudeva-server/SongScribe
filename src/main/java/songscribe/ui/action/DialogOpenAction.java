@@ -33,6 +33,9 @@ public abstract class DialogOpenAction<T extends BaseDialog> extends UIAction {
 
     private final Function<? super MainFrame, ? extends T> dialogFactory;
 
+    /**
+     * @param dialogFactory must build a new dialog on each call
+     */
     protected DialogOpenAction(
         MainFrame mainFrame,
         ActionPresentation presentation,

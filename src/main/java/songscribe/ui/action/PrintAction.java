@@ -30,6 +30,9 @@ import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * The Print command. Printing is not implemented.
+ */
 public final class PrintAction extends UIAction {
 
     public static PrintAction createAction(MainFrame mainFrame) {

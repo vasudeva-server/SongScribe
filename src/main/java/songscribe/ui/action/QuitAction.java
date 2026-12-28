@@ -31,6 +31,9 @@ import songscribe.Strings;
 import songscribe.lifecycle.Shutdown;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Asks to quit the app. The Close command is this action too, because closing the main window quits.
+ */
 public final class QuitAction extends UIAction {
 
     public static QuitAction createQuitAction(MainFrame mainFrame) {

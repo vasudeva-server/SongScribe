@@ -24,6 +24,9 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 
+/**
+ * Opens the Settings dialog.
+ */
 public final class PreferencesOpenAction
     extends DialogOpenAction<PreferencesDialog>
     implements UIAction.AppMenuAction {

@@ -27,6 +27,9 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Replaces the open song with a new one.
+ */
 public final class NewAction extends UIAction {
 
     public static NewAction createAction(MainFrame mainFrame) {

@@ -27,6 +27,9 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/**
+ * Saves the open song.
+ */
 public final class SaveAction extends UIAction {
 
     public static SaveAction createAction(MainFrame mainFrame) {

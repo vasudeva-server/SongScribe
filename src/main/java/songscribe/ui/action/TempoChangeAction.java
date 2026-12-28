@@ -23,6 +23,9 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
+/**
+ * Adds or edits the tempo change of the selected element.
+ */
 public final class TempoChangeAction extends AttachmentOpenAction {
 
     public static TempoChangeAction createAction(MainFrame mainFrame) {
