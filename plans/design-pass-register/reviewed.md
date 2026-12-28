@@ -32,7 +32,8 @@ reviewed.
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
-- `ui/playback`: `NoteFeedback`, `NotePreview`, `SequencePlayer`
+- `ui/playback`: `MidiController`, `MidiDevices`, `MidiOutput`, `NoteFeedback`, `NotePreview`, `PlaybackVolume`, `ScalePlayer`,
+  `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
   `DialogGeometryStore`, `DialogOps`, `FileDialogStateStore`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
@@ -54,7 +55,6 @@ reviewed.
   `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`
 - `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
-- `ui/playback`: `ScalePlayer`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
   `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`,
@@ -79,7 +79,7 @@ reviewed.
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `EntryStateDidChangeNotification`, `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
   `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
-  `LintMarkWasHoveredNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `LintMarkWasHoveredNotification`, `MidiAvailabilityDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `MouseInputDidBecomeAvailableNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`

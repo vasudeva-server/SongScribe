@@ -14,7 +14,20 @@ the reason for it is still in hand.
   of a grace note with a glissando. No test states how one without a glissando sounds. The issue's text
   names `LineTrackBuilder.addNoteMessages`, which is now this code.
 - **→ Pass 26f11.** `e2e/PlaybackTest` was added by pass 27, and its driver `e2e/PlaybackDriver` changed
-  by it. Both are untriaged: their subject is playback on the score, through `PlaybackController`.
+  by it. Both are untriaged: their subject is playback on the score, through `PlaybackController`. Pass 26f10
+  added `PlaybackTest.testPlayWithANoteSelectedStartsAtThatNote`, and narrowed four methods to one behavior each:
+  `testPlayWithANoteSelectedStopsAtTheEndOfTheSong`, `testTheSongPlaysOnWhenAnotherTempoIsChosenInThePreferences`,
+  `testAfterPlaybackACommandThatTheSelectionRefusesIsDisabledAndOneThatItAcceptsIsEnabled` and
+  `testTheSelectedRestIsStillSelectedAfterPlaybackStops`. No e2e test reads the sequencer, because no production
+  code gives it out: what only a listener can judge is in `src/test/manual/songscribe/ui/dialog/Preferences.md`.
+- **→ Pass 26f11.** The player and the preview exist only while the instruments are loaded.
+  `MidiController.InstrumentState.Loaded` carries the `SequencePlayer` and the `NotePreview`, so
+  `PlaybackController.play` gets the player from its pattern match (`ui/playback/PlaybackController.java:257`), and
+  no static accessor gives out the devices. A start returns the `SequencePlayer.Run` that its caller holds
+  (`:97`, `:266`), stops (`:299-302`), gives a new sequence (`:311-319`) and clears in `useDidEnd` (`:83`). So a
+  stop never asks whether MIDI is open. `SequencePlayerTest` covers what the player promises over several calls.
+  `MidiAvailabilityDidChangeNotification` makes the four playback actions evaluate themselves when MIDI opens
+  after the window. No test covers that, because an e2e run starts the app one time, with MIDI open.
 - **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:442`) answers
   `Stub.NONE` when no run of the member is single (`hasStub`, `:458`). A member that is alone in a run
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
@@ -73,8 +86,8 @@ the reason for it is still in hand.
   `Shutdown.requestQuit`) runs only the JVM-phase tasks, through the shutdown hook
   (`lifecycle/Shutdown.java:116-121`, contract at `:79-91`). The hook exists only once `Shutdown`
   is class-initialized (`lifecycle/Shutdown.java:38`). It runs no confirm task and no EDT task, so
-  a dirty document is not offered for saving, and the only JVM task today,
-  `MidiController::closeMidi` (`ui/playback/MidiController.java:245`), runs on the hook thread.
+  a dirty document is not offered for saving, and the only JVM task today, `midi`
+  (`ui/playback/MidiController.java:152-155`, which calls `MidiDevices.close`), runs on the hook thread.
   Row 30 states whether that is the intended behavior of a fatal error.
 - **→ Pass 24j.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
@@ -266,7 +279,7 @@ the reason for it is still in hand.
 - **→ Pass 26f9, Pass 26f11, Pass 25v.** Pass 28a made the property of a preference the only report of its
   change, so no notification on the bus names a preference. `MenuController` follows
   `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:83`), `PlaybackController` follows the
-  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:112`, `:140`), and
+  volume and the computed value `CHOSEN_SETTINGS` (`ui/playback/PlaybackController.java:115`, `:150`), and
   `ScoreViewController` follows `PAGE_SIZE` (`ui/component/ScoreViewController.java:145`), each through a
   process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects and never `Prefs.get`,
   because a computed value cannot see such a read.
@@ -427,7 +440,7 @@ the reason for it is still in hand.
   compiled again.
 - **→ Pass 25s, Pass 26f11.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
-  (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:161`), and must grow
+  (`:102`) is the one statement of the lines to repaint in playback (`PlaybackController.java:177`), and must grow
   with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
   (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read the
   committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).
@@ -656,7 +669,7 @@ the reason for it is still in hand.
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
 - **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
   `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:324`),
-  `PlaybackController.initialize` (`ui/playback/PlaybackController.java:138-141`) and one helper of `MenuController`
+  `PlaybackController.initialize` (`ui/playback/PlaybackController.java:141-144`) and one helper of `MenuController`
   (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
 - **→ Pass 25r.** Pass 24a added these e2e tests for the entry state and the preview, which are untriaged:

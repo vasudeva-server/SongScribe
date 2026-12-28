@@ -8,6 +8,7 @@ Read `MidiSequenceBuilder` first.
 - `songscribe.ui.playback`
 - `PlayOrder`
 - `PlaybackStateDidChangeNotification`
+- `MidiAvailabilityDidChangeNotification`
 
 ## Rules
 
