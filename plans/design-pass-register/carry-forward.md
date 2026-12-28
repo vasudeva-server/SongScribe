@@ -43,9 +43,25 @@ the reason for it is still in hand.
   layout alone places the overlays on a zoom (`validateTree`), and `fitLyricEditorToZoom` (`:775`) moves the
   lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
   `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
-- **→ Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
-  (`ui/action/Actions.java:344`). `ZoomAction` holds one function that gives the next stop, and exits with an error
-  when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
+- **→ Pass 24j, Pass 26f9.** `MenuController.initFileMenu` (`ui/menu/MenuController.java:122` to `:145`) builds
+  `NewAction`, `OpenAction`, the Close command, `SaveAction`, `SaveAsAction` and `RevertToSavedAction` itself, with
+  `evaluated(...)`, and on systems other than macOS also the Quit command. `Actions.initialize` builds and registers every
+  other single action of pass 24f, so `Actions.allActions()` does not hold these seven. The menu is the only reader of the
+  Quit command, so do not put it back into `Actions`. The Close command is a second factory of `QuitAction`, because the
+  close of the main window is a quit.
+- **→ Pass 26f9.** `MenuController.buildLabels` gives the text of each Open Recent entry, and `MenuControllerTest` covers it.
+  Its precondition is absolute paths with no path twice, because the search for labels that differ has no upper limit.
+  `RecentDocumentsManager.add` meets it. A list of recent files that a person edits by hand in the preferences file can
+  hold a path twice.
+- **→ Pass 25z.** `MainFrame.save` works during playback on purpose, although `SaveAction` is off then: the question about
+  unsaved changes calls it before a quit, a new song or another file. Add no playback check to it. The rule of the command
+  is `SaveAction.SAVE_RULES`, which `SaveAsAction` also reads. `MainFrame.minimize` and `MainFrame.toggleZoom` own the state
+  of the window, and their two actions call them. The user decided that Window > Minimize and Window > Zoom get no e2e
+  test, because the system controls them: a test of the two stopped in a deadlock of the macOS window code of Java. Pass
+  24f added `SaveFileTest.testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState`.
+- **→ Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction` (`ui/action/Actions.java:340`),
+  which answers `null` for a stop with no keyboard shortcut. `ZoomAction` holds one function that gives the next stop,
+  and exits with an error when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
   (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
 - **→ Pass 25v.** Pass 26f8 added two e2e tests to `e2e/ZoomTest`, which are untriaged:
   `testAZoomWhileAPlacementWaitsKeepsItWaiting` and `testANewDocumentStartsAtTheNaturalZoom`. No test covers
@@ -94,7 +110,7 @@ the reason for it is still in hand.
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
-  `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
+  `MainFrame.java:915` (25z) and `RevertToSavedAction.java:64` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
 - **→ Pass 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
@@ -188,18 +204,18 @@ the reason for it is still in hand.
   `PlaybackController` (26f11). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
-- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:420`) is `static`,
-  and its one caller is the static `MainFrame.main` (`:293`). It reaches the frame through
-  `getInstance()` at `:429` and `:435`, to call `showOpenDialog()` and
+- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:438`) is `static`,
+  and its one caller is the static `MainFrame.main` (`:282`). It reaches the frame through
+  `getInstance()` at `:453` and `:459`, to call `showOpenDialog()` and
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
-  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
+  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:464`) in the entry
   above.
 - **→ Pass 24j, Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
   `makeTuplet` (`ui/MusicEditOperations.java:313`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
   number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*). `TupletAction` reads its check mark
   from that state again on each change of the selection and of the song, through `SelectionMirroredUIAction`. To get the
-  command of one grade, call `Actions.tupletAction` (`ui/action/Actions.java:350`), and do not search the list. Each action
+  command of one grade, call `Actions.tupletAction` (`ui/action/Actions.java:347`), and do not search the list. Each action
   asks `tupletMenuState()` for itself, by a decision of pass 24d, because `SelectionCoordinator` caches the answer by range.
 - **→ Pass 25x.** `PopupMenuButton.showOnFace` (`ui/component/PopupMenuButton.java:92`) shows the icon, the enabled state and
   the command name of an action on the button, and does not make it the action of the button. It leaves the selected state
@@ -244,7 +260,7 @@ the reason for it is still in hand.
 - **→ Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The callers: `ui/action/Actions.java:373` (24j), and
+  whether it stays reachable. The callers: `ui/action/Actions.java:370` (24j), and
   `ui/action/ActionReflector.java:64`, which is reviewed.
 - **→ Pass 25r, Pass 25v, Pass 25w, Pass 25x, Pass 25y, Pass 25z.** The bus holds a
   process listener strongly, and a subscription made with
@@ -253,7 +269,7 @@ the reason for it is still in hand.
   whether it stays reachable. The callers: `ui/component/score/PreviewElementManager.java:104` (25r),
   `ui/component/ScoreViewController.java:143` and `ui/component/ScoreView.java:223` (25v),
   `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:50` (25x),
-  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
+  `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:227` (25z).
 - **→ Pass 26f9.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges its caller decides only whether the listener has an owner, not whether it stays
@@ -304,9 +320,9 @@ the reason for it is still in hand.
   wiring.
 - **→ Pass 25z (Main window).** `ui/dialog/PlatformFileDialog` alone shows the Open and Save As windows, and owns
   their titles and filters. Pass 23j made each of its methods take the `MainFrame` and show its window inside
-  `MainFrame.holdOpenRequests` (`ui/component/MainFrame.java:1022`), so no caller can show one without the hold on
-  `OpenRequests`. `OpenRequests` stays package-private for this reason. The two calls are at `MainFrame.java:999` and
-  `:1100`. The e2e tests `SwingFileChooserTest.testReplaceAtTheSaveAsQuestionWritesTheFileThatTheAddedExtensionNames`,
+  `MainFrame.holdOpenRequests` (`ui/component/MainFrame.java:1026`), so no caller can show one without the hold on
+  `OpenRequests`. `OpenRequests` stays package-private for this reason. The two calls are at `MainFrame.java:1003` and
+  `:1104`. The e2e tests `SwingFileChooserTest.testReplaceAtTheSaveAsQuestionWritesTheFileThatTheAddedExtensionNames`,
   `SwingFileChooserTest.testCancelAtTheSaveAsQuestionReturnsToTheWindowAndWritesNothing`,
   `SwingFileChooserTest.testTheOpenWindowStartsInTheFolderOfTheLastSaveAs` and
   `SwingFileChooserTest.testTheOpenWindowOffersAllSupportedFilesFirstThenEachFormat` are untriaged. A failed save stays one
@@ -523,12 +539,12 @@ the reason for it is still in hand.
 - **→ Pass 25y.** `ModeCycleButton` writes no check mark, because each `ModeAction` sets its own. It takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.
-- **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:178`) needs
+- **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:175`) needs
   `EditModeManager.init` to be complete. `ScoreView` calls that in its constructor
   (`ui/component/ScoreView.java:214`), after the overlay of the preview is installed, because
   `InsertionPointMode` adds its marker to the view when it is built.
-- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:495`) ignores a change
-  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true (`:528`), so that a refused paste
+- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:491`) ignores a change
+  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true (`:524`), so that a refused paste
   is not cancelled by its own alert, and so that an alert that closes does not show the preview note 0.3 seconds later:
   each raise that the gate is told of leads to `MouseInputDidBecomeAvailableNotification`. No test covers it, because macOS takes the other path. It was not tried on
   another system.
@@ -548,8 +564,8 @@ the reason for it is still in hand.
   The rule that a type of the package is for macOS only is stated once, in `package-info.java`.
 - **→ Pass 25z.** Each event that places the title of the window on macOS 26 has one trigger: `showWindow` places it
   once after the window is visible, and then the listener of FlatLaf's button bounds does so when full screen
-  starts or ends (`MainFrame.positionTitleAfterWindowControls`, `ui/component/MainFrame.java:740`). A failed
-  measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:524`) sets no icon on
+  starts or ends (`MainFrame.positionTitleAfterWindowControls`, `ui/component/MainFrame.java:814`). A failed
+  measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:594`) sets no icon on
   macOS, because the JDK would show it in place of the small picture of a minimized window in the Dock; no test covers
   this, and the icon was not tried on Windows or Linux. `e2e/TitleBarTest` is new and untriaged.
 - **→ Pass 25r, Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
@@ -601,7 +617,7 @@ the reason for it is still in hand.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no
   argument (`ui/component/ToolbarToggleButton.java:36`). `BasePopupButton` takes its `ToolTip` in its constructor
   (`ui/component/BasePopupButton.java:48`), so a refresh of the current action cannot replace it.
-- **→ Pass 25z, Pass 30.** The warm-up of the first dialog is private in `MainFrame` (`ui/component/MainFrame.java:351`).
+- **→ Pass 25z, Pass 30.** The warm-up of the first dialog is private in `MainFrame` (`ui/component/MainFrame.java:350`).
   The theme and the fonts of startup are in `SongScribe`: `initMinimalTheme` (`SongScribe.java:208`), which `MainFrame`
   and the e2e `AppDriver` call, and `installEagerFonts` (`:230`). Pass 26f4 refused `AppearanceManager` for them, because
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
@@ -619,7 +635,7 @@ the reason for it is still in hand.
   after an alert closes over a pointer at rest, no move arrives before the press. Without the call, the second click of
   a double-click on a button of the alert finds no preview, and enters nothing.
 - **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:92`, `:147`) and is an
-  object that `MainFrame` builds (`ui/component/MainFrame.java:250`), so its constructor takes the `MessageCenter`.
+  object that `MainFrame` builds (`ui/component/MainFrame.java:246`), so its constructor takes the `MessageCenter`.
 - **→ Pass 25r, Pass 25s, Pass 25v.** Pass 25g added these e2e tests, which are untriaged: in `PreviewTest`,
   `testThePreviewStandsUnderThePointerAfterTheApplicationComesBackWithoutAClick`,
   `testThePreviewStandsUnderThePointerAfterAKeyClosesTheAboutWindow` and
@@ -643,9 +659,9 @@ the reason for it is still in hand.
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
 - **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
-  `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:324`),
+  `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:320`),
   `PlaybackController.initialize` (`ui/playback/PlaybackController.java:141-144`) and one helper of `MenuController`
-  (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
+  (`ui/menu/MenuController.java:115`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
 - **→ Pass 25r.** Pass 24a added these e2e tests for the entry state and the preview, which are untriaged:
   `PreviewTest.testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState`,
