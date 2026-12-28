@@ -1016,10 +1016,8 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * The files that the system asks the app to open wait while {@code chooser} runs. Show a native
-     * file dialog only through {@link PlatformFileDialog}. Call on the EDT only.
-     *
-     * @return what {@code chooser} returns
+     * The files that the system asks the app to open wait while {@code chooser} runs. Call on the
+     * EDT only.
      */
     public <T extends @Nullable Object> T holdOpenRequests(Supplier<T> chooser) {
         return openRequests.holdWhile(chooser);

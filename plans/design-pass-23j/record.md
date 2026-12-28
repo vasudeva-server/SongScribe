@@ -12,9 +12,9 @@ Run by `/design-pass 23j` — register row `23j`, *File chooser*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone: it renames a type, so step 3 has its own document. D1 needs `PlatformFileDialog.newChooser`: FlatLaf reads the store off the event thread, which `Prefs` does not allow. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | The user approved the file type labels of the Open and Save As windows as built. |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | `PlatformFileDialog.showSaveDialog` promises that the user agreed to replace a file at the path that it returns; its approve callback keeps that for a name that the app completes (*Findings raised*, last item). FlatLaf 3.7.1 calls the callback on the thread that runs a native window, and on the event thread for its Swing chooser. Read from FlatLaf, not run. |
+| 5 Tests and test-only surface | ✅ | n/a | — | No test class, and no promise that needs one: the replace promise is one check inside a native window, none of the three kinds of the testing floor. No test-only surface. |
+| 6 Coverage and mutation | ✅ | n/a | — | No test class, and no promise that needs one. |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -45,5 +45,14 @@ None. `plans/design-pass-register/carry-forward.md` holds no item for this row.
   shown only inside `OpenRequests.holdWhile`: `PlatformFileDialog.showOpenDialog` and `showSaveDialog` are
   public and static, and each of the two calls in `MainFrame` wraps itself. The rule spans this row and
   `OpenRequests`, which row 25z holds.
+
+- **→ Steps 4 to 6.** The user decided: when the name chosen in Save As lacks the saved extension, and the file
+  that `SongFormat.withSavedExtension` gives for it exists, the app asks while the save window stays open:
+  "“Song.musicxml” already exists. Do you want to replace it?", with the buttons Replace and Cancel. Cancel
+  returns to the window. The user approved these words. The means in FlatLaf 3.7.1 is
+  `SystemFileChooser.setApproveCallback`, whose `ApproveContext.showMessageDialog` shows an alert over the open
+  window. A name that has the extension already gets no second prompt, because the window made that check, so
+  macOS, where the window adds the extension, never shows it. The Swing chooser that FlatLaf falls back to,
+  where no native window is available, adds no extension on any platform, so it shows the alert.
 
 ## Domain promises decided

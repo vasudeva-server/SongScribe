@@ -22,6 +22,7 @@ package songscribe.ui.dialog;
 import java.io.File;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.swing.JOptionPane;
 
 import com.formdev.flatlaf.util.SystemFileChooser;
 import org.jspecify.annotations.Nullable;
@@ -30,8 +31,14 @@ import songscribe.Strings;
 import songscribe.io.SongFormat;
 import songscribe.ui.component.MainFrame;
 
-/** The native windows in which the user chooses a file to open or to save. */
+/**
+ * The native windows in which the user chooses a file to open or to save. Use them on the EDT
+ * only.
+ */
 public final class PlatformFileDialog {
+
+    private static final int REPLACE_BUTTON = 0;
+    private static final int CANCEL_BUTTON = 1;
 
     static {
         SystemFileChooser.setStateStore(new FileDialogStateStore());
@@ -65,6 +72,9 @@ public final class PlatformFileDialog {
     }
 
     /**
+     * A file that exists at the returned path is one that the user agreed, in the window, to
+     * replace.
+     *
      * @return the chosen file, with the extension of a saved song added when it does not have it, or
      * null if the user cancels
      */
@@ -78,6 +88,7 @@ public final class PlatformFileDialog {
         ));
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setSelectedFile(new File(suggestedFileName));
+        chooser.setApproveCallback(PlatformFileDialog::approveSave);
 
         int option = mainFrame.holdOpenRequests(() -> chooser.showSaveDialog(mainFrame));
 
@@ -86,6 +97,30 @@ public final class PlatformFileDialog {
         }
 
         return SongFormat.withSavedExtension(chooser.getSelectedFile());
+    }
+
+    // The window asks before it replaces the file that the user named, not the one that the added
+    // extension names. A native window calls this off the event thread, where only the context can
+    // show an alert over it (SystemFileChooser.setApproveCallback).
+    private static int approveSave(File[] selectedFiles, SystemFileChooser.ApproveContext context) {
+        var chosen = selectedFiles[0];
+        var saved = SongFormat.withSavedExtension(chosen);
+
+        if (saved.equals(chosen) || !saved.exists()) {
+            return SystemFileChooser.APPROVE_OPTION;
+        }
+
+        var button = context.showMessageDialog(
+            JOptionPane.WARNING_MESSAGE,
+            Strings.get(Strings.CONFIRM_REPLACE_FILE, saved.getName()),
+            null,
+            CANCEL_BUTTON,
+            Strings.get(Strings.BUTTON_REPLACE),
+            Strings.get(Strings.BUTTON_CANCEL)
+        );
+
+        // A dismissed alert gives -1, so only the Replace button approves
+        return button == REPLACE_BUTTON ? SystemFileChooser.APPROVE_OPTION : SystemFileChooser.CANCEL_OPTION;
     }
 
     private static SystemFileChooser.FileNameExtensionFilter newFilter(String name, List<String> extensions) {

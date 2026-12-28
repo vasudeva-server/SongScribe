@@ -202,6 +202,10 @@ when the user changes the decision.
 
 - The file type label in the Save As window names only the extension that a save adds: "SongScribe MusicXML
   files (*.musicxml)". The Open window names each extension that it opens.
+- When the user types a name without `.musicxml` in the Save As window on Linux or Windows, and a file of that
+  name with `.musicxml` added exists, an alert asks while the window stays open: "“Song.musicxml” already
+  exists. Do you want to replace it?", with the buttons Replace and Cancel. Cancel goes back to the window.
+  On macOS the window adds the extension itself, and its own prompt is the only one.
 
 **Files that cannot open**
 
