@@ -31,6 +31,7 @@ public final class ComponentNames {
     public static final String MODE_CYCLE_BUTTON = "btn-mode-cycle";
     public static final String LINE_PREFIX = "line-";
     public static final String TITLE_PREFIX = "title-";
+    public static final String LYRIC_BLOCKS = "lyric-blocks";
     public static final String TITLE_BAR_LABEL = "title-bar-label";
     public static final String ZOOM_PERCENT_BUTTON = "btn-zoom-percent";
 

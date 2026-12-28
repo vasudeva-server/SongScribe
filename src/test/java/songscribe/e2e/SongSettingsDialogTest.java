@@ -775,6 +775,27 @@ class SongSettingsDialogTest extends E2ETest {
             .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
     }
 
+    @Test
+    void testALyricsFontReachesTheTextBelowTheStavesOnOkAndLeavesItOnOneUndo() {
+        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var cleanTitle = undo.cleanTitle();
+        var fixtureBlocks = PixelCapture.capture(ScoreDriver.lyricBlocks());
+
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FONTS);
+        chooseSmallestSize(openFontDialog(dialog, SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON));
+        dialogs.pressOk(dialog);
+
+        assertThat(PixelCapture.capture(ScoreDriver.lyricBlocks()).getHeight())
+            .as("the height of the text below the staves after OK with the smallest lyrics font")
+            .isLessThan(fixtureBlocks.getHeight());
+
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
+        assertThat(PixelCapture.samePixels(fixtureBlocks, PixelCapture.capture(ScoreDriver.lyricBlocks())))
+            .as("after the same Undo, the score draws the text below the staves as before the edit")
+            .isTrue();
+    }
+
     /** A font setting row: the tab that shows it, its description label, its Reset button and its role. */
     private record FontRow(String tab, String label, String resetButton, FontKey fontKey) {}
 
@@ -1078,13 +1099,20 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private DialogFixture openTitleFontDialog(DialogFixture dialog) {
-        dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
+        return openFontDialog(dialog, SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON);
+    }
+
+    private DialogFixture openFontDialog(DialogFixture dialog, String chooseButtonName) {
+        dialog.button(chooseButtonName).click();
 
         return dialogs.awaitDialog(FontDialog.class);
     }
 
     private void chooseSmallestTitleFont(DialogFixture dialog) {
-        var fontDialog = openTitleFontDialog(dialog);
+        chooseSmallestSize(openTitleFontDialog(dialog));
+    }
+
+    private void chooseSmallestSize(DialogFixture fontDialog) {
         fontDialog.list(FontDialog.SIZE_LIST).selectItem(SMALLEST_SIZE_INDEX);
         dialogs.pressOk(fontDialog);
     }

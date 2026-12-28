@@ -29,6 +29,7 @@ import songscribe.Strings;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
+import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.ScoreView;
 
 /** The lyrics below the staves and their translation, which share one left edge. */
@@ -38,6 +39,7 @@ final class LyricBlocksComponent extends TextBlockComponent {
 
     LyricBlocksComponent(ScoreView scoreView) {
         super(scoreView);
+        setName(ComponentNames.LYRIC_BLOCKS);
     }
 
     @Override

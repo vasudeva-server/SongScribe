@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -214,14 +215,22 @@ final class ScoreDriver {
 
     /** The block above the score that shows the text of {@code kind}. */
     static TitleComponent titleComponent(TitleKind kind) {
+        return (TitleComponent) textBlock(ComponentNames.title(kind));
+    }
+
+    /** The block below the staves that shows the lyrics and their translation. */
+    static Component lyricBlocks() {
+        return textBlock(ComponentNames.LYRIC_BLOCKS);
+    }
+
+    private static Component textBlock(String name) {
         return AppDriver.readOnEventThread(() -> {
-            var name = ComponentNames.title(kind);
-            var titles = Arrays.stream(scoreView().getMainPanel().getComponents())
+            var blocks = Arrays.stream(scoreView().getMainPanel().getComponents())
                 .filter(component -> name.equals(component.getName()))
                 .toList();
-            assertThat(titles).as("the blocks named " + name).hasSize(1);
+            assertThat(blocks).as("the blocks named " + name).hasSize(1);
 
-            return (TitleComponent) titles.getFirst();
+            return blocks.getFirst();
         });
     }
 
