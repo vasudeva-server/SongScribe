@@ -25,12 +25,12 @@ reviewed.
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
-- `ui/playback`: `NotePreview`, `SequencePlayer`
+- `ui/playback`: `NoteFeedback`, `NotePreview`, `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
   `DialogGeometryStore`, `DialogOps`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
   `MetronomeDialogController`, `OtherValue`, `OtherValueComboBox`, `OtherValueController`, `OtherValueDialog`,
-  `OtherValuePrompt`, `SingleValueController`, `SongSettings`, `SongSettingsAttributionTab`, `SongSettingsController`,
+  `OtherValuePrompt`, `PreferencesDialog`, `SingleValueController`, `SongSettings`, `SongSettingsAttributionTab`, `SongSettingsController`,
   `SongSettingsDateInputRow`, `SongSettingsDialog`, `SongSettingsFontTab`, `SongSettingsInput`,
   `SongSettingsPreviewPadding`, `SongSettingsPreviewRow`, `SongSettingsPreviewSection`, `SongSettingsTitleTab`,
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,

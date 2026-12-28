@@ -18,3 +18,5 @@ Read `ScoreView` first.
   under the point that has listeners.
 - Enable an action only when the precondition of the request it calls holds, because the request
   exits the application on a broken precondition and nothing else guards it.
+- Test `ScoreView.isDraggingNotes` in a new command that is neither a key on the score nor a `UIAction`, because undo
+  does not know about dragged notes until the drag ends.

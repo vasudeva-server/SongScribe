@@ -183,10 +183,12 @@ the reason for it is still in hand.
     every line of the group. `commit()` records nothing and leaves no undo step when the last
     `moveBy` distance is zero, so a caller commits at every release and never tests for movement
     itself. It has no `abort()`, because nothing cancels a drag. It has two callers:
-    `NoteDragHandler` holds one from the press to the release
-    (`ui/component/score/NoteDragHandler.java:143`, `:250`), and `PitchShifter.shiftPitch`
-    (`ui/component/score/PitchShifter.java:62`) makes, moves and commits one for an arrow key. A
+    `NoteDragHandler` holds one from the press to the end of the drag
+    (`ui/component/score/NoteDragHandler.java:227`, `:151`), and `PitchShifter.shiftPitch`
+    (`ui/component/score/PitchShifter.java:42`) makes, moves and commits one for an arrow key. A
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
+    `ProvisionalPitchShift.of` (`dom/ProvisionalPitchShift.java:55`) adds every note tied to a given one, so a
+    caller passes `Line.notesIn` (`dom/Line.java:466`) and collects no tied notes itself.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
     `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:89-90`), and
@@ -197,6 +199,22 @@ the reason for it is still in hand.
     and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
     height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
     on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
+- **→ Pass 24a, Pass 25q, Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
+  `NoteDragHandler` (`ui/component/ScoreView.java:164`), and `NoteDragHandler.end`
+  (`ui/component/score/NoteDragHandler.java:264`) is the one end of a drag. The release calls it, and so does
+  `ScoreView.finishPendingEntry` (`:635`). A listener that exists only during a drag calls it when Swing did not deliver the
+  release (`NoteDragHandler.java:232`, `:246`); no test covers that case, because no gesture reaches it.
+  While a drag is open, a command does nothing. Two places keep that rule, and both ask `ScoreView.isDraggingNotes`
+  (`:382`): `ScoreView.processKeyEvent` (`:387`) for each key, and `UIAction.actionPerformed`
+  (`ui/action/UIAction.java:536`) for each action. Do not add the drag to the enabled state of an action, because each press
+  on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
+  ends the drag, records the move and asks whether to save. The user was told of this exception, and did not confirm it.
+- **→ Pass 25k, Pass 25q, Pass 25s, Pass 26f11.** These e2e tests of pass 23h are untriaged:
+  `PitchMoveSignsTest.testACommandDuringADragDoesNothingAndTheDragGoesOn` and
+  `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q),
+  `ClickGestureTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25k, 25s), and
+  `PlaybackTest.testThePreviewOfANewPitchEndsTheEarlierOne` (26f11), which reads the messages of a preview through
+  `ui/playback/PreviewRecorder`, a `Receiver` that takes the place of `MidiController.midiReceiver`.
 - **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and
   `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce` are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
