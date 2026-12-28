@@ -35,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
 import songscribe.ui.component.BarlinePopupButton;
@@ -47,7 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The buttons that show a menu: clicks open and close the menu in turn, a click opens it again after
- * Escape, and a menu that is closed during a theme change takes the colors of the new theme.
+ * Escape, a menu that is closed during a theme change takes the colors of the new theme, and the
+ * barline button stays selected over a chosen barline while its menu opens and closes.
  */
 class MenuButtonTest extends E2ETest {
 
@@ -125,6 +127,24 @@ class MenuButtonTest extends E2ETest {
         });
     }
 
+    @Test
+    void testTheBarlineButtonStaysSelectedOverAChosenBarlineWhileItsMenuOpensAndCloses() {
+        score.selectBarline(ElementType.DOUBLE_BARLINE);
+        var button = barlineButton();
+        assertSelected(button, "a chosen barline selects the button");
+
+        openMenuOf(button);
+        assertSelected(button, "the button is selected while its menu is open");
+
+        click(button);
+        assertNoMenuOf(button, "a click on the button closes its open menu");
+        assertSelected(button, "the button stays selected after its menu closes");
+    }
+
+    private void assertSelected(AbstractButton button, String promise) {
+        assertThat(AppDriver.readOnEventThread(button::isSelected)).as(promise).isTrue();
+    }
+
     private void assertClicksOpenAndCloseTheMenuInTurn(AbstractButton button) {
         openMenuOf(button);
         closeMenuOf(button);
@@ -157,10 +177,14 @@ class MenuButtonTest extends E2ETest {
         assertMenuStaysClosed(button, "a click on the button closes its open menu");
     }
 
-    private void assertMenuStaysClosed(AbstractButton button, String promise) {
+    private void assertNoMenuOf(AbstractButton button, String promise) {
         Pause.pause(REOPENING_MS);
         app.robot().waitForIdle();
         assertThat(showingMenuOf(button)).as(promise).isEmpty();
+    }
+
+    private void assertMenuStaysClosed(AbstractButton button, String promise) {
+        assertNoMenuOf(button, promise);
         assertThat(AppDriver.readOnEventThread(button::isSelected))
             .as("the button is not selected when its menu is closed")
             .isFalse();

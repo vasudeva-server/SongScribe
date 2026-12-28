@@ -25,6 +25,7 @@ import javax.swing.JToggleButton;
 
 import songscribe.ui.action.UIAction;
 
+/** A toggle button that shows a {@link UIAction} as a toolbar button. */
 public final class ToolbarToggleButton extends JToggleButton {
 
     public ToolbarToggleButton(UIAction action) {

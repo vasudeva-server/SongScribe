@@ -61,8 +61,8 @@ public final class ZoomStatusBarPanel extends JPanel {
         ZoomPercent.NATURAL.value()
     );
 
-    // The effect that keeps this panel current. Never disposed: the status bar lives for
-    // the process, so there is no retirement to release it at.
+    // Never disposed: the status bar lives for the process, so there is no retirement to release
+    // it at.
     private final Bindings bindings = new Bindings();
 
     public ZoomStatusBarPanel(ScoreView scoreView, Actions actions) {

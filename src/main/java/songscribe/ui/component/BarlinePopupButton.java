@@ -40,20 +40,20 @@ public final class BarlinePopupButton extends BasePopupButton {
     private static final String ICON = "barlines.svg";
     private static final int ICON_SIZE_VIEW_PX = 30;
 
-    static final int POPUP_GAP_VIEW_PX = 2;
+    private static final int POPUP_GAP_VIEW_PX = 2;
     private static final String POPUP_BORDER_CORNER_RADIUS_KEY = "Popup.borderCornerRadius";
     private static final int POPUP_BORDER_CORNER_RADIUS_VIEW_PX = 8;
 
-    static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
-    static final int TOOLBAR_PADDING_Y_VIEW_PX = 8;
+    private static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
+    private static final int TOOLBAR_PADDING_Y_VIEW_PX = 8;
 
     private final JComponent anchor;
 
     private final Toolbar toolbar;
 
     /**
-     * @param anchor the popup opens below this component. The entire toolbar panel is passed, so
-     *     the popup never overlaps the toolbars beside the button
+     * @param anchor the popup opens below this component. Pass one that holds the toolbars beside
+     *     the button, or the popup can overlap them
      */
     public BarlinePopupButton(Actions actions, JComponent anchor) {
         var hostedActions = barlinesThenFinal(actions);

@@ -28,6 +28,7 @@ import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
 import songscribe.util.GraphicUtils;
 
+/** The toolbar button that opens the menu of the staff annotations. */
 public final class StaffAnnotationPopupButton extends BasePopupButton {
 
     private static final int ICON_SIZE_VIEW_PX = 20;

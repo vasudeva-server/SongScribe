@@ -29,6 +29,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.TupletAction;
 import songscribe.ui.menu.TupletMenuItems;
 
+/** The toolbar button that opens the menu of the tuplet commands. */
 public final class TupletPopupButton extends BasePopupButton {
 
     private final List<TupletAction> tupletActions;

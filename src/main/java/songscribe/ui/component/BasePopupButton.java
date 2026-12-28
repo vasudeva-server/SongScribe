@@ -45,6 +45,7 @@ public abstract class BasePopupButton extends JToggleButton {
     private final BooleanSupplier selectedAtRest;
 
     /**
+     * @param actions the actions of the popup. The button is enabled while one of them is enabled
      * @param selectedAtRest whether the button is selected while its popup is closed. It must be a
      *     pure recomputation from the actions
      */
@@ -79,10 +80,18 @@ public abstract class BasePopupButton extends JToggleButton {
         attachedPopup.restyleWith(restyling);
     }
 
+    /**
+     * @return the left edge of the popup, in the coordinates of this button. It is asked at each
+     *     opening
+     */
     protected int popupX() {
         return getParent().getInsets().left;
     }
 
+    /**
+     * @return the top edge of the popup, in the coordinates of this button. It is asked at each
+     *     opening
+     */
     protected int popupY() {
         return getHeight();
     }

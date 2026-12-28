@@ -28,6 +28,7 @@ import javax.swing.SwingConstants;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
+/** A row of toolbar buttons that stays in its place, and the look of a button of such a row. */
 public final class Toolbar extends JToolBar {
 
     static final Dimension BUTTON_DIMENSION = new Dimension(36, 36);
@@ -47,10 +48,7 @@ public final class Toolbar extends JToolBar {
         button.setMinimumSize(size);
     }
 
-    /**
-     * A button outside a {@link JToolBar} is then drawn as one inside it: flat, with a background
-     * on hover and press only. The button never takes the focus from the score.
-     */
+    /** The button never takes the focus, so the score keeps it. */
     static void showAsToolbarButton(AbstractButton button) {
         button.setFocusable(false);
         button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);

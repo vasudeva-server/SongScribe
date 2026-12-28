@@ -26,6 +26,7 @@ import javax.swing.JButton;
 
 import songscribe.ui.action.UIAction;
 
+/** A push button that shows a {@link UIAction} as a toolbar button. */
 public final class ToolbarButton extends JButton {
 
     public ToolbarButton(UIAction action) {

@@ -35,9 +35,9 @@ name types of the target.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | For the report of step 9: the hover shade of the mode button is now that of the other push buttons of the toolbar (`Button.toolbar`), not that of the toggle buttons beside it |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | New e2e method, compiled and not run: `MenuButtonTest.testTheBarlineButtonStaysSelectedOverAChosenBarlineWhileItsMenuOpensAndCloses` |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -158,8 +158,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 5.** `BarlinePopupButton.POPUP_GAP_VIEW_PX`, `TOOLBAR_PADDING_X_VIEW_PX`, `TOOLBAR_PADDING_Y_VIEW_PX`
-  are package-private, and nothing outside the class reads them.
 
 ## Domain promises decided
 
