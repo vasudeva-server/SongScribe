@@ -281,7 +281,7 @@ final class AppDriver {
         OpenDialogGuard.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
 
-        var midiReady = MidiController.openMidiAsync();
+        var midiReady = MidiController.openMidiAsync(MainFrame::reportStartupError);
 
         GuiActionRunner.execute(() -> {
             SongScribe.initMinimalTheme();
@@ -308,7 +308,7 @@ final class AppDriver {
             throw new IllegalStateException("Interrupted while MIDI opens", e);
         }
 
-        assertThat(MidiController.isAvailable()).as("the sequencer is open").isTrue();
+        assertThat(readOnEventThread(MidiController::isAvailable)).as("the sequencer is open").isTrue();
     }
 
     /**

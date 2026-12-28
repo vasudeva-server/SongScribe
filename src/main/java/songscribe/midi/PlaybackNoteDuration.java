@@ -23,7 +23,8 @@ package songscribe.midi;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.prefs.SliderStep;
+import songscribe.prefs.KeyedLabelStep;
+import songscribe.prefs.PercentStep;
 
 /**
  * The share of its written duration a note sounds for, as one of the five steps the user can
@@ -34,7 +35,7 @@ import songscribe.prefs.SliderStep;
  *
  * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
-public enum PlaybackNoteDuration implements SliderStep {
+public enum PlaybackNoteDuration implements PercentStep, KeyedLabelStep {
 
     PERCENT_32(32, Strings.LABEL_PREFS_STACCATO),
     PERCENT_49(49, null),
@@ -50,17 +51,13 @@ public enum PlaybackNoteDuration implements SliderStep {
         this.labelKey = labelKey;
     }
 
+    @Override
     public int percent() {
         return percent;
     }
 
     @Override
-    public @Nullable String label() {
-        return labelKey == null ? null : Strings.get(labelKey);
-    }
-
-    @Override
-    public String storedValue() {
-        return Integer.toString(percent);
+    public @Nullable String labelKey() {
+        return labelKey;
     }
 }

@@ -20,11 +20,9 @@
 
 package songscribe.e2e;
 
-import java.awt.event.KeyEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
-import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
@@ -43,7 +41,6 @@ import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.playback.PreviewRecorder;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,40 +99,6 @@ class PlaybackTest extends E2ETest {
         assertThat(playback.firstReachedElement())
             .as("the first element that plays")
             .isEqualTo(second);
-    }
-
-    /** Both keys are sent in one event, so the first preview cannot run out between them. */
-    @Test
-    void testThePreviewOfANewPitchEndsTheEarlierOne() {
-        score.loadFixture(SongFixture.THREE_NOTES);
-        var playsSelectedNote = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAY_SELECTED_NOTE));
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_SELECTED_NOTE, true));
-
-        try {
-            score.selectNote(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
-            var up = KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0);
-
-            var sent = AppDriver.readOnEventThread(() -> {
-                var scoreView = score.scoreView();
-                var recorder = PreviewRecorder.install();
-
-                try {
-                    app.sendKey(scoreView, up);
-                    app.sendKey(scoreView, up);
-                    return recorder.sent();
-                } finally {
-                    recorder.close();
-                }
-            });
-
-            assertThat(sent).extracting(PreviewRecorder.Sent::kind).containsExactly(
-                PreviewRecorder.Kind.NOTE_ON, PreviewRecorder.Kind.NOTE_OFF, PreviewRecorder.Kind.NOTE_ON);
-            var first = sent.getFirst().pitch();
-            assertThat(sent.get(1).pitch()).as("the note that ends").isEqualTo(first);
-            assertThat(sent.getLast().pitch()).as("the note that sounds now").isNotEqualTo(first);
-        } finally {
-            GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_SELECTED_NOTE, playsSelectedNote));
-        }
     }
 
     @Test

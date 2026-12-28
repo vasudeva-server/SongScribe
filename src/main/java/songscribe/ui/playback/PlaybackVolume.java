@@ -23,6 +23,9 @@ package songscribe.ui.playback;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.midi.ControlChange;
+import songscribe.prefs.KeyedLabelStep;
+import songscribe.prefs.PercentStep;
 import songscribe.prefs.SliderStep;
 
 /**
@@ -33,7 +36,7 @@ import songscribe.prefs.SliderStep;
  *
  * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
-public enum PlaybackVolume implements SliderStep {
+public enum PlaybackVolume implements PercentStep, KeyedLabelStep {
 
     PERCENT_50(50, Strings.LABEL_PREFS_SOFTER),
     PERCENT_63(63, null),
@@ -49,22 +52,17 @@ public enum PlaybackVolume implements SliderStep {
         this.labelKey = labelKey;
     }
 
+    @Override
     public int percent() {
         return percent;
     }
 
-    /** @return the step's share of full volume, 1 for full volume */
-    public double fraction() {
-        return (double) percent / PERCENT_100.percent;
+    public int controllerValue() {
+        return (int) Math.round((double) percent / PERCENT_100.percent * ControlChange.MAX_VALUE);
     }
 
     @Override
-    public @Nullable String label() {
-        return labelKey == null ? null : Strings.get(labelKey);
-    }
-
-    @Override
-    public String storedValue() {
-        return Integer.toString(percent);
+    public @Nullable String labelKey() {
+        return labelKey;
     }
 }

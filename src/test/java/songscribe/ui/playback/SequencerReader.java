@@ -46,12 +46,12 @@ public final class SequencerReader {
     }
 
     private static Sequencer sequencer() {
-        var sequencer = MidiController.sequencer;
+        var devices = MidiController.devices();
 
-        if (sequencer == null) {
+        if (devices == null) {
             throw new IllegalStateException("MIDI is not open");
         }
 
-        return sequencer;
+        return devices.sequencer();
     }
 }

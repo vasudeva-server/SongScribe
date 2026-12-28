@@ -111,7 +111,7 @@ public final class PlaybackController {
     // value cannot see such a read, so a change would not reach the song that plays.
     private static final ObservableValue<PlaybackSettings> CHOSEN_SETTINGS =
         PROCESS_BINDINGS.computed(() -> new PlaybackSettings(
-            MidiController.programFor(INSTRUMENT.get()),
+            MidiController.instruments().get().programFor(INSTRUMENT.get()),
             TEMPO.get(),
             NOTE_DURATION.get(),
             PLAY_WITH_REPEATS.get() ? PlayOrder.Repeats.TAKEN : PlayOrder.Repeats.NOT_TAKEN

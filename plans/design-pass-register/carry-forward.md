@@ -160,12 +160,10 @@ the reason for it is still in hand.
   (`ui/action/UIAction.java:491`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
   ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
-- **→ Pass 25q, Pass 25s, Pass 26f11.** These e2e tests of pass 23h are untriaged:
+- **→ Pass 25q, Pass 25s.** These e2e tests of pass 23h are untriaged:
   `PitchMoveSignsTest.testACommandDuringADragDoesNothingAndTheDragGoesOn` and
-  `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q),
-  `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25s), and
-  `PlaybackTest.testThePreviewOfANewPitchEndsTheEarlierOne` (26f11), which reads the messages of a preview through
-  `ui/playback/PreviewRecorder`, a `Receiver` that takes the place of `MidiController.midiReceiver`.
+  `testClosingTheWindowDuringADragRecordsTheMoveBeforeItAsksToSave` (25q), and
+  `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote` (25s).
 - **→ Pass 25q, Pass 25r.** `e2e/PitchMoveSignsTest` and
   `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce` are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move (25q), and the hover
@@ -272,17 +270,9 @@ the reason for it is still in hand.
   `ScoreViewController` follows `PAGE_SIZE` (`ui/component/ScoreViewController.java:145`), each through a
   process `Bindings` of its own. The body of `CHOSEN_SETTINGS` reads property objects and never `Prefs.get`,
   because a computed value cannot see such a read.
-- **→ Pass 26f10.** No test covers that a change of the volume preference reaches the synthesizer.
-  `MidiController.applyVolumeFromPrefs` (`ui/playback/MidiController.java:387`) does nothing without an open
-  receiver, and the observer that calls it registers only when the main window starts. `chosenProgram` (`:188`)
-  reads the store, and `programFor` (`:200`) takes the `MidiProgram` that the key decoded.
 - **→ Pass 26f11, Pass 26f9.** Two e2e tests that pass 28a added are untriaged:
   `PlaybackTest.testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay` (26f11), and
   `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere` (26f9).
-- **→ Pass 26f10.** `prefs/PrefsKey` imports each value type from the package that owns it, so
-  `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
-  refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
-  store then has no list of keys and cannot write each default.
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
   own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:287`), and
   `invalidateLyricTextViews` filters the batch in its own loop (`:358`). Pass 14b refused a

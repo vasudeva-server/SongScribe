@@ -110,11 +110,11 @@ public final class PlaybackTrack {
 
     public void strike(Tick tick, int pitch, Velocity velocity) throws InvalidMidiDataException {
         restoreAfterSlide(tick);
-        addShort(tick, ShortMessage.NOTE_ON, pitch, velocity.value());
+        add(tick, PlaybackChannel.noteOn(pitch, velocity));
     }
 
     public void release(Tick tick, int pitch) throws InvalidMidiDataException {
-        addShort(tick, ShortMessage.NOTE_OFF, pitch, 0);
+        add(tick, PlaybackChannel.noteOff(pitch));
     }
 
     /**

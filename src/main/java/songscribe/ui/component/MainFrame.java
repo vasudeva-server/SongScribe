@@ -267,7 +267,7 @@ public class MainFrame extends JFrame {
 
             // Start MIDI init on a daemon thread so it runs in parallel with font
             // installation and window construction.
-            midiReadyLatch = MidiController.openMidiAsync();
+            midiReadyLatch = MidiController.openMidiAsync(MainFrame::reportStartupError);
 
             RecentDocumentsManager.forgetMissingFiles();
 

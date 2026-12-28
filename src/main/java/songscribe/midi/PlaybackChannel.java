@@ -37,10 +37,18 @@ public final class PlaybackChannel {
     private PlaybackChannel() {}
 
     /**
-     * @param value 0 to 127
+     * @param value 0 to {@value ControlChange#MAX_VALUE}
      */
     public static ShortMessage controlChange(ControlChange controller, int value)
         throws InvalidMidiDataException {
         return new ShortMessage(ShortMessage.CONTROL_CHANGE, NUMBER, controller.number(), value);
+    }
+
+    public static ShortMessage noteOn(int pitch, Velocity velocity) throws InvalidMidiDataException {
+        return new ShortMessage(ShortMessage.NOTE_ON, NUMBER, pitch, velocity.value());
+    }
+
+    public static ShortMessage noteOff(int pitch) throws InvalidMidiDataException {
+        return new ShortMessage(ShortMessage.NOTE_OFF, NUMBER, pitch, 0);
     }
 }

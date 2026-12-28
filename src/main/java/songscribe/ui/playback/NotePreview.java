@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.midi.ControlChange;
 import songscribe.midi.PlaybackChannel;
+import songscribe.midi.Velocity;
 
 /**
  * Sounds one note for a moment, apart from any playback. One preview sounds at a time: a new one
@@ -39,13 +40,14 @@ public final class NotePreview {
     private static final Logger LOG = LoggerFactory.getLogger(NotePreview.class);
 
     private static final int NOTE_DURATION_MS = 700;
-    private static final int NOTE_VELOCITY = 100;
-    private static final double PREVIEW_VOLUME_FRACTION = PlaybackVolume.PERCENT_75.fraction();
-    private static final int PREVIEW_VELOCITY = (int) Math.round(NOTE_VELOCITY * PREVIEW_VOLUME_FRACTION);
+    private static final Velocity PREVIEW_VELOCITY = new Velocity(75);
 
     private static final Timer END_TIMER = createEndTimer();
 
-    private static @Nullable Integer soundingPitch = null;
+    private static @Nullable SoundingNote soundingNote = null;
+
+    private record SoundingNote(MidiDevices devices, ShortMessage noteOff) {
+    }
 
     private NotePreview() {
     }
@@ -60,51 +62,43 @@ public final class NotePreview {
     public static void play(int pitch) {
         stop();
 
-        var receiver = MidiController.midiReceiver;
+        var devices = MidiController.devices();
 
-        if (receiver == null) {
+        if (devices == null) {
             return;
         }
 
         try {
-            MidiController.selectInstrument(receiver, MidiController.chosenProgram());
+            var noteOn = PlaybackChannel.noteOn(pitch, PREVIEW_VELOCITY);
+            var noteOff = PlaybackChannel.noteOff(pitch);
 
             // The Java sequencer resets all controllers each time it stops, which sets the
             // expression to its maximum.
-            receiver.send(
-                PlaybackChannel.controlChange(ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION),
-                MidiController.NO_TIMESTAMP);
+            var expression =
+                PlaybackChannel.controlChange(ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
 
-            receiver.send(
-                new ShortMessage(ShortMessage.NOTE_ON, PlaybackChannel.NUMBER, pitch, PREVIEW_VELOCITY),
-                MidiController.NO_TIMESTAMP);
+            devices.selectProgram(MidiController.chosenProgram());
+            devices.send(expression);
+            devices.send(noteOn);
+            soundingNote = new SoundingNote(devices, noteOff);
         } catch (InvalidMidiDataException e) {
             LOG.warn("Failed to start the preview of pitch {}", pitch, e);
             return;
         }
 
-        soundingPitch = pitch;
         END_TIMER.start();
     }
 
     static void stop() {
         END_TIMER.stop();
 
-        var pitch = soundingPitch;
-        var receiver = MidiController.midiReceiver;
+        var note = soundingNote;
 
-        if (pitch == null || receiver == null) {
+        if (note == null) {
             return;
         }
 
-        soundingPitch = null;
-
-        try {
-            receiver.send(
-                new ShortMessage(ShortMessage.NOTE_OFF, PlaybackChannel.NUMBER, pitch, 0),
-                MidiController.NO_TIMESTAMP);
-        } catch (InvalidMidiDataException e) {
-            LOG.warn("Failed to stop the preview of pitch {}", pitch, e);
-        }
+        soundingNote = null;
+        note.devices().send(note.noteOff());
     }
 }

@@ -25,20 +25,12 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MidiSystem;
-import javax.sound.midi.MidiUnavailableException;
-import javax.sound.midi.Receiver;
-import javax.sound.midi.Sequencer;
-import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Soundbank;
-import javax.sound.midi.Synthesizer;
-import javax.sound.midi.SysexMessage;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -49,13 +41,12 @@ import songscribe.Strings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.lifecycle.Shutdown;
-import songscribe.midi.ControlChange;
+import songscribe.message.MessageCenter;
+import songscribe.message.notification.MidiAvailabilityDidChangeNotification;
 import songscribe.midi.MidiProgram;
-import songscribe.midi.PlaybackChannel;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StartupError;
 
 @SuppressWarnings("StaticNonFinalField")
@@ -63,11 +54,8 @@ public final class MidiController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MidiController.class);
 
-    /** Only {@link SequencePlayer} may drive it, because it keeps account of what holds it. */
-    static volatile @Nullable Sequencer sequencer = null;
-    static volatile @Nullable Receiver midiReceiver = null;
-    private static volatile @Nullable Synthesizer synthesizer = null;
-    private static boolean closed = false;
+    // The thread that opens MIDI stores it, and the EDT and the shutdown hook read it.
+    private static volatile @Nullable MidiDevices devices = null;
 
     private static final ValueProperty<InstrumentState> instruments =
         new ValueProperty<InstrumentState>(new InstrumentState.Loading());
@@ -83,6 +71,18 @@ public final class MidiController {
      * from {@link Loading} to {@link Unavailable} or to {@link Loaded}, once.
      */
     public sealed interface InstrumentState {
+
+        /**
+         * Call it on the EDT.
+         *
+         * @param chosen a value of {@link PrefsKey#INSTRUMENT}, which can name an instrument that is
+         *     not loaded
+         * @return the default of the preference when the loaded instruments do not include
+         *     {@code chosen}, as when the preference was stored with another sound file
+         */
+        default MidiProgram programFor(MidiProgram chosen) {
+            return chosen;
+        }
 
         record Loading() implements InstrumentState {}
 
@@ -104,58 +104,39 @@ public final class MidiController {
                 instruments = List.copyOf(instruments);
             }
 
-            public boolean has(MidiProgram program) {
-                return instruments.stream().anyMatch(instrument -> instrument.program().equals(program));
+            @Override
+            public MidiProgram programFor(MidiProgram chosen) {
+                var isLoaded = instruments.stream().anyMatch(instrument -> instrument.program().equals(chosen));
+                return isLoaded ? chosen : Prefs.getDefault(PrefsKey.INSTRUMENT);
             }
         }
     }
-
-    static final long NO_TIMESTAMP = -1;
 
     private MidiController() {}
 
     private static final String SOUNDFONT_RESOURCE = "/soundfonts/FluidR3_GM.sf2";
 
-    private static final int MIDI_CHANNEL_COUNT = 16;
-    private static final int MIDI_DATA_MAX = 127;
-    private static final int DEFAULT_VOLUME = 100;
-    private static final int CENTER_PAN = 64;
-    private static final int DEFAULT_REVERB_SEND = 35;
-    private static final int DEFAULT_CHORUS_SEND = 10;
+    /** @return {@code null} until MIDI opens, and for good when it cannot open */
+    static @Nullable MidiDevices devices() {
+        return devices;
+    }
 
-    // General MIDI System On, a universal non-real-time SysEx message from the MIDI 1.0 specification.
-    private static final byte[] GENERAL_MIDI_SYSTEM_ON =
-            {(byte) 0xF0, 0x7E, 0x7F, 0x09, 0x01, (byte) 0xF7};
-
-    public static void openMidi() {
+    private static void openMidi(Consumer<? super StartupError> reportError) {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
-            MainFrame.reportStartupError(new StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
+            reportError.accept(new StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
             publishInstruments(new InstrumentState.Unavailable());
             return;
         }
 
-        Synthesizer openedSynthesizer = null;
-        Receiver openedReceiver = null;
-        Sequencer openedSequencer = null;
-        InstrumentState.Loaded loaded;
+        MidiDevices openedDevices;
 
         try {
-            openedSynthesizer = openSynthesizerWithSoundbank(soundbank);
-            openedReceiver = openedSynthesizer.getReceiver();
-            initChannels(openedReceiver);
-
-            // Use an unconnected sequencer and wire it to our synthesizer,
-            // so both note preview and playback use the same soundfont.
-            openedSequencer = MidiSystem.getSequencer(false);
-            openedSequencer.getTransmitter().setReceiver(openedReceiver);
-            openedSequencer.open();
-            loaded = new InstrumentState.Loaded(loadedInstruments(openedSynthesizer));
+            openedDevices = MidiDevices.open(soundbank);
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
-            closeDevices(openedReceiver, openedSequencer, openedSynthesizer);
-            MainFrame.reportStartupError(new StartupError.Warning(
+            reportError.accept(new StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED)
             ));
@@ -163,15 +144,12 @@ public final class MidiController {
             return;
         }
 
-        synthesizer = openedSynthesizer;
-        midiReceiver = openedReceiver;
-        // Stored last: isAvailable() reads it on another thread, and true must mean that all are stored.
-        sequencer = openedSequencer;
+        devices = openedDevices;
         LOG.info("MIDI initialized");
 
         // A preview can sound before the first playback, and only a playback applies the volume itself.
         SwingUtilities.invokeLater(MidiController::applyVolumeFromPrefs);
-        publishInstruments(loaded);
+        publishInstruments(openedDevices.loaded());
     }
 
     /**
@@ -185,56 +163,38 @@ public final class MidiController {
      * The instrument in the preferences. Call it on the EDT.
      */
     public static MidiProgram chosenProgram() {
-        return programFor(Prefs.get(PrefsKey.INSTRUMENT));
-    }
-
-    /**
-     * Call it on the EDT.
-     *
-     * @param chosen a value of {@link PrefsKey#INSTRUMENT}, which can name an instrument that is not
-     *     loaded
-     * @return the default of the preference when the loaded instruments do not include
-     *     {@code chosen}, as when the preference was stored with another sound file
-     */
-    public static MidiProgram programFor(MidiProgram chosen) {
-        if (instruments.get() instanceof InstrumentState.Loaded loaded && !loaded.has(chosen)) {
-            return Prefs.getDefault(PrefsKey.INSTRUMENT);
-        }
-
-        return chosen;
-    }
-
-    /**
-     * Only the General MIDI bank: a soundbank's other banks reuse its program numbers, and a
-     * program number is what selects an instrument.
-     */
-    private static List<Instrument> loadedInstruments(Synthesizer opened) {
-        return Arrays.stream(opened.getLoadedInstruments())
-            .filter(instrument -> instrument.getPatch().getBank() == MidiProgram.GENERAL_MIDI_BANK)
-            .map(instrument -> new Instrument(
-                instrument.getName(), new MidiProgram(instrument.getPatch().getProgram())))
-            .sorted(Comparator.comparing(Instrument::name))
-            .toList();
+        return instruments.get().programFor(Prefs.get(PrefsKey.INSTRUMENT));
     }
 
     /**
      * MIDI opens on its own thread, and the binding framework is EDT-only.
      */
     private static void publishInstruments(InstrumentState state) {
-        SwingUtilities.invokeLater(() -> instruments.set(state));
+        SwingUtilities.invokeLater(() -> {
+            instruments.set(state);
+
+            // Commands start out disabled for want of MIDI, so only its arrival changes them.
+            if (state instanceof InstrumentState.Loaded) {
+                MessageCenter.post(new MidiAvailabilityDidChangeNotification());
+            }
+        });
     }
 
+    /** Call it on the EDT. */
     public static boolean isAvailable() {
-        return sequencer != null;
+        return instruments.get() instanceof InstrumentState.Loaded;
     }
 
-    /** @return a latch that reaches zero when initialization is complete, in success or failure */
-    public static CountDownLatch openMidiAsync() {
+    /**
+     * @param reportError told when the sound cannot open, on the thread that opens it
+     * @return a latch that reaches zero when initialization is complete, in success or failure
+     */
+    public static CountDownLatch openMidiAsync(Consumer<? super StartupError> reportError) {
         var ready = new CountDownLatch(1);
         Shutdown.registerJVMTask("midi", MidiController::closeMidi);
         var thread = new Thread(() -> {
             try {
-                openMidi();
+                openMidi(reportError);
             } finally {
                 ready.countDown();
             }
@@ -244,80 +204,11 @@ public final class MidiController {
         return ready;
     }
 
-    private static Synthesizer openSynthesizerWithSoundbank(
-            Soundbank soundbank
-    ) throws MidiUnavailableException {
-        var candidates = new ArrayList<Synthesizer>();
-        candidates.add(MidiSystem.getSynthesizer());
-        candidates.addAll(findAllSynthesizers());
-
-        Exception lastError = null;
-
-        for (var synth : candidates) {
-            try {
-                synth.open();
-
-                // Unload default instruments to avoid mapping conflicts
-                var defaultSb = synth.getDefaultSoundbank();
-
-                if (defaultSb != null) {
-                    try {
-                        synth.unloadAllInstruments(defaultSb);
-                    } catch (Exception ignored) {}
-                }
-
-                if (!synth.loadAllInstruments(soundbank)) {
-                    throw new IllegalStateException("loadAllInstruments returned false");
-                }
-
-                LOG.info("Loaded soundfont: {} into synth: {}",
-                        soundbank.getName(), synth.getDeviceInfo().getName());
-
-                return synth;
-            } catch (Exception e) {
-                lastError = e;
-
-                try {
-                    synth.close();
-                } catch (Exception ignored) {}
-            }
-        }
-
-        //noinspection ConstantValue -- need for NullAway
-        throw new MidiUnavailableException(
-                "No synthesizer could load the soundbank" +
-                (lastError != null ? ": " + lastError.getMessage() : "")
-        );
-    }
-
-    private static List<Synthesizer> findAllSynthesizers() {
-        var result = new ArrayList<Synthesizer>();
-
-        for (var info : MidiSystem.getMidiDeviceInfo()) {
-            try {
-                var device = MidiSystem.getMidiDevice(info);
-
-                if (device instanceof Synthesizer synth) {
-                    result.add(synth);
-                }
-            } catch (Exception ignored) {}
-        }
-
-        return result;
-    }
-
     /** Loading from a File is more reliable than from an InputStream. */
     private static @Nullable Soundbank loadBundledSoundbank() {
         try {
             var sf2File = extractSoundfontToTempFile(SOUNDFONT_RESOURCE);
-            var soundbank = MidiSystem.getSoundbank(sf2File);
-
-            if (soundbank == null) {
-                LOG.warn("MidiSystem could not parse bundled soundfont");
-                return null;
-            }
-
-            return soundbank;
+            return MidiSystem.getSoundbank(sf2File);
         } catch (FileNotFoundException e) {
             LOG.warn("Bundled soundfont not found: {}", SOUNDFONT_RESOURCE);
         } catch (InvalidMidiDataException | IOException e) {
@@ -343,108 +234,22 @@ public final class MidiController {
         }
     }
 
-    private static void initChannels(Receiver receiver) {
-        try {
-            var gmOn = new SysexMessage();
-            gmOn.setMessage(GENERAL_MIDI_SYSTEM_ON, GENERAL_MIDI_SYSTEM_ON.length);
-            receiver.send(gmOn, NO_TIMESTAMP);
-
-            sendToEveryChannel(receiver, ControlChange.BANK_SELECT_MSB, MidiProgram.GENERAL_MIDI_BANK);
-            sendToEveryChannel(receiver, ControlChange.BANK_SELECT_LSB, MidiProgram.GENERAL_MIDI_BANK);
-            sendToEveryChannel(receiver, ControlChange.VOLUME, DEFAULT_VOLUME);
-            sendToEveryChannel(receiver, ControlChange.PAN, CENTER_PAN);
-            sendToEveryChannel(receiver, ControlChange.EXPRESSION, PlaybackChannel.NORMAL_EXPRESSION);
-            sendToEveryChannel(receiver, ControlChange.REVERB_SEND, DEFAULT_REVERB_SEND);
-            sendToEveryChannel(receiver, ControlChange.CHORUS_SEND, DEFAULT_CHORUS_SEND);
-        } catch (InvalidMidiDataException e) {
-            LOG.warn("Failed to initialize MIDI channels", e);
-        }
-    }
-
-    private static void sendToEveryChannel(
-            Receiver receiver, ControlChange controller, int value
-    ) throws InvalidMidiDataException {
-        for (var channel = 0; channel < MIDI_CHANNEL_COUNT; channel++) {
-            receiver.send(
-                new ShortMessage(ShortMessage.CONTROL_CHANGE, channel, controller.number(), value),
-                NO_TIMESTAMP
-            );
-        }
-    }
-
-    /**
-     * Call before each playback to counteract the sequencer's
-     * automatic CC 121 (Reset All Controllers) sent when it stops.
-     */
-    static void reinitChannels() {
-        if (midiReceiver != null) {
-            initChannels(midiReceiver);
-        }
-    }
-
     /** Call it on the EDT. */
     static void applyVolumeFromPrefs() {
-        if (midiReceiver == null) {
-            return;
-        }
+        var openDevices = devices;
 
-        var volume = Prefs.get(PrefsKey.PLAYBACK_VOLUME);
-        var midiValue = (int) Math.round(volume.fraction() * MIDI_DATA_MAX);
-
-        try {
-            sendToEveryChannel(midiReceiver, ControlChange.VOLUME, midiValue);
-        } catch (InvalidMidiDataException e) {
-            LOG.warn("Failed to set playback volume", e);
+        if (openDevices != null) {
+            openDevices.setVolume(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
         }
     }
 
-    /**
-     * Sent so the correct instrument sounds even when the sequencer resumes past the Program
-     * Change event at tick 0.
-     */
-    static void setPlaybackInstrument(MidiProgram program) {
-        if (midiReceiver == null) {
-            return;
+    private static void closeMidi() {
+        var openDevices = devices;
+
+        if (openDevices != null) {
+            openDevices.close();
         }
 
-        try {
-            selectInstrument(midiReceiver, program);
-        } catch (InvalidMidiDataException e) {
-            LOG.warn("Failed to set playback instrument", e);
-        }
-    }
-
-    static void selectInstrument(Receiver receiver, MidiProgram program) throws InvalidMidiDataException {
-        for (var message : program.selectionMessages()) {
-            receiver.send(message, NO_TIMESTAMP);
-        }
-    }
-
-    static void closeMidi() {
-        if (closed) {
-            return;
-        }
-
-        closed = true;
-        closeDevices(midiReceiver, sequencer, synthesizer);
         LOG.info("MIDI resources released");
-    }
-
-    private static void closeDevices(
-            @Nullable Receiver receiver,
-            @Nullable Sequencer openedSequencer,
-            @Nullable Synthesizer openedSynthesizer
-    ) {
-        if (receiver != null) {
-            receiver.close();
-        }
-
-        if (openedSequencer != null) {
-            openedSequencer.close();
-        }
-
-        if (openedSynthesizer != null) {
-            openedSynthesizer.close();
-        }
     }
 }

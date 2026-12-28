@@ -531,7 +531,7 @@ public class PreferencesDialog extends BaseDialog {
                 case InstrumentState.Loading _ -> showUnselectable(
                     new String[] {Strings.get(Strings.LABEL_PREFS_INSTRUMENTS_LOADING)});
                 case InstrumentState.Unavailable _ -> showUnselectable(new String[0]);
-                case InstrumentState.Loaded loaded -> showLoaded(loaded.instruments());
+                case InstrumentState.Loaded loaded -> showLoaded(loaded);
             }
         }
 
@@ -547,7 +547,8 @@ public class PreferencesDialog extends BaseDialog {
          *
          * <p>Call at most once: a second call sounds each preview twice.
          */
-        private void showLoaded(List<Instrument> loaded) {
+        private void showLoaded(InstrumentState.Loaded state) {
+            var loaded = state.instruments();
             instrumentList.setEnabled(true);
             instrumentList.setListData(loaded.stream().map(Instrument::name).toArray(String[]::new));
             instrumentList.setVisibleRowCount(loaded.size());
@@ -559,7 +560,7 @@ public class PreferencesDialog extends BaseDialog {
                 instrument,
                 Controls.selectedIndex(instrumentList),
                 new Transform<>(
-                    chosen -> programs.indexOf(MidiController.programFor(chosen)),
+                    chosen -> programs.indexOf(state.programFor(chosen)),
                     programs::get)
             );
 

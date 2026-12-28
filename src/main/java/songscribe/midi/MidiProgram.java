@@ -46,11 +46,15 @@ public record MidiProgram(int number) {
      * this order: a program change selects from the bank that was last selected, which can be a bank
      * of variations.
      */
-    public List<ShortMessage> selectionMessages() throws InvalidMidiDataException {
-        return List.of(
-            PlaybackChannel.controlChange(ControlChange.BANK_SELECT_MSB, GENERAL_MIDI_BANK),
-            PlaybackChannel.controlChange(ControlChange.BANK_SELECT_LSB, GENERAL_MIDI_BANK),
-            new ShortMessage(ShortMessage.PROGRAM_CHANGE, PlaybackChannel.NUMBER, number, 0));
+    public List<ShortMessage> selectionMessages() {
+        try {
+            return List.of(
+                PlaybackChannel.controlChange(ControlChange.BANK_SELECT_MSB, GENERAL_MIDI_BANK),
+                PlaybackChannel.controlChange(ControlChange.BANK_SELECT_LSB, GENERAL_MIDI_BANK),
+                new ShortMessage(ShortMessage.PROGRAM_CHANGE, PlaybackChannel.NUMBER, number, 0));
+        } catch (InvalidMidiDataException e) {
+            throw new IllegalStateException("Cannot build the messages that select program " + number, e);
+        }
     }
 
     public static boolean isValid(int number) {

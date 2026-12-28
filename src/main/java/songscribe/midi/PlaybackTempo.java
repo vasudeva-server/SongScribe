@@ -20,13 +20,13 @@
 
 package songscribe.midi;
 
-import songscribe.prefs.SliderStep;
+import songscribe.prefs.PercentStep;
 
 /**
  * The share of the written speed that playback runs at, as one of the five steps the user can
  * choose.
  */
-public enum PlaybackTempo implements SliderStep {
+public enum PlaybackTempo implements PercentStep {
 
     PERCENT_50(50),
     PERCENT_75(75),
@@ -40,6 +40,7 @@ public enum PlaybackTempo implements SliderStep {
         this.percent = percent;
     }
 
+    @Override
     public int percent() {
         return percent;
     }
@@ -47,10 +48,5 @@ public enum PlaybackTempo implements SliderStep {
     @Override
     public String label() {
         return percent + "%";
-    }
-
-    @Override
-    public String storedValue() {
-        return Integer.toString(percent);
     }
 }

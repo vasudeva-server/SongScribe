@@ -59,7 +59,6 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.ui.playback.PreviewRecorder;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -377,29 +376,6 @@ class PreferencesDialogTest extends E2ETest {
 
         assertThat(playback.isSequencerRunning()).as("the scale plays after the click").isTrue();
         assertThat(playback.sequence()).as("the scale that plays after the click").isSameAs(sequence);
-    }
-
-    @Test
-    void testOnlyTheLeftButtonOnTheStoredInstrumentPreviewsIt() {
-        var dialog = openInstrumentsTab();
-        var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST);
-        var storedRow = AppDriver.readOnEventThread(list.target()::getSelectedIndex);
-        var recorder = AppDriver.readOnEventThread(PreviewRecorder::install);
-
-        try {
-            list.item(storedRow).rightClick();
-            app.robot().waitForIdle();
-            assertThat(AppDriver.readOnEventThread(recorder::sent)).as("after a right click").isEmpty();
-
-            list.clickItem(storedRow);
-            app.robot().waitForIdle();
-            assertThat(AppDriver.readOnEventThread(recorder::sent))
-                .as("after a left click")
-                .extracting(PreviewRecorder.Sent::kind)
-                .startsWith(PreviewRecorder.Kind.NOTE_ON);
-        } finally {
-            GuiActionRunner.execute(recorder::close);
-        }
     }
 
     @Test

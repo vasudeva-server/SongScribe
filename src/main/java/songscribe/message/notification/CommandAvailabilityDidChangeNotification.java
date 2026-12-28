@@ -25,5 +25,6 @@ import songscribe.message.Message;
 public abstract sealed class CommandAvailabilityDidChangeNotification extends Message
     permits ModeDidChangeNotification, MusicSelectionDidChangeNotification, EntryStateDidChangeNotification,
     PlaybackStateDidChangeNotification, DialogVisibilityDidChangeNotification, GraceEntryDidChangeNotification,
-    InsertionPointModeDidChangeNotification, TextEditingDidChangeNotification, LintInputsDidChangeNotification {
+    InsertionPointModeDidChangeNotification, TextEditingDidChangeNotification, LintInputsDidChangeNotification,
+    MidiAvailabilityDidChangeNotification {
 }

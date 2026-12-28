@@ -36,6 +36,8 @@ public enum ControlChange {
     REGISTERED_PARAMETER_LSB(100),
     REGISTERED_PARAMETER_MSB(101);
 
+    public static final int MAX_VALUE = 127;
+
     private final int number;
 
     ControlChange(int number) {

@@ -30,6 +30,8 @@ import javax.sound.midi.Sequencer;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.midi.MidiMetaMessageTypes;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 
 /**
  * Shares the one sequencer of the application among everything that plays a sequence, so that two
@@ -72,9 +74,11 @@ public final class SequencePlayer {
     private static final class Run implements MetaEventListener {
 
         private final Use use;
+        private final MidiDevices devices;
 
-        private Run(Use use) {
+        private Run(Use use, MidiDevices devices) {
             this.use = use;
+            this.devices = devices;
         }
 
         /** The sequencer calls this on a thread of its own. */
@@ -110,15 +114,15 @@ public final class SequencePlayer {
      * {@code use} did not start.
      */
     public static void start(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
-        var sequencer = requireSequencer();
+        var devices = requireDevices();
+        var sequencer = devices.sequencer();
         endCurrentRun();
         NotePreview.stop();
 
         load(sequencer, sequence, 0, passes);
-        holdFor(use, sequencer);
+        holdFor(use, devices);
 
-        MidiController.reinitChannels();
-        MidiController.applyVolumeFromPrefs();
+        devices.prepareForPlayback(Prefs.get(PrefsKey.PLAYBACK_VOLUME));
         sequencer.start();
     }
 
@@ -137,33 +141,37 @@ public final class SequencePlayer {
      * @param use must hold the sequencer, and is not told that it ended
      */
     public static void replaceSequence(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
-        if (!isPlaying(use)) {
+        var run = currentRun;
+
+        if (run == null || run.use != use) {
             throw new IllegalStateException("Only the use that holds the sequencer can replace its sequence");
         }
 
-        var sequencer = requireSequencer();
+        var devices = run.devices;
+        var sequencer = devices.sequencer();
         var tickPosition = sequencer.getTickPosition();
         sequencer.stop();
 
         load(sequencer, sequence, tickPosition, passes);
-        holdFor(use, sequencer);
+        holdFor(use, devices);
 
-        // Do not call reinitChannels() here. The General MIDI System On that it sends makes the Java
+        // Do not call prepareForPlayback() here. The General MIDI System On that it sends makes the Java
         // synthesizer silence every voice at once (SoftMainMixer.reset), which cuts off the release
         // of the notes that sounded.
-        MidiController.setPlaybackInstrument(MidiController.chosenProgram());
+        // The program is sent because the sequencer can resume past the Program Change at tick 0.
+        devices.selectProgram(MidiController.chosenProgram());
         MidiController.applyVolumeFromPrefs();
         sequencer.start();
     }
 
-    private static Sequencer requireSequencer() {
-        var sequencer = MidiController.sequencer;
+    private static MidiDevices requireDevices() {
+        var devices = MidiController.devices();
 
-        if (sequencer == null) {
+        if (devices == null) {
             throw new IllegalStateException("MIDI is not available");
         }
 
-        return sequencer;
+        return devices;
     }
 
     private static void load(
@@ -177,12 +185,14 @@ public final class SequencePlayer {
         sequencer.setLoopCount(passes == Passes.ENDLESS ? Sequencer.LOOP_CONTINUOUSLY : 0);
     }
 
-    private static void holdFor(Use use, Sequencer sequencer) {
+    private static void holdFor(Use use, MidiDevices devices) {
+        var sequencer = devices.sequencer();
+
         if (currentRun != null) {
             sequencer.removeMetaEventListener(currentRun);
         }
 
-        currentRun = new Run(use);
+        currentRun = new Run(use, devices);
         sequencer.addMetaEventListener(currentRun);
     }
 
@@ -193,7 +203,7 @@ public final class SequencePlayer {
             return;
         }
 
-        var sequencer = requireSequencer();
+        var sequencer = endedRun.devices.sequencer();
         sequencer.stop();
         sequencer.removeMetaEventListener(endedRun);
         currentRun = null;
