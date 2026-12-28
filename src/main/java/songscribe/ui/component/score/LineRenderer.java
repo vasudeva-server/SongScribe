@@ -31,7 +31,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
-import songscribe.hit.HitTarget;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
 import songscribe.ui.renderer.AttributionRenderer;
@@ -99,9 +98,7 @@ class LineRenderer {
 
         var score = lc.getScoreView();
         var activeEditor = score.getActiveLyricEditor();
-        var editedLyric = activeEditor == null
-            ? null
-            : new HitTarget.Lyric(activeEditor.getActiveElement(), activeEditor.getActiveScript());
+        var editedLyric = activeEditor == null ? null : activeEditor.editedLyric();
 
         var highlights = LineHighlights.builder(line, lineIndex, score.getLintReport(), score)
             .setReplacementTarget(PreviewElementManager.getHoveredElementLocation())

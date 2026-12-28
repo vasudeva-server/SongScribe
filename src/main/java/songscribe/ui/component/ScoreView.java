@@ -56,6 +56,7 @@ import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -159,8 +160,8 @@ public final class ScoreView
 
     private final NoteDragHandler noteDragHandler = new NoteDragHandler();
 
-    // The currently-open lyric editor overlay, if any. Set by LyricEditor.openOn /
-    // dismiss so getActiveLyricEditor() doesn't have to scan getComponents() per paint.
+    // The lyric editor among the overlays, if any, held so that getActiveLyricEditor() doesn't
+    // have to scan getComponents() per paint.
     @Nullable private LyricEditor activeLyricEditor;
 
     // Maps each registered KeyStroke to its action key so bindings can be toggled.
@@ -480,7 +481,7 @@ public final class ScoreView
     @Override
     public void editLyricOnSelection() {
         // Leaving SELECT mode clears the selection, so a live selection already implies
-        // the mode gate that EditLyricAction spells out; playback does not clear it.
+        // SELECT mode; playback does not clear it.
         if (PlaybackController.isPlaying()) {
             return;
         }
@@ -491,8 +492,7 @@ public final class ScoreView
             return;
         }
 
-        var line = holder.requireParentLine();
-        LyricEditor.deselectAndOpenOn(this, line, line.getElementIndex(holder));
+        LyricEditor.deselectAndOpenOn(this, new LyricPosition<>(holder.requireParentLine(), holder));
     }
 
     @Override
@@ -642,7 +642,7 @@ public final class ScoreView
         EditModeManager.cancelGraceEntryAndPlacement();
 
         if (activeLyricEditor != null) {
-            activeLyricEditor.dismiss(LyricEditor.Closing.EDITING_ENDS);
+            activeLyricEditor.endEditing();
         }
     }
 
@@ -906,8 +906,29 @@ public final class ScoreView
         return activeLyricEditor;
     }
 
-    public void setActiveLyricEditor(@Nullable LyricEditor editor) {
+    /**
+     * Adds the editor as an overlay and makes it the active lyric editor.
+     */
+    void addLyricEditor(LyricEditor editor) {
+        addOverlay(editor);
         activeLyricEditor = editor;
+    }
+
+    /**
+     * Removes the editor and repaints the area that it covered. Call only when a lyric editor is
+     * open.
+     */
+    void removeLyricEditor() {
+        var editor = activeLyricEditor;
+
+        if (editor == null) {
+            throw new IllegalStateException("no lyric editor is open");
+        }
+
+        var bounds = editor.getBounds();
+        remove(editor);
+        activeLyricEditor = null;
+        repaint(bounds);
     }
 
     /**

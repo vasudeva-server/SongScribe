@@ -47,11 +47,9 @@ the reason for it is still in hand.
   (`ui/action/Actions.java:344`). `ZoomAction` holds one function that gives the next stop, and exits with an error
   when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
   (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
-- **→ Pass 25p, Pass 25v.** Pass 26f8 added three e2e tests to `e2e/ZoomTest`, which are untriaged:
-  `testAZoomWhileALyricIsEditedKeepsTheEditorOpenOnItsNote` (25p), and
-  `testAZoomWhileAPlacementWaitsKeepsItWaiting` and `testANewDocumentStartsAtTheNaturalZoom` (25v). No test covers
-  the pinch, nor the guard of `LyricEditor` on a character typed with the menu shortcut key
-  (`ui/component/LyricEditor.java:592`), which only Windows and Linux can send.
+- **→ Pass 25v.** Pass 26f8 added two e2e tests to `e2e/ZoomTest`, which are untriaged:
+  `testAZoomWhileAPlacementWaitsKeepsItWaiting` and `testANewDocumentStartsAtTheNaturalZoom`. No test covers
+  the pinch.
 - **→ Pass 25r.** The overlays, held by `PreviewOverlayRegistry`, and the preview state,
   held by `PreviewElementManager`, are process-global. Move the ownership of the overlays onto
   `ScoreView`, so that a discarded view takes its overlays with
@@ -98,7 +96,7 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. Pass 24d made each edit of `ui/MusicEditOperations.java` name its own step from `undo/OpNames`, so
@@ -106,7 +104,7 @@ the reason for it is still in hand.
   from. Do not give it one again. `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) remains for an action whose edit
   names nothing. The producers of these rows: `ScoreViewController.java:527` makes a name from a key, and `:515` and
   `:553` to `:629` take theirs from `OpNames` (25v);
-  `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
+  `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
   out of `ScoreView`: a `ScoreView` with no main window, as a headless conversion makes it, must subscribe no
@@ -123,21 +121,6 @@ the reason for it is still in hand.
   click of `PreviewElementInserter`.
 - **→ Pass 25s.** `e2e/SongSettingsDialogTest.testADoubleClickOnTheBlockOpensTheAttributionTab` is
   untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
-  design regime: `LyricEditorDriver` (the driver) and `LyricEditorTest` test the lyric editor. Of
-  `LyricEditorTest`, pass 9 triaged only the five methods that cross a line break:
-  `testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore`,
-  `testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView`,
-  `testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable`,
-  `testAnUnderscoreOnTheLastNoteDrawsAMelismaOnTheNextLine` and
-  `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`.
-- **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
-  calls two protected methods when the focus changes, and the editor overrides both
-  (`ui/component/LyricEditor.java:477`, `:483`). `editingFocusLost` calls `finish()` and not `super`, so the
-  editor posts `TextEditingDidChangeNotification(TextEditing.ENDED)` itself in `dismiss` (`:1115`). Whether
-  that post stays there is this row's decision. The rule for typed text is `LyricEditor.FirstWordFilter`
-  (`:514`), which extends the shared `EditFilter`. It cuts a paste to its first word with no beep, and it
-  beeps when it refuses an edit.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 25q, Pass 25r, Pass 25v.** Two decisions of pass 13 bind the score components. The
@@ -423,8 +406,6 @@ the reason for it is still in hand.
   `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
   their subject is the press on a mark of the score.
 
-- **→ Pass 25p.** Pass 26a added `e2e/ThemeChangeTest`.
-  `testTheOpenLyricFieldLooksTheSameAfterAThemeChange` is untriaged.
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
   fewer arguments than its pattern has placeholders. Only the generator of `Strings`
@@ -444,11 +425,10 @@ the reason for it is still in hand.
   with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
   (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read the
   committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).
-- **→ Pass 25p, Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
+- **→ Pass 26f11.** Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
   `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and
-  changed the playback helpers of that class. Pass 18k changed `LyricEditorDriver.openLyricEditorOn`, which now
-  asserts that the click selected a note and that Edit Lyric is enabled. All are untriaged. The class and its lyric fixtures are the subject
-  of 25p; what stays lit during playback, which the two cases and the helpers test, is the subject of 26f11.
+  changed the playback helpers of that class. The two cases and the helpers are untriaged: their subject is what
+  stays lit during playback.
 - **→ Pass 25r.** `e2e/GraceEntryTest.testAnEndingFollowsItsNotesWhileTheHostIsPreviewed` was added by
   pass 19c, which also changed `e2e/ScoreDriver` and `e2e/HitRegionDriver`. Pass 22 triaged
   `GraceEntryTest`; the changes to the two drivers are untriaged. The preview under the pointer, for which
@@ -505,12 +485,12 @@ the reason for it is still in hand.
   collects them, a caller can add its own, and `LineHighlights.colorFor` applies the order of `ColorPriority`: playing,
   selected, insertion preview, lint. Return no color on the first fact. By a decision of the user (*Settled promises*,
   *Attachments and playback*), the playing color wins over the selection color for each mark that lights up with a note.
-- **→ Pass 25v, Pass 25p.** `LineInvariants.editedLyricElement()` (`ui/renderer/LineInvariants.java`) is the one answer to which
+- **→ Pass 25v.** `LineInvariants.editedLyricElement()` (`ui/renderer/LineInvariants.java`) is the one answer to which
   syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
   scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
-- **→ Pass 26f11, Pass 25p.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays` (26f11),
-  and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` (25p) to `e2e/PlaybackDriver` (26f11). All are untriaged.
+- **→ Pass 26f11.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays`,
+  and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` to `e2e/PlaybackDriver`. Both are untriaged.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` owns the whole preview: the element, its place, whether it shows,
   and the report to the status bar (`PositionedPreviewDidChangeNotification`). Put none of it back into
   `EditModeManager` or `ScoreView`. Three rules bind the class. `setPreviewElement`
@@ -657,9 +637,6 @@ the reason for it is still in hand.
 - **→ Pass 24f, Pass 26f11.** Pass 23g added `e2e/GraceEntryTest.testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog`
   (24f) and `e2e/PlaybackTest.testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog` (26f11). Both are untriaged: their
   subject is the refusal of `SongSettingsOpenAction.openAt`.
-- **→ Pass 25p.** `LyricFitCalculator` (`layout/LyricFitCalculator.java`), which `LyricEditor` reads, also holds the rule for a
-  new lyrics font, `fontFits`. `LyricMeasurement` has a factory from a font and one from a song. `LyricEditor` and
-  `ScoreView` use neither, because each holds cached font metrics.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did

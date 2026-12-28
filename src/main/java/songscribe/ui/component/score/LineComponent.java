@@ -37,6 +37,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -220,10 +221,6 @@ public class LineComponent extends ScoreComponent
     @Nullable
     public LayoutResult getLayoutResult() {
         return committedLayout == null ? null : committedLayout.result();
-    }
-
-    public void ensureLayout() {
-        requireCommittedLayout();
     }
 
     public LayoutResult requireLayoutResult() {
@@ -455,7 +452,7 @@ public class LineComponent extends ScoreComponent
                 var element = editableLyricElement(clickHit);
 
                 if (element != null) {
-                    LyricEditor.deselectAndOpenOn(getScoreView(), line, line.getElementIndex(element));
+                    LyricEditor.deselectAndOpenOn(getScoreView(), new LyricPosition<>(line, element));
                 }
             }
 
@@ -548,7 +545,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        LyricEditor.deselectAndOpenOn(getScoreView(), line, targetIndex);
+        LyricEditor.deselectAndOpenOn(getScoreView(), LyricPosition.at(line, targetIndex));
         return true;
     }
 

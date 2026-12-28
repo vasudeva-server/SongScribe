@@ -113,7 +113,7 @@ final class LyricEditorDriver {
     void assertEditorOn(ElementLocation location, String promise) {
         GuiActionRunner.execute(() -> {
             var expected = score.song().elementAt(location);
-            assertThat(activeEditor().getActiveElement()).as(promise).isSameAs(expected);
+            assertThat(activeEditor().editedLyric().element()).as(promise).isSameAs(expected);
         });
     }
 

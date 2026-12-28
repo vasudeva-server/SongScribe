@@ -24,9 +24,7 @@ import java.awt.event.ActionEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
-import songscribe.error.RuntimeError;
 import songscribe.ui.UIUtils;
-import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.MainFrame;
 
 import static java.awt.event.KeyEvent.VK_L;
@@ -66,15 +64,6 @@ public final class EditLyricAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        var scoreView = getScoreView();
-        var holder = scoreView.getSelectionCoordinator().getSelectedSyllableHolder();
-
-        if (holder == null) {
-            throw RuntimeError.exit(
-                "EditLyricAction fired with no lyric to edit — enableFromOwnRule should have prevented this");
-        }
-
-        var line = holder.requireParentLine();
-        LyricEditor.deselectAndOpenOn(scoreView, line, line.getElementIndex(holder));
+        getScoreView().editLyricOnSelection();
     }
 }
