@@ -20,26 +20,27 @@
 
 package songscribe.ui.action;
 
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.AccidentalState;
+import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Dots;
 import songscribe.dom.NoteElement;
+import songscribe.dom.RestElement;
 import songscribe.ui.edit.EntryChoices;
-import songscribe.ui.edit.EntryState;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class NoteEntrySelectionTest extends UnitTest {
 
-    private record DecorationCase(String description, EntryChoices choices, Predicate<NoteElement> isCarried) {
+    private record DecorationCase(String description, EntryChoices choices) {
 
         @Override
         public String toString() {
@@ -50,47 +51,55 @@ class NoteEntrySelectionTest extends UnitTest {
     static Stream<DecorationCase> decorationCases() {
         var dotCases = Stream.of(Dots.values())
             .filter(dots -> dots != Dots.NONE)
-            .map(dots -> new DecorationCase(
-                dots.name(),
-                EntryChoices.DEFAULT.withDots(dots),
-                note -> note.dots() == dots
-            ));
+            .map(dots -> new DecorationCase(dots.name(), EntryChoices.DEFAULT.withDots(dots)));
         var accidentalCases = Stream.of(Accidental.values())
             .map(accidental -> new DecorationCase(
                 accidental.name(),
-                EntryChoices.DEFAULT.withAccidental(accidental),
-                note -> note.accidentalState() instanceof AccidentalState.Chosen chosen
-                    && chosen.sounding() == accidental
+                EntryChoices.DEFAULT.withAccidental(accidental)
             ));
         var articulationCases = Stream.of(ArticulationType.values())
             .map(articulation -> new DecorationCase(
                 articulation.name(),
-                EntryChoices.DEFAULT.withArticulation(articulation),
-                note -> note.hasArticulation(articulation)
+                EntryChoices.DEFAULT.withArticulation(articulation)
             ));
+        var undecoratedCases = Stream.of(new DecorationCase("no choice", EntryChoices.DEFAULT));
 
-        return Stream.of(dotCases, accidentalCases, articulationCases).flatMap(cases -> cases);
+        return Stream.of(dotCases, accidentalCases, articulationCases, undecoratedCases)
+            .flatMap(cases -> cases);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("decorationCases")
-    void testAResetLeavesTheNextNoteUndecorated(DecorationCase testCase) {
-        var entryState = new EntryState();
+    void testANewNoteHasExactlyTheChosenDecorations(DecorationCase testCase) {
+        var choices = testCase.choices();
 
-        entryState.choose(testCase.choices());
-        assertThat(testCase.isCarried().test(newNote(entryState)))
-            .as("the next note carries the choice")
-            .isTrue();
+        var note = (NoteElement) NoteEntrySelection.newElement(choices);
 
-        entryState.reset();
+        assertThat(note.dots()).isEqualTo(choices.dots());
+        var accidental = choices.accidental();
 
-        var note = newNote(entryState);
-        assertThat(note.dots()).isEqualTo(Dots.NONE);
-        assertThat(note.accidentalState()).isInstanceOf(AccidentalState.Adopting.class);
-        assertThat(note.getArticulations()).isEmpty();
+        if (accidental == null) {
+            assertThat(note.accidentalState()).isInstanceOf(AccidentalState.Adopting.class);
+        } else {
+            assertThat(note.accidentalState()).isInstanceOfSatisfying(
+                AccidentalState.Chosen.class,
+                chosen -> assertThat(chosen.sounding()).isEqualTo(accidental)
+            );
+        }
+
+        assertThat(note.getArticulations())
+            .extracting(Articulation::getType)
+            .containsExactlyInAnyOrderElementsOf(choices.articulations());
     }
 
-    private static NoteElement newNote(EntryState entryState) {
-        return (NoteElement) NoteEntrySelection.newElement(entryState.choices());
+    @ParameterizedTest
+    @EnumSource(Dots.class)
+    void testARestInRestModeHasTheChosenDots(Dots dots) {
+        var element = NoteEntrySelection.newElement(EntryChoices.DEFAULT.withRestMode(true).withDots(dots));
+
+        assertThat(element).isInstanceOfSatisfying(
+            RestElement.class,
+            rest -> assertThat(rest.dots()).isEqualTo(dots)
+        );
     }
 }

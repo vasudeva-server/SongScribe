@@ -77,7 +77,7 @@ public final class PreviewFollower {
     @Handler
     public void modeDidChange(ModeDidChangeNotification message) {
         if (message.getMode() != Mode.EDIT) {
-            previewManager.setPreviewElement(null);
+            previewManager.clearPreviewElement();
         } else {
             previewManager.refreshPreview();
         }

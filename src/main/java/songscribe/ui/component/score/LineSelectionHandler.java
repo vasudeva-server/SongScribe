@@ -95,8 +95,8 @@ class LineSelectionHandler {
      * selection. Every other press replaces it. {@link #beginPress} must have run for this press.
      */
     Press.Ordinary handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
-        var scoreView = lineComponent.getScoreView();
-        var range = scoreView.getSelectionCoordinator().getRange();
+        var selectionCoordinator = lineComponent.getScoreView().getSelectionCoordinator();
+        var range = selectionCoordinator.getRange();
 
         // Only an element supports an extension, so Shift over any other target would keep a
         // selection that nothing extends. An index of this line means something else on the line
@@ -111,7 +111,7 @@ class LineSelectionHandler {
             return new Press.Extension(element);
         }
 
-        scoreView.clearSelection();
+        selectionCoordinator.clearSelection();
 
         // Selecting the hit element on press keeps a rubber-band drag from starting on it.
         // Every variant is spelled out rather than defaulted: what a click does to a newly
@@ -224,17 +224,17 @@ class LineSelectionHandler {
             return false;
         }
 
-        var scoreView = lineComponent.getScoreView();
+        var selectionCoordinator = lineComponent.getScoreView().getSelectionCoordinator();
 
         if (press instanceof Press.Extension(var target)
             && e.isShiftDown()
-            && scoreView.getSelectionCoordinator().getRange() != null) {
+            && selectionCoordinator.getRange() != null) {
 
             // A keyboard command such as Redo can remove the element between the press and its click.
             var elementIndex = lineComponent.getLine().findElementIndex(target);
 
             if (elementIndex != null) {
-                scoreView.extendSelectionTo(elementIndex);
+                selectionCoordinator.extendSelectionTo(elementIndex);
                 playSelectionFeedback(elementIndex);
             }
         }
@@ -252,7 +252,6 @@ class LineSelectionHandler {
         bandState = new BandState.None();
 
         if (ended instanceof BandState.Dragging) {
-            lineComponent.getScoreView().selectionChanged();
             lineComponent.repaint();
         }
     }
@@ -266,32 +265,25 @@ class LineSelectionHandler {
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectLyric(StaffElement element, Script script) {
-        var scoreView = lineComponent.getScoreView();
-        scoreView.getSelectionCoordinator().selectLyric(element, script);
-        scoreView.selectionChanged();
+        lineComponent.getScoreView().getSelectionCoordinator().selectLyric(element, script);
         return true;
     }
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectLine() {
-        var scoreView = lineComponent.getScoreView();
-        scoreView.getSelectionCoordinator().selectLine(lineComponent.getLine());
-        scoreView.selectionChanged();
+        lineComponent.getScoreView().getSelectionCoordinator().selectLine(lineComponent.getLine());
         return true;
     }
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectTarget(HitTarget.Selectable target) {
-        var scoreView = lineComponent.getScoreView();
-        scoreView.getSelectionCoordinator().select(lineComponent.getLine(), target);
-        scoreView.selectionChanged();
+        lineComponent.getScoreView().getSelectionCoordinator().select(lineComponent.getLine(), target);
         return true;
     }
 
     void selectElementAtIndex(int elementIndex) {
-        var scoreView = lineComponent.getScoreView();
-        scoreView.getSelectionCoordinator().selectSingleElement(lineComponent.getLine(), elementIndex);
-        scoreView.selectionChanged();
+        lineComponent.getScoreView().getSelectionCoordinator()
+            .selectSingleElement(lineComponent.getLine(), elementIndex);
     }
 
     void selectAndPlayElement(int elementIndex) {

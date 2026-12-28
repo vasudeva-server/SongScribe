@@ -22,6 +22,8 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -38,7 +40,8 @@ import static songscribe.e2e.PixelCapture.containsColor;
 
 /**
  * A press with Shift down on an element of the line that holds the selected range keeps the
- * selection. Every other press replaces it.
+ * selection. Every other press replaces it. During a drag, the commands follow the notes that the
+ * band covers.
  */
 class MouseSelectionTest extends E2ETest {
 
@@ -108,6 +111,38 @@ class MouseSelectionTest extends E2ETest {
             app.robot().releaseMouseButtons();
             app.pause();
         }
+    }
+
+    @Test
+    void testDeleteIsDisabledWhenADragIsTakenBackOffEveryNote() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.enterSelectMode();
+        var pastTheLastNote = score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+
+        app.robot().pressMouse(pastTheLastNote, LEFT_BUTTON);
+
+        try {
+            app.pause();
+            app.robot().moveMouse(score.elementScreenPoint(fixture.at(Place.SECOND_NOTE)));
+            app.pause();
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+
+            assertThat(isDeleteEnabled()).as("Delete is on while a note is selected").isTrue();
+
+            app.robot().moveMouse(pastTheLastNote);
+            app.pause();
+
+            assertThat(score.wholeSelection()).as("nothing is selected").isNull();
+            assertThat(isDeleteEnabled()).as("Delete is off when nothing is selected").isFalse();
+        } finally {
+            app.robot().releaseMouseButtons();
+            app.pause();
+        }
+    }
+
+    private static boolean isDeleteEnabled() {
+        return AppDriver.readOnEventThread(() -> AppDriver.actions().deleteAction.isEnabled());
     }
 
     @Test

@@ -26,7 +26,9 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.playback.NoteFeedback;
 
-/** The edit mode of one score view. */
+/**
+ * The edit mode of one score view. An instance lives for the process and cannot be disposed.
+ */
 public final class EditModeManager {
 
     private final EntryState entryState;
@@ -71,6 +73,10 @@ public final class EditModeManager {
 
     public LastInsertion getLastInsertion() {
         return lastInsertion;
+    }
+
+    public boolean isGraceEntryOrPlacementInProgress() {
+        return graceEntry.isInProgress() || insertionPointMode.isInProgress();
     }
 
     /**

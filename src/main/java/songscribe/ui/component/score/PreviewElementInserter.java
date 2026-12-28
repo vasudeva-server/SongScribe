@@ -155,7 +155,7 @@ final class PreviewElementInserter {
         var song = lineComponent.getLine().getSong();
 
         song.withModification(opLabel, () -> {
-            song.whenAccepted(lineComponent.getScoreView()::clearSelection);
+            song.whenAccepted(lineComponent.getScoreView().getSelectionCoordinator()::clearSelection);
             body.run();
         });
     }

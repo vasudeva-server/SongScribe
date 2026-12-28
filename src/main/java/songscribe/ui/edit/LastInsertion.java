@@ -29,7 +29,10 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 
-/** The placed element that the edits at the last insertion act on. */
+/**
+ * The placed element that the edits at the last insertion act on. An instance lives for the process
+ * and cannot be disposed.
+ */
 public final class LastInsertion {
 
     @Nullable

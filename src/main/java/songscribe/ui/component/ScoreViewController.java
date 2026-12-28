@@ -91,7 +91,7 @@ public final class ScoreViewController {
         }
 
         song.insertEmptyLine(index);
-        score.clearSelection();
+        selectionCoordinator.clearSelection();
     }
 
     /**
@@ -127,7 +127,7 @@ public final class ScoreViewController {
         }
     }
 
-    public void shiftSelectionPitch(ElementRangeInLine elementRange, Direction direction) {
+    public void shiftPitch(ElementRangeInLine elementRange, Direction direction) {
         if (refusesEditDuringPlayback()) {
             return;
         }
@@ -170,7 +170,7 @@ public final class ScoreViewController {
 
     public void makeFirstSecondEnding() {
         operations.makeFirstSecondEnding();
-        score.clearSelection();
+        selectionCoordinator.clearSelection();
     }
 
     /** The caller must have a range selected. */
@@ -224,21 +224,17 @@ public final class ScoreViewController {
     private void editSelection(@Nullable OpName label, Runnable edit) {
         var song = score.getSong();
 
-        var outcome = song.edit(label, () -> {
+        song.edit(label, () -> {
             edit.run();
             song.whenAccepted(selectionCoordinator::clearSelection);
         });
-
-        if (outcome == EditOutcome.ACCEPTED) {
-            score.clearSelection();
-        }
     }
 
     /** The caller must have a range selected. */
     public void copy() {
         var range = selectionCoordinator.requireRange();
         clipboardManager.setFragment(Fragment.capture(range.line(), range.range()));
-        score.clearSelection();
+        selectionCoordinator.clearSelection();
     }
 
     /** The caller must have a selection. */
@@ -259,7 +255,7 @@ public final class ScoreViewController {
 
             case Selection.Target(var line, var target) -> {
                 if (deleteSelectedTarget(line, target) == EditOutcome.ACCEPTED) {
-                    score.clearSelection();
+                    selectionCoordinator.clearSelection();
                 }
             }
         }
@@ -283,7 +279,7 @@ public final class ScoreViewController {
         });
 
         if (outcome == EditOutcome.ACCEPTED) {
-            score.clearSelection();
+            selectionCoordinator.clearSelection();
         }
     }
 
@@ -483,12 +479,5 @@ public final class ScoreViewController {
         if (preparation instanceof PastePreparation.Ready(var landing)) {
             editSelection(null, landing);
         }
-    }
-
-
-    /** The active line must have at least one selectable element. */
-    public void selectAllElements() {
-        selectionCoordinator.selectAll();
-        score.selectionChanged();
     }
 }

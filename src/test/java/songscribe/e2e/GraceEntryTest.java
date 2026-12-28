@@ -48,7 +48,6 @@ import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.GraceEntry;
@@ -71,7 +70,8 @@ import static songscribe.e2e.PixelCapture.containsColor;
  * A bare host placed at the grace note's staff position, which would sound its pitch, is refused
  * with the same-pitch error and leaves the song as it was; which hosts sound that pitch is
  * unit-tested on {@link songscribe.dom.ProvisionalInsertion}. While a grace note waits for its host, a
- * double-click on the title opens no dialog.
+ * double-click on the title opens no dialog. Play and the mode button are disabled until the entry
+ * ends.
  */
 class GraceEntryTest extends E2ETest {
 
@@ -342,7 +342,7 @@ class GraceEntryTest extends E2ETest {
     }
 
     @Test
-    void testPlayIsDisabledWhileTheGraceNoteWaitsForItsHost() {
+    void testPlayAndTheModeButtonAreDisabledUntilGraceEntryEnds() {
         score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
@@ -793,7 +793,7 @@ class GraceEntryTest extends E2ETest {
         app.pause();
 
         var shiftViewPx = AppDriver.readOnEventThread(() ->
-            Objects.requireNonNull(MainFrame.getInstance().getScoreView().editMode().getGraceEntry()
+            Objects.requireNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
                 .hostPreviewOn(score.lineComponentOf(lineIndex)))
                 .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
         var image = PixelCapture.capture(score.lineComponentOf(lineIndex));

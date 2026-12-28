@@ -62,6 +62,6 @@ public final class SelectAllElementsAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().selectAllElements();
+        getScoreView().getSelectionCoordinator().selectAll();
     }
 }

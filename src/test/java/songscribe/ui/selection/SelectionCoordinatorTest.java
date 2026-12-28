@@ -51,6 +51,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
@@ -65,8 +66,8 @@ import static songscribe.ui.selection.ChangeNotifications.changeOf;
 
 /**
  * What {@link SelectionCoordinator#revalidate} promises about the selection it leaves after a
- * change to the song, about the answers on its elements, and about announcing a change of it;
- * what a selected line offers; whose lyric the selection edits; that the anchor stays through
+ * change to the song, and about the answers on its elements; that each change of the selection or of
+ * the active line is announced once, and that a call that changes nothing announces nothing; what a selected line offers; whose lyric the selection edits; that the anchor stays through
  * repeated extensions; which lines show a selected tie; and which lines a change of the selection
  * repaints.
  */
@@ -105,6 +106,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(SELECTED)));
+        clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
 
@@ -117,6 +119,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.insertRun(BEFORE_SELECTED, List.of(quaver())));
+        clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
 
@@ -131,6 +134,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
         var notification = changeOf(line, edited -> edited.insertRun(AFTER_SELECTED, List.of(quaver())));
+        clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
 
@@ -147,6 +151,7 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator.select(line, new HitTarget.Lyric(lyricNote, Script.LATIN));
         var notification =
             changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(ElementRange.single(LYRIC_INDEX))));
+        clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
 
@@ -161,8 +166,10 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
         var lyric = new HitTarget.Lyric(lyricNote, Script.LATIN);
         coordinator.select(line, lyric);
+        var notification = changeOf(line, edited -> edited.setElement(LYRIC_INDEX + 1, crotchetRest()));
+        clearInvocations(scoreView);
 
-        coordinator.revalidate(changeOf(line, edited -> edited.setElement(LYRIC_INDEX + 1, crotchetRest())));
+        coordinator.revalidate(notification);
 
         assertThat(coordinator.getSelectedTarget()).isEqualTo(lyric);
         verify(scoreView, never()).selectionChanged();
@@ -173,11 +180,58 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
 
-        coordinator.revalidate(changeOf(line, edited -> edited.getSong().deleteLine(edited.index())));
+        var notification = changeOf(line, edited -> edited.getSong().deleteLine(edited.index()));
+        clearInvocations(scoreView);
+
+        coordinator.revalidate(notification);
 
         assertThat(coordinator.getActiveLine()).isNull();
         assertThat(coordinator.hasSelection()).isFalse();
         verify(scoreView).selectionChanged();
+    }
+
+    private record AnnouncementCase(
+        String description,
+        BiConsumer<SelectionCoordinator, Line> firstState,
+        BiConsumer<SelectionCoordinator, Line> call,
+        int announcements
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<AnnouncementCase> announcementCases() {
+        return Stream.of(
+            new AnnouncementCase("another range on the same line",
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED),
+                (coordinator, line) -> coordinator.selectRange(line, TRIPLET_SITE), 1),
+            new AnnouncementCase("a selected range to its line active with nothing selected",
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED),
+                SelectionCoordinator::activateLine, 1),
+            new AnnouncementCase("an active line with nothing selected to no active line",
+                SelectionCoordinator::activateLine,
+                (coordinator, _) -> coordinator.clearSelection(), 1),
+            new AnnouncementCase("the same range again",
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED),
+                (coordinator, line) -> coordinator.selectRange(line, SELECTED), 0),
+            new AnnouncementCase("a clear when no line is active",
+                (coordinator, _) -> coordinator.clearSelection(),
+                (coordinator, _) -> coordinator.clearSelection(), 0));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("announcementCases")
+    void testAChangeIsAnnouncedOnceAndACallThatChangesNothingIsNot(AnnouncementCase testCase) {
+        var line = lineOfQuavers(LINE_LENGTH);
+        testCase.firstState().accept(coordinator, line);
+        clearInvocations(scoreView);
+
+        testCase.call().accept(coordinator, line);
+
+        verify(scoreView, times(testCase.announcements())).selectionChanged();
     }
 
     @Test

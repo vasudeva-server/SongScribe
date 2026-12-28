@@ -53,7 +53,7 @@ final class PlaybackDriver {
     }
 
     private static PlaybackController controller() {
-        return MainFrame.getInstance().getScoreView().playback();
+        return ScoreDriver.scoreView().playback();
     }
 
     /**

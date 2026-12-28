@@ -605,7 +605,7 @@ final class AppDriver {
      */
     void pressKey(KeyStroke keyStroke) {
         GuiActionRunner.execute(() -> {
-            var target = MainFrame.getInstance().getScoreView();
+            var target = ScoreDriver.scoreView();
             target.requestFocusInWindow();
             sendKey(target, keyStroke);
         });
@@ -1064,7 +1064,7 @@ final class AppDriver {
 
     /** The file that the open document saves to, or {@code null} when it has none. */
     @Nullable File currentFile() {
-        return GuiActionRunner.execute(() -> MainFrame.getInstance().getScoreView().getDocument().getFile());
+        return GuiActionRunner.execute(() -> ScoreDriver.scoreView().getDocument().getFile());
     }
 
     /**
@@ -1073,7 +1073,7 @@ final class AppDriver {
      */
     void forgetCurrentFile() {
         GuiActionRunner.execute(() -> {
-            var scoreView = MainFrame.getInstance().getScoreView();
+            var scoreView = ScoreDriver.scoreView();
             var file = scoreView.getDocument().getFile();
 
             if (file != null) {

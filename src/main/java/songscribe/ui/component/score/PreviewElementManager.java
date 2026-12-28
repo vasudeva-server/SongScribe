@@ -130,25 +130,16 @@ public final class PreviewElementManager {
         return preview == null ? null : preview.element();
     }
 
-    /**
-     * A new element takes the staff position of the preview note that it replaces, until it is
-     * placed. The preview is placed under the pointer at once, so after a change of a line, discard
-     * the layout of that line first.
-     *
-     * @param element null to clear it
-     */
-    public void setPreviewElement(@Nullable StaffElement element) {
+    private void setPreviewElement(StaffElement element) {
         replaceElement(element);
+        placeUnderPointer(currentMouseLine, PointerLookup.BLOCKED_BY_ANY_WINDOW);
+        showElementChange();
+    }
 
-        if (element != null) {
-            placeUnderPointer(currentMouseLine, PointerLookup.BLOCKED_BY_ANY_WINDOW);
-        }
-
-        previewDidChange();
-
-        // A line paints an element red while the preview would replace it, and the new preview may
-        // not be allowed to.
-        repaintScoreView();
+    void clearPreviewElement() {
+        preview = null;
+        reportElementChange();
+        showElementChange();
     }
 
     /**
@@ -163,7 +154,11 @@ public final class PreviewElementManager {
         repaintScoreView();
     }
 
-    /** Sets the preview element to the one that the next click enters now. */
+    /**
+     * The new element takes the staff position of the preview note that it replaces, until it is
+     * placed. The preview is placed under the pointer at once, so after a change of a line, discard
+     * the layout of that line first.
+     */
     public void rebuildPreviewElement() {
         setPreviewElement(newEntryElement());
     }
@@ -172,21 +167,31 @@ public final class PreviewElementManager {
         return NoteEntrySelection.newElement(scoreView.editMode().getEntryState().choices());
     }
 
-    private void replaceElement(@Nullable StaffElement element) {
-        if (element != null && preview != null && preview.element() instanceof NoteElement currentNote) {
+    private void replaceElement(StaffElement element) {
+        if (preview != null && preview.element() instanceof NoteElement currentNote) {
             moveToStaffPosition(element, currentNote.getStaffPosition());
         }
 
-        if (element == null) {
-            preview = null;
-        } else if (preview instanceof Placed placed) {
+        if (preview instanceof Placed placed) {
             preview = new Placed(element, placed.hover(), placed.shown());
         } else {
             preview = new Unplaced(element);
         }
 
+        reportElementChange();
+    }
+
+    private void reportElementChange() {
         MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
         scoreView.editMode().getGraceEntry().previewDidChange();
+    }
+
+    private void showElementChange() {
+        previewDidChange();
+
+        // A line paints an element red while the preview would replace it, and the new preview may
+        // not be allowed to.
+        repaintScoreView();
     }
 
     /**

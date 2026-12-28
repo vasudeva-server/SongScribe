@@ -355,8 +355,8 @@ public final class ScoreView extends JComponent {
         return false;
     }
 
-    void setKeyBindingsEnabled(TextEditing textEditing) {
-        keyBindings.setEnabled(textEditing);
+    void textEditingDidChange(TextEditing textEditing) {
+        keyBindings.textEditingDidChange(textEditing);
     }
 
     public NoteDragHandler getNoteDragHandler() {
@@ -417,12 +417,6 @@ public final class ScoreView extends JComponent {
         return false;
     }
 
-    /** Announces a change of selection also when nothing was selected. */
-    public void clearSelection() {
-        selectionCoordinator.clearSelection();
-        selectionChanged();
-    }
-
     /**
      * Does nothing for a line with no component, because the selection of a deleted line can still
      * be cleared.
@@ -451,23 +445,12 @@ public final class ScoreView extends JComponent {
         editMode.getInsertionPointMode().cancel();
 
         if (isInSelectMode()) {
-            clearSelection();
+            selectionCoordinator.clearSelection();
         }
     }
 
     public void selectionChanged() {
         MessageCenter.post(new MusicSelectionDidChangeNotification());
-    }
-
-    /**
-     * The caller must have a range selected. The anchor of the range stays.
-     *
-     * @param targetIndex the index of an element of the range's line, which can be the song's
-     *                    terminal
-     */
-    public void extendSelectionTo(int targetIndex) {
-        selectionCoordinator.extendSelectionTo(targetIndex);
-        selectionChanged();
     }
 
     /**
@@ -600,10 +583,12 @@ public final class ScoreView extends JComponent {
      * drag of notes may be open.
      */
     public void setDocument(SongDocument newDocument) {
-        // Both while the previous document is still in place: each action that hears the stop reads
-        // the document, and the removal of a grace note that has no host yet changes its song.
+        // All three while the previous document is still in place: each action that hears the stop or
+        // the change of the selection reads the document, and the removal of a grace note that has no
+        // host yet changes its song.
         playback.stop();
         cancelPendingEntry();
+        selectionCoordinator.clearSelection();
 
         document = newDocument;
 
@@ -665,8 +650,6 @@ public final class ScoreView extends JComponent {
     }
 
     private void showDocument() {
-        selectionCoordinator.clearSelection();
-
         // Before anything below lays the score out, so that no line of the previous song is
         // measured.
         mainPanel.songDidChange();
@@ -698,7 +681,7 @@ public final class ScoreView extends JComponent {
 
         // Select mode takes the preview element away.
         if (newMode == Mode.EDIT) {
-            clearSelection();
+            selectionCoordinator.clearSelection();
             previewManager.rebuildPreviewElement();
         }
 
@@ -918,7 +901,7 @@ public final class ScoreView extends JComponent {
             return;
         }
 
-        clearSelection();
+        selectionCoordinator.clearSelection();
         LyricEditor.openOn(this, position);
     }
 

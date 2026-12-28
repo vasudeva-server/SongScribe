@@ -20,10 +20,7 @@
 
 package songscribe.ui.selection;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -47,9 +44,8 @@ import songscribe.ui.renderer.SelectionProvider;
  * <p>
  * The selection has one of three shapes (see {@link Selection}); assigning one drops another.
  * <p>
- * Only {@link #revalidate} announces the change that it makes. A caller of any other method that
- * changes the selection calls {@link ScoreView#selectionChanged()} when its change is complete,
- * or the actions keep the states of the old selection.
+ * Each change of the selection or of the active line is announced once. A call that changes nothing
+ * announces nothing.
  * <p>
  * Each line that drew the old selection, and each line that draws the new one, is repainted by the
  * change itself. A tie across a line break is drawn by two lines.
@@ -155,15 +151,21 @@ public final class SelectionCoordinator implements SelectionProvider {
 
     /**
      * No other code assigns {@link #state}: a line that draws the old or the new selection
-     * would keep the wrong color.
+     * would keep the wrong color, and the actions would keep the states of the old selection.
      */
     private void setSelection(State next) {
+        var previous = state;
         var affectedLines = new HashSet<>(linesDrawingSelection());
 
         state = next;
 
         affectedLines.addAll(linesDrawingSelection());
         affectedLines.forEach(scoreView::repaintLine);
+
+        // The whole state, because Select All depends on the active line also when nothing is selected.
+        if (!next.equals(previous)) {
+            scoreView.selectionChanged();
+        }
     }
 
     /**
@@ -173,21 +175,14 @@ public final class SelectionCoordinator implements SelectionProvider {
         setSelection(new Selected(Selection.Range.single(line, elementIndex)));
     }
 
-    /**
-     * Moves the selection as {@link Selection#stepped} states.
-     *
-     * @return false if the selection stays as it is
-     */
-    public boolean moveSelection(Selection.Step step) {
+    /** Moves the selection as {@link Selection#stepped} states. */
+    public void moveSelection(Selection.Step step) {
         var selection = selection();
         var next = (selection != null) ? selection.stepped(step) : null;
 
-        if (next == null) {
-            return false;
+        if (next != null) {
+            setSelection(new Selected(next));
         }
-
-        setSelection(new Selected(next));
-        return true;
     }
 
     /** Clears the selection even when the line is already active. */
@@ -309,15 +304,6 @@ public final class SelectionCoordinator implements SelectionProvider {
     public void revalidate(SongDidChangeNotification notification) {
         invalidateSelectionCaches();
 
-        var found = selection();
-        repairSelection(notification);
-
-        if (!Objects.equals(selection(), found)) {
-            scoreView.selectionChanged();
-        }
-    }
-
-    private void repairSelection(SongDidChangeNotification notification) {
         var line = getActiveLine();
         var batch = notification.getBatch();
 
@@ -416,11 +402,6 @@ public final class SelectionCoordinator implements SelectionProvider {
         }
 
         throw RuntimeError.exit("no line selected");
-    }
-
-    public List<StaffElement> getSelectedElements() {
-        var elementRange = getSelectedElementRange();
-        return (elementRange != null) ? new ArrayList<>(elementRange.elements()) : List.of();
     }
 
     /** A selected line counts, as in {@link #getSelectedElementRange}. */

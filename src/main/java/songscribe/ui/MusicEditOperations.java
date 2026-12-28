@@ -96,8 +96,8 @@ public final class MusicEditOperations {
      * direction, or the range holds no note, nothing changes, nothing sounds and there is no undo
      * step.
      *
-     * <p>The move is recorded as {@link ProvisionalPitchShift#commit} states, which can delete a note
-     * of the range. Nothing sounds when the song refuses the move.
+     * <p>The move can delete a grace note, when it leaves that note at the pitch of its host.
+     * Nothing sounds when the song refuses the move.
      */
     public static void shiftPitch(ElementRangeInLine elementRange, Direction direction) {
         var notes = elementRange.line().notesIn(elementRange.range());

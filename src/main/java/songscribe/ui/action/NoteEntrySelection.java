@@ -37,7 +37,12 @@ public final class NoteEntrySelection {
 
     private NoteEntrySelection() {}
 
-    /** @return an element on no line; in rest mode, a pitched note type gives its rest */
+    /**
+     * A note has the chosen dots, accidental and articulations, and no others. A rest has the chosen
+     * dots. Any other element has none of them.
+     *
+     * @return an element on no line; in rest mode, a pitched note type gives its rest
+     */
     public static StaffElement newElement(EntryChoices choices) {
         var type = choices.type();
 

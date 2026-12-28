@@ -30,7 +30,10 @@ import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
-/** The toggle of the fermata on a note. */
+/**
+ * The toggle of the fermata on a note. It is off while the selected element is inside a tuplet, a grace note and
+ * both ends of the tuplet included, because a fermata there makes the timing of the tuplet impossible to determine.
+ */
 public final class FermataAction extends NoteOnlyAction {
 
     public static FermataAction createAction(MainFrame mainFrame) {

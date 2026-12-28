@@ -689,8 +689,7 @@ final class ScoreDriver {
     /** Whether a placement, such as a paste, waits for a click on its insertion point. */
     boolean isPlacementPending() {
         return AppDriver.readOnEventThread(
-            () -> MainFrame.getInstance()
-                .getScoreView()
+            () -> scoreView()
                 .editMode()
                 .getInsertionPointMode()
                 .isInProgress());
@@ -702,7 +701,7 @@ final class ScoreDriver {
      */
     boolean isGraceEntryInProgress() {
         return AppDriver.readOnEventThread(
-            () -> MainFrame.getInstance().getScoreView().editMode().getGraceEntry().isInProgress());
+            () -> scoreView().editMode().getGraceEntry().isInProgress());
     }
 
     /**
@@ -721,7 +720,7 @@ final class ScoreDriver {
 
     /** It reads live line components, so call it on the event thread. */
     private boolean canPlaceHost() {
-        var graceEntry = MainFrame.getInstance().getScoreView().editMode().getGraceEntry();
+        var graceEntry = scoreView().editMode().getGraceEntry();
 
         return lineComponents().stream()
             .anyMatch(lineComponent -> graceEntry.hostPreviewOn(lineComponent) != null);

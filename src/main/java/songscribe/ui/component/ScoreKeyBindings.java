@@ -48,7 +48,7 @@ final class ScoreKeyBindings {
         new ComponentKeyBinding(ComponentKeyBinding.Scope.FOCUSED, keyStroke, actionKey, action).bindTo(component);
     }
 
-    void setEnabled(TextEditing textEditing) {
+    void textEditingDidChange(TextEditing textEditing) {
         var inputMap = component.getInputMap(JComponent.WHEN_FOCUSED);
 
         if (textEditing == TextEditing.ENDED) {

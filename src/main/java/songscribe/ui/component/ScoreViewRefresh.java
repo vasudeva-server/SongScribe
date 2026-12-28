@@ -96,7 +96,7 @@ final class ScoreViewRefresh {
 
     @Handler
     public void textEditingDidChange(TextEditingDidChangeNotification message) {
-        score.setKeyBindingsEnabled(message.textEditing());
+        score.textEditingDidChange(message.textEditing());
     }
 
     @Handler(priority = SELECTION_REVALIDATION_PRIORITY)

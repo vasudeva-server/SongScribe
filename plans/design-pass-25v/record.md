@@ -32,7 +32,7 @@ untriaged ones that *Findings claimed* names:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | The review is complete, and it leaves no finding open. 16 findings and one found defect were fixed; none was declined, and the advisor and the user decided nothing. `SelectionCoordinator.setSelection` now announces each change of the selection, which replaces the decision of pass 20a in *Findings claimed*: the toolbar and the menus follow the band during a drag selection, and not only at the release. `EditModeManager.isGraceEntryOrPlacementInProgress` is the one answer to whether an entry or a placement waits. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -360,7 +360,8 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 8.** `e2e/GraceEntryTest.testPlayIsDisabledWhileTheGraceNoteWaitsForItsHost` is new and has not run.
+- **→ Step 8.** `e2e/GraceEntryTest.testPlayAndTheModeButtonAreDisabledUntilGraceEntryEnds` is new and has not run.
+- **→ Step 8.** `e2e/MouseSelectionTest.testDeleteIsDisabledWhenADragIsTakenBackOffEveryNote` is new and has not run.
 - **→ Step 8.** Page Up and Page Down left the key codes of `ScoreInputHandler`, so that the scroll pane takes them.
   Only the sources of FlatLaf show that they reach it, and no e2e test presses them.
 

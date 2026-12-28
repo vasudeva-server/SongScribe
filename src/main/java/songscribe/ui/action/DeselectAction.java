@@ -52,6 +52,6 @@ public final class DeselectAction extends ScoreFocusedAction {
 
     @Override
     protected void performOn(ScoreViewController controller) {
-        getScoreView().clearSelection();
+        getScoreView().getSelectionCoordinator().clearSelection();
     }
 }

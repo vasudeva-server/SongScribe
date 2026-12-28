@@ -96,9 +96,10 @@ public final class PlaybackController {
     public void rewindToBeginning() {
         stop();
 
-        // clearSelection() posts a notification even when nothing is selected.
-        if (score.getSelectionCoordinator().getSelectedElementRange() != null) {
-            score.clearSelection();
+        var selectionCoordinator = score.getSelectionCoordinator();
+
+        if (selectionCoordinator.getSelectedElementRange() != null) {
+            selectionCoordinator.clearSelection();
         }
     }
 

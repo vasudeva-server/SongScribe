@@ -118,14 +118,13 @@ final class ScoreInputHandler extends KeyAdapter
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
             score.getPreviewManager().altDidChange(true);
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-            if (score.editMode().getGraceEntry().isInProgress()) {
-                score.editMode().getGraceEntry().cancel();
-            } else if (score.editMode().getInsertionPointMode().isInProgress()) {
-                // First Escape cancels the pending placement and leaves any selection intact;
-                // a second Escape then falls through to the deselect below.
-                score.editMode().getInsertionPointMode().cancel();
+            var editMode = score.editMode();
+
+            if (editMode.isGraceEntryOrPlacementInProgress()) {
+                // The first Escape leaves the selection, and a second one clears it.
+                editMode.cancelGraceEntryAndPlacement();
             } else if (score.isInSelectMode()) {
-                score.clearSelection();
+                score.getSelectionCoordinator().clearSelection();
             }
         }
     }
@@ -188,11 +187,8 @@ final class ScoreInputHandler extends KeyAdapter
             new AbstractAction() {
                 @Override
                 public boolean isEnabled() {
-                    // A grace note entry and a pending placement own the keyboard while they are in
-                    // progress, matching the precedence the Escape branch establishes above.
                     return score.getMode() == Mode.EDIT
-                        && !score.editMode().getGraceEntry().isInProgress()
-                        && !score.editMode().getInsertionPointMode().isInProgress();
+                        && !score.editMode().isGraceEntryOrPlacementInProgress();
                 }
 
                 @Override
@@ -230,18 +226,17 @@ final class ScoreInputHandler extends KeyAdapter
         var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
 
         if (elementRange != null) {
-            score.getController().shiftSelectionPitch(elementRange, direction);
+            score.getController().shiftPitch(elementRange, direction);
         }
     }
 
     private void moveSelection(Selection.Step step) {
-        if (score.getSelectionCoordinator().moveSelection(step)) {
-            score.selectionChanged();
-        }
+        score.getSelectionCoordinator().moveSelection(step);
     }
 
     private void extendSelection(Selection.Step step) {
-        var range = score.getSelectionCoordinator().getRange();
+        var selectionCoordinator = score.getSelectionCoordinator();
+        var range = selectionCoordinator.getRange();
 
         if (range == null) {
             return;
@@ -250,7 +245,7 @@ final class ScoreInputHandler extends KeyAdapter
         var target = range.extensionTarget(step);
 
         if (target != null) {
-            score.extendSelectionTo(target);
+            selectionCoordinator.extendSelectionTo(target);
         }
     }
 }

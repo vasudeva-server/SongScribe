@@ -79,30 +79,32 @@ class LinePointerTest extends UnitTest {
         var hovers = new HoverCounter();
         var subscription = new MessageSubscription(hovers);
 
-        pointer.lookUp(unmarked);
-        assertThat(hovers.count).as("off every mark").isZero();
+        try {
+            pointer.lookUp(unmarked);
+            assertThat(hovers.count).as("off every mark").isZero();
 
-        pointer.lookUp(firstMark);
-        assertThat(hovers.count).as("entry to a mark").isEqualTo(1);
+            pointer.lookUp(firstMark);
+            assertThat(hovers.count).as("entry to a mark").isEqualTo(1);
 
-        pointer.lookUp(firstMark);
-        pointer.lookUp(firstMarkPoints.getLast());
-        assertThat(hovers.count).as("still on the mark").isEqualTo(1);
+            pointer.lookUp(firstMark);
+            pointer.lookUp(firstMarkPoints.getLast());
+            assertThat(hovers.count).as("still on the mark").isEqualTo(1);
 
-        pointer.lookUp(unmarked);
-        assertThat(hovers.count).as("leaving the mark").isEqualTo(1);
+            pointer.lookUp(unmarked);
+            assertThat(hovers.count).as("leaving the mark").isEqualTo(1);
 
-        pointer.lookUp(firstMark);
-        assertThat(hovers.count).as("back on the mark").isEqualTo(2);
+            pointer.lookUp(firstMark);
+            assertThat(hovers.count).as("back on the mark").isEqualTo(2);
 
-        pointer.lookUp(secondMark);
-        assertThat(hovers.count).as("from one mark straight to another").isEqualTo(3);
+            pointer.lookUp(secondMark);
+            assertThat(hovers.count).as("from one mark straight to another").isEqualTo(3);
 
-        pointer.forget();
-        pointer.lookUp(secondMark);
-        assertThat(hovers.count).as("first lookup after forget").isEqualTo(4);
-
-        subscription.dispose();
+            pointer.forget();
+            pointer.lookUp(secondMark);
+            assertThat(hovers.count).as("first lookup after forget").isEqualTo(4);
+        } finally {
+            subscription.dispose();
+        }
     }
 
     private static Stream<LineComponent> lineComponentsIn(Container container) {
