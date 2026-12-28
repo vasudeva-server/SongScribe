@@ -5,7 +5,7 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
-  `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`
+  `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`, `ui/playback`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
@@ -37,8 +37,6 @@ reviewed.
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
-- `ui/playback`: `MidiController`, `MidiDevices`, `MidiOutput`, `NoteFeedback`, `NotePreview`, `PlaybackVolume`, `ScalePlayer`,
-  `SequencePlayer`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
   `DialogGeometryStore`, `DialogOps`, `FileDialogStateStore`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
@@ -85,7 +83,7 @@ reviewed.
   `EntryStateDidChangeNotification`, `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
   `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
   `LintMarkWasHoveredNotification`, `MidiAvailabilityDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
-  `MouseInputDidBecomeAvailableNotification`, `PositionedPreviewDidChangeNotification`,
+  `MouseInputDidBecomeAvailableNotification`, `PlaybackStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,

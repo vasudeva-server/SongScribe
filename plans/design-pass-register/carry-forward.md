@@ -690,6 +690,29 @@ the reason for it is still in hand.
   post no `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
   handles it, so a slow double-click could enter two notes. The class stays static, because the toolkit counts clicks for one
   pointer.
+- **→ Pass 25v, Pass 25r, Pass 25s.** Each `ScoreView` builds the `PlaybackController` of its own score
+  (`ui/component/ScoreView.java:178`) and gives it out with `playback()` (`:234`). The parts of the view ask
+  `score.playback().isPlaying()`: `ScoreViewController` (`:178`, 25v), `PreviewElementManager` (`:704`, 25r),
+  `LineComponent` (`:422`, `:629`) and `LineSelectionHandler` (`:375`, 25s). Put no static back. The constructor of the
+  controller only stores the view, because the view is still in its own constructor: call nothing on the view there.
+  Only while a song plays does the controller observe the preferences, so a dropped view stays reachable from no preference.
+- **→ Pass 25v, Pass 25s.** `ScoreView.setPlayingNote` (`ui/component/ScoreView.java:585`) alone shows which note plays, and
+  null clears the highlight. It does not start or stop a playback. It gives each line panel its value, with no lookup of a
+  line component by line, and it asks `LineHighlights.Playing.linesReached()` one time for each note. Keep no second record
+  of the lit lines.
+- **→ Pass 25v.** `PlaybackState` holds only `PLAYING` and `STOPPED`. A rewind clears the selection with a direct call of
+  `ScoreView.clearSelection()` (`PlaybackController.rewindToBeginning`), and only when something is selected, because
+  `clearSelection` announces also when nothing is. `ScoreViewController.playbackStateDidChange` repaints the score at a stop:
+  pass 26f11 kept that repaint on purpose, although a review called it wasted work.
+- **→ Pass 24j, Pass 25j, Pass 25z.** `ui/playback/PlaybackActions` (`:49`) holds the four playback actions in final fields.
+  Its constructor builds them and then calls `updateEnabledState` on each, so no action can be read before it is set.
+  `MainFrame` (25z) builds it after the score view and before `initContent()` (`ui/component/MainFrame.java:234-241`), and
+  gives it out with `playbackActions()` (`:936`), which only the e2e tests call: pass 26f11 kept that method on
+  purpose. `PlaybackToolbar` (25j) takes it in its constructor (`ui/component/toolbar/PlaybackToolbar.java:29`). Pass 24j
+  decides whether `Actions` takes the same form. `PreferenceToggleAction` is final: a new toggle of a preference is an
+  instance of it, and not a subclass.
+- **→ Pass 25r.** Pass 26f11 added `PlaybackTest.testTheInsertionPreviewHidesWhileTheSongPlaysAndComesBackWhenItStops`, which
+  is untriaged: its subject is the preview of `PreviewElementManager`.
 - **→ Any pass that runs `ClickGestureTest`.**
   `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne` failed one time during
   pass 19b (seed -3666209204793921821): for 10 seconds after the click no component had the focus, or the glass pane still
