@@ -97,13 +97,13 @@ final class LyricEditorDriver {
     /** Closes the editor without a commit, so no alert can open again. */
     void closeEditor() {
         pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getActiveLyricEditor()))
             .as("Escape closes the lyric editor")
             .isNull();
     }
 
     LyricEditor activeEditor() {
-        var editor = score.scoreView().getActiveLyricEditor();
+        var editor = ScoreDriver.scoreView().getActiveLyricEditor();
         assertThat(editor).as("a lyric editor is open").isNotNull();
 
         return editor;

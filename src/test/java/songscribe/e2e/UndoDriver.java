@@ -48,7 +48,7 @@ final class UndoDriver {
     }
 
     private UndoHistory history() {
-        return score.scoreView().getUndoHistory();
+        return ScoreDriver.scoreView().getUndoHistory();
     }
 
     boolean canUndo() {

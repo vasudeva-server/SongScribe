@@ -494,7 +494,7 @@ public class MainFrame extends JFrame {
         // When the application goes to the background, cancel any pending paste and activate
         // the glass pane so the reactivation click is consumed. ActivationGate.appMovedToBackground()
         // posts ApplicationDidEnterBackgroundNotification, which is what hides the insertion note —
-        // see PreviewElementManager.applicationDidEnterBackground.
+        // see PreviewFollower.applicationDidEnterBackground.
         // The Desktop API reports backgrounding on macOS; elsewhere a WindowListener does.
         var usingDesktopApi = false;
 

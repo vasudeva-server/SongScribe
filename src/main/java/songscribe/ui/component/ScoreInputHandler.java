@@ -41,7 +41,6 @@ import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.Mode;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.ToggleNotationAction;
-import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -94,7 +93,7 @@ public final class ScoreInputHandler extends KeyAdapter
         // Belt and braces: leaving the score normally exits the owning line first, which takes
         // its own preview down. This covers the cursor leaving without that exit being
         // delivered, where the preview would otherwise be left painted.
-        LineComponent.clearPreviewElement();
+        callback.getPreviewManager().clearPreviewElement();
     }
 
     @Override
@@ -113,8 +112,7 @@ public final class ScoreInputHandler extends KeyAdapter
     @Override
     public void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            LineComponent.clearPreviewElement();
-            LineComponent.setAltPressed(true);
+            callback.getPreviewManager().clearPreviewElement();
             callback.repaint();
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
             if (EditModeManager.getGraceEntry().isInProgress()) {
@@ -132,7 +130,7 @@ public final class ScoreInputHandler extends KeyAdapter
     @Override
     public void keyReleased(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            LineComponent.setAltPressed(false);
+            callback.getPreviewManager().restorePreviewElement();
         }
     }
 

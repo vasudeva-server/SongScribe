@@ -51,7 +51,6 @@ import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -508,7 +507,7 @@ class MessagesPanelTest extends E2ETest {
         app.robot().moveMouse(score.elementScreenPoint(repeat));
         app.pause();
 
-        var hovered = GuiActionRunner.execute(PreviewElementManager::getHoveredElementLocation);
+        var hovered = GuiActionRunner.execute(() -> ScoreDriver.previewManager().getHoveredElementLocation());
         assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(repeat);
         assertThat(barIsDrawn()).as("the hovered repeat is drawn").isTrue();
         assertThat(barHasColor(ScoreColors.getLintColor())).as("the hovered repeat is not drawn in the lint color")
@@ -518,7 +517,7 @@ class MessagesPanelTest extends E2ETest {
     @Test
     void testTheMissingLyricAndTheAnnotationMarksAreDrawnInTheLintColor() {
         score.loadFixture(SongFixture.LINT_MARK_OF_EACH_KIND);
-        var view = AppDriver.readOnEventThread(() -> score.scoreView().getLocationOnScreen());
+        var view = AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getLocationOnScreen());
 
         for (var finding : panel.findings()) {
             var mark = finding.mark();
@@ -532,7 +531,7 @@ class MessagesPanelTest extends E2ETest {
             // The squiggle of a flagged annotation lies under the text's ink.
             bounds.height *= 2;
 
-            assertThat(containsColor(capture(score.scoreView()), bounds, ScoreColors.getLintColor()))
+            assertThat(containsColor(capture(ScoreDriver.scoreView()), bounds, ScoreColors.getLintColor()))
                 .as(mark + " is drawn in the lint color").isTrue();
         }
 

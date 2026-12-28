@@ -451,7 +451,7 @@ class LyricEditorTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(AppDriver.actions().editLyricAction::isEnabled))
             .as("the edit is over, so Edit Lyric is enabled for the note")
             .isTrue();
-        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getNoteDragHandler().isDragActive()))
+        assertThat(AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getNoteDragHandler().isDragActive()))
             .as("the release of the press ends its drag")
             .isFalse();
     }
@@ -476,7 +476,7 @@ class LyricEditorTest extends E2ETest {
 
     private void assertTheSyllableIsDropped(List<String> lyricsBefore) {
         assertNoAlertShows("one refused click shows one alert");
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getActiveLyricEditor()))
             .as("the refused click closes the editor")
             .isNull();
         assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
@@ -641,7 +641,7 @@ class LyricEditorTest extends E2ETest {
     @Test
     void testNewAsksToSaveASyllableThatIsStillInTheEditor() {
         typeASyllableOnTheNoteWithoutOne();
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getUndoHistory().isModified()))
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getUndoHistory().isModified()))
             .as("the song has no other change")
             .isFalse();
 
@@ -680,7 +680,7 @@ class LyricEditorTest extends E2ETest {
 
     private void assertTheEditIsOverAndTheScoreKeysWork() {
         var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getActiveLyricEditor()))
             .as("leaving the editor closes it")
             .isNull();
         assertThat(lyrics.lyricNotationOfElement(note)).as("leaving the editor writes the syllable")
@@ -691,7 +691,7 @@ class LyricEditorTest extends E2ETest {
 
         GuiActionRunner.execute(() -> {
             var expected = score.song().elementAt(note);
-            assertThat(score.scoreView().getSingleSelectedElement())
+            assertThat(ScoreDriver.scoreView().getSingleSelectedElement())
                 .as("the Right arrow key selects the next note")
                 .isSameAs(expected);
         });
@@ -836,7 +836,7 @@ class LyricEditorTest extends E2ETest {
      */
     private String syllableWiderThanHalfTheStaff() {
         return AppDriver.readOnEventThread(() -> {
-            var metrics = score.scoreView().getLyricFontMetrics();
+            var metrics = ScoreDriver.scoreView().getLyricFontMetrics();
             var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
             var syllable = WIDEST_LETTER;
 

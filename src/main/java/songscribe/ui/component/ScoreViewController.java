@@ -89,7 +89,6 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.MainPanel;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
 import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
@@ -149,8 +148,8 @@ public final class ScoreViewController {
         rebuildPreviewElement();
     }
 
-    private static void rebuildPreviewElement() {
-        PreviewElementManager.setPreviewElement(NoteEntrySelection.newElement());
+    private void rebuildPreviewElement() {
+        score.getPreviewManager().setPreviewElement(NoteEntrySelection.newElement());
     }
 
     /** A placement for which {@link LinePlacement#requiresLineSelection} holds needs a selected line. */

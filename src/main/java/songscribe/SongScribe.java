@@ -42,7 +42,7 @@ import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.EntryGesture;
-import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.PreviewFollower;
 import songscribe.util.LogUtils;
 
 public final class SongScribe {
@@ -235,7 +235,7 @@ public final class SongScribe {
 
     /**
      * Requires {@link #initMinimalTheme} to have run. Call it once per process: each call
-     * constructs a {@code PreviewElementManager}, which registers for the life of the process and
+     * constructs a {@code PreviewFollower}, which registers for the life of the process and
      * cannot be removed, so a second call makes every preview update run twice.
      */
     public static MainFrame buildMainWindow() {
@@ -244,7 +244,7 @@ public final class SongScribe {
         var mainFrame = MainFrame.getInstance();
 
         // A process listener is kept by the bus, so nothing here needs to keep it.
-        new PreviewElementManager(mainFrame.getScoreView());
+        new PreviewFollower(mainFrame.getScoreView());
         EntryGesture.install();
 
         return mainFrame;

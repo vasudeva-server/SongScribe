@@ -252,7 +252,7 @@ class PasteTest extends E2ETest {
     }
 
     private int scoreViewportWidth() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getScrollPane().getViewport().getWidth());
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getScrollPane().getViewport().getWidth());
     }
 
     /** The distance from the center of the score's view to the center of what the banner draws. */
@@ -261,7 +261,7 @@ class PasteTest extends E2ETest {
 
         return AppDriver.readOnEventThread(() -> {
             var message = banner.getComponent(0);
-            var viewport = score.scoreView().getScrollPane().getViewport();
+            var viewport = ScoreDriver.scoreView().getScrollPane().getViewport();
 
             return (message.getLocationOnScreen().x + message.getWidth() / 2)
                 - (viewport.getLocationOnScreen().x + viewport.getWidth() / 2);

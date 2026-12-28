@@ -25,12 +25,15 @@ import java.awt.event.MouseWheelEvent;
 
 import songscribe.ui.Mode;
 import songscribe.ui.ViewScale;
+import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.selection.SelectionCoordinator;
 
 /**
  * What the handling of input on the score asks of the score's view.
  */
 public interface InputHandlerCallback {
+
+    PreviewElementManager getPreviewManager();
 
     void repaint();
 

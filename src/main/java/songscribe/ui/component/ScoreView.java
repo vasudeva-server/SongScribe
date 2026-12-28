@@ -148,6 +148,8 @@ public final class ScoreView
 
     private final SelectionCoordinator selectionCoordinator;
 
+    private final PreviewElementManager previewManager;
+
     private final ActionReflector actionReflector;
 
     private final ClipboardManager clipboardManager;
@@ -214,7 +216,7 @@ public final class ScoreView
         scoreKeyBindings.putAll(inputHandler.installKeyBindings(this));
 
         // Keep both statements below the layout and the main panel: each one adds overlays.
-        PreviewElementManager.installOverlay(this);
+        previewManager = new PreviewElementManager(this);
         EditModeManager.init(this);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);
@@ -404,6 +406,11 @@ public final class ScoreView
 
     public JScrollPane getScrollPane() {
         return scrollPane;
+    }
+
+    @Override
+    public PreviewElementManager getPreviewManager() {
+        return previewManager;
     }
 
     @Override

@@ -74,7 +74,7 @@ class SoleLineDeletionTest extends E2ETest {
     private void requireTheViewShowsOnlyTheSongsLine() {
         GuiActionRunner.execute(() -> {
             assertThat(score.song().getLines()).as("the song has one line").hasSize(1);
-            assertThat(Objects.requireNonNull(score.scoreView().getLineComponent(SOLE_LINE)).getLine())
+            assertThat(Objects.requireNonNull(ScoreDriver.scoreView().getLineComponent(SOLE_LINE)).getLine())
                 .as("the view shows that line")
                 .isSameAs(score.song().getLine(SOLE_LINE));
         });

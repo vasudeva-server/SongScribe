@@ -56,8 +56,8 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
     private boolean hidesCursor;
 
-    PreviewElementOverlay(ScoreView scoreView) {
-        super(scoreView);
+    PreviewElementOverlay(ScoreView scoreView, PreviewElementManager previewManager) {
+        super(scoreView, previewManager);
     }
 
     @Override
@@ -108,7 +108,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
     @Override
     protected @Nullable InkSource inkSource(LineComponent line) {
-        var preview = PreviewElementManager.shownPreviewOn(line);
+        var preview = previewManager.shownPreviewOn(line);
 
         if (preview == null) {
             return null;

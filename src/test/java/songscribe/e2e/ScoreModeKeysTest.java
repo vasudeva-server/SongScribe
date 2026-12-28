@@ -85,7 +85,7 @@ class ScoreModeKeysTest extends E2ETest {
     }
 
     private Mode mode() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getMode());
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getMode());
     }
 
     private static boolean isChecked(ModeAction action) {

@@ -139,7 +139,7 @@ class SaveFileTest extends E2ETest {
     }
 
     private void requireUnsavedWithRows(Path file, int rows) {
-        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getDocument().getFile()))
+        assertThat(AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getDocument().getFile()))
             .as("the current file is unchanged")
             .isEqualTo(file.toFile());
         assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
@@ -177,7 +177,7 @@ class SaveFileTest extends E2ETest {
 
         score.buildNotes(AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
 
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().isEmpty()))
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getLintReport().isEmpty()))
             .as("the note the click inserted has no lyric, so the report is not empty")
             .isFalse();
 

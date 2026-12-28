@@ -197,7 +197,7 @@ final class HitRegionDriver {
 
     /** The selected target, or {@code null} when nothing is selected or the selection is a run of notes. */
     HitTarget.@Nullable Selectable selectedTarget() {
-        return GuiActionRunner.execute(() -> score.scoreView().getSelectionCoordinator().getSelectedTarget());
+        return GuiActionRunner.execute(() -> ScoreDriver.scoreView().getSelectionCoordinator().getSelectedTarget());
     }
 
     /**
@@ -208,7 +208,7 @@ final class HitRegionDriver {
      */
     private List<Point> hitPixelsOnEventThread(LineComponent lineComponent, HitTarget target) {
         var registry = lineComponent.requireHitRegistry();
-        var pixelsPerSs = score.scoreView().getViewScale().viewPxPerSs();
+        var pixelsPerSs = ScoreDriver.scoreView().getViewScale().viewPxPerSs();
         var hits = new ArrayList<Point>();
 
         for (var y = 0; y < lineComponent.getHeight(); y++) {

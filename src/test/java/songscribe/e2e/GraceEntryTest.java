@@ -49,7 +49,6 @@ import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
@@ -156,7 +155,7 @@ class GraceEntryTest extends E2ETest {
         dragAGraceNoteOntoTheNextNote(press, accented.elementIndex());
 
         assertThat(app.isButtonSelected(AppDriver.actions().accentAction)).as("the toolbar shows the accent of the host").isTrue();
-        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        var preview = (NoteElement) AppDriver.readOnEventThread(() -> ScoreDriver.previewManager().getPreviewElement());
         assertThat(AppDriver.readOnEventThread(() -> preview.hasArticulation(ArticulationType.ACCENT)))
             .as("the preview takes the accent before any other choice")
             .isTrue();
@@ -242,7 +241,7 @@ class GraceEntryTest extends E2ETest {
         app.robot().moveMouse(press);
         app.pause();
 
-        var shown = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        var shown = (NoteElement) AppDriver.readOnEventThread(() -> ScoreDriver.previewManager().getPreviewElement());
         assertThat(AppDriver.readOnEventThread(shown::getStaffPosition))
             .as("the preview shows the pitch under the pointer")
             .isEqualTo(HOST_STAFF_POSITION);
@@ -647,7 +646,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.GRACE_PAIR);
         score.selectDuration(AppDriver.graceEighthNoteAction());
 
-        var scoreView = score.scoreView();
+        var scoreView = ScoreDriver.scoreView();
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.robot().waitForIdle();
         var withMarker = PixelCapture.capture(scoreView);
@@ -749,7 +748,7 @@ class GraceEntryTest extends E2ETest {
         app.pause();
 
         assertThat(score.previewHover()).as("the lyric shows no preview").isNull();
-        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        var preview = (NoteElement) AppDriver.readOnEventThread(() -> ScoreDriver.previewManager().getPreviewElement());
         assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
             .as("the preview element still has the pitch of the grace note")
             .isEqualTo(AppDriver.readOnEventThread(graceNote::getStaffPosition));
@@ -787,7 +786,7 @@ class GraceEntryTest extends E2ETest {
 
         var shiftViewPx = AppDriver.readOnEventThread(() ->
             Objects.requireNonNull(EditModeManager.getGraceEntry().hostPreviewOn(score.lineComponentOf(lineIndex)))
-                .shiftForSubsequentElementsSs() * score.scoreView().getViewScale().viewPxPerSs());
+                .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
         var image = PixelCapture.capture(AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex)));
         var inkTop = PixelCapture.inkBounds(image).y;
         // The ending is the highest mark of the line, so the top rows hold its bracket alone.

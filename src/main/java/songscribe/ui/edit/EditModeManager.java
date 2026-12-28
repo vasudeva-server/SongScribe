@@ -54,8 +54,11 @@ public final class EditModeManager {
     private final InsertionPointMode insertionPointMode;
     private final PastePlacement pastePlacement;
 
+    private final PreviewElementManager previewManager;
+
     private EditModeManager(ScoreView scoreView) {
-        graceEntry = new GraceEntry(scoreView.getActionReflector());
+        previewManager = scoreView.getPreviewManager();
+        graceEntry = new GraceEntry(scoreView.getActionReflector(), previewManager);
         insertionPointMode = new InsertionPointMode(scoreView);
         pastePlacement = new PastePlacement(scoreView, insertionPointMode);
     }
@@ -100,7 +103,7 @@ public final class EditModeManager {
 
         line.getSong().whenAccepted(() -> {
             LastInsertion.arm(placedElement);
-            PreviewElementManager.renewPreviewElement();
+            instance().previewManager.renewPreviewElement();
             NoteFeedback.INSERTED.play(placedElement);
         });
     }
@@ -115,7 +118,7 @@ public final class EditModeManager {
      * @param elementIndex the index the placed element has now
      */
     public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
-        PreviewElementManager.renewPreviewElement();
+        instance().previewManager.renewPreviewElement();
         NoteFeedback.INSERTED.play(line.getElement(elementIndex));
     }
 }

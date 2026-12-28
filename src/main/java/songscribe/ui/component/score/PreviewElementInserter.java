@@ -41,7 +41,6 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.EditFitGate;
-import songscribe.layout.PreviewSlot;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.StartingMarkPrompt;
@@ -56,63 +55,12 @@ final class PreviewElementInserter {
     private PreviewElementInserter() {
     }
 
-    private record PreviewClick(Line line, PreviewElementManager.PreviewHover hover, StaffElement previewElement) {
-
-        int insertionIndex() {
-            return hover.slot().index();
-        }
-
-        boolean overElement() {
-            return hover.slot() instanceof PreviewSlot.OnElement;
-        }
-
-        boolean appends() {
-            return insertionIndex() == line.elementCount();
-        }
-    }
-
-    /**
-     * {@code null} when the preview element owns no click there.
-     */
-    private static @Nullable PreviewClick resolveClick(LineComponent lc) {
-        if (!PreviewElementManager.isPreviewClickTarget(lc)) {
-            return null;
-        }
-
-        var line = lc.getLine();
-        var hover = PreviewElementManager.hover();
-        var previewElement = PreviewElementManager.getPreviewElement();
-
-        if (hover == null || previewElement == null) {
-            return null;
-        }
-
-        // The branch of handleClick for the terminal relies on this rejection of a click on a
-        // terminal that the preview element cannot replace. trackMouse already clears the preview
-        // there.
-        if (PreviewElementManager.isPositionBlockedByTerminal(line, hover.slot())) {
-            return null;
-        }
-
-        return new PreviewClick(line, hover, previewElement);
-    }
-
     /**
      * A grace-note preview is refused: a grace note enters a line only through a grace note entry,
      * via {@link #acceptGraceNote}.
      */
-    static void handleClick(LineComponent lc) {
-        var click = resolveClick(lc);
-
-        if (click == null) {
-            return;
-        }
-
-        var line = click.line();
-        var hover = click.hover();
+    static void handleClick(LineComponent lc, PreviewElementManager.PreviewClick click) {
         var previewElement = click.previewElement();
-        var insertionIndex = click.insertionIndex();
-        var overElement = click.overElement();
 
         if (previewElement.getType().isGraceNote()) {
             return;
@@ -120,67 +68,66 @@ final class PreviewElementInserter {
 
         var opLabel = OpNames.addName(previewElement.getType());
 
-        // A direct click on the terminal replaces it. This bypasses the normal insertion path
-        // entirely.
-        if (overElement && line.isTerminalAt(insertionIndex)) {
-            var replacement =
-                StaffElement.convertedFrom(previewElement.getType(), line.getElement(insertionIndex));
-            var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement)));
-
-            if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
-                return;
+        switch (click.effect()) {
+            case BLOCKED_ON_FINAL_BAR, NO_INSERTION, REFUSED -> {
             }
+            case REPLACES_FINAL_BAR -> replaceFinalBar(lc, click, opLabel);
+            case REPLACES -> replaceElement(lc, click, opLabel);
+            case INSERTS -> insertElement(lc, click, opLabel);
+        }
+    }
 
-            editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
+    private static void replaceFinalBar(
+        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
+
+        var line = click.line();
+        var insertionIndex = click.insertionIndex();
+        var replacement =
+            StaffElement.convertedFrom(click.previewElement().getType(), line.getElement(insertionIndex));
+        var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement)));
+
+        if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
             return;
         }
 
-        if (PreviewElementManager.isBreathMarkInsertionBlocked(previewElement, line, hover.slot())) {
+        editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
+    }
+
+    private static void replaceElement(
+        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
+
+        var line = click.line();
+        var insertionIndex = click.insertionIndex();
+
+        // The replacement is built and gated before the bracket opens, so a refusal leaves
+        // nothing recorded and no undo step.
+        var existing = line.getElement(insertionIndex);
+        var replacement = replacementFor(click.previewElement(), existing, click.hover().staffPosition());
+        var substitution = new ElementSubstitution(line, insertionIndex, replacement);
+        var edit = substitution.projectedEdit();
+
+        if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
             return;
         }
 
-        // A grace note, a key change and the barline a key change sits behind may never be
-        // replaced, and a barline may not take the first place in the song — ignore the click.
-        if (overElement && !line.canReplaceElementAt(insertionIndex, previewElement.getType())) {
+        var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
+
+        if (startingMarkStep == null) {
             return;
         }
 
-        // Every gap slot trackMouse hides the ghost for is refused here on the same rule —
-        // ignore the click.
-        if (!overElement && !line.canInsertRunAt(insertionIndex, List.of(previewElement))) {
-            return;
-        }
+        editClearingSelection(lc, opLabel, () -> {
+            EditModeManager.elementWasPlaced(line, substitution.make());
+            startingMarkStep.run();
+        });
+    }
 
-        // Decided once and used both to gate and to act, so the gate never judges a different
-        // edit from the one the click then makes.
-        var appends = click.appends();
-        var replacesExisting = !appends && overElement;
+    private static void insertElement(
+        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
 
-        if (replacesExisting) {
-            // The replacement is built and gated before the bracket opens, so a refusal leaves
-            // nothing recorded and no undo step.
-            var existing = line.getElement(insertionIndex);
-            var replacement = replacementFor(previewElement, existing, hover.staffPosition());
-            var substitution = new ElementSubstitution(line, insertionIndex, replacement);
-            var edit = substitution.projectedEdit();
-
-            if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
-                return;
-            }
-
-            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
-
-            if (startingMarkStep == null) {
-                return;
-            }
-
-            editClearingSelection(lc, opLabel, () -> {
-                EditModeManager.elementWasPlaced(line, substitution.make());
-                startingMarkStep.run();
-            });
-            return;
-        }
-
+        var line = click.line();
+        var insertionIndex = click.insertionIndex();
+        var previewElement = click.previewElement();
         var inserting = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement));
         var projectedLine = inserting.projectedLine();
         var joinedRepeatIndex = projectedLine.joinedRepeatIndex(insertionIndex);
@@ -214,16 +161,12 @@ final class PreviewElementInserter {
     /**
      * Nothing is inserted here; the caller lands the result.
      *
-     * @return {@code null} when the insertion may not go ahead: the preview owns no click on
-     *     {@code lc}, the slot is refused, or {@link #accept} refused it for want of room
+     * @return {@code null} when the line, or another line that the edit changes, has no room; the
+     *     user has then seen the alert
      * @param previewNote the note that is the current preview element
      */
-    static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(LineComponent lc, NoteElement previewNote) {
-        var click = insertionClick(lc);
-
-        if (click == null) {
-            return null;
-        }
+    static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(
+        LineComponent lc, PreviewElementManager.PreviewClick click, NoteElement previewNote) {
 
         var noRoom = new FitRefusals.EditedLineFullAlert(
             Strings.ALERT_TITLE_GRACE_NOTE_ERROR, LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM));
@@ -246,16 +189,6 @@ final class PreviewElementInserter {
         return accept(
             lc, graceInsertion.projectedPairing(previewNote), previewNote,
             FitRefusals.elementDoesNotFitAlert(previewNote.getType().kind()));
-    }
-
-    /**
-     * {@code null} when the preview element owns no click there, or when nothing may be inserted
-     * there.
-     */
-    private static @Nullable PreviewClick insertionClick(LineComponent lc) {
-        var click = resolveClick(lc);
-
-        return click != null && click.line().canInsertElementAt(click.insertionIndex()) ? click : null;
     }
 
     /**

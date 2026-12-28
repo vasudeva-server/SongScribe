@@ -20,7 +20,7 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.event.MouseEvent;
+import java.awt.Point;
 
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
@@ -47,71 +47,47 @@ final class PreviewCursorHider {
     private static final int CURSOR_HIDE_POLL_MS = 25;
 
     /**
-     * Retriggered by every mouse move so it never fires while the mouse is moving. Created on
-     * first use: headless converters never arm it.
+     * Retriggered by every mouse move so it never fires while the mouse is moving.
      */
-    @Nullable
-    private static Debounce cursorHideDwell = null;
+    private final Debounce cursorHideDwell;
 
-    /**
-     * An event on the pixel the pointer is already on is not a move:
-     * {@link PreviewElementManager#restorePreviewElement} synthesizes MOUSE_MOVED at the current
-     * position, and AWT re-delivers every real move; either would bring the cursor back and
-     * re-arm the dwell.
-     */
-    private static int lastMouseScreenXViewPx = 0;
+    /** Null before the first position is seen. */
+    private @Nullable Point lastPointerOnScreen = null;
 
-    private static int lastMouseScreenYViewPx = 0;
+    private final PreviewElementOverlay previewOverlay;
 
-    private static boolean hasLastMouseScreenPoint = false;
-
-    private PreviewCursorHider() {
+    PreviewCursorHider(PreviewElementOverlay previewOverlay) {
+        this.previewOverlay = previewOverlay;
+        cursorHideDwell = Debounce.polling(
+            CURSOR_HIDE_DWELL_MS,
+            CURSOR_HIDE_POLL_MS,
+            this::hideCursorOverPreview
+        );
     }
 
-    static void cursorDidMove(MouseEvent e) {
-        var previewOverlay = PreviewOverlayRegistry.getOverlay();
-
-        if (previewOverlay == null) {
+    /**
+     * Screen rather than component coordinates, so that a move that scrolls the score under a
+     * stationary pointer still reads as "not a move".
+     */
+    void cursorDidMove(Point pointerOnScreen) {
+        // The same position is not a move: a preview placed under a resting pointer reports it
+        // again, and AWT re-delivers real moves. Either would bring the cursor back and re-arm
+        // the dwell.
+        if (pointerOnScreen.equals(lastPointerOnScreen)) {
             return;
         }
 
-        // Screen rather than component coordinates, so a move that scrolls the score under a
-        // stationary pointer still reads as "not a move". Both are plain field reads on a real
-        // AWT event — the peer fills them in at construction.
-        var screenXViewPx = e.getXOnScreen();
-        var screenYViewPx = e.getYOnScreen();
-
-        if (hasLastMouseScreenPoint && screenXViewPx == lastMouseScreenXViewPx && screenYViewPx == lastMouseScreenYViewPx) {
-            return;
-        }
-
-        hasLastMouseScreenPoint = true;
-        lastMouseScreenXViewPx = screenXViewPx;
-        lastMouseScreenYViewPx = screenYViewPx;
+        lastPointerOnScreen = new Point(pointerOnScreen);
         previewOverlay.setHidesCursor(false);
-
-        var dwell = cursorHideDwell;
-
-        if (dwell == null) {
-            dwell = Debounce.polling(
-                CURSOR_HIDE_DWELL_MS,
-                CURSOR_HIDE_POLL_MS,
-                PreviewCursorHider::hideCursorOverPreview
-            );
-            cursorHideDwell = dwell;
-        }
-
-        dwell.trigger();
+        cursorHideDwell.trigger();
     }
 
     /**
      * The visibility check covers a preview taken down while the deadline was pending; the cursor
      * would otherwise stay suppressed until the next mouse move.
      */
-    private static void hideCursorOverPreview() {
-        var previewOverlay = PreviewOverlayRegistry.getOverlay();
-
-        if (previewOverlay == null || !previewOverlay.isVisible()) {
+    private void hideCursorOverPreview() {
+        if (!previewOverlay.isVisible()) {
             return;
         }
 
@@ -125,20 +101,5 @@ final class PreviewCursorHider {
         if (SystemInfo.isMacOS) {
             MacCursor.hideUntilMouseMoves();
         }
-    }
-
-    /**
-     * Call wherever the overlays are replaced or cleared. A pending dwell resolves the overlay
-     * when it fires, so one outstanding across a swap would act on whichever overlay is then
-     * installed. The remembered position goes too, or the first move afterwards can read as a
-     * duplicate and be ignored.
-     */
-    static void discard() {
-        if (cursorHideDwell != null) {
-            cursorHideDwell.cancel();
-            cursorHideDwell = null;
-        }
-
-        hasLastMouseScreenPoint = false;
     }
 }

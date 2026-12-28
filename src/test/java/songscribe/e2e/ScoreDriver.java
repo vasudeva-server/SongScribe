@@ -132,8 +132,12 @@ final class ScoreDriver {
         return app;
     }
 
-    ScoreView scoreView() {
+    static ScoreView scoreView() {
         return MainFrame.getInstance().getScoreView();
+    }
+
+    static PreviewElementManager previewManager() {
+        return scoreView().getPreviewManager();
     }
 
     Song song() {
@@ -640,7 +644,7 @@ final class ScoreDriver {
 
     /** Null when no line shows the preview element. */
     @Nullable PreviewHover previewHover() {
-        return GuiActionRunner.execute(PreviewElementManager::hover);
+        return GuiActionRunner.execute(() -> previewManager().hover());
     }
 
     /** Whether a placement, such as a paste, waits for a click on its insertion point. */
@@ -680,8 +684,12 @@ final class ScoreDriver {
     }
 
     String describePreview() {
-        return AppDriver.readOnEventThread(() -> "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
-            canPlaceHost(), PreviewElementManager.isPreviewElementVisible(), PreviewElementManager.hover()));
+        return AppDriver.readOnEventThread(() -> {
+            var previewManager = previewManager();
+
+            return "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
+                canPlaceHost(), previewManager.isPreviewElementVisible(), previewManager.hover());
+        });
     }
 
     Point midpoint(ElementLocation first, ElementLocation second) {

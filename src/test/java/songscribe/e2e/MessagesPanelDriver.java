@@ -153,7 +153,7 @@ final class MessagesPanelDriver {
     }
 
     List<LintFinding> findings() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getLintReport().findings());
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getLintReport().findings());
     }
 
     private List<ReportRow> rows() {

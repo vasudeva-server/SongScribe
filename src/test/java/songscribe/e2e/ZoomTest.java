@@ -244,7 +244,7 @@ class ZoomTest extends E2ETest {
     }
 
     private ZoomPercent zoomOfTheScore() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getViewScale().getZoomPercent());
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getViewScale().getZoomPercent());
     }
 
     private static String textOf(ZoomPercent percent) {
@@ -329,7 +329,7 @@ class ZoomTest extends E2ETest {
      */
     private void zoomByWheelAt(Point screenPoint, int rotation) {
         GuiActionRunner.execute(() -> {
-            var scoreView = score.scoreView();
+            var scoreView = ScoreDriver.scoreView();
             var point = new Point(screenPoint);
             SwingUtilities.convertPointFromScreen(point, scoreView);
             scoreView.dispatchEvent(new MouseWheelEvent(

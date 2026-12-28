@@ -672,7 +672,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private int scoreLeftMarginViewPx() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getInsets().left);
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getInsets().left);
     }
 
     private static int tempoPosition() {

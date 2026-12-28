@@ -101,7 +101,7 @@ class LineRenderer {
         var editedLyric = activeEditor == null ? null : activeEditor.editedLyric();
 
         var highlights = LineHighlights.builder(line, lineIndex, score.getLintReport(), score)
-            .setReplacementTarget(PreviewElementManager.getHoveredElementLocation())
+            .setReplacementTarget(score.getPreviewManager().getHoveredElementLocation())
             .setPlaying(lc.getPlayingNote())
             .build();
 

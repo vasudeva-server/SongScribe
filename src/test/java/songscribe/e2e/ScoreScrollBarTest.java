@@ -43,12 +43,12 @@ class ScoreScrollBarTest extends E2ETest {
 
     private boolean isVerticalScrollBarShowing() {
         return AppDriver.readOnEventThread(
-            () -> score.scoreView().getScrollPane().getVerticalScrollBar().isShowing());
+            () -> ScoreDriver.scoreView().getScrollPane().getVerticalScrollBar().isShowing());
     }
 
     private boolean isHorizontalScrollBarShowing() {
         return AppDriver.readOnEventThread(
-            () -> score.scoreView().getScrollPane().getHorizontalScrollBar().isShowing());
+            () -> ScoreDriver.scoreView().getScrollPane().getHorizontalScrollBar().isShowing());
     }
 
     private int pageWidthWithPaddingViewPx() {

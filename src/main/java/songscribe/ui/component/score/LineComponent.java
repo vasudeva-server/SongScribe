@@ -328,23 +328,14 @@ public class LineComponent extends ScoreComponent
         return new Dimension(getPreferredSize().width, 0);
     }
 
-    public static void clearPreviewElement() {
-        PreviewElementManager.clearPreviewElement();
-    }
-
-    public static void setAltPressed(boolean pressed) {
-        PreviewElementManager.setAltPressed(pressed);
-    }
-
     public boolean hasPreviewElement() {
-        return PreviewElementManager.hasPreviewElement(this);
+        return getScoreView().getPreviewManager().hasPreviewElement(this);
     }
 
     @Override
     public void mouseMoved(MouseEvent e) {
         // Before every early return: the tooltip methods read the mark stored here in every mode.
-        var pointViewPx = e.getPoint();
-        var pointerHit = lookUpPointer(pointViewPx);
+        lookUpPointer(e.getPoint());
 
         if (getGraceEntry().mouseMoved(this, e)) {
             return;
@@ -356,20 +347,10 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        if (refusesPreview(pointViewPx, pointerHit)) {
-            clearPreviewElement();
-            return;
-        }
-
-        PreviewElementManager.trackMouse(this, e);
+        getScoreView().getPreviewManager().trackMouse(this, e);
     }
 
     boolean refusesPreviewAt(Point pointViewPx) {
-        return refusesPreview(pointViewPx, selectionHandler.hitTestViewPoint(pointViewPx));
-    }
-
-    /** @param pointerHit what is under {@code pointViewPx}, or {@code null} for no target */
-    private boolean refusesPreview(Point pointViewPx, @Nullable HitTarget pointerHit) {
         // No preview anywhere in the clef/key signature column or over the lyrics, since a click
         // there selects rather than inserting an element.
         //
@@ -383,7 +364,7 @@ public class LineComponent extends ScoreComponent
         // double-click on it opens the lyric editor there.
         return getScoreView().getMode() == Mode.EDIT
             && (selectionHandler.isWithinHeaderX(pointViewPx)
-                || isLyricOrMissingLyric(pointerHit));
+                || isLyricOrMissingLyric(selectionHandler.hitTestViewPoint(pointViewPx)));
     }
 
     @Override
@@ -494,7 +475,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        PreviewElementManager.handleClick(this);
+        getScoreView().getPreviewManager().handleClick(this);
     }
 
     private static boolean isLyricOrMissingLyric(@Nullable HitTarget target) {
@@ -555,7 +536,7 @@ public class LineComponent extends ScoreComponent
      * click there would make those staff positions unreachable in EDIT mode.
      */
     private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
-        if (PreviewElementManager.isPreviewClickTarget(this)) {
+        if (getScoreView().getPreviewManager().isPreviewClickTarget(this)) {
             return false;
         }
 
@@ -697,14 +678,14 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void entered(MouseEvent e) {
-        PreviewElementManager.mouseEnteredLine(this);
+        getScoreView().getPreviewManager().mouseEnteredLine(this);
     }
 
     @Override
     protected void exited(MouseEvent e) {
         pointerMark = null;
         getInsertionPointMode().mouseExited(this);
-        PreviewElementManager.mouseExitedLine(this);
+        getScoreView().getPreviewManager().mouseExitedLine(this);
     }
 
     /**
@@ -725,10 +706,7 @@ public class LineComponent extends ScoreComponent
         return lintMarkHit == null ? null : placeLintToolTip(lintMarkHit).locationInViewPx(this);
     }
 
-    /**
-     * @return {@code null} when the point is on no target
-     */
-    private @Nullable HitTarget lookUpPointer(Point pointViewPx) {
+    private void lookUpPointer(Point pointViewPx) {
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
         var pointerHit = selectionHandler.hitTestViewPoint(pointViewPx);
@@ -741,8 +719,6 @@ public class LineComponent extends ScoreComponent
         if (hit != null && (previousHit == null || !previousHit.mark().equals(hit.mark()))) {
             MessageCenter.post(new LintMarkWasHoveredNotification());
         }
-
-        return pointerHit;
     }
 
     /**

@@ -53,8 +53,11 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     protected record InkSource(double originXSs, Supplier<DisplayList> recorder) {
     }
 
-    protected RecordedInkOverlay(ScoreView scoreView) {
+    protected final PreviewElementManager previewManager;
+
+    protected RecordedInkOverlay(ScoreView scoreView, PreviewElementManager previewManager) {
         super(scoreView);
+        this.previewManager = previewManager;
     }
 
     /**
@@ -68,7 +71,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
 
     /** Call after the line components are recreated. */
     public void retarget() {
-        previewDidChange(PreviewElementManager.getCurrentInsertionLine());
+        previewDidChange(previewManager.getCurrentInsertionLine());
     }
 
     protected void markInkStale() {

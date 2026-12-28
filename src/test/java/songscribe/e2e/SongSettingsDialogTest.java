@@ -1213,6 +1213,6 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private Component titleComponent() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getMainPanel().getTitleComponent());
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getMainPanel().getTitleComponent());
     }
 }

@@ -36,13 +36,13 @@ import songscribe.ui.renderer.SlideRenderer;
  */
 public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 
-    GraceGlissandoPreviewOverlay(ScoreView scoreView) {
-        super(scoreView);
+    GraceGlissandoPreviewOverlay(ScoreView scoreView, PreviewElementManager previewManager) {
+        super(scoreView, previewManager);
     }
 
     @Override
     protected @Nullable InkSource inkSource(LineComponent line) {
-        var shownPreview = PreviewElementManager.shownPreviewOn(line);
+        var shownPreview = previewManager.shownPreviewOn(line);
 
         // The preview a grace note awaits is its host note, so a preview element of any other
         // class means there is nothing to connect to.

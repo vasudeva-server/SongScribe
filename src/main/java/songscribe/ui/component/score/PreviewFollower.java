@@ -1,0 +1,133 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.ui.component.score;
+
+import net.engio.mbassy.listener.Handler;
+
+import songscribe.binding.Bindings;
+import songscribe.message.HandlerPriority;
+import songscribe.message.MessageSubscription;
+import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
+import songscribe.message.notification.DialogVisibilityDidChangeNotification;
+import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
+import songscribe.message.notification.InsertionPointModeDidChangeNotification;
+import songscribe.message.notification.ModeDidChangeNotification;
+import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
+import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.ui.Mode;
+import songscribe.ui.component.ScoreView;
+import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.playback.PlaybackState;
+
+/**
+ * Keeps the preview element of one score view in step with the application.
+ *
+ * <p>Process-lifetime; never disposed. Construct it only for the score view of a main window.
+ */
+public final class PreviewFollower {
+
+    /**
+     * A handler of a song change at this priority runs after that of {@code ScoreViewController},
+     * so the preview is placed on the new layout, and after
+     * {@code LintCalloutController.lintInputsDidChange}, which hides the callout: while a callout is
+     * under the pointer, the score view answers no mouse position.
+     */
+    private static final int AFTER_LAYOUT_AND_CALLOUT_PRIORITY = HandlerPriority.BELOW_LOW;
+
+    private final PreviewElementManager previewManager;
+
+    // Never disposed: the follower lives for the process.
+    private final Bindings bindings = new Bindings();
+
+    public PreviewFollower(ScoreView scoreView) {
+        previewManager = scoreView.getPreviewManager();
+        MessageSubscription.addProcessListener(this);
+
+        // A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
+        // PreviewHover tracks document position, so without this it stays pinned to the pre-zoom
+        // location.
+        bindings.onNotify(scoreView.zoomPercent(), previewManager::retargetMouseLineAndRestorePreviewElement);
+    }
+
+    @Handler
+    public void modeDidChange(ModeDidChangeNotification message) {
+        if (message.getMode() != Mode.EDIT) {
+            previewManager.setPreviewElement(null);
+        } else {
+            previewManager.restorePreviewElement();
+        }
+    }
+
+    @Handler
+    public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
+        if (message.getState() == PlaybackState.PLAYING) {
+            previewManager.clearPreviewElement();
+        } else {
+            previewManager.restorePreviewElement();
+        }
+    }
+
+    /**
+     * A blocking dialog delivers no mouse-moved events to the score, so the tracked state is
+     * stale when it closes.
+     */
+    @Handler
+    public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification message) {
+        if (message.dialogs() == Dialogs.ON_SCREEN) {
+            return;
+        }
+
+        previewManager.retargetMouseLineAndRestorePreviewElement();
+    }
+
+    /**
+     * Nothing tracks the pointer in the background, so nothing may still claim an insertion
+     * position.
+     */
+    @Handler
+    public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
+        previewManager.clearPreviewElement();
+    }
+
+    /**
+     * See {@link MouseInputDidBecomeAvailableNotification} for why this is later than window
+     * activation.
+     */
+    @Handler
+    public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
+        previewManager.retargetMouseLineAndRestorePreviewElement();
+    }
+
+    @Handler(priority = AFTER_LAYOUT_AND_CALLOUT_PRIORITY)
+    public void songDidChange(SongDidChangeNotification message) {
+        previewManager.reanchorPreviewElement();
+    }
+
+    @Handler
+    public void insertionPointModeDidChange(InsertionPointModeDidChangeNotification message) {
+        if (EditModeManager.getInsertionPointMode().isInProgress()) {
+            previewManager.clearPreviewElement();
+        } else {
+            previewManager.restorePreviewElement();
+        }
+    }
+}

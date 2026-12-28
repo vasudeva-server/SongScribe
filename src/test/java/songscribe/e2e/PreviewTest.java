@@ -58,7 +58,6 @@ import songscribe.ui.ZoomStop;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -167,7 +166,7 @@ class PreviewTest extends E2ETest {
     }
 
     private boolean isPointerHiddenOverTheScore() {
-        return AppDriver.readOnEventThread(() -> score.scoreView().getCursor().getType() == Cursor.CUSTOM_CURSOR);
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getCursor().getType() == Cursor.CUSTOM_CURSOR);
     }
 
     private boolean isPointerHiddenOverAnOverlay() {
@@ -352,7 +351,8 @@ class PreviewTest extends E2ETest {
             for (var staffPosition : HOVERED) {
                 hoverAt(staffPosition);
 
-                var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+                var preview = (NoteElement) AppDriver.readOnEventThread(
+                    () -> ScoreDriver.previewManager().getPreviewElement());
                 assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
                     .as("the preview follows the pointer")
                     .isEqualTo(staffPosition);
@@ -464,7 +464,7 @@ class PreviewTest extends E2ETest {
         app.pressShortcut(AppDriver.eighthNoteAction());
         app.pressShortcut(AppDriver.actions().dotAction);
 
-        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        var preview = (NoteElement) AppDriver.readOnEventThread(() -> ScoreDriver.previewManager().getPreviewElement());
         assertThat(AppDriver.readOnEventThread(preview::getType))
             .as("the preview takes the duration")
             .isEqualTo(ElementType.QUAVER);
@@ -483,13 +483,13 @@ class PreviewTest extends E2ETest {
 
         score.newSong();
 
-        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getMode()))
+        assertThat(AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getMode()))
             .as("a new document starts in edit mode")
             .isEqualTo(Mode.EDIT);
         assertThat(app.isButtonSelected(AppDriver.quarterNoteAction())).as("the quarter note is chosen").isTrue();
         assertThat(app.isButtonSelected(AppDriver.eighthNoteAction())).as("the eighth note is not").isFalse();
         assertThat(app.isButtonSelected(AppDriver.actions().dotAction)).as("no dot is chosen").isFalse();
-        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        var preview = (NoteElement) AppDriver.readOnEventThread(() -> ScoreDriver.previewManager().getPreviewElement());
         assertThat(AppDriver.readOnEventThread(preview::getType))
             .as("the preview takes the start duration")
             .isEqualTo(ElementType.CROTCHET);
@@ -523,7 +523,7 @@ class PreviewTest extends E2ETest {
 
     private static ElementType previewType() {
         return AppDriver.readOnEventThread(
-            () -> Objects.requireNonNull(PreviewElementManager.getPreviewElement()).getType());
+            () -> Objects.requireNonNull(ScoreDriver.previewManager().getPreviewElement()).getType());
     }
 
     @Test
