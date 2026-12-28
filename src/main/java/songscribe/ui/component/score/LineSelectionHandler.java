@@ -22,23 +22,15 @@ package songscribe.ui.component.score;
 
 import java.awt.Point;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AttachmentKind;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
-import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutResult;
-import songscribe.layout.LintMarkGeometry;
 import songscribe.layout.SweepRange;
-import songscribe.lint.LintMark;
-import songscribe.lint.LintReport;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.NoteFeedback;
@@ -50,7 +42,7 @@ import songscribe.ui.playback.NoteFeedback;
  */
 class LineSelectionHandler {
 
-    private final LineComponent lc;
+    private final LineComponent lineComponent;
 
     /**
      * The rubber band between one press and its release. Each x is where the mouse was, not
@@ -68,16 +60,10 @@ class LineSelectionHandler {
 
     private BandState bandState = new BandState.None();
 
-    /**
-     * What the last press left for its click: the element that a Shift-click extends the range to.
-     * Null if that press is not an extension.
-     */
-    private @Nullable StaffElement extensionTarget = null;
-
     private final SelectionDragTracker dragTracker;
 
-    LineSelectionHandler(LineComponent lc) {
-        this.lc = lc;
+    LineSelectionHandler(LineComponent lineComponent) {
+        this.lineComponent = lineComponent;
         dragTracker = new SelectionDragTracker(this);
     }
 
@@ -86,9 +72,8 @@ class LineSelectionHandler {
     }
 
     /**
-     * {@code null} when no drag is in progress, when the line has no layout, or when the line
-     * holds nothing that a drag can select. Kept in staff spaces so a zoom mid-drag re-renders the
-     * band over the same music.
+     * {@code null} when no drag is in progress, or when the line holds nothing that a drag can
+     * select. Kept in staff spaces so a zoom mid-drag re-renders the band over the same music.
      */
     SweepRange.@Nullable Band getSelectionBand() {
         if (!(bandState instanceof BandState.Dragging drag)) {
@@ -100,111 +85,10 @@ class LineSelectionHandler {
     }
 
     /**
-     * @return {@code null} when the point landed on nothing clickable
-     */
-    @Nullable HitTarget hitTestViewPoint(Point pointViewPx) {
-        var registry = lc.requireHitRegistry();
-        return registry.hitTest(layoutPointSs(pointViewPx));
-    }
-
-    /**
-     * Converts straight to staff spaces: rounding through whole document pixels would cost half a
-     * pixel of precision, which the zoom multiplies into visible slop.
-     */
-    private double toSs(int viewPx) {
-        return lc.getViewScale().toSs(new ViewPx(viewPx)).value();
-    }
-
-    double layoutXSs(Point pointViewPx) {
-        return toSs(pointViewPx.x);
-    }
-
-    private double layoutYSs(Point pointViewPx) {
-        return lc.getMiddleLine().toLayoutYSs(toSs(pointViewPx.y));
-    }
-
-    private Point2D.Double layoutPointSs(Point pointViewPx) {
-        return new Point2D.Double(layoutXSs(pointViewPx), layoutYSs(pointViewPx));
-    }
-
-    /**
-     * @param target {@code null} means the point is on no target
-     * @return {@code null} when no mark is hit
-     */
-    @Nullable LintMarkHit lintMarkAt(
-        @Nullable HitTarget target,
-        LintReport report,
-        LayoutResult layoutResult
-    ) {
-        var mark = target == null ? null : lintMarkOf(target, report);
-
-        return mark == null ? null : hitOn(mark, layoutResult);
-    }
-
-    LintMarkHit lintMarkHit(LintMark mark) {
-        return hitOn(mark, lc.requireLayoutResult());
-    }
-
-    private static LintMarkHit hitOn(LintMark mark, LayoutResult layoutResult) {
-        return new LintMarkHit(mark, LintMarkGeometry.boundsSs(mark, layoutResult));
-    }
-
-    /**
-     * @return {@code null} when {@code report} puts no mark on the target that the pointer can hover
-     */
-    private static @Nullable LintMark lintMarkOf(HitTarget target, LintReport report) {
-        var element = markableElementOf(target);
-
-        if (element == null) {
-            return null;
-        }
-
-        for (var mark : report.marksOn(element)) {
-            if (isHoveredAt(mark, target)) {
-                return mark;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return {@code null} when no lint mark can sit on the target
-     */
-    private static @Nullable StaffElement markableElementOf(HitTarget target) {
-        return switch (target) {
-            case HitTarget.Element(var element) -> element;
-            case HitTarget.MissingLyric(var element) -> element;
-            case HitTarget.Attachment(var element, var kind) when kind == AttachmentKind.ANNOTATION -> element;
-            default -> null;
-        };
-    }
-
-    private static boolean isHoveredAt(LintMark mark, HitTarget target) {
-        return switch (mark) {
-            case LintMark.Flagged _ -> target instanceof HitTarget.Element;
-            case LintMark.FlaggedAnnotation _ -> target instanceof HitTarget.Attachment attachmentTarget
-                && attachmentTarget.kind() == AttachmentKind.ANNOTATION;
-            case LintMark.MissingLyric _ -> target instanceof HitTarget.MissingLyric;
-        };
-    }
-
-    record LintMarkHit(LintMark mark, Rectangle2D boundsSs) { }
-
-    /**
-     * Covers the whole header column, since no element can be inserted anywhere in it.
-     */
-    boolean isWithinHeaderX(Point pointViewPx) {
-        return isWithinHeaderXSs(layoutXSs(pointViewPx));
-    }
-
-    /**
-     * Every press on the line starts here, whichever handler then takes it. Otherwise its click
-     * could extend the selection to the element of an older press.
+     * Every press on the line starts here, whichever handler then takes it. Otherwise its drag
+     * could sweep a band that an older press left.
      */
     void beginPress() {
-        extensionTarget = null;
-
         // Swing can fail to deliver the release of the last drag.
         endBand();
     }
@@ -213,8 +97,8 @@ class LineSelectionHandler {
      * A press with Shift down on an element of the line that holds the selected range keeps the
      * selection. Every other press replaces it. {@link #beginPress} must have run for this press.
      */
-    void handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
-        var scoreView = lc.getScoreView();
+    Press.Ordinary handlePress(MouseEvent e, @Nullable HitTarget hitTarget) {
+        var scoreView = lineComponent.getScoreView();
         var range = scoreView.getSelectionCoordinator().getRange();
 
         // Only an element supports an extension, so Shift over any other target would keep a
@@ -223,12 +107,11 @@ class LineSelectionHandler {
         if (e.isShiftDown()
             && hitTarget instanceof HitTarget.Element(var element)
             && range != null
-            && range.line() == lc.getLine()) {
+            && range.line() == lineComponent.getLine()) {
 
             // The click that follows extends the range. The band stays unarmed, so this gesture
             // never sweeps.
-            extensionTarget = element;
-            return;
+            return new Press.Extension(element);
         }
 
         scoreView.clearSelection();
@@ -280,8 +163,10 @@ class LineSelectionHandler {
         // would arm a band anchored where a drag is not allowed to reach.
         if (!pressHandled && isWithinStaffY(e.getPoint()) && hasSweepableColumns()) {
             // Only the press x matters: the band's vertical extent is the staff, not the mouse.
-            bandState = new BandState.Armed(toSs(e.getX()));
+            bandState = new BandState.Armed(lineComponent.layoutXSs(e.getX()));
         }
+
+        return new Press.Plain();
     }
 
     /**
@@ -294,7 +179,7 @@ class LineSelectionHandler {
     boolean handleEditModePress(@Nullable HitTarget target) {
         // A layout can change with no song change and put lyric text under the preview, and
         // insertion wins there.
-        if (lc.isPreviewPlacedHere()) {
+        if (lineComponent.getScoreView().getPreviewManager().isPreviewPlacedOn(lineComponent)) {
             return false;
         }
 
@@ -322,7 +207,7 @@ class LineSelectionHandler {
         // off an overflowing line stay unreachable — matching what the user can actually see.
         // Y is not clamped because it is not consulted: the band survives the mouse leaving the
         // line vertically and keeps tracking x until release.
-        var endXSs = toSs(Math.clamp(e.getX(), 0, lc.getWidth() - 1));
+        var endXSs = lineComponent.layoutXSs(Math.clamp(e.getX(), 0, lineComponent.getWidth() - 1));
         var drag = new BandState.Dragging(startXSs, endXSs);
         bandState = drag;
 
@@ -332,21 +217,21 @@ class LineSelectionHandler {
             selectSweptColumns(sweepRange.band(drag.startXSs(), drag.endXSs()));
         }
 
-        lc.repaint();
+        lineComponent.repaint();
     }
 
-    boolean handleClick(MouseEvent e) {
+    boolean handleClick(MouseEvent e, Press.Ordinary press) {
         if (!isSelectionActive(e)) {
             return false;
         }
 
-        var scoreView = lc.getScoreView();
+        var scoreView = lineComponent.getScoreView();
 
-        if (extensionTarget != null
+        if (press instanceof Press.Extension(var target)
             && e.isShiftDown()
             && scoreView.getSelectionCoordinator().getRange() != null) {
 
-            var elementIndex = lc.getLine().getElementIndex(extensionTarget);
+            var elementIndex = lineComponent.getLine().getElementIndex(target);
             scoreView.extendSelectionTo(elementIndex);
             playSelectionFeedback(elementIndex);
         }
@@ -364,21 +249,21 @@ class LineSelectionHandler {
         bandState = new BandState.None();
 
         if (ended instanceof BandState.Dragging) {
-            lc.getScoreView().selectionChanged();
-            lc.repaint();
+            lineComponent.getScoreView().selectionChanged();
+            lineComponent.repaint();
         }
     }
 
     boolean isSelectionActive(MouseEvent e) {
         // A press is refused while the score plays, but playback can start between a press and the
         // drag that follows it.
-        return !lc.getScoreView().playback().isPlaying()
-            && (lc.getScoreView().isInSelectMode() || e.isAltDown());
+        return !lineComponent.getScoreView().playback().isPlaying()
+            && (lineComponent.getScoreView().isInSelectMode() || e.isAltDown());
     }
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectLyric(StaffElement element, Script script) {
-        var scoreView = lc.getScoreView();
+        var scoreView = lineComponent.getScoreView();
         scoreView.getSelectionCoordinator().selectLyric(element, script);
         scoreView.selectionChanged();
         return true;
@@ -386,23 +271,23 @@ class LineSelectionHandler {
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectLine() {
-        var scoreView = lc.getScoreView();
-        scoreView.getSelectionCoordinator().selectLine(lc.getLine());
+        var scoreView = lineComponent.getScoreView();
+        scoreView.getSelectionCoordinator().selectLine(lineComponent.getLine());
         scoreView.selectionChanged();
         return true;
     }
 
     @SuppressWarnings("SameReturnValue")
     private boolean selectTarget(HitTarget.Selectable target) {
-        var scoreView = lc.getScoreView();
-        scoreView.getSelectionCoordinator().select(lc.getLine(), target);
+        var scoreView = lineComponent.getScoreView();
+        scoreView.getSelectionCoordinator().select(lineComponent.getLine(), target);
         scoreView.selectionChanged();
         return true;
     }
 
     void selectElementAtIndex(int elementIndex) {
-        var scoreView = lc.getScoreView();
-        scoreView.getSelectionCoordinator().selectSingleElement(lc.getLine(), elementIndex);
+        var scoreView = lineComponent.getScoreView();
+        scoreView.getSelectionCoordinator().selectSingleElement(lineComponent.getLine(), elementIndex);
         scoreView.selectionChanged();
     }
 
@@ -411,23 +296,14 @@ class LineSelectionHandler {
         playSelectionFeedback(elementIndex);
     }
 
+    @SuppressWarnings("SameReturnValue")
     private boolean selectAndPlayElement(StaffElement element) {
-        var line = lc.getLine();
-
-        if (!line.contains(element)) {
-            return false;
-        }
-
-        selectAndPlayElement(line.getElementIndex(element));
+        selectAndPlayElement(lineComponent.getLine().getElementIndex(element));
         return true;
     }
 
     void playSelectionFeedback(int elementIndex) {
-        NoteFeedback.SELECTED.play(lc.getLine().getElement(elementIndex));
-    }
-
-    private boolean isWithinHeaderXSs(double xSs) {
-        return lc.requireLayoutResult().staffHeader().containsXSs(xSs);
+        NoteFeedback.SELECTED.play(lineComponent.getLine().getElement(elementIndex));
     }
 
     /**
@@ -435,7 +311,7 @@ class LineSelectionHandler {
      * not be aimed. Both staff lines count as on it.
      */
     private boolean isWithinStaffY(Point pointViewPx) {
-        return Math.abs(layoutYSs(pointViewPx)) <= Staff.STAFF_HALF_SS;
+        return Math.abs(lineComponent.layoutYSs(pointViewPx.y)) <= Staff.STAFF_HALF_SS;
     }
 
     /** An empty line and a line holding only the song's auto-maintained terminal answer false. */
@@ -446,17 +322,10 @@ class LineSelectionHandler {
     /**
      * Rebuilt on every ask, since a line's content can change under a live drag.
      *
-     * @return {@code null} when this component has no layout, or the line holds nothing a drag
-     *         could select
+     * @return {@code null} when the line holds nothing a drag could select
      */
     private @Nullable SweepRange sweepRange() {
-        var layoutResult = lc.getLayoutResult();
-
-        if (layoutResult == null) {
-            return null;
-        }
-
-        return SweepRange.from(layoutResult);
+        return SweepRange.from(lineComponent.requireLayoutResult());
     }
 
     /**
@@ -465,14 +334,14 @@ class LineSelectionHandler {
      * may move it.
      */
     private void selectSweptColumns(SweepRange.Band band) {
-        var coordinator = lc.getScoreView().getSelectionCoordinator();
+        var coordinator = lineComponent.getScoreView().getSelectionCoordinator();
         var touched = band.overlapping();
 
         if (touched == null) {
-            coordinator.activateLine(lc.getLine());
+            coordinator.activateLine(lineComponent.getLine());
             return;
         }
 
-        coordinator.selectRange(lc.getLine(), touched);
+        coordinator.selectRange(lineComponent.getLine(), touched);
     }
 }

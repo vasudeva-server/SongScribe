@@ -50,7 +50,7 @@ import songscribe.ui.action.ActionReflector;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PointerLookup;
-import songscribe.ui.component.score.PressOwner;
+import songscribe.ui.component.score.Press;
 import songscribe.ui.component.score.PreviewElementManager;
 
 import static songscribe.message.MessageCenter.post;
@@ -104,17 +104,16 @@ public final class GraceEntry {
             return index() + 1;
         }
 
-        /** Null when the layout or the grace note's column in it is not available. */
+        /** Null when the grace note's column is not in the layout. */
         default @Nullable ElementColumn column() {
-            var layout = component().getLayoutResult();
-            return layout == null ? null : layout.getElementColumn(note());
+            return component().requireLayoutResult().getElementColumn(note());
         }
     }
 
     /** The press that placed the grace note. */
-    private record Press(Point screenPoint, long when) {
+    private record PlacingPress(Point screenPoint, long when) {
 
-        Press(MouseEvent e) {
+        PlacingPress(MouseEvent e) {
             this(new Point(e.getXOnScreen(), e.getYOnScreen()), e.getWhen());
         }
 
@@ -147,7 +146,7 @@ public final class GraceEntry {
 
     /** The button that placed the grace note is still down. */
     private record ButtonHeld(
-        ProvisionalInsertion insertion, LineComponent component, Press press, DragOutcome outcome)
+        ProvisionalInsertion insertion, LineComponent component, PlacingPress press, DragOutcome outcome)
         implements Unpaired {
 
         ButtonHeld withOutcome(DragOutcome newOutcome) {
@@ -220,17 +219,18 @@ public final class GraceEntry {
     }
 
     /**
-     * The pending glissando is not on the element: the element's slide stays as it was until the
+     * The pending glissando is not on the note: the note's slide stays as it was until the
      * release.
+     *
+     * @return the grace note of {@code line} that a release would connect to its host, or null when
+     *     there is none
      */
-    public boolean isPendingConnect(StaffElement element) {
+    public @Nullable NoteElement pendingConnectNoteOn(Line line) {
         return activeGrace instanceof ButtonHeld held
             && held.outcome() instanceof DragOutcome.Connect
-            && element == held.note();
-    }
-
-    public boolean hasPendingConnect() {
-        return activeGrace instanceof ButtonHeld held && held.outcome() instanceof DragOutcome.Connect;
+            && held.line() == line
+            ? held.note()
+            : null;
     }
 
     /**
@@ -246,8 +246,8 @@ public final class GraceEntry {
     /**
      * @return null when no grace note on {@code lineComponent} waits for its host (the button that
      *     placed it is still held, the host is already placed, or the grace note is on another line),
-     *     when there is no preview element, or when the layout of the line or the grace note's column
-     *     in it is not available
+     *     when there is no preview element, or when the grace note's column is not in the layout of
+     *     the line
      */
     public @Nullable HostPreview hostPreviewOn(LineComponent lineComponent) {
         if (!(activeGrace instanceof AwaitingHost waiting) || lineComponent != waiting.component()) {
@@ -267,12 +267,12 @@ public final class GraceEntry {
             hostInsertion.shiftForSubsequentElementsSs());
     }
 
-    /** @return the owner of the press and of its click, or null when the press is not for the entry */
-    public @Nullable PressOwner mousePressed(LineComponent lineComponent, MouseEvent e) {
+    /** @return what the press and its click belong to, or null when the press is not for the entry */
+    public @Nullable Press mousePressed(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> pressToPlaceGraceNote(lineComponent, e);
-            case ButtonHeld _ -> PressOwner.GRACE_NOTE;
-            case AwaitingHost _, Pairing _ -> PressOwner.HOST;
+            case ButtonHeld _ -> new Press.GraceNote();
+            case AwaitingHost _, Pairing _ -> new Press.Host();
         };
     }
 
@@ -280,7 +280,7 @@ public final class GraceEntry {
      * @return null when the press is not one with the grace note tool at a place that the preview
      *     owns. A press that the entry owns enters a grace note only in a gap that accepts one.
      */
-    private @Nullable PressOwner pressToPlaceGraceNote(LineComponent lineComponent, MouseEvent e) {
+    private @Nullable Press pressToPlaceGraceNote(LineComponent lineComponent, MouseEvent e) {
         if (!(previewManager.getPreviewElement() instanceof NoteElement previewNote)
             || previewNote.getType() != ElementType.GRACE_QUAVER) {
             return null;
@@ -294,7 +294,7 @@ public final class GraceEntry {
             enterGraceNote(lineComponent, previewNote, e);
         }
 
-        return PressOwner.GRACE_NOTE;
+        return new Press.GraceNote();
     }
 
     /** @return true when the event is consumed */
@@ -383,7 +383,7 @@ public final class GraceEntry {
     }
 
     /**
-     * For a click whose press {@link #mousePressed} gave to {@link PressOwner#HOST}. Does
+     * For a click whose press {@link #mousePressed} gave to {@link Press.Host}. Does
      * nothing when no grace note waits for its host.
      */
     public void mouseClicked(LineComponent lineComponent, MouseEvent e) {
@@ -437,7 +437,7 @@ public final class GraceEntry {
 
         // The entry must be in progress before the message is posted, so that
         // UIAction.enableFromGraceEntry disables the actions lacking ENABLED_DURING_GRACE_ENTRY.
-        activeGrace = new ButtonHeld(provisional, lineComponent, new Press(e), new DragOutcome.Undecided());
+        activeGrace = new ButtonHeld(provisional, lineComponent, new PlacingPress(e), new DragOutcome.Undecided());
 
         post(new GraceEntryDidChangeNotification());
 

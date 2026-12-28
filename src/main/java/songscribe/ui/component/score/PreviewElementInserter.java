@@ -59,7 +59,7 @@ final class PreviewElementInserter {
      * A grace-note preview is refused: a grace note enters a line only through a grace note entry,
      * via {@link #acceptGraceNote}.
      */
-    static void handleClick(LineComponent lc, PreviewElementManager.PreviewClick click) {
+    static void handleClick(LineComponent lineComponent, PreviewElementManager.PreviewClick click) {
         var previewElement = click.previewElement();
 
         if (previewElement.getType().isGraceNote()) {
@@ -71,14 +71,14 @@ final class PreviewElementInserter {
         switch (click.effect()) {
             case BLOCKED_ON_FINAL_BAR, NO_INSERTION, REFUSED -> {
             }
-            case REPLACES_FINAL_BAR -> replaceFinalBar(lc, click, opLabel);
-            case REPLACES -> replaceElement(lc, click, opLabel);
-            case INSERTS -> insertElement(lc, click, opLabel);
+            case REPLACES_FINAL_BAR -> replaceFinalBar(lineComponent, click, opLabel);
+            case REPLACES -> replaceElement(lineComponent, click, opLabel);
+            case INSERTS -> insertElement(lineComponent, click, opLabel);
         }
     }
 
     private static void replaceFinalBar(
-        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
+        LineComponent lineComponent, PreviewElementManager.PreviewClick click, OpName opLabel) {
 
         var line = click.line();
         var insertionIndex = click.insertionIndex();
@@ -86,15 +86,15 @@ final class PreviewElementInserter {
             StaffElement.convertedFrom(click.previewElement().getType(), line.getElement(insertionIndex));
         var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement)));
 
-        if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
+        if (!fits(lineComponent, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
             return;
         }
 
-        editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
+        editClearingSelection(lineComponent, opLabel, () -> line.setElement(insertionIndex, replacement));
     }
 
     private static void replaceElement(
-        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
+        LineComponent lineComponent, PreviewElementManager.PreviewClick click, OpName opLabel) {
 
         var line = click.line();
         var insertionIndex = click.insertionIndex();
@@ -106,7 +106,7 @@ final class PreviewElementInserter {
         var substitution = new ElementSubstitution(line, insertionIndex, replacement);
         var edit = substitution.projectedEdit();
 
-        if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
+        if (!fits(lineComponent, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
             return;
         }
 
@@ -116,14 +116,14 @@ final class PreviewElementInserter {
             return;
         }
 
-        editClearingSelection(lc, opLabel, () -> {
+        editClearingSelection(lineComponent, opLabel, () -> {
             EditModeManager.elementWasPlaced(line, substitution.make());
             startingMarkStep.run();
         });
     }
 
     private static void insertElement(
-        LineComponent lc, PreviewElementManager.PreviewClick click, OpName opLabel) {
+        LineComponent lineComponent, PreviewElementManager.PreviewClick click, OpName opLabel) {
 
         var line = click.line();
         var insertionIndex = click.insertionIndex();
@@ -134,26 +134,27 @@ final class PreviewElementInserter {
 
         if (joinedRepeatIndex != null) {
             var neighborIndex = line.getElementIndex(projectedLine.getElement(joinedRepeatIndex));
-            editClearingSelection(lc, opLabel, () -> joinRepeatInto(line, neighborIndex));
+            editClearingSelection(lineComponent, opLabel, () -> joinRepeatInto(line, neighborIndex));
             return;
         }
 
         var accepted = accept(
-            lc, inserting, previewElement, FitRefusals.elementDoesNotFitAlert(previewElement.getType().kind()));
+            lineComponent, inserting, previewElement,
+            FitRefusals.elementDoesNotFitAlert(previewElement.getType().kind()));
 
         if (accepted != null) {
-            editClearingSelection(lc, opLabel, accepted::land);
+            editClearingSelection(lineComponent, opLabel, accepted::land);
         }
     }
 
     /**
      * A refused edit keeps the selection.
      */
-    private static void editClearingSelection(LineComponent lc, OpName opLabel, Runnable body) {
-        var song = lc.getLine().getSong();
+    private static void editClearingSelection(LineComponent lineComponent, OpName opLabel, Runnable body) {
+        var song = lineComponent.getLine().getSong();
 
         song.withModification(opLabel, () -> {
-            song.whenAccepted(lc.getScoreView()::clearSelection);
+            song.whenAccepted(lineComponent.getScoreView()::clearSelection);
             body.run();
         });
     }
@@ -165,21 +166,21 @@ final class PreviewElementInserter {
      *     user has then seen the alert
      */
     static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(
-        LineComponent lc, PreviewElementManager.PreviewClick click, NoteElement previewNote) {
+        LineComponent lineComponent, PreviewElementManager.PreviewClick click, NoteElement previewNote) {
 
         var noRoom = new FitRefusals.EditedLineFullAlert(
             Strings.ALERT_TITLE_GRACE_NOTE_ERROR, LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM));
 
         return accept(
-            lc, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)), previewNote,
-            noRoom);
+            lineComponent, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)),
+            previewNote, noRoom);
     }
 
     static @Nullable AcceptedInsertion<NoteElement> acceptHost(
-        LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
+        LineComponent lineComponent, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
 
         return accept(
-            lc, graceInsertion.projectedPairing(previewNote), previewNote,
+            lineComponent, graceInsertion.projectedPairing(previewNote), previewNote,
             FitRefusals.elementDoesNotFitAlert(previewNote.getType().kind()));
     }
 
@@ -190,9 +191,9 @@ final class PreviewElementInserter {
      * @return {@code null} when the edited line or another line that the edit changes has no room
      */
     private static <E extends StaffElement> @Nullable AcceptedInsertion<E> accept(
-        LineComponent lc, ProjectedEdit edit, E element, FitRefusals.EditedLineFullAlert editedLineFull) {
+        LineComponent lineComponent, ProjectedEdit edit, E element, FitRefusals.EditedLineFullAlert editedLineFull) {
 
-        if (!fits(lc, edit, editedLineFull)) {
+        if (!fits(lineComponent, edit, editedLineFull)) {
             return null;
         }
 
@@ -254,9 +255,9 @@ final class PreviewElementInserter {
 
     /** @param edit not made yet */
     private static boolean fits(
-        LineComponent lc, ProjectedEdit edit, FitRefusals.EditedLineFullAlert editedLineFull) {
+        LineComponent lineComponent, ProjectedEdit edit, FitRefusals.EditedLineFullAlert editedLineFull) {
 
         return FitRefusals.fitsOrTellsUser(
-            EditFitGate.judge(edit, lc.getLyricMeasurement()), null, editedLineFull);
+            EditFitGate.judge(edit, lineComponent.getScoreView().getLyricMeasurement()), null, editedLineFull);
     }
 }

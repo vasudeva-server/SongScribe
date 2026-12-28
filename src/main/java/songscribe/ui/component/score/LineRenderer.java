@@ -28,9 +28,11 @@ import java.awt.geom.RoundRectangle2D;
 
 import songscribe.dom.DocPx;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
 import songscribe.ui.renderer.AttributionRenderer;
@@ -68,10 +70,10 @@ class LineRenderer {
     /** So a zero-width band still renders. */
     private static final double MIN_BAND_WIDTH_VIEW_PX = 1.0;
 
-    private final LineComponent lc;
+    private final LineComponent lineComponent;
 
     LineRenderer(LineComponent lineComponent) {
-        lc = lineComponent;
+        this.lineComponent = lineComponent;
     }
 
     void render(Graphics2D g2) {
@@ -93,22 +95,22 @@ class LineRenderer {
     }
 
     LineInvariants buildInvariants() {
-        var line = lc.getLine();
-        var lineIndex = lc.getLineIndex();
+        var line = lineComponent.getLine();
+        var lineIndex = lineComponent.getLineIndex();
 
-        var score = lc.getScoreView();
+        var score = lineComponent.getScoreView();
         var activeEditor = score.getActiveLyricEditor();
         var editedLyric = activeEditor == null ? null : activeEditor.editedLyric();
 
         var highlights = LineHighlights.builder(line, lineIndex, score.getLintReport(), score)
             .setReplacementTarget(score.getPreviewManager().replacementTargetLocation())
-            .setPlaying(lc.getPlayingNote())
+            .setPlaying(lineComponent.getPlayingNote())
             .build();
 
         return new LineInvariants(
             highlights,
-            lc.getMiddleLine(),
-            lc.drawnLayoutResult(),
+            lineComponent.getMiddleLine(),
+            lineComponent.drawnLayoutResult(),
             score.getLyricFontMetrics(),
             score.getViewScale(),
             editedLyric
@@ -181,7 +183,7 @@ class LineRenderer {
             return color;
         }
 
-        if (lc.isPendingCancelElement(lc.getLine().getElement(elementIndex))) {
+        if (EditModeManager.getGraceEntry().isPendingCancel(lineComponent.getLine().getElement(elementIndex))) {
             return ScoreColors.PENDING_CANCEL_COLOR;
         }
 
@@ -198,23 +200,16 @@ class LineRenderer {
      * drag would leak an untracked change into undo's before-state clones.
      */
     private void renderPendingConnectGlissando(Graphics2D g2, LineInvariants invariants) {
-        if (!lc.hasPendingConnect()) {
+        var line = invariants.line();
+        var note = EditModeManager.getGraceEntry().pendingConnectNoteOn(line);
+
+        if (note == null) {
             return;
         }
 
-        var line = invariants.line();
-
-        for (var i = 0; i < line.effectiveElementCount(); i++) {
-            if (!lc.isPendingConnectElement(line.getElement(i))) {
-                continue;
-            }
-
-            try (var _ = GraphicsState.save(g2)) {
-                g2.setColor(ScoreColors.getPreviewElementColor());
-                SlideRenderer.renderPreviewGlissando(invariants, i, g2);
-            }
-
-            return;
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(ScoreColors.getPreviewElementColor());
+            SlideRenderer.renderPreviewGlissando(invariants, line.getElementIndex(note), g2);
         }
     }
 
@@ -264,7 +259,7 @@ class LineRenderer {
         StaffElement element, Graphics2D g2, LineInvariants invariants, ElementFrame.InLine frame) {
 
         // Tier 1: Articulations (near-note)
-        if (element instanceof NoteElement note && !note.getArticulations().isEmpty()) {
+        if (element instanceof NoteElement note) {
             ArticulationRenderer.render(invariants, frame, note, g2);
         }
 
@@ -275,7 +270,7 @@ class LineRenderer {
     }
 
     void renderSelectionBand(Graphics2D g2) {
-        var band = lc.getSelectionBand();
+        var band = lineComponent.getSelectionHandler().getSelectionBand();
 
         if (band == null) {
             return;
@@ -284,7 +279,7 @@ class LineRenderer {
         // This rectangle is a pixel-space overlay drawn outside the Ss transform (see
         // LineComponent.render), so the border must be scaled by the zoom factor explicitly
         // rather than relying on the transform to do it, unlike Ss-space engraved lines.
-        var viewScale = lc.getViewScale();
+        var viewScale = lineComponent.getViewScale();
         var arcViewPx = viewScale.toViewPx(SELECTION_RECT_ARC).value();
         var strokeWidthViewPx = viewScale.toViewPx(SELECTION_RECT_STROKE_WIDTH).value();
         var halfStrokeWidthViewPx = strokeWidthViewPx / 2;
@@ -295,7 +290,7 @@ class LineRenderer {
         // border cut off there. Keep the drawn path inset horizontally by that half-width so
         // the full stroke always lands inside the line.
         var minXViewPx = halfStrokeWidthViewPx;
-        var maxXViewPx = lc.getWidth() - 1 - halfStrokeWidthViewPx;
+        var maxXViewPx = lineComponent.getWidth() - 1 - halfStrokeWidthViewPx;
 
         // Sub-pixel on purpose: the shape drawn is a RoundRectangle2D.Double, and rounding the
         // edges would make the band's two axes disagree about where they sit.
@@ -306,8 +301,9 @@ class LineRenderer {
         // The band's vertical extent is the staff's own, not the drag's: it straddles the top
         // and bottom staff lines however the mouse moves. Unlike the horizontal edges, those
         // are well inside the component, so no inset is needed to keep the stroke from clipping.
-        var topViewPx = viewScale.toViewPx(lc.getStaffTopYSs()).value();
-        var bottomViewPx = viewScale.toViewPx(lc.getStaffBottomYSs()).value();
+        var middleLine = lineComponent.getMiddleLine();
+        var topViewPx = viewScale.toViewPx(new Ss(middleLine.toComponentYSs(-Staff.STAFF_HALF_SS))).value();
+        var bottomViewPx = viewScale.toViewPx(new Ss(middleLine.toComponentYSs(Staff.STAFF_HALF_SS))).value();
 
         var roundRect = new RoundRectangle2D.Double(
                 leftViewPx, topViewPx, widthViewPx, bottomViewPx - topViewPx, arcViewPx, arcViewPx);

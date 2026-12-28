@@ -36,7 +36,7 @@ final class SelectionDragTracker {
     private final LineSelectionHandler selectionHandler;
 
     private final AWTEventListener globalMouseReleasedListener = event -> {
-        if (event instanceof MouseEvent me && me.getID() == MouseEvent.MOUSE_RELEASED) {
+        if (event instanceof MouseEvent mouseEvent && mouseEvent.getID() == MouseEvent.MOUSE_RELEASED) {
             endDrag();
         }
     };

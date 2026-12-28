@@ -1,0 +1,35 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.ui.component.score;
+
+import java.awt.geom.Rectangle2D;
+
+import songscribe.layout.LayoutResult;
+import songscribe.layout.LintMarkGeometry;
+import songscribe.lint.LintMark;
+
+/** A lint mark with the rectangle that it covers in one layout of its line. */
+record LintMarkHit(LintMark mark, Rectangle2D boundsSs) {
+
+    static LintMarkHit of(LintMark mark, LayoutResult layoutResult) {
+        return new LintMarkHit(mark, LintMarkGeometry.boundsSs(mark, layoutResult));
+    }
+}

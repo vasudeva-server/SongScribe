@@ -40,12 +40,33 @@ public final class LayoutHitTester {
     }
 
     /**
+     * @return {@code null} when {@code mouseXSs} is on no key
+     */
+    public @Nullable KeyEditTarget hitTestKeyEdit(double mouseXSs) {
+        var headerLine = hitTestHeaderKeyEdit(mouseXSs);
+
+        if (headerLine != null) {
+            return new KeyEditTarget.LineKey(headerLine);
+        }
+
+        var midLineKeyChange = hitTestMidLineKeyEdit(mouseXSs);
+
+        if (midLineKeyChange != null) {
+            return new KeyEditTarget.MidLine(midLineKeyChange);
+        }
+
+        var cautionaryLine = hitTestCautionaryKeyEdit(mouseXSs);
+
+        return cautionaryLine == null ? null : new KeyEditTarget.LineKey(cautionaryLine);
+    }
+
+    /**
      * Every line's header is a target, whether or not the line holds a key of its own.
      *
      * @return the line that this result lays out; {@code null} when {@code mouseXSs} falls outside
      *         the header
      */
-    public @Nullable Line hitTestHeaderKeyEdit(double mouseXSs) {
+    private @Nullable Line hitTestHeaderKeyEdit(double mouseXSs) {
         return layoutResult.staffHeader().containsXSs(mouseXSs) ? line : null;
     }
 
@@ -56,7 +77,7 @@ public final class LayoutHitTester {
      * @return the line after the one that this result lays out; {@code null} when no cautionary
      *         is drawn or {@code mouseXSs} falls outside its accidentals
      */
-    public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs) {
+    private @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs) {
         var cautionaryPlacement = layoutResult.cautionaryPlacement();
 
         if (cautionaryPlacement == null || !cautionaryPlacement.accidentalsContainXSs(mouseXSs)) {
@@ -70,7 +91,7 @@ public final class LayoutHitTester {
      * @return {@code null} when {@code mouseXSs} does not fall within a mid-line key signature's
      *         column
      */
-    public @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs) {
+    private @Nullable KeyChangeElement hitTestMidLineKeyEdit(double mouseXSs) {
         var index = findElementAtXSs(mouseXSs);
 
         if (index == null) {

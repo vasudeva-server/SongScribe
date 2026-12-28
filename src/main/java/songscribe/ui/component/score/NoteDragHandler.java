@@ -128,31 +128,23 @@ public final class NoteDragHandler {
     }
 
     /**
-     * @return {@code null} when no drag is active.
-     */
-    @Nullable
-    NoteElement getDragNote() {
-        return drag == null ? null : drag.grab.note();
-    }
-
-    /**
      * The score must not be playing.
      *
-     * @return whether a drag opened; when false, nothing changed
+     * @return the press that opened a drag, or null when none opened and nothing changed
      */
-    boolean handlePress(LineComponent lineComponent, MouseEvent e, @Nullable HitTarget hitTarget) {
+    Press.@Nullable NoteDrag handlePress(LineComponent lineComponent, MouseEvent e, @Nullable HitTarget hitTarget) {
         var scoreView = lineComponent.getScoreView();
 
         if (!scoreView.isInSelectMode()) {
-            return false;
+            return null;
         }
 
         if (e.isShiftDown()) {
-            return false;
+            return null;
         }
 
         if (!(hitTarget instanceof HitTarget.Element(NoteElement note))) {
-            return false;
+            return null;
         }
 
         var line = lineComponent.getLine();
@@ -185,7 +177,7 @@ public final class NoteDragHandler {
         Toolkit.getDefaultToolkit().addAWTEventListener(
             lostReleaseListener, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
 
-        return true;
+        return new Press.NoteDrag(note);
     }
 
     /**

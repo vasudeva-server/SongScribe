@@ -144,7 +144,7 @@ class DisplacedLayoutTest extends UnitTest {
         }
 
         LayoutResult displacedLayout() {
-            return displaced(committed, displacementOf(committed, line));
+            return displaced(committed, displacementOf(committed));
         }
     }
 
@@ -211,7 +211,7 @@ class DisplacedLayoutTest extends UnitTest {
         var committed = layOut(line);
         var committedMarks = committed.decorationLayouts();
 
-        var displacedMarks = displaced(committed, displacementOf(committed, line)).decorationLayouts();
+        var displacedMarks = displaced(committed, displacementOf(committed)).decorationLayouts();
 
         assertSamePlace("the song's tempo mark", displacedMarks.songTempoMark(), committedMarks.songTempoMark());
         assertSamePlace("the credits", displacedMarks.attribution(), committedMarks.attribution());
@@ -231,7 +231,7 @@ class DisplacedLayoutTest extends UnitTest {
     void testEachElementStandsItsShiftRightOfItsCommittedPlace(MarkedLine markedLine) {
         var line = markedLine.line().get();
         var committed = layOut(line);
-        var displacement = displacementOf(committed, line);
+        var displacement = displacementOf(committed);
 
         var displaced = displaced(committed, displacement);
 
@@ -250,7 +250,7 @@ class DisplacedLayoutTest extends UnitTest {
         var line = markedLine.line().get();
         var committed = layOut(line);
 
-        var displaced = displaced(committed, displacementOf(committed, line));
+        var displaced = displaced(committed, displacementOf(committed));
 
         assertThat(displaced.aboveMidlineSs()).as("above the middle line").isEqualTo(committed.aboveMidlineSs());
         assertThat(displaced.belowMidlineSs()).as("below the middle line").isEqualTo(committed.belowMidlineSs());
@@ -271,7 +271,7 @@ class DisplacedLayoutTest extends UnitTest {
             .as("the vertical places and the tie baselines of the committed layout")
             .isPositive();
 
-        var displaced = displaced(committed, displacementOf(committed, line));
+        var displaced = displaced(committed, displacementOf(committed));
 
         assertThat(verticalPlacesIn(displaced))
             .usingRecursiveComparison()
@@ -320,7 +320,7 @@ class DisplacedLayoutTest extends UnitTest {
             .isGreaterThan(depthSs(level.committedBeam()) + TOLERANCE_SS);
 
         var committed = steep.committed();
-        var displaced = displaced(committed, displacementOf(committed, steep.line(), LEVELING_SHIFT_SS));
+        var displaced = displaced(committed, displacementOf(committed, LEVELING_SHIFT_SS));
 
         assertThat(depthSs(displaced.requireBeamLayout(steep.beam())))
             .isCloseTo(steepDepthSs, within(TOLERANCE_SS));
@@ -350,8 +350,7 @@ class DisplacedLayoutTest extends UnitTest {
 
         assertThat(committedMarks).as("the marks of the committed layout").isNotEmpty();
 
-        var displaced = displaced(
-            committed, new ColumnDisplacement(0, endOfMovableElements(committed, line), shiftSs));
+        var displaced = displaced(committed, committed.displacementFrom(0, shiftSs));
 
         assertThat(decorationsIn(displaced)).allSatisfy((mark, layout) -> {
             var committedLayout = committedMarks.get(mark);
@@ -391,8 +390,7 @@ class DisplacedLayoutTest extends UnitTest {
 
         assertThat(committedMarks.keySet()).as("the marks of the line").singleElement().isInstanceOf(Span.class);
 
-        var displacement = new ColumnDisplacement(
-            testCase.fromIndex(), endOfMovableElements(committed, line), SHIFT_SS);
+        var displacement = committed.displacementFrom(testCase.fromIndex(), SHIFT_SS);
         var displacedMarks = decorationsIn(displaced(committed, displacement));
         var committedLayout = committedMarks.values().iterator().next();
         var layout = displacedMarks.values().iterator().next();
@@ -471,7 +469,7 @@ class DisplacedLayoutTest extends UnitTest {
             .as("the left tip stands beside the dynamic and not at its anchor")
             .isNotCloseTo(committed.getElementXSs(hairpin.getAnchorElement()), within(TOLERANCE_SS));
 
-        var layout = displaced(committed, displacementOf(committed, line)).decorationLayouts().requirePlain(hairpin);
+        var layout = displaced(committed, displacementOf(committed)).decorationLayouts().requirePlain(hairpin);
 
         assertThat(layout.xSs()).as("the left tip").isCloseTo(committedLayout.xSs(), within(TOLERANCE_SS));
         assertThat(layout.xSs() + layout.widthSs())
@@ -480,19 +478,12 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     /** Moves every element after the first, and leaves a pinned bar in place. */
-    private static ColumnDisplacement displacementOf(LayoutResult committed, Line line) {
-        return displacementOf(committed, line, SHIFT_SS);
+    private static ColumnDisplacement displacementOf(LayoutResult committed) {
+        return displacementOf(committed, SHIFT_SS);
     }
 
-    private static ColumnDisplacement displacementOf(LayoutResult committed, Line line, double shiftSs) {
-        return new ColumnDisplacement(FIRST_MOVED_INDEX, endOfMovableElements(committed, line), shiftSs);
-    }
-
-    /** The index of a pinned bar, or the element count when no bar is pinned. */
-    private static int endOfMovableElements(LayoutResult committed, Line line) {
-        var elementCount = line.elementCount();
-
-        return committed.isPinnedAtStaffEnd(LineLayouts.lastElementOf(line)) ? elementCount - 1 : elementCount;
+    private static ColumnDisplacement displacementOf(LayoutResult committed, double shiftSs) {
+        return committed.displacementFrom(FIRST_MOVED_INDEX, shiftSs);
     }
 
     private static Map<OffsetMark, DecorationLayout> decorationsIn(LayoutResult layout) {

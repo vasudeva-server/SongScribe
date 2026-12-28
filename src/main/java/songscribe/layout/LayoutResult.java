@@ -132,6 +132,22 @@ public final class LayoutResult {
         return element == placement.pinnedElement();
     }
 
+    /**
+     * @param fromIndex the first element that moves
+     * @return the move of the elements from {@code fromIndex} up to the first
+     *     {@linkplain #isPinnedAtStaffEnd pinned} one, or to the end of the line when none is pinned
+     */
+    public ColumnDisplacement displacementFrom(int fromIndex, double shiftSs) {
+        var line = lineColumns().line();
+        var untilIndex = fromIndex;
+
+        while (untilIndex < line.elementCount() && !isPinnedAtStaffEnd(line.getElement(untilIndex))) {
+            untilIndex++;
+        }
+
+        return new ColumnDisplacement(fromIndex, untilIndex, shiftSs);
+    }
+
     /** @param beam a beam of the line this result lays out */
     public BeamLayout requireBeamLayout(Beam beam) {
         var beamLayout = beamLayouts.get(beam);

@@ -20,20 +20,33 @@
 
 package songscribe.ui.component.score;
 
+import songscribe.dom.NoteElement;
+import songscribe.dom.StaffElement;
+
 /**
- * The interaction that a press on a line belongs to. The click that follows the press belongs to the
- * same interaction.
+ * The interaction that a press on a line belongs to, with what the press leaves for it. The click
+ * that follows the press belongs to the same interaction.
  */
-public enum PressOwner {
+public sealed interface Press {
 
     /** The press places a grace note, or is refused as one. */
-    GRACE_NOTE,
+    record GraceNote() implements Press { }
 
     /** The press is for the host of a grace note that waits for one. */
-    HOST,
+    record Host() implements Press { }
 
     /** The press is for a pending placement. */
-    PLACEMENT,
+    record Placement() implements Press { }
 
-    ORDINARY
+    /** A press that no entry or placement takes. */
+    sealed interface Ordinary extends Press { }
+
+    /** The press leaves nothing for its click. */
+    record Plain() implements Ordinary { }
+
+    /** A Shift press on an element of the line that holds the selected range. */
+    record Extension(StaffElement target) implements Ordinary { }
+
+    /** The press started a pitch drag on {@code note}, which the drag can delete from its line. */
+    record NoteDrag(NoteElement note) implements Ordinary { }
 }

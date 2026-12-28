@@ -38,7 +38,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.InsertionMarkerOverlay;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PressOwner;
+import songscribe.ui.component.score.Press;
 
 /**
  * The "pick a spot on a line" interaction, independent of what is put there.
@@ -217,7 +217,7 @@ public final class InsertionPointMode {
     }
 
     /**
-     * For a click whose press belonged to {@link PressOwner#PLACEMENT}. Does nothing when no
+     * For a click whose press belonged to {@link Press.Placement}. Does nothing when no
      * placement is pending.
      */
     public void mouseClicked(LineComponent lineComponent, MouseEvent e) {

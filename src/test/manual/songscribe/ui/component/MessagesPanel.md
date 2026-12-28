@@ -1,6 +1,6 @@
 # Messages Panel
 
-Exercises: `ReportPanel`, `LineComponent`, `LineSelectionHandler`, `LintToolTipPlacement`
+Exercises: `ReportPanel`, `LineComponent`, `LinePointer`, `LintToolTipPlacement`
 
 ## The song for check 14
 

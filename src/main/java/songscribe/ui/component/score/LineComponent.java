@@ -26,6 +26,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Objects;
@@ -38,31 +39,25 @@ import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricPosition;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
-import songscribe.engraving.Staff;
+import songscribe.dom.ViewPx;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.ColumnDisplacement;
 import songscribe.layout.HitRegionBuilder;
+import songscribe.layout.KeyEditTarget;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
-import songscribe.layout.LyricMeasurement;
-import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
-import songscribe.lint.LintReport;
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.LintMarkWasHoveredNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.ToolTip;
 import songscribe.ui.UIUtils;
-import songscribe.ui.ViewScale;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -106,39 +101,13 @@ public class LineComponent extends ScoreComponent
 
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
-    /**
-     * {@code null} when the most recent press began no drag.
-     */
-    private @Nullable NoteElement pressHitNote;
-
-    private PressOwner pressOwner = PressOwner.ORDINARY;
+    private Press press = new Press.Plain();
 
     private final LineSelectionHandler selectionHandler = new LineSelectionHandler(this);
 
+    private final LinePointer linePointer = new LinePointer(this);
+
     private final LineRenderer lineRenderer = new LineRenderer(this);
-
-    /**
-     * The stored target and mark answer for a point only while the point equals {@code pointViewPx}
-     * and the lint report, line layout and zoom are the very instances stored. Each is replaced, never
-     * mutated, so any edit, script change or zoom forces a new lookup.
-     *
-     * @param pointViewPx a copy, so later changes to the event's point do not reach it
-     * @param target    {@code null} when the point is on nothing
-     * @param hit       {@code null} when the point is on no mark
-     */
-    private record PointerMark(
-        Point pointViewPx,
-        LintReport report,
-        LayoutResult layoutResult,
-        ViewScale viewScale,
-        @Nullable HitTarget target,
-        LineSelectionHandler.@Nullable LintMarkHit hit
-    ) { }
-
-    /**
-     * {@code null} before the first lookup and after the pointer leaves this component.
-     */
-    private @Nullable PointerMark pointerMark = null;
 
     /**
      * The displaced layout answers only while the committed layout is the very instance stored, which is
@@ -158,7 +127,7 @@ public class LineComponent extends ScoreComponent
 
         // This listener must be added before the tooltip manager registers below, and the order
         // must stay: Swing calls motion listeners in the order they were added, so mouseMoved
-        // stores the mark under the pointer (pointerMark) before the manager's listener asks
+        // stores the mark under the pointer (in linePointer) before the manager's listener asks
         // the tooltip methods, which read it.
         addMouseMotionListener(this);
 
@@ -189,14 +158,6 @@ public class LineComponent extends ScoreComponent
         return new MiddleLine(requireLayoutResult().paintAboveMidlineSs());
     }
 
-    public Ss getStaffTopYSs() {
-        return new Ss(getMiddleLine().toComponentYSs(-Staff.STAFF_HALF_SS));
-    }
-
-    public Ss getStaffBottomYSs() {
-        return new Ss(getMiddleLine().toComponentYSs(Staff.STAFF_HALF_SS));
-    }
-
     public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
         if (!Objects.equals(this.playing, playing)) {
             this.playing = playing;
@@ -212,15 +173,6 @@ public class LineComponent extends ScoreComponent
         committedLayout = null;
         revalidate();
         repaint();
-    }
-
-    /**
-     * Null until the line is laid out, and again from a change that makes its layout out of date until
-     * the next layout.
-     */
-    @Nullable
-    public LayoutResult getLayoutResult() {
-        return committedLayout == null ? null : committedLayout.result();
     }
 
     public LayoutResult requireLayoutResult() {
@@ -330,8 +282,31 @@ public class LineComponent extends ScoreComponent
         return new Dimension(getPreferredSize().width, 0);
     }
 
-    public boolean isPreviewPlacedHere() {
-        return getScoreView().getPreviewManager().isPreviewPlacedOn(this);
+    /**
+     * Converts straight to staff spaces: rounding through whole document pixels would cost half a
+     * pixel of precision, which the zoom multiplies into visible slop.
+     */
+    private double toSs(int viewPx) {
+        return getViewScale().toSs(new ViewPx(viewPx)).value();
+    }
+
+    double layoutXSs(int xViewPx) {
+        return toSs(xViewPx);
+    }
+
+    double layoutYSs(int yViewPx) {
+        return getMiddleLine().toLayoutYSs(toSs(yViewPx));
+    }
+
+    private Point2D.Double layoutPointSs(Point pointViewPx) {
+        return new Point2D.Double(layoutXSs(pointViewPx.x), layoutYSs(pointViewPx.y));
+    }
+
+    /**
+     * @return {@code null} when the point is on nothing clickable
+     */
+    @Nullable HitTarget hitTest(Point pointViewPx) {
+        return requireHitRegistry().hitTest(layoutPointSs(pointViewPx));
     }
 
     @Override
@@ -340,7 +315,7 @@ public class LineComponent extends ScoreComponent
         previewManager.pointerDidMove(e);
 
         // Before every early return: the tooltip methods read the mark stored here in every mode.
-        lookUpPointer(e.getPoint());
+        linePointer.lookUp(e.getPoint());
 
         if (getGraceEntry().mouseMoved(this, e)) {
             return;
@@ -367,16 +342,8 @@ public class LineComponent extends ScoreComponent
         // is drawn, and the reason a lyric is the one kind selectable in EDIT mode at all (see
         // handleEditModePress). A "?" drawn where a lyric is missing counts as lyric text: a
         // double-click on it opens the lyric editor there.
-        return selectionHandler.isWithinHeaderX(pointViewPx) || isLyricOrMissingLyric(targetAt(pointViewPx));
-    }
-
-    /** {@code null} when the point is on nothing. */
-    private @Nullable HitTarget targetAt(Point pointViewPx) {
-        var stored = pointerMarkAt(pointViewPx);
-
-        // Not lookUpPointer, which can announce a hovered lint mark: a preview can be placed with no
-        // move of the pointer.
-        return stored == null ? selectionHandler.hitTestViewPoint(pointViewPx) : stored.target();
+        return requireLayoutResult().staffHeader().containsXSs(layoutXSs(pointViewPx.x))
+            || isLyricOrMissingLyric(linePointer.targetAt(pointViewPx));
     }
 
     @Override
@@ -388,7 +355,7 @@ public class LineComponent extends ScoreComponent
         }
 
         // While a placement is pending, a drag must not change the selection. The press that would
-        // start a drag is already suppressed (see pressed), but a drag can be under way when the
+        // start a drag is already suppressed (see handlePress), but a drag can be under way when the
         // keyboard starts the placement, and any selection it made would be replaced by the
         // placement that follows anyway.
         if (getInsertionPointMode().isInProgress()) {
@@ -417,24 +384,24 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        switch (pressOwner) {
-            case GRACE_NOTE -> {
+        switch (press) {
+            case Press.GraceNote _ -> {
                 // The press did all the work. The platform can still send a click for it.
             }
-            case HOST -> getGraceEntry().mouseClicked(this, e);
-            case PLACEMENT -> getInsertionPointMode().mouseClicked(this, e);
-            case ORDINARY -> {
+            case Press.Host _ -> getGraceEntry().mouseClicked(this, e);
+            case Press.Placement _ -> getInsertionPointMode().mouseClicked(this, e);
+            case Press.Ordinary ordinary -> {
                 // An interaction in progress here started after the press, or the press came while
                 // the score played, so the click is not for it.
                 if (!getGraceEntry().isInProgress() && !getInsertionPointMode().isInProgress()) {
-                    clickedOrdinarily(e);
+                    clickedOrdinarily(e, ordinary);
                 }
             }
         }
     }
 
-    private void clickedOrdinarily(MouseEvent e) {
-        var clickHit = selectionHandler.hitTestViewPoint(e.getPoint());
+    private void clickedOrdinarily(MouseEvent e, Press.Ordinary ordinary) {
+        var clickHit = hitTest(e.getPoint());
 
         if (isLyricOrMissingLyric(clickHit)) {
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
@@ -460,7 +427,7 @@ public class LineComponent extends ScoreComponent
         // its editor exactly like a plain double-click would.
         //
         // isSelectionActive gates only the three that act on notation. It requires SELECT mode —
-        // a plain double-click in SELECT mode, or one in EDIT mode only once pressed has
+        // a plain double-click in SELECT mode, or one in EDIT mode only once handlePress has
         // already switched permanently to SELECT, which Alt does anywhere and a plain click does
         // on the staff lines in the clef/key signature column.
         if (UIUtils.isLeftDoubleClick(e)) {
@@ -471,7 +438,7 @@ public class LineComponent extends ScoreComponent
             }
 
             if (selectionHandler.isSelectionActive(e)) {
-                if (!e.isShiftDown() && editLyricOnDoubleClickedElement(clickHit)) {
+                if (!e.isShiftDown() && editLyricOnDoubleClickedElement(clickHit, ordinary)) {
                     return;
                 }
 
@@ -485,7 +452,7 @@ public class LineComponent extends ScoreComponent
             }
         }
 
-        if (selectionHandler.handleClick(e)) {
+        if (selectionHandler.handleClick(e, ordinary)) {
             return;
         }
 
@@ -518,14 +485,14 @@ public class LineComponent extends ScoreComponent
         return null;
     }
 
-    private boolean editLyricOnDoubleClickedElement(@Nullable HitTarget clickHit) {
+    private boolean editLyricOnDoubleClickedElement(@Nullable HitTarget clickHit, Press.Ordinary ordinary) {
         // The press already hit-tested this point for every element the drag handler
         // admits; only the cases it declines (a rest, say) still need the resolved hit.
         // The commit at the release can delete the dragged note from the line.
         Integer hitIndex;
 
-        if (pressHitNote != null && line.contains(pressHitNote)) {
-            hitIndex = line.getElementIndex(pressHitNote);
+        if (ordinary instanceof Press.NoteDrag(var note) && line.contains(note)) {
+            hitIndex = line.getElementIndex(note);
         } else {
             hitIndex = elementIndexOf(clickHit, line);
         }
@@ -577,54 +544,44 @@ public class LineComponent extends ScoreComponent
      * the change it renders.
      */
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
-        var hitTester = new LayoutHitTester(requireLayoutResult());
-        var mouseXSs = selectionHandler.layoutXSs(e.getPoint());
+        var target = new LayoutHitTester(requireLayoutResult()).hitTestKeyEdit(layoutXSs(e.getX()));
         var mainFrame = MainFrame.getInstance();
-        var headerTarget = hitTester.hitTestHeaderKeyEdit(mouseXSs);
 
-        if (headerTarget != null) {
-            KeyChangeDialogController.editLineKey(mainFrame, headerTarget);
-            return true;
+        switch (target) {
+            case null -> {
+                return false;
+            }
+            case KeyEditTarget.LineKey(var keyLine) ->
+                KeyChangeDialogController.editLineKey(mainFrame, keyLine);
+            case KeyEditTarget.MidLine(var keyChange) ->
+                KeyChangeDialogController.editKeyChange(mainFrame, keyChange);
         }
 
-        var midLineKeyChange = hitTester.hitTestMidLineKeyEdit(mouseXSs);
-
-        if (midLineKeyChange != null) {
-            KeyChangeDialogController.editKeyChange(mainFrame, midLineKeyChange);
-            return true;
-        }
-
-        var cautionaryTarget = hitTester.hitTestCautionaryKeyEdit(mouseXSs);
-
-        if (cautionaryTarget != null) {
-            KeyChangeDialogController.editLineKey(mainFrame, cautionaryTarget);
-            return true;
-        }
-
-        return false;
+        return true;
     }
 
     @Override
     protected void pressed(MouseEvent e) {
         selectionHandler.beginPress();
+        press = handlePress(e);
+    }
 
+    private Press handlePress(MouseEvent e) {
         // A press during playback must not switch the mode, select or start a drag. The check
         // comes before the grace note entry and the placement, because a press during playback is
         // for neither, even when playback stops before its click.
         if (getScoreView().playback().isPlaying()) {
-            pressOwner = PressOwner.ORDINARY;
-            return;
+            return new Press.Plain();
         }
 
         // After a window closes over a pointer at rest, no move arrives before the press, so the
         // preview, or the target of a pending placement, can be missing or at an old place.
         mouseMoved(e);
 
-        var entryOwner = getGraceEntry().mousePressed(this, e);
+        var entryPress = getGraceEntry().mousePressed(this, e);
 
-        if (entryOwner != null) {
-            pressOwner = entryOwner;
-            return;
+        if (entryPress != null) {
+            return entryPress;
         }
 
         // While a placement is pending, a press must not change the selection — it must be
@@ -633,11 +590,8 @@ public class LineComponent extends ScoreComponent
         // to SELECT and selects the whole line, while the placement is still pending.
         // Replacing a line means selecting it before Cmd+V.
         if (getInsertionPointMode().isInProgress()) {
-            pressOwner = PressOwner.PLACEMENT;
-            return;
+            return new Press.Placement();
         }
-
-        pressOwner = PressOwner.ORDINARY;
 
         // In EDIT mode, alt+click anywhere and a plain click on the staff lines in the clef/key
         // signature area both switch to SELECT mode, then fall through to normal handling so the
@@ -645,7 +599,7 @@ public class LineComponent extends ScoreComponent
         //
         // Every decision below reads this one result, so no two of them can disagree about what was
         // pressed.
-        var pressHit = selectionHandler.hitTestViewPoint(e.getPoint());
+        var pressHit = hitTest(e.getPoint());
 
         if (getScoreView().getMode() == Mode.EDIT
             && (e.isAltDown() || pressHit instanceof HitTarget.StaffLine)) {
@@ -658,36 +612,34 @@ public class LineComponent extends ScoreComponent
         // everything else.
         if (getScoreView().getMode() == Mode.EDIT
             && selectionHandler.handleEditModePress(pressHit)) {
-            return;
+            return new Press.Plain();
         }
 
         // In SELECT mode, a note head press starts a pitch drag. The drag handler reads this same
         // cascade result rather than hit-testing again, so a lyric that outranked an element
         // rectangle reaching into the lyric row can never be mistaken for a note to drag.
-        if (getScoreView().getNoteDragHandler().handlePress(this, e, pressHit)) {
-            return;
+        var noteDrag = getScoreView().getNoteDragHandler().handlePress(this, e, pressHit);
+
+        if (noteDrag != null) {
+            return noteDrag;
         }
 
         if (selectionHandler.isSelectionActive(e)) {
-            selectionHandler.handlePress(e, pressHit);
+            return selectionHandler.handlePress(e, pressHit);
         }
+
+        return new Press.Plain();
     }
 
     @Override
     protected void released(MouseEvent e) {
         selectionHandler.endBand();
 
-        var noteDragHandler = getScoreView().getNoteDragHandler();
-
-        // Capture before end() clears it. Refreshed on every release, so
-        // clicked can never read a value left over from an earlier press.
-        pressHitNote = noteDragHandler.getDragNote();
-
         if (getGraceEntry().mouseReleased(this, e)) {
             return;
         }
 
-        noteDragHandler.end();
+        getScoreView().getNoteDragHandler().end();
     }
 
     @Override
@@ -697,7 +649,7 @@ public class LineComponent extends ScoreComponent
 
     @Override
     protected void exited(MouseEvent e) {
-        pointerMark = null;
+        linePointer.forget();
         getInsertionPointMode().mouseExited(this);
         getScoreView().getPreviewManager().mouseExitedLine(this);
     }
@@ -707,7 +659,7 @@ public class LineComponent extends ScoreComponent
      */
     @Override
     public @Nullable String getToolTipText(MouseEvent event) {
-        var lintMarkHit = lintMarkAtPointer(event.getPoint());
+        var lintMarkHit = linePointer.lintMarkAt(event.getPoint());
         return lintMarkHit == null ? null : lintToolTipText(lintMarkHit.mark());
     }
 
@@ -716,59 +668,12 @@ public class LineComponent extends ScoreComponent
      */
     @Override
     public @Nullable Point getToolTipLocation(MouseEvent event) {
-        var lintMarkHit = lintMarkAtPointer(event.getPoint());
+        var lintMarkHit = linePointer.lintMarkAt(event.getPoint());
         return lintMarkHit == null ? null : placeLintToolTip(lintMarkHit).locationInViewPx(this);
     }
 
-    private void lookUpPointer(Point pointViewPx) {
-        var report = getScoreView().getLintReport();
-        var layout = requireLayoutResult();
-        var target = selectionHandler.hitTestViewPoint(pointViewPx);
-        var hit = selectionHandler.lintMarkAt(target, report, layout);
-        var previous = pointerMark;
-        var previousHit = previous == null ? null : previous.hit();
-
-        pointerMark = new PointerMark(new Point(pointViewPx), report, layout, getViewScale(), target, hit);
-
-        if (hit != null && (previousHit == null || !previousHit.mark().equals(hit.mark()))) {
-            MessageCenter.post(new LintMarkWasHoveredNotification());
-        }
-    }
-
-    /**
-     * @return {@code null} when the stored record does not answer for the point
-     */
-    private @Nullable PointerMark pointerMarkAt(Point pointViewPx) {
-        var stored = pointerMark;
-        var layout = requireLayoutResult();
-
-        return stored != null
-            && stored.pointViewPx().equals(pointViewPx)
-            && stored.report() == getScoreView().getLintReport()
-            && stored.layoutResult() == layout
-            && stored.viewScale() == getViewScale()
-            ? stored
-            : null;
-    }
-
-    /**
-     * @return {@code null} when the point is on no mark
-     */
-    private LineSelectionHandler.@Nullable LintMarkHit lintMarkAtPointer(Point pointViewPx) {
-        var stored = pointerMarkAt(pointViewPx);
-
-        if (stored != null) {
-            return stored.hit();
-        }
-
-        lookUpPointer(pointViewPx);
-
-        var looked = pointerMark;
-        return looked == null ? null : looked.hit();
-    }
-
     LintToolTipPlacement.Placed revealLintMark(LintMark mark) {
-        var lintMarkHit = selectionHandler.lintMarkHit(mark);
+        var lintMarkHit = LintMarkHit.of(mark, requireLayoutResult());
         var markBoundsViewPx = toBoundsViewPx(lintMarkHit.boundsSs());
 
         markBoundsViewPx.grow(LINT_MARK_MARGIN_VIEW_PX, 0);
@@ -781,7 +686,7 @@ public class LineComponent extends ScoreComponent
         return placeLintToolTip(lintMarkHit);
     }
 
-    private LintToolTipPlacement.Placed placeLintToolTip(LineSelectionHandler.LintMarkHit lintMarkHit) {
+    private LintToolTipPlacement.Placed placeLintToolTip(LintMarkHit lintMarkHit) {
         return LintToolTipPlacement.place(
             toBoundsViewPx(lintMarkHit.boundsSs()), this, lintToolTipText(lintMarkHit.mark()));
     }
@@ -806,31 +711,12 @@ public class LineComponent extends ScoreComponent
         return new ToolTip(sections).html();
     }
 
-    /**
-     * Populated before any line is laid out, so a live line component always has them.
-     */
-    public LyricMeasurement getLyricMeasurement() {
-        return getScoreView().getLyricMeasurement();
-    }
-
     private GraceEntry getGraceEntry() {
         return EditModeManager.getGraceEntry();
     }
 
     private InsertionPointMode getInsertionPointMode() {
         return EditModeManager.getInsertionPointMode();
-    }
-
-    boolean isPendingCancelElement(StaffElement element) {
-        return getGraceEntry().isPendingCancel(element);
-    }
-
-    boolean isPendingConnectElement(StaffElement element) {
-        return getGraceEntry().isPendingConnect(element);
-    }
-
-    boolean hasPendingConnect() {
-        return getGraceEntry().hasPendingConnect();
     }
 
     /**
@@ -871,19 +757,7 @@ public class LineComponent extends ScoreComponent
             return null;
         }
 
-        var line = getLine();
-        var untilIndex = 0;
-
-        // A bar that is pinned at the end of the staff keeps its place.
-        while (untilIndex < line.elementCount() && !committed.isPinnedAtStaffEnd(line.getElement(untilIndex))) {
-            untilIndex++;
-        }
-
-        return new ColumnDisplacement(
-            hostPreview.hostIndex(),
-            untilIndex,
-            hostPreview.shiftForSubsequentElementsSs()
-        );
+        return committed.displacementFrom(hostPreview.hostIndex(), hostPreview.shiftForSubsequentElementsSs());
     }
 
     LineInvariants buildInvariants() {
@@ -892,13 +766,5 @@ public class LineComponent extends ScoreComponent
 
     LineSelectionHandler getSelectionHandler() {
         return selectionHandler;
-    }
-
-    /**
-     * {@code null} when no drag is in progress, when the line has no layout, or when the line
-     * holds nothing that a drag can select.
-     */
-    SweepRange.@Nullable Band getSelectionBand() {
-        return selectionHandler.getSelectionBand();
     }
 }

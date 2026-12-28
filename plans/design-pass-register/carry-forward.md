@@ -93,8 +93,6 @@ the reason for it is still in hand.
 - **→ Pass 25v.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:606`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
-- **→ Pass 25s.** `e2e/SongSettingsDialogTest.testADoubleClickOnTheBlockOpensTheAttributionTab` is
-  untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 25v.** A decision of pass 13 binds the score components. The previews write their
@@ -108,7 +106,7 @@ the reason for it is still in hand.
   and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
   height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
   on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
-- **→ Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
+- **→ Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
   `NoteDragHandler` (its field `noteDragHandler`), and `NoteDragHandler.end`
   (`ui/component/score/NoteDragHandler.java`) is the one end of a drag. The release calls it, and so does
   `ScoreView.finishPendingEntry`. A listener that exists only during a drag calls it when Swing did not deliver the
@@ -118,14 +116,6 @@ the reason for it is still in hand.
   (`ui/action/UIAction.java:491`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
   ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
-- **→ Pass 25s.** `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote`, an e2e test
-  of pass 23h, is untriaged.
-- **→ Pass 25s.** The end of a pitch move can delete an element of the line, because a grace note at the pitch of its
-  host is deleted. So a holder that lives across the end of a drag keeps the note and not its index.
-  `LineComponent.pressHitNote` is set from `NoteDragHandler.getDragNote()` before `NoteDragHandler.end()`, and
-  `LineComponent.editLyricOnDoubleClickedElement` tests `line.contains(pressHitNote)` before it asks for the index. Keep
-  that order and that test. `NoteDragHandler.handleDrag` answers whether a drag took the event, so
-  `LineComponent` does not ask `isDragActive()` before it.
 - **→ Pass 25v.** The up and down arrow keys move the selected notes through `ScoreViewController.shiftSelectionPitch(Direction)`,
   which refuses the edit with a beep during playback, by the same test as `editLastInsertion`
   (`refusesEditDuringPlayback`), and then calls `MusicEditOperations.shiftPitch(Direction)`. The class `PitchShifter`
@@ -186,7 +176,7 @@ the reason for it is still in hand.
   answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
   (`ui/component/ScoreViewController.java:116`) is there only so that the selection is corrected before any other
   handler of a song change reads it.
-- **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
+- **→ Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
     move and announces once at the release, and because `ScoreViewController.editSelection`
@@ -194,10 +184,9 @@ the reason for it is still in hand.
     before the handlers of `SongDidChangeNotification` invalidate the layouts. It announces with
     `score.clearSelection()` after the edit (`:488`). No handler that fails on an earlier announcement was
     looked for.
-  - What a mouse press leaves for the click is one value, `LineSelectionHandler.extensionTarget`, and the
-    rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
-    every early return, and ends the band at every release. A new early return in the press goes after
-    `beginPress`.
+  - What a mouse press leaves for the click is one sealed value, `Press` of `LineComponent`, and the rubber
+    band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress` and ends the
+    band at every release.
 - **→ Pass 25v.** `e2e/ScoreModeKeysTest` and
   `e2e/CommandUndoTest.testTheCommandAddsItsMarkOverTheSelectionAndOneUndoRemovesIt`, with its cases for a tie, a first and
   second ending, a crescendo and a beam, are untriaged: their subjects are the mode keys of the score, and the span and tie
@@ -287,13 +276,6 @@ the reason for it is still in hand.
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
   `ElementFrame.Preview.beaming` answers `UNBEAMED`), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
-- **→ Pass 25s.** `e2e/StaffHeaderPointerTest` was added by pass 18h and is untriaged: its subject is
-  a pending paste and a drag over the staff header.
-- **→ Pass 25s.** `PreviewElementManager.placeAt` alone decides whether the line under the pointer shows a preview,
-  for a mouse move and for a refresh. A new condition goes into `isPreviewAllowed` or
-  `LineComponent.refusesPreviewAt`.
-- **→ Pass 25s.** Only `SweepRange.band` makes the band of a drag (`layout/SweepRange.Band`). The band gives its two ends
-  and the elements that it touches, so `ui` clamps and orders nothing. `LineRenderer` and `LineComponent` read it.
 - **→ Pass 26f9.** These e2e tests of pass 23a are untriaged:
   the five methods of `OpenFileTest`
   whose names start with `testASongRequested` or `testTwoSongsRequested` (26f9).
@@ -302,7 +284,7 @@ the reason for it is still in hand.
   `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
   OK of the dialog. `MainFrame.performStartupAction` does nothing while a request waits, which depends on
   `OpenRequests.start` opening the requests in a later event than `MainFrame.showWindow`.
-- **→ Pass 25s, Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
+- **→ Pass 25v.** `hit/HitTarget` is the one name of a thing on a staff line,
   for a click and for the selection. `Selection.Target` stores its `Selectable` part and the line, and
   `Selectable.isLiveOn` stays on the target. A selected line is the shape `Selection.WholeLine`, and
   `HitTarget.StaffLine` is not `Selectable`. Do not add a second hierarchy in `ui/selection`: each kind
@@ -317,10 +299,6 @@ the reason for it is still in hand.
   to the registry, so no caller holds a region. A "?" is the kind `MissingLyric`, not `Selectable`.
   `Slide.requireSlide` and `Attachment.requireAttachment` hold the one throw for a target whose occupant is
   gone; a consumer writes none.
-- **→ Pass 25s.** `e2e/ScoreMarkSelectionTest`, the driver `e2e/HitRegionDriver`, and
-  `testABelowStaffAnnotationMovesTheNextLineDown` and
-  `testTwoLinesTypedWithBelowStaffSelectedAreKeptAsTwoLines` of `e2e/AttachmentDialogTest` are untriaged:
-  their subject is the press on a mark of the score.
 
 - **→ Pass 28e.** A key of the generated `songscribe.Strings` is a `String`. Literal text passed as a title
   key to `OptionDialogs` or as the key of a `LocalizedMessage` compiles, and so does a message with more or
@@ -335,22 +313,7 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
-- **→ Pass 25s.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
-  kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
-  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlayingNote`), and must grow
-  with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
-  (`LineRenderer.java:111`); hit tests, insertion measuring, overlays and `LyricEditor` read the
-  committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).
-- **→ Pass 25s.** Measure the ink of text with `TextMeasurement.inkBounds`,
-  never with `getVisualBounds` of a glyph vector, which rounds to 1/64 of a unit.
-  `RecordingGraphics2D.drawGlyphVector` records the rounded outline. That is correct only while a preview records
-  no text but Bravura glyphs.
-- **→ Pass 25s.** `LineComponent` holds its layout and the hit registry of that layout as one value, `CommittedLayout`,
-  so neither can be of an older layout than the other. A null one means that the line must be laid out, and
-  `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
-- **→ Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
-  the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
-- **→ Pass 25s, Pass 25v.** `LintMarkWasHoveredNotification`, which `LineComponent.lookUpPointer` posts, stays an event
+- **→ Pass 25v.** `LintMarkWasHoveredNotification`, which `LinePointer.lookUp` posts, stays an event
   on the bus. Pass 25n refused a direct call from `LineComponent` to `LintCalloutController`: `ScoreView` makes that
   controller in its constructor and does not hold it, and the hover is no request to one receiver. The hover tooltip and
   the callout (the tooltip that a selected lint row shows) get no common type, because Swing's `ToolTipManager` owns the
@@ -358,9 +321,6 @@ the reason for it is still in hand.
   `LineComponent.placeLintToolTip` (`ui/component/score/LineComponent.java`). Add no second path to either.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
   `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
-- **→ Pass 25s.** Pass 18m added to
-  `e2e/ScoreMarkSelectionTest` the two tests of a click between a mark and what it clears. Both are untriaged. The
-  fixtures `moved-marks.musicxml` and `articulation-below-note.musicxml` serve `scripts/compare-rendering.sh` too.
 - **→ Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
   (`dom/Fragment.java:131`) gives a `FragmentPaste.Outcome`, and `FragmentPaste.prepare` (`dom/FragmentPaste.java:181`)
   decides both halves of the breath-mark rule from what the paste replaces. Put no such rule back into
@@ -379,20 +339,12 @@ the reason for it is still in hand.
   later change adds to the menu must state the rule itself.
 - **→ Pass 25v.** Pass 26e added `testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack` to
   `e2e/CommandUndoTest`. It is untriaged.
-- **→ Pass 25s.** Every renderer that `LineRenderer` calls is now a class of static methods. `AttachmentRenderer.render` and
-  `LyricTextRenderer.render` take no element: the frame names it, and `ElementFrame.InLine.element(invariants)` answers it, so
-  an element and an index cannot disagree. `ArticulationRenderer.render` keeps its note, because its frame can be a `Preview`,
-  which has no index: do not give the three calls in `LineRenderer.renderAttachmentsOf` one form.
-- **→ Pass 25s.** The color of a mark comes from one set of facts. `LineHighlights.decorationFacts`
-  collects them, a caller can add its own, and `LineHighlights.colorFor` applies the order of `ColorPriority`: playing,
-  selected, insertion preview, lint. Return no color on the first fact. By a decision of the user (*Settled promises*,
-  *Attachments and playback*), the playing color wins over the selection color for each mark that lights up with a note.
 - **→ Pass 25v.** `LineInvariants.editedLyricElement()` (`ui/renderer/LineInvariants.java`) is the one answer to which
   syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
   scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
   `LyricEditor` keeps the script that it opened on, by a decision of pass 25p.
-- **→ Pass 25v, Pass 25s.** `ScoreView` owns which lyric editor is open, by a decision of pass 25p. Every way to open
+- **→ Pass 25v.** `ScoreView` owns which lyric editor is open, by a decision of pass 25p. Every way to open
   the editor goes through `ScoreView.openLyricEditor`, which does nothing while one is open. Only `addLyricEditor` and
   `removeLyricEditor` of `ScoreView` write its field and its overlay child, and always together. Put no test for an open
   editor back into the double-click paths of `LineComponent`. A press on the score or in the Messages panel while the
@@ -405,15 +357,6 @@ the reason for it is still in hand.
   it places the preview. Each path that changes the preview tells the overlays exactly once.
   `renewPreviewElement` (`:161`) stays apart and places nothing, because after an insertion the layout does not
   hold the placed element yet.
-- **→ Pass 25s.** The press decides who gets the click. `PressOwner` (`ui/component/score/PressOwner.java`) is
-  `GRACE_NOTE`, `HOST`, `PLACEMENT` or `ORDINARY`. `LineComponent` holds the owner of its last press, and
-  `LineComponent.clicked` (`ui/component/score/LineComponent.java:410`) gives the click to that owner only. When the
-  interaction of the owner is over, the click does nothing. Both `pressed` (`:614`) and `clicked` ask whether the
-  score plays before the event reaches an entry or a placement. Add no flag for this to `GraceEntry` or
-  `InsertionPointMode`.
-- **→ Pass 25s.** `GraceEntry.hostPreviewOn(LineComponent)` (`ui/edit/GraceEntry.java:252`) is the one question
-  about the preview of a host. It answers null for a line that does not hold the grace note. Do not split it
-  into questions for the index, the place and the line.
 - **→ Pass 25v.** What the next click enters has one owner, `EntryState` (`ui/edit/EntryState.java`),
   which `EditModeManager.getEntryState()` answers. It holds an immutable `EntryChoices`: the element type, rest mode, the dots, the
   accidental and the articulations. An action that chooses a part of it implements `UIAction.EntryChooser`
@@ -478,12 +421,6 @@ the reason for it is still in hand.
   `MenuButtonTest` (the barline button, 25x; the zoom percentage, 25y),
   and `LeafDrawingTest.testTheStatusBarAndTheToolbarDrawTheirSeparatorLines` (25j, 25w). No e2e test clicks the staff annotation
   button or the tuplet button.
-- **→ Pass 25s.** `TextMeasurement.inkBounds` answers a `font/InkBounds` (`InkBounds.java:29`), the extent
-  of the ink of one line of text, and not a rectangle. `InkBounds.toRectangle()` is for a reader that joins the ink with
-  other geometry. `BeatUnitCellRenderer` and `KeyCellRenderer` read it.
-- **→ Pass 25s.** `TextMeasurement.glyphVector` (`font/TextMeasurement.java:99`) applies the kerning of the font, as
-  `drawString` does. A font whose glyphs must keep their own spacing turns kerning off, as
-  `EndingBracketGeometry.ENDING_FONT` (`layout/EndingBracketGeometry.java:66`) does.
 - **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
 - **→ Pass 25t.** `TitleKind` keeps `songText` and `editorSection`, which only `TitleComponent` reads, because each is a
@@ -493,17 +430,6 @@ the reason for it is still in hand.
   baseline of the translation at header ascent + header height + gap, and `getPreferredSize` (`:116-120`) reserves header
   height + gap + the lines. With a header font whose ascent is more than the ascent plus leading of the lyric font, the
   descent of the last line passes the reserved height.
-- **→ Pass 25s.** `LayoutEngine.displaced(LayoutResult, ColumnDisplacement)` takes no entering lyric mark, because
-  the `HorizontalPlacement` of the committed layout holds the mark that the line was laid out with. Its one caller is
-  `LineComponent.drawnLayoutResult` (`ui/component/score/LineComponent.java:840`). Do not pass the mark beside a
-  committed layout: the two could differ. `LineComponent.setEnteringLyricMark` still drops the committed layout when the
-  mark changes, because a new layout needs the new mark.
-- **→ Pass 25s.** A renderer asks a frame only whether a beam joins the note, with `ElementFrame.beaming`, and reads where a
-  stem is drawn from `LayoutResult.StemLayout`: its tip, and `drawnInsetSs`, how far short of the tip it stops. Look up
-  no `BeamLayout` to draw a stem.
-- **→ Pass 25s.** Pass 18q added
-  `e2e/ScoreMarkSelectionTest.testAClickOnAGlissandoSelectsItAndDrawsItSelected` (25s). It is untriaged. The fixture
-  `beams-stems-and-slides.musicxml` serves `scripts/compare-rendering.sh` too.
 - **→ Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
   `configureButton` (`ui/action/UIAction.java:390`), `showFaceOn` (`:406`) for a button that has a tooltip and a
   selected state of its own, and `showPropertyChange` (`:418`), which a button calls from `actionPropertyChanged`.
@@ -522,28 +448,14 @@ the reason for it is still in hand.
 - **→ Pass 25j, Pass 26f9.** Pass 26f4 added these e2e tests, which are untriaged:
   `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (25j), and
   `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9).
-- **→ Pass 25s.** `LineComponent.pressed` calls `mouseMoved` first (`ui/component/score/LineComponent.java:621`), because
-  after a window closes over a pointer at rest, no move arrives before the press, so the preview, or the target of a
-  pending placement, can be missing or at an old place.
 - **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:93`, `:149`) and is an
   object that `MainFrame` builds (`ui/component/MainFrame.java:248`), so its constructor takes the `MessageCenter`.
-- **→ Pass 25s, Pass 25v.** Pass 25g added these e2e tests, which are untriaged:
-  `OpenFileTest.testTheWarningThatALineDoesNotFitShowsOneTimeForASong` (25s); and
-  `PasteTest.testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace` (25v).
-- **→ Pass 25s.** `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way
-  in for a double-click on a part of the header. It asks the enabled state of the command, opens nothing when that is off, and
-  answers whether it opened the dialog. So `ScoreComponent.clicked` and `TitleComponent.openEditor` state no condition,
-  and `LineComponent.editDoubleClickedSongMark` (25s) answers what `openAt` answers. Add no condition beside a mouse
-  handler. `LineComponent.clicked` keeps its playback check, for the editors, the other dialogs and the insertion. The
-  factory of the action (24f) reads the song and the active script and gives them to `SongSettingsController`, which holds
-  no `MainFrame`.
+- **→ Pass 25v.** Pass 25g added the e2e test
+  `PasteTest.testASwitchToAnotherApplicationCancelsAPasteThatWaitsForItsPlace`, which is untriaged.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
   not run it.
-- **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
-  `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
-  which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
 - **→ Pass 26f9.** An action is off when it is built, and the code that builds it calls
   `updateEnabledState` after the constructor of its class returns: `register` of `Actions`, which its constructor calls (`ui/action/Actions.java:275`),
   the constructor of `PlaybackActions` (`ui/playback/PlaybackActions.java:77-80`), and `MenuController` for Quit and each
@@ -561,16 +473,10 @@ the reason for it is still in hand.
   only those overlays take their line from the preview. `ScoreView.retargetOverlays` calls it after the line components are
   made again. `PreviewElementOverlay` alone holds the hidden cursor and sets the cursor of the score view: put no cursor code
   into the base class. `HIDDEN_CURSOR` stays `@Nullable`, because a headless toolkit makes no cursor.
-- **→ Pass 25s.** `MiddleLine` (`ui/renderer/MiddleLine.java`) is the one conversion between a Y of the layout or a
-  staff position and a Y of the line component, in both directions. `LineComponent.getMiddleLine()` answers it, and
-  `LineInvariants` holds one. Add no staff position to the Y of the middle line by hand.
 - **→ Pass 25t.** `TextLines` (`ui/component/score/TextLines.java`) is a text with its font, and gives its width and its
   height and draws itself. `LyricsComponent`, `FootnotesComponent` and `TranslationComponent` each build it in one method, so
   that the measured font is the drawn one. Pass 25k added no type between `ScoreComponent` and the text blocks, and left that
   question to this pass. The fixture `text-blocks.musicxml`, which pass 25k added, shows them in `scripts/compare-rendering.sh`.
-- **→ Pass 25s.** Pass 25k added the e2e class `MouseSelectionTest`, which is untriaged, with
-  `testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection` (25s), whose subject is the promise on
-  `LineSelectionHandler.handlePress`.
 - **→ Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:407`) is the one change of
   mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
   `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:734`)
@@ -584,13 +490,13 @@ the reason for it is still in hand.
   posts no notification when it closes; and a comparison of press times, because on macOS Java stamps a press when it
   handles it, so a slow double-click could enter two notes. The class stays static, because the toolkit counts clicks for one
   pointer.
-- **→ Pass 25v, Pass 25s.** Each `ScoreView` builds the `PlaybackController` of its own score
+- **→ Pass 25v.** Each `ScoreView` builds the `PlaybackController` of its own score
   (`ui/component/ScoreView.java:179`) and gives it out with `playback()` (`:237`). The parts of the view ask
   `score.playback().isPlaying()`: `ScoreViewController` (`:176`, 25v), `PreviewElementManager` (`:434`),
-  `LineComponent` (`:416`, `:614`) and `LineSelectionHandler` (`:375`, 25s). Put no static back. The constructor of the
+  `LineComponent` (`:377`, `:578`) and `LineSelectionHandler` (`:298`). Put no static back. The constructor of the
   controller only stores the view, because the view is still in its own constructor: call nothing on the view there.
   Only while a song plays does the controller observe the preferences, so a dropped view stays reachable from no preference.
-- **→ Pass 25v, Pass 25s.** `ScoreView.setPlayingNote` (`ui/component/ScoreView.java:593`) alone shows which note plays, and
+- **→ Pass 25v.** `ScoreView.setPlayingNote` (`ui/component/ScoreView.java:593`) alone shows which note plays, and
   null clears the highlight. It does not start or stop a playback. It gives each line panel its value, with no lookup of a
   line component by line, and it asks `LineHighlights.Playing.linesReached()` one time for each note. Keep no second record
   of the lit lines.
@@ -614,20 +520,12 @@ the reason for it is still in hand.
 - **→ Pass 25v.** `ScoreInputHandler` tells the preview about Alt: its key events call `altDidChange`, and `focusLost`
   (`ui/component/ScoreInputHandler.java:105`) calls `forgetAlt`, because the release of the key then goes to another
   component. `forgetAlt` places nothing, because the app can be on its way to the background.
-- **→ Pass 25s, Pass 25v, Pass 25z.** There are two lookups of a pointer at rest, `ui/component/score/PointerLookup`.
+- **→ Pass 25v, Pass 25z.** There are two lookups of a pointer at rest, `ui/component/score/PointerLookup`.
   `BLOCKED_BY_APP_WINDOWS` (`:56`) is for the moment after a window of the app closes and for the return to the app. There
   `getMousePosition()` can answer null, because macOS can still name the closed window as the one under the pointer.
   `BLOCKED_BY_ANY_WINDOW` (`:44`) is for every other path, by a decision of the user (*Settled promises*). Do not replace the
   first with `getMousePosition()`. `ActivationGate` (`ui/component/ActivationGate.java:112`, `:140`) gives
   `MouseInputDidBecomeAvailableNotification` its cause, so that the first raise at launch keeps the second lookup.
-- **→ Pass 25s.** `LineComponent.refusesPreviewAt` (`ui/component/score/LineComponent.java:358`) reads the target that the last
-  lookup of the pointer stored in `PointerMark` (`:129`). It must not call `lookUpPointer`, which can post
-  `LintMarkWasHoveredNotification`. `mouseMoved` and `mouseDragged` report each position through
-  `PreviewElementManager.pointerDidMove` before any early return, because `PreviewCursorHider` reads a return to the last
-  reported position as no move.
-- **→ Pass 25s.** What the preview element does at a slot has one rule, `PreviewEffect.of`
-  (`ui/component/score/PreviewEffect.java`), for the ghost, the replacement highlight and the click. A grace note is entered
-  only from a gap, and `GraceEntry` asks the manager and has no test of its own. Add no second rule at a press.
 - **→ Any pass that runs `ClickGestureTest`.**
   `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne` failed one time during
   pass 19b (seed -3666209204793921821): for 10 seconds after the click no component had the focus, or the glass pane still
