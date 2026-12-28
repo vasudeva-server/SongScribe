@@ -31,9 +31,7 @@ import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -41,7 +39,6 @@ import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
-import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.SystemInfo;
@@ -54,15 +51,12 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
-import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.font.FontKey;
-import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.LyricFontMetrics;
@@ -75,8 +69,12 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
+import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
+import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
 import songscribe.message.notification.ZoomWillChangeNotification;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
@@ -95,10 +93,10 @@ import songscribe.ui.component.score.NoteDragHandler;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryState;
 import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
-import songscribe.ui.renderer.SelectionProvider;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
@@ -110,17 +108,11 @@ import songscribe.util.GraphicsState;
  * Process-lifetime; never disposed.
  */
 
-public final class ScoreView
-    extends JComponent
-    implements
-    InputHandlerCallback,
-    SelectionProvider {
+public final class ScoreView extends JComponent {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
 
     private static final int TOPMOST_Z_ORDER = 0;
-
-    private static final String DISABLED_KEY_BINDING = "none";
 
     private ViewScale viewScale = ViewScale.at(ViewScale.ZoomPercent.NATURAL);
 
@@ -135,7 +127,7 @@ public final class ScoreView
     // for the process, so there is no retirement to release them at.
     private final Bindings bindings = new Bindings();
 
-    private final ScoreViewState viewState;
+    private Mode mode = Mode.EDIT;
 
     private SongDocument document;
 
@@ -159,7 +151,7 @@ public final class ScoreView
 
     private final ScoreViewController controller;
 
-    private final ScoreInputHandler inputHandler;
+    private final EditModeManager editMode;
 
     private final NoteDragHandler noteDragHandler = new NoteDragHandler();
 
@@ -167,8 +159,7 @@ public final class ScoreView
     // have to scan getComponents() per paint.
     @Nullable private LyricEditor activeLyricEditor;
 
-    // Maps each registered KeyStroke to its action key so bindings can be toggled.
-    private final Map<KeyStroke, Object> scoreKeyBindings = new LinkedHashMap<>();
+    private final ScoreKeyBindings keyBindings;
 
     /**
      * The view shows {@code document}, but tells no subscriber: call {@link #startDocument}
@@ -178,13 +169,13 @@ public final class ScoreView
         playback = new PlaybackController(this);
         this.document = document;
         lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getFont(FontKey.LYRICS));
-        viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
-        actionReflector = new ActionReflector(selectionCoordinator);
+        var entryState = new EntryState();
+        actionReflector = new ActionReflector(selectionCoordinator, entryState);
         clipboardManager = new ClipboardManager();
 
-        inputHandler = new ScoreInputHandler(this);
+        var inputHandler = new ScoreInputHandler(this);
         setLayout(new BorderLayout());
         setFocusable(true);
         addKeyListener(inputHandler);
@@ -213,12 +204,12 @@ public final class ScoreView
             PinchGesture.installOn(this, this::zoomByMagnification);
         }
 
-        scoreKeyBindings.putAll(inputHandler.installKeyBindings(this));
+        keyBindings = inputHandler.installKeyBindings(this);
 
         previewManager = new PreviewElementManager(this);
 
         // Keep this below the layout and the main panel, because it also adds an overlay.
-        EditModeManager.init(this);
+        editMode = new EditModeManager(this, entryState, actionReflector, previewManager);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);
         controller = new ScoreViewController(
@@ -227,6 +218,10 @@ public final class ScoreView
             selectionCoordinator,
             clipboardManager
         );
+
+        // Not stored: the bus holds it strongly, and nothing else calls it.
+        new ScoreViewRefresh(this, selectionCoordinator);
+        bindings.onNotify(Prefs.property(PrefsKey.PAGE_SIZE), this::relayoutPage);
 
         MessageSubscription.addProcessListener(this);
 
@@ -360,14 +355,8 @@ public final class ScoreView
         return false;
     }
 
-    void setKeyBindingsEnabled(boolean enabled) {
-        var inputMap = getInputMap(JComponent.WHEN_FOCUSED);
-
-        if (enabled) {
-            scoreKeyBindings.forEach(inputMap::put);
-        } else {
-            scoreKeyBindings.keySet().forEach(keyStroke -> inputMap.put(keyStroke, DISABLED_KEY_BINDING));
-        }
+    void setKeyBindingsEnabled(TextEditing textEditing) {
+        keyBindings.setEnabled(textEditing);
     }
 
     public NoteDragHandler getNoteDragHandler() {
@@ -398,19 +387,12 @@ public final class ScoreView
         return scrollPane;
     }
 
-    @Override
     public PreviewElementManager getPreviewManager() {
         return previewManager;
     }
 
-    @Override
-    public boolean isElementSelected(int elementIndex, Line line) {
-        return selectionCoordinator.isElementSelected(elementIndex, line);
-    }
-
-    @Override
-    public boolean isSelected(HitTarget target, Line line) {
-        return selectionCoordinator.isSelected(target, line);
+    public EditModeManager editMode() {
+        return editMode;
     }
 
     @Override
@@ -435,7 +417,7 @@ public final class ScoreView
         return false;
     }
 
-    @Override
+    /** Clears the selection whether or not the score holds focus. */
     public void clearSelection() {
         selectionCoordinator.clearSelection();
         selectionChanged();
@@ -453,32 +435,45 @@ public final class ScoreView
         }
     }
 
-    @Override
+    /**
+     * A press on the score always gives the score focus, so callers do this before any mode or
+     * state guard: otherwise score key bindings would be typed into the lyric editor.
+     */
     public void takeFocus() {
         requestFocusInWindow();
     }
 
-    @Override
+    /**
+     * Does nothing when no placement is in progress and the view is not in select mode. Leaves
+     * focus alone.
+     */
     public void cancelPlacementAndDeselect() {
-        EditModeManager.getInsertionPointMode().cancel();
+        editMode.getInsertionPointMode().cancel();
 
         if (isInSelectMode()) {
             clearSelection();
         }
     }
 
-    @Override
     public void selectionChanged() {
         MessageCenter.post(new MusicSelectionDidChangeNotification());
     }
 
-    @Override
+    /**
+     * The caller must have a range selected. The anchor of the range stays.
+     *
+     * @param targetIndex the index of an element of the range's line, which can be the song's
+     *                    terminal
+     */
     public void extendSelectionTo(int targetIndex) {
         selectionCoordinator.extendSelectionTo(targetIndex);
         selectionChanged();
     }
 
-    @Override
+    /**
+     * Does nothing unless the selection has a note whose lyric it edits, as
+     * {@link SelectionCoordinator#getSelectedSyllableHolder} states.
+     */
     public void editLyricOnSelection() {
         // Leaving SELECT mode clears the selection, so a live selection already implies
         // SELECT mode; playback does not clear it.
@@ -495,7 +490,13 @@ public final class ScoreView
         openLyricEditor(new LyricPosition<>(holder.requireParentLine(), holder));
     }
 
-    @Override
+    /**
+     * The point of the score at {@code viewPoint}, which is in this view's coordinates, stays in
+     * place, as far as the edges of the page permit.
+     *
+     * @param preciseWheelRotation its unit and its sign are those of
+     *     {@link ViewScale.ZoomPercent#scaledByWheel}
+     */
     public void zoomByWheel(double preciseWheelRotation, Point viewPoint) {
         zoomTo(viewScale.getZoomPercent().scaledByWheel(preciseWheelRotation), viewPoint);
     }
@@ -509,8 +510,11 @@ public final class ScoreView
         zoomTo(pinchZoom.step(viewScale.getZoomPercent(), magnification), viewPoint);
     }
 
-    @Override
-    public void forwardWheelScroll(MouseWheelEvent e) {
+    /**
+     * A {@code MouseWheelListener} on this view makes AWT stop its ancestor search here instead
+     * of reaching the {@code JScrollPane}, so ordinary scrolling needs this forward.
+     */
+    void forwardWheelScroll(MouseWheelEvent e) {
         // Rebuild the event with the scroll pane as source/target so it is delivered
         // straight to JScrollPane's own listeners, bypassing AWT's ancestor search
         // (which would otherwise stop at this view, since it has its own wheel listener).
@@ -535,12 +539,6 @@ public final class ScoreView
         scrollPane.dispatchEvent(forwardedEvent);
     }
 
-    /** 0 when no range is selected, a selected line included. */
-    public int getRangeSize() {
-        return selectionCoordinator.getRangeSize();
-    }
-
-    @Override
     public ScoreViewController getController() {
         return controller;
     }
@@ -633,7 +631,7 @@ public final class ScoreView
      */
     boolean finishPendingEntry() {
         noteDragHandler.end();
-        EditModeManager.cancelGraceEntryAndPlacement();
+        editMode.cancelGraceEntryAndPlacement();
 
         return activeLyricEditor == null || activeLyricEditor.finish();
     }
@@ -643,7 +641,7 @@ public final class ScoreView
      * open, because this does not end one.
      */
     private void cancelPendingEntry() {
-        EditModeManager.cancelGraceEntryAndPlacement();
+        editMode.cancelGraceEntryAndPlacement();
 
         if (activeLyricEditor != null) {
             activeLyricEditor.endEditing();
@@ -658,10 +656,10 @@ public final class ScoreView
         selectionChanged();
 
         if (getMode() != Mode.EDIT) {
-            controller.setMode(Mode.EDIT);
+            setMode(Mode.EDIT);
         }
 
-        EditModeManager.getEntryState().reset();
+        editMode.getEntryState().reset();
         MessageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
     }
 
@@ -678,12 +676,6 @@ public final class ScoreView
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
     }
 
-    @Nullable
-    public StaffElement getSingleSelectedElement() {
-        return selectionCoordinator.getSingleSelectedElement();
-    }
-
-    @Override
     public SelectionCoordinator getSelectionCoordinator() {
         return selectionCoordinator;
     }
@@ -692,22 +684,25 @@ public final class ScoreView
         return actionReflector;
     }
 
-    @Override
     public Mode getMode() {
-        return viewState.getMode();
+        return mode;
     }
 
-    @Override
     public boolean isInSelectMode() {
         return getMode() == Mode.SELECT;
     }
 
-    /**
-     * Change the mode with {@link ScoreViewController#setMode}: a mode recorded here alone leaves the preview note
-     * and the mode controls showing the old mode.
-     */
-    void setMode(Mode mode) {
-        viewState.setMode(mode);
+    public void setMode(Mode newMode) {
+        mode = newMode;
+
+        // Select mode takes the preview element away.
+        if (newMode == Mode.EDIT) {
+            clearSelection();
+            previewManager.rebuildPreviewElement();
+        }
+
+        repaint();
+        MessageCenter.post(new ModeDidChangeNotification(newMode));
     }
 
     /**
@@ -715,7 +710,7 @@ public final class ScoreView
      * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
      * never records a document mutation or undo entry.
      */
-    void relayoutPage() {
+    private void relayoutPage() {
         var verticalMarginViewPx = verticalMarginViewPx();
         var horizontalMarginViewPx = viewScale
             .toViewPx(PageModel.getHorizontalMargin(getSong().getLineWidthSs()))
@@ -890,11 +885,6 @@ public final class ScoreView
         );
     }
 
-    @Nullable
-    public ElementRangeInLine getSelectedElementRange() {
-        return selectionCoordinator.getSelectedElementRange();
-    }
-
     public boolean hasClipboardContent() {
         return clipboardManager.hasFragment();
     }
@@ -940,15 +930,9 @@ public final class ScoreView
     }
 
     /**
-     * Call only when a lyric editor is open.
+     * {@code editor} must be the open one.
      */
-    void removeLyricEditor() {
-        var editor = activeLyricEditor;
-
-        if (editor == null) {
-            throw new IllegalStateException("no lyric editor is open");
-        }
-
+    void removeLyricEditor(LyricEditor editor) {
         var bounds = editor.getBounds();
         remove(editor);
         activeLyricEditor = null;

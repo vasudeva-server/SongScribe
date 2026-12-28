@@ -28,9 +28,9 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ModeCycleButton;
-import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.ThemeAwareMatteBorder;
 import songscribe.ui.component.ThemeAwareMatteBorder.Side;
@@ -44,7 +44,9 @@ public final class MainToolbarPanel extends JPanel {
 
     private static final int TOOLBAR_MARGIN = 40;
 
-    public MainToolbarPanel(ScoreViewController controller, Actions actions, PlaybackActions playbackActions) {
+    public MainToolbarPanel(
+        MusicEditOperations operations, Actions actions, PlaybackActions playbackActions
+    ) {
         setLayout(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
@@ -55,7 +57,8 @@ public final class MainToolbarPanel extends JPanel {
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new DotRestToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new AccidentalToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ArticulationToolbar(actions)));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ModifyNoteToolbar(controller, actions)));
+        var modifyNoteToolbar = new ModifyNoteToolbar(operations, actions);
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), modifyNoteToolbar));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new BarlineToolbar(actions)));
         toolsPanel.add(createStaffAnnotationToolbarPanel(actions));
         add(toolsPanel, BorderLayout.WEST);

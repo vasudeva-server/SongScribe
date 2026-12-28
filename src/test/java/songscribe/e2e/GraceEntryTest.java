@@ -48,9 +48,9 @@ import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.TitleKind;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.renderer.ScoreColors;
 
@@ -102,7 +102,6 @@ class GraceEntryTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(app);
-    private final PlaybackDriver playback = new PlaybackDriver();
 
     @AfterEach
     void forgetTheOpenedFile() {
@@ -343,60 +342,26 @@ class GraceEntryTest extends E2ETest {
     }
 
     @Test
-    void testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback() {
+    void testPlayIsDisabledWhileTheGraceNoteWaitsForItsHost() {
         score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
-        var before = score.elementsOf(FIRST_LINE);
         score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
-        app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
-            playback.awaitPlaybackStart();
-
-            pressEscape();
-
-            assertThat(score.isGraceEntryInProgress()).as("Escape ends grace entry").isFalse();
-            assertThat(score.elementsOf(FIRST_LINE))
-                .as("Escape removes the grace note")
-                .containsExactlyElementsOf(before);
-            assertThat(playback.isPlaying()).as("the song is still playing").isTrue();
-            assertThat(app.isEnabled(AppDriver.graceEighthNoteAction()))
-                .as("the grace note button is enabled during playback")
+            assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
+                .as("Play is disabled while a grace note waits for its host")
                 .isFalse();
-        } finally {
-            playback.stopPlayback();
-        }
-    }
-
-    @Test
-    void testTheModeButtonStaysDisabledWhenPlaybackStopsDuringGraceEntry() {
-        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
-        score.selectDuration(AppDriver.graceEighthNoteAction());
-        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.awaitHostCanBePlaced();
-
-        try {
             assertThat(score.isModeCycleButtonEnabled())
                 .as("the mode button is disabled while a grace note waits for its host")
                 .isFalse();
-
-            app.clickToolbarButton(PlaybackDriver.actions().playStop());
-
-            try {
-                playback.awaitPlaybackStart();
-            } finally {
-                playback.stopPlayback();
-            }
-
-            playback.awaitPlaybackStop();
-            assertThat(score.isModeCycleButtonEnabled())
-                .as("the mode button stays disabled after playback stops")
-                .isFalse();
         } finally {
             pressEscape();
         }
 
+        assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
+            .as("Play is enabled after grace entry")
+            .isTrue();
         assertThat(score.isModeCycleButtonEnabled()).as("the mode button is enabled after grace entry").isTrue();
     }
 
@@ -424,29 +389,6 @@ class GraceEntryTest extends E2ETest {
         assertThat(score.elementsOf(FIRST_LINE))
             .as("the grace note is still held after the right click, so the drag away removes it")
             .containsExactlyElementsOf(before);
-    }
-
-    @Test
-    void testAClickDuringPlaybackLeavesTheGraceNoteWaitingForItsHost() {
-        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
-        var sizeBefore = score.elementsOf(FIRST_LINE).size();
-        score.selectDuration(AppDriver.graceEighthNoteAction());
-        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.awaitHostCanBePlaced();
-        app.clickToolbarButton(PlaybackDriver.actions().playStop());
-
-        try {
-            playback.awaitPlaybackStart();
-
-            app.clickAt(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
-
-            assertThat(playback.isPlaying()).as("the song is still playing").isTrue();
-            assertAGraceNoteWasPlaced(sizeBefore);
-            assertThat(score.isGraceEntryInProgress()).as("the grace note still waits for its host").isTrue();
-        } finally {
-            playback.stopPlayback();
-            pressEscape();
-        }
     }
 
     @Test
@@ -851,7 +793,8 @@ class GraceEntryTest extends E2ETest {
         app.pause();
 
         var shiftViewPx = AppDriver.readOnEventThread(() ->
-            Objects.requireNonNull(EditModeManager.getGraceEntry().hostPreviewOn(score.lineComponentOf(lineIndex)))
+            Objects.requireNonNull(MainFrame.getInstance().getScoreView().editMode().getGraceEntry()
+                .hostPreviewOn(score.lineComponentOf(lineIndex)))
                 .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
         var image = PixelCapture.capture(score.lineComponentOf(lineIndex));
         var inkTop = PixelCapture.inkBounds(image).y;

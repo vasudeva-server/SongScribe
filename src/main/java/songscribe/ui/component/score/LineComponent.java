@@ -65,7 +65,6 @@ import songscribe.ui.dialog.AttachmentDialogController;
 import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.SongTempoController;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.renderer.LineHighlights;
@@ -360,9 +359,7 @@ public class LineComponent extends ScoreComponent
     protected void clicked(MouseEvent e) {
         // DISABLE_WHEN_PLAYING does not stop all that a click does below, because the editors, the
         // dialogs other than Song Settings and the insertion do not all go through an action that
-        // consults its enabled state. The test comes before the grace note entry, because no
-        // preview shows during playback, so the click would remove a grace note that waits for its
-        // host.
+        // consults its enabled state.
         if (getScoreView().playback().isPlaying()) {
             return;
         }
@@ -580,7 +577,7 @@ public class LineComponent extends ScoreComponent
 
         if (getScoreView().getMode() == Mode.EDIT
             && (e.isAltDown() || pressHit instanceof HitTarget.StaffLine)) {
-            getScoreView().getController().setMode(Mode.SELECT);
+            getScoreView().setMode(Mode.SELECT);
         }
 
         // A lyric is selectable in EDIT mode too, in place and without switching modes; nothing else
@@ -693,11 +690,11 @@ public class LineComponent extends ScoreComponent
     }
 
     private GraceEntry getGraceEntry() {
-        return EditModeManager.getGraceEntry();
+        return getScoreView().editMode().getGraceEntry();
     }
 
     private InsertionPointMode getInsertionPointMode() {
-        return EditModeManager.getInsertionPointMode();
+        return getScoreView().editMode().getInsertionPointMode();
     }
 
     /**

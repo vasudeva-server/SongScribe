@@ -31,6 +31,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.TupletAction;
@@ -38,11 +39,11 @@ import songscribe.ui.menu.TupletMenuItems;
 
 public class TupletPopupButton extends PopupMenuButton {
 
-    private final ScoreViewController controller;
+    private final MusicEditOperations operations;
 
     private final List<TupletAction> tupletActions;
 
-    public TupletPopupButton(ScoreViewController controller, Actions actions) {
+    public TupletPopupButton(MusicEditOperations operations, Actions actions) {
         super(
             actions.tupletActions,
             actions.tupletAction(TupletGrade.TRIPLET),
@@ -50,7 +51,7 @@ public class TupletPopupButton extends PopupMenuButton {
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET)))
         );
-        this.controller = controller;
+        this.operations = operations;
         tupletActions = actions.tupletActions;
         MessageSubscription.addProcessListener(this);
     }
@@ -85,7 +86,7 @@ public class TupletPopupButton extends PopupMenuButton {
      * When no grade applies the previous default is kept: the whole button is disabled.
      */
     private void updateDefaultAction() {
-        var menuState = controller.tupletMenuState();
+        var menuState = operations.tupletMenuState();
 
         for (var action : tupletActions) {
             if (menuState.validGrades().contains(action.getGrade())) {

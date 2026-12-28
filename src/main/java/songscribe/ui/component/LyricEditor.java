@@ -1083,7 +1083,7 @@ public final class LyricEditor extends BaseTextField {
         // KeyboardFocusManager doesn't retain the detached JTextComponent as focus owner.
         score.requestFocusInWindow();
 
-        score.removeLyricEditor();
+        score.removeLyricEditor(this);
         repaintHyphenChainPreview();
     }
 

@@ -30,34 +30,28 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.AbstractAction;
-import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
 import songscribe.dom.Direction;
-import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.Mode;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.ToggleNotationAction;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.selection.Selection;
-import songscribe.ui.selection.SelectionCoordinator;
 
 /**
  * Handles mouse and keyboard input that lands on the {@link ScoreView} itself rather
  * than on any score component.
  */
-public final class ScoreInputHandler extends KeyAdapter
+final class ScoreInputHandler extends KeyAdapter
     implements FocusListener, MouseListener, MouseWheelListener {
 
-    private final InputHandlerCallback callback;
+    private final ScoreView score;
 
-    public ScoreInputHandler(InputHandlerCallback callback) {
-        this.callback = callback;
+    ScoreInputHandler(ScoreView score) {
+        this.score = score;
     }
 
     @Override
@@ -68,7 +62,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
         // A click that reaches the view landed on no score component; each score
         // component handles its own.
-        callback.cancelPlacementAndDeselect();
+        score.cancelPlacementAndDeselect();
     }
 
     @Override
@@ -77,7 +71,7 @@ public final class ScoreInputHandler extends KeyAdapter
             return;
         }
 
-        callback.takeFocus();
+        score.takeFocus();
     }
 
     @Override
@@ -94,7 +88,7 @@ public final class ScoreInputHandler extends KeyAdapter
         // Belt and braces: leaving the score normally exits the owning line first, which takes
         // its own preview down. This covers the cursor leaving without that exit being
         // delivered, where the preview would otherwise be left painted.
-        callback.getPreviewManager().takeDownPreview();
+        score.getPreviewManager().takeDownPreview();
     }
 
     @Override
@@ -103,35 +97,35 @@ public final class ScoreInputHandler extends KeyAdapter
 
     @Override
     public void focusLost(FocusEvent e) {
-        callback.getPreviewManager().forgetAlt();
+        score.getPreviewManager().forgetAlt();
     }
 
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {
         if ((e.getModifiersEx() & UIUtils.MENU_SHORTCUT_MASK) != UIUtils.MENU_SHORTCUT_MASK) {
-            callback.forwardWheelScroll(e);
+            score.forwardWheelScroll(e);
             return;
         }
 
         // The menu-shortcut modifier held during a wheel/two-finger-scroll gesture is the
         // platform zoom convention (Cmd+scroll on macOS, Ctrl+scroll elsewhere).
         e.consume();
-        callback.zoomByWheel(e.getPreciseWheelRotation(), e.getPoint());
+        score.zoomByWheel(e.getPreciseWheelRotation(), e.getPoint());
     }
 
     @Override
     public void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            callback.getPreviewManager().altDidChange(true);
+            score.getPreviewManager().altDidChange(true);
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-            if (EditModeManager.getGraceEntry().isInProgress()) {
-                EditModeManager.getGraceEntry().cancel();
-            } else if (EditModeManager.getInsertionPointMode().isInProgress()) {
+            if (score.editMode().getGraceEntry().isInProgress()) {
+                score.editMode().getGraceEntry().cancel();
+            } else if (score.editMode().getInsertionPointMode().isInProgress()) {
                 // First Escape cancels the pending placement and leaves any selection intact;
                 // a second Escape then falls through to the deselect below.
-                EditModeManager.getInsertionPointMode().cancel();
-            } else if (callback.isInSelectMode()) {
-                callback.clearSelection();
+                score.editMode().getInsertionPointMode().cancel();
+            } else if (score.isInSelectMode()) {
+                score.clearSelection();
             }
         }
     }
@@ -139,31 +133,26 @@ public final class ScoreInputHandler extends KeyAdapter
     @Override
     public void keyReleased(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            callback.getPreviewManager().altDidChange(false);
+            score.getPreviewManager().altDidChange(false);
         }
     }
 
-    private static final int[] KEY_CODES = {
-        KeyEvent.VK_UP,
-        KeyEvent.VK_DOWN,
-        KeyEvent.VK_LEFT,
-        KeyEvent.VK_RIGHT,
-        KeyEvent.VK_PAGE_UP,
-        KeyEvent.VK_PAGE_DOWN,
-        KeyEvent.VK_ENTER,
-    };
+    ScoreKeyBindings installKeyBindings(JComponent component) {
+        var keyBindings = new ScoreKeyBindings(component);
 
-    Map<KeyStroke, Object> installKeyBindings(JComponent component) {
-        var bindings = new LinkedHashMap<KeyStroke, Object>();
-        var keyBindings = new KeyBindings(bindings, component);
-
-        for (var keyCode : KEY_CODES) {
-            registerBinding(keyBindings, KeyStroke.getKeyStroke(keyCode, 0));
-        }
-
-        // Shift+Left/Right extend or shrink an existing selection.
-        registerBinding(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.SHIFT_DOWN_MASK));
-        registerBinding(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), this::placeOrEditLyric);
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), () -> shiftSelectionPitch(Direction.UP));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), () -> shiftSelectionPitch(Direction.DOWN));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0), () -> moveSelection(Selection.Step.PREVIOUS));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0), () -> moveSelection(Selection.Step.NEXT));
+        bind(
+            keyBindings,
+            KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.SHIFT_DOWN_MASK),
+            () -> extendSelection(Selection.Step.PREVIOUS));
+        bind(
+            keyBindings,
+            KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK),
+            () -> extendSelection(Selection.Step.NEXT));
 
         // The keystroke is the constant the action the binding falls through to also uses, not a
         // literal repeated here: the fall-through only reaches the right action while the two
@@ -177,20 +166,7 @@ public final class ScoreInputHandler extends KeyAdapter
         registerLastInsertionBinding(
             keyBindings, ToggleNotationAction.TIE_KEYSTROKE, ScoreViewController::toggleTieWithPrevious);
 
-        return bindings;
-    }
-
-    /**
-     * @param bindings every keystroke bound, with the key that the input map and the action map
-     *     share for it
-     */
-    private record KeyBindings(Map<? super KeyStroke, Object> bindings, JComponent component) {
-
-        void register(KeyStroke keyStroke, Action action) {
-            var actionKey = new Object();
-            bindings.put(keyStroke, actionKey);
-            new ComponentKeyBinding(ComponentKeyBinding.Scope.FOCUSED, keyStroke, actionKey, action).bindTo(component);
-        }
+        return keyBindings;
     }
 
     /**
@@ -204,7 +180,7 @@ public final class ScoreInputHandler extends KeyAdapter
      * disabled lets the search reach the target action's own accelerator in the root pane.
      */
     private void registerLastInsertionBinding(
-        KeyBindings keyBindings,
+        ScoreKeyBindings keyBindings,
         KeyStroke keyStroke,
         Consumer<? super ScoreViewController> operation
     ) {
@@ -214,104 +190,67 @@ public final class ScoreInputHandler extends KeyAdapter
                 public boolean isEnabled() {
                     // A grace note entry and a pending placement own the keyboard while they are in
                     // progress, matching the precedence the Escape branch establishes above.
-                    // The mode test comes first so the manager is not consulted outside edit mode.
-                    return callback.getMode() == Mode.EDIT
-                        && !EditModeManager.getGraceEntry().isInProgress()
-                        && !EditModeManager.getInsertionPointMode().isInProgress();
+                    return score.getMode() == Mode.EDIT
+                        && !score.editMode().getGraceEntry().isInProgress()
+                        && !score.editMode().getInsertionPointMode().isInProgress();
                 }
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    operation.accept(callback.getController());
+                    operation.accept(score.getController());
                 }
             });
     }
 
-    private void registerBinding(KeyBindings keyBindings, KeyStroke keyStroke) {
-        var shift = (keyStroke.getModifiers() & InputEvent.SHIFT_DOWN_MASK) != 0;
-        keyBindings.register(keyStroke, new KeyAction(callback, keyStroke.getKeyCode(), shift));
+    private static void bind(ScoreKeyBindings keyBindings, KeyStroke keyStroke, Runnable body) {
+        keyBindings.register(keyStroke,
+            new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    body.run();
+                }
+            });
     }
 
-    private static class KeyAction extends AbstractAction {
+    /**
+     * A pending placement is made at its tracked insertion point, and stays pending with no tracked
+     * point. With none pending, the lyric editor opens on the selection.
+     */
+    private void placeOrEditLyric() {
+        var insertionPointMode = score.editMode().getInsertionPointMode();
 
-        private final InputHandlerCallback callback;
-        private final int code;
-        private final boolean shift;
+        if (insertionPointMode.isInProgress()) {
+            insertionPointMode.place();
+        } else {
+            score.editLyricOnSelection();
+        }
+    }
 
-        KeyAction(InputHandlerCallback callback, int code, boolean shift) {
-            this.callback = callback;
-            this.code = code;
-            this.shift = shift;
+    private void shiftSelectionPitch(Direction direction) {
+        var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
+
+        if (elementRange != null) {
+            score.getController().shiftSelectionPitch(elementRange, direction);
+        }
+    }
+
+    private void moveSelection(Selection.Step step) {
+        if (score.getSelectionCoordinator().moveSelection(step)) {
+            score.selectionChanged();
+        }
+    }
+
+    private void extendSelection(Selection.Step step) {
+        var range = score.getSelectionCoordinator().getRange();
+
+        if (range == null) {
+            return;
         }
 
-        @Override
-        public void actionPerformed(ActionEvent e) {
-            // Return/Enter completes a pending placement at the tracked insertion point;
-            // with no tracked point it is a no-op and the placement stays pending. With no
-            // placement pending it opens the lyric editor on the current selection.
-            if (code == KeyEvent.VK_ENTER) {
-                var insertionPointMode = EditModeManager.getInsertionPointMode();
+        var target = range.extensionTarget(step);
 
-                if (insertionPointMode.isInProgress()) {
-                    insertionPointMode.place();
-                } else {
-                    callback.editLyricOnSelection();
-                }
-
-                return;
-            }
-
-            var coordinator = callback.getSelectionCoordinator();
-            var elementRange = coordinator.getSelectedElementRange();
-
-            // Shift+Left/Right extend the active selection; with no selection there is
-            // nothing to extend.
-            if (shift) {
-                if (elementRange != null) {
-                    extendSelection(coordinator);
-                }
-
-                return;
-            }
-
-            // With an active selection, arrow keys control that selection.
-            if (elementRange != null) {
-                handleSelectionArrow(coordinator);
-            }
-        }
-
-        private void extendSelection(SelectionCoordinator coordinator) {
-            var range = coordinator.getRange();
-
-            if (range == null) {
-                return;
-            }
-
-            var target = range.extensionTarget(
-                (code == KeyEvent.VK_LEFT) ? Selection.Step.PREVIOUS : Selection.Step.NEXT);
-
-            if (target != null) {
-                callback.extendSelectionTo(target);
-            }
-        }
-
-        private void handleSelectionArrow(SelectionCoordinator coordinator) {
-            switch (code) {
-                case KeyEvent.VK_UP -> callback.getController().shiftSelectionPitch(Direction.UP);
-                case KeyEvent.VK_DOWN -> callback.getController().shiftSelectionPitch(Direction.DOWN);
-                case KeyEvent.VK_LEFT -> moveSelection(coordinator, Selection.Step.PREVIOUS);
-                case KeyEvent.VK_RIGHT -> moveSelection(coordinator, Selection.Step.NEXT);
-                default -> { }
-            }
-
-            // Up/Down repaint via the SongDidChangeNotification the pitch shift commits;
-            // Left/Right repaint through the selection coordinator.
-        }
-
-        private void moveSelection(SelectionCoordinator coordinator, Selection.Step step) {
-            if (coordinator.moveSelection(step)) {
-                callback.selectionChanged();
-            }
+        if (target != null) {
+            score.extendSelectionTo(target);
         }
     }
 }

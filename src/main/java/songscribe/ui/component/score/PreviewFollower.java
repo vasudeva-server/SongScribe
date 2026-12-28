@@ -49,7 +49,7 @@ import songscribe.ui.component.ScoreView;
 public final class PreviewFollower {
 
     /**
-     * A handler of a song change at this priority runs after that of {@code ScoreViewController},
+     * A handler of a song change at this priority runs after that of {@code ScoreViewRefresh},
      * so the preview is placed on the new layout. A handler of a song change or of a load runs after
      * {@code LintCalloutController}, which hides the callout: while a callout is under the pointer,
      * the score view answers no mouse position.

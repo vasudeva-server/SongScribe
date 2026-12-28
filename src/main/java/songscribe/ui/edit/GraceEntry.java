@@ -203,9 +203,16 @@ public final class GraceEntry {
 
     private final PreviewElementManager previewManager;
 
-    public GraceEntry(ActionReflector actionReflector, PreviewElementManager previewManager) {
+    private final EntryState entryState;
+
+    public GraceEntry(
+        ActionReflector actionReflector,
+        PreviewElementManager previewManager,
+        EntryState entryState
+    ) {
         this.actionReflector = actionReflector;
         this.previewManager = previewManager;
+        this.entryState = entryState;
     }
 
     public boolean isInProgress() {
@@ -433,7 +440,7 @@ public final class GraceEntry {
         // the line's layout directly to lay out and render the new grace note.
         lineComponent.invalidateLayout();
 
-        EditModeManager.getEntryState().reset();
+        entryState.reset();
 
         // The entry must be in progress before the message is posted, so that
         // UIAction.enableFromGraceEntry disables the actions lacking ENABLED_DURING_GRACE_ENTRY.

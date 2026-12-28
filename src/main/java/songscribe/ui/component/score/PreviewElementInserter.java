@@ -117,7 +117,7 @@ final class PreviewElementInserter {
         }
 
         editClearingSelection(lineComponent, opLabel, () -> {
-            EditModeManager.elementWasPlaced(line, substitution.make());
+            lineComponent.getScoreView().editMode().elementWasPlaced(line, substitution.make());
             startingMarkStep.run();
         });
     }
@@ -134,7 +134,8 @@ final class PreviewElementInserter {
 
         if (joinedRepeatIndex != null) {
             var neighborIndex = line.getElementIndex(projectedLine.getElement(joinedRepeatIndex));
-            editClearingSelection(lineComponent, opLabel, () -> joinRepeatInto(line, neighborIndex));
+            editClearingSelection(lineComponent, opLabel, () ->
+                joinRepeatInto(lineComponent.getScoreView().editMode(), line, neighborIndex));
             return;
         }
 
@@ -197,7 +198,8 @@ final class PreviewElementInserter {
             return null;
         }
 
-        return new AcceptedInsertion<>(edit.line(), edit.index(), element);
+        return new AcceptedInsertion<>(
+            lineComponent.getScoreView().editMode(), edit.line(), edit.index(), element);
     }
 
     /**
@@ -205,9 +207,9 @@ final class PreviewElementInserter {
      *
      * @param neighborIndex the index of the repeat on the line that the clicked one joins
      */
-    private static void joinRepeatInto(Line line, int neighborIndex) {
+    private static void joinRepeatInto(EditModeManager editMode, Line line, int neighborIndex) {
         line.setElement(neighborIndex, line.joinedRepeatFrom(neighborIndex));
-        EditModeManager.elementWasPlaced(line, neighborIndex);
+        editMode.elementWasPlaced(line, neighborIndex);
     }
 
     /**

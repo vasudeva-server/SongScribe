@@ -26,7 +26,6 @@ import songscribe.dom.NoteElement;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.SlideRenderer;
 
@@ -50,7 +49,7 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        var hostPreview = EditModeManager.getGraceEntry().hostPreviewOn(line);
+        var hostPreview = getScoreView().editMode().getGraceEntry().hostPreviewOn(line);
 
         if (hostPreview == null) {
             return null;

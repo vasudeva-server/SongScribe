@@ -41,7 +41,6 @@ import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.edit.EditModeManager;
 
 /**
  * The preview element of note input on one score view: what it is, where it is, and whether it
@@ -160,8 +159,17 @@ public final class PreviewElementManager {
     public void renewPreviewElement() {
         // Nothing here may ask what is under the pointer: the layout of the line does not hold the
         // placed element yet.
-        replaceElement(NoteEntrySelection.newElement());
+        replaceElement(newEntryElement());
         repaintScoreView();
+    }
+
+    /** Sets the preview element to the one that the next click enters now. */
+    public void rebuildPreviewElement() {
+        setPreviewElement(newEntryElement());
+    }
+
+    private StaffElement newEntryElement() {
+        return NoteEntrySelection.newElement(scoreView.editMode().getEntryState().choices());
     }
 
     private void replaceElement(@Nullable StaffElement element) {
@@ -178,7 +186,7 @@ public final class PreviewElementManager {
         }
 
         MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
-        EditModeManager.getGraceEntry().previewDidChange();
+        scoreView.editMode().getGraceEntry().previewDidChange();
     }
 
     /**
@@ -424,7 +432,7 @@ public final class PreviewElementManager {
         return scoreView.getMode() == Mode.EDIT
             && !isAltDown
             && !scoreView.playback().isPlaying()
-            && !EditModeManager.getInsertionPointMode().isInProgress();
+            && !scoreView.editMode().getInsertionPointMode().isInProgress();
     }
 
     private OverlayUpdate placeAt(LineComponent lineComponent, Point pointViewPx) {
@@ -452,7 +460,7 @@ public final class PreviewElementManager {
 
         var layoutResult = lineComponent.requireLayoutResult();
         var line = lineComponent.getLine();
-        var graceEntry = EditModeManager.getGraceEntry();
+        var graceEntry = scoreView.editMode().getGraceEntry();
 
         // The answer needs the layout, which is made above.
         var hostPreview = graceEntry.hostPreviewOn(lineComponent);

@@ -297,7 +297,8 @@ class PlaybackTest extends E2ETest {
 
         playAndStop();
 
-        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getSingleSelectedElement()))
+        assertThat(GuiActionRunner.execute(
+            () -> ScoreDriver.scoreView().getSelectionCoordinator().getSingleSelectedElement()))
             .as("the rest is still selected")
             .isSameAs(GuiActionRunner.execute(() -> score.song().elementAt(rest)));
     }

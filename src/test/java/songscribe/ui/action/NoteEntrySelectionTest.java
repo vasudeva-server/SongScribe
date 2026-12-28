@@ -23,8 +23,6 @@ package songscribe.ui.action;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -34,8 +32,8 @@ import songscribe.dom.AccidentalState;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Dots;
 import songscribe.dom.NoteElement;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
+import songscribe.ui.edit.EntryState;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -47,17 +45,6 @@ class NoteEntrySelectionTest extends UnitTest {
         public String toString() {
             return description;
         }
-    }
-
-    @BeforeAll
-    void setUpEditMode() {
-        MockEnvHelper.setupMockEnv();
-    }
-
-    /** The entry state lives for the process, so other test classes read it too. */
-    @AfterEach
-    void resetEntryState() {
-        EditModeManager.getEntryState().reset();
     }
 
     static Stream<DecorationCase> decorationCases() {
@@ -88,20 +75,22 @@ class NoteEntrySelectionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("decorationCases")
     void testAResetLeavesTheNextNoteUndecorated(DecorationCase testCase) {
-        var entryState = EditModeManager.getEntryState();
+        var entryState = new EntryState();
 
         entryState.choose(testCase.choices());
-        assertThat(testCase.isCarried().test(newNote())).as("the next note carries the choice").isTrue();
+        assertThat(testCase.isCarried().test(newNote(entryState)))
+            .as("the next note carries the choice")
+            .isTrue();
 
         entryState.reset();
 
-        var note = newNote();
+        var note = newNote(entryState);
         assertThat(note.dots()).isEqualTo(Dots.NONE);
         assertThat(note.accidentalState()).isInstanceOf(AccidentalState.Adopting.class);
         assertThat(note.getArticulations()).isEmpty();
     }
 
-    private static NoteElement newNote() {
-        return (NoteElement) NoteEntrySelection.newElement();
+    private static NoteElement newNote(EntryState entryState) {
+        return (NoteElement) NoteEntrySelection.newElement(entryState.choices());
     }
 }

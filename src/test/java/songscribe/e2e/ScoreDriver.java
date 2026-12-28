@@ -78,7 +78,6 @@ import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.component.score.PreviewElementOverlay;
 import songscribe.ui.component.score.TitleComponent;
 import songscribe.ui.component.score.TitleKind;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 
@@ -368,7 +367,7 @@ final class ScoreDriver {
 
     /** Null when no element is selected. */
     @Nullable ElementRangeInLine selection() {
-        return GuiActionRunner.execute(() -> scoreView().getSelectedElementRange());
+        return GuiActionRunner.execute(() -> scoreView().getSelectionCoordinator().getSelectedElementRange());
     }
 
     /**
@@ -689,7 +688,12 @@ final class ScoreDriver {
 
     /** Whether a placement, such as a paste, waits for a click on its insertion point. */
     boolean isPlacementPending() {
-        return AppDriver.readOnEventThread(() -> EditModeManager.getInsertionPointMode().isInProgress());
+        return AppDriver.readOnEventThread(
+            () -> MainFrame.getInstance()
+                .getScoreView()
+                .editMode()
+                .getInsertionPointMode()
+                .isInProgress());
     }
 
     /**
@@ -697,7 +701,8 @@ final class ScoreDriver {
      * {@link #awaitHostCanBePlaced} before a step that needs the grace note to wait for its host.
      */
     boolean isGraceEntryInProgress() {
-        return AppDriver.readOnEventThread(() -> EditModeManager.getGraceEntry().isInProgress());
+        return AppDriver.readOnEventThread(
+            () -> MainFrame.getInstance().getScoreView().editMode().getGraceEntry().isInProgress());
     }
 
     /**
@@ -716,7 +721,7 @@ final class ScoreDriver {
 
     /** It reads live line components, so call it on the event thread. */
     private boolean canPlaceHost() {
-        var graceEntry = EditModeManager.getGraceEntry();
+        var graceEntry = MainFrame.getInstance().getScoreView().editMode().getGraceEntry();
 
         return lineComponents().stream()
             .anyMatch(lineComponent -> graceEntry.hostPreviewOn(lineComponent) != null);

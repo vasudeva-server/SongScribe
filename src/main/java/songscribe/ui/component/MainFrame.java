@@ -88,12 +88,11 @@ import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
+import songscribe.ui.VisibleDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
-import songscribe.ui.VisibleDialogs;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.menu.MainMenuBar;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
@@ -562,7 +561,7 @@ public class MainFrame extends JFrame {
     }
 
     private void cancelPendingPlacement() {
-        EditModeManager.getInsertionPointMode().cancel();
+        scoreView.editMode().getInsertionPointMode().cancel();
     }
 
     private void installDesktopHandlers() {
@@ -628,7 +627,8 @@ public class MainFrame extends JFrame {
         contentPane.setLayout(new BorderLayout());
 
 
-        var toolbarPanel = new MainToolbarPanel(scoreView.getController(), actions, playbackActions);
+        var toolbarPanel = new MainToolbarPanel(
+            scoreView.getMusicEditOperations(), actions, playbackActions);
 
 
         if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {

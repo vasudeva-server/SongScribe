@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,6 +47,7 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 /** How long {@link LastInsertion#get} holds a placed element. */
 class LastInsertionLifetimeTest extends UnitTest {
 
+    private final LastInsertion lastInsertion = new LastInsertion();
     private StaffElement placed;
     private Song song;
 
@@ -55,19 +55,13 @@ class LastInsertionLifetimeTest extends UnitTest {
     void setUp() {
         placed = crotchet();
         song = songOfLines(List.of(placed, finalDoubleBarline()));
-        clearLastInsertion();
-    }
-
-    @AfterEach
-    void tearDown() {
-        clearLastInsertion();
     }
 
     @Test
     void testThePlacedElementIsTheLastInsertionOnceItsEditCommits() {
         place(placed);
 
-        assertThat(LastInsertion.get()).isEqualTo(new Insertion(placed));
+        assertThat(lastInsertion.get()).isEqualTo(new Insertion(placed));
     }
 
     @Test
@@ -75,11 +69,11 @@ class LastInsertionLifetimeTest extends UnitTest {
         var line = song.getLine(0);
 
         song.edit(null, () -> {
-            LastInsertion.arm(placed);
+            lastInsertion.arm(placed);
             line.deleteElements(line.effectiveRange(ElementRange.single(line.getElementIndex(placed))));
         });
 
-        assertThat(LastInsertion.get()).isNull();
+        assertThat(lastInsertion.get()).isNull();
     }
 
     private record ClearCase(String description, Consumer<Song> change) {
@@ -107,27 +101,23 @@ class LastInsertionLifetimeTest extends UnitTest {
 
         testCase.change().accept(song);
 
-        assertThat(LastInsertion.get()).isNull();
+        assertThat(lastInsertion.get()).isNull();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("clearCases")
     void testALaterChangeClearsAKeptInsertion(ClearCase testCase) {
-        LastInsertion.keep(new Insertion(placed));
-        assertThat(LastInsertion.get()).isEqualTo(new Insertion(placed));
+        lastInsertion.keep(new Insertion(placed));
+        assertThat(lastInsertion.get()).isEqualTo(new Insertion(placed));
 
         testCase.change().accept(song);
 
-        assertThat(LastInsertion.get()).isNull();
-    }
-
-    private static void clearLastInsertion() {
-        MessageCenter.post(new ModeDidChangeNotification(Mode.EDIT));
+        assertThat(lastInsertion.get()).isNull();
     }
 
     private void place(StaffElement element) {
         song.edit(null, () -> {
-            LastInsertion.arm(element);
+            lastInsertion.arm(element);
             song.insertEmptyLine(song.lineCount());
         });
     }

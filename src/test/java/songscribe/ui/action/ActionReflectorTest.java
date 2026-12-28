@@ -25,7 +25,6 @@ import java.util.List;
 import javax.swing.JToggleButton;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +38,6 @@ import songscribe.hit.HitTarget;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -109,16 +107,10 @@ class ActionReflectorTest extends UnitTest {
         coordinator = env.coordinator();
         // A reflector stays on the message bus for the life of the process, so the reflector of an
         // earlier test still answers each message. It must not reach the action of this test.
-        var reflector = new ActionReflector(coordinator);
+        var reflector = new ActionReflector(coordinator, env.score().editMode().getEntryState());
         reflector.setActions(List.of(action));
         when(env.score().getActionReflector()).thenReturn(reflector);
         lineOfNotes = lineOf(crotchet(), crotchet());
-    }
-
-    /** The entry state lives for the process, so other test classes read it too. */
-    @AfterEach
-    void resetEntryState() {
-        EditModeManager.getEntryState().reset();
     }
 
     private void select(@Nullable Selection selection) {

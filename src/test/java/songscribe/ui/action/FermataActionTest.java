@@ -94,7 +94,7 @@ class FermataActionTest extends UnitTest {
 
         when(coordinator.getSelectedElementRange()).thenReturn(selection.elementRange());
         when(coordinator.requireRange()).thenReturn(selection);
-        when(env.score().getRangeSize()).thenReturn(selection.range().size());
+        when(coordinator.getRangeSize()).thenReturn(selection.range().size());
 
         return FermataAction.createAction(env.frame());
     }

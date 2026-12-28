@@ -53,8 +53,8 @@ import songscribe.ui.VisibleDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
+import songscribe.ui.edit.EntryState;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
@@ -78,7 +78,8 @@ public abstract class UIAction extends AbstractAction {
          * Keeps the action enabled while {@link GraceEntry#isInProgress()}. An action lacking
          * it is disabled during a grace note entry, because one that inserts, removes or replaces an
          * element, replays undo, or replaces or serializes the document invalidates what the
-         * entry holds. An action carrying it states beside it why it is safe.
+         * entry holds, and a playback must not start while a grace note waits for its host.
+         * An action carrying it states beside it why it is safe.
          */
         ENABLED_DURING_GRACE_ENTRY,
         DISABLE_IN_SELECT_MODE,
@@ -186,9 +187,12 @@ public abstract class UIAction extends AbstractAction {
          */
         EntryChoices chosenIn(EntryChoices choices, Toggle toggle);
 
+        /** The entry state of the score view that this action acts on. */
+        EntryState viewEntryState();
+
         /** Call it only while no element is selected, after the check mark has its new state. */
         default void choose() {
-            var entryState = EditModeManager.getEntryState();
+            var entryState = viewEntryState();
             entryState.choose(chosenIn(entryState.choices(), Toggle.of(isSelected())));
         }
     }
@@ -339,6 +343,10 @@ public abstract class UIAction extends AbstractAction {
 
     protected ScoreView getScoreView() {
         return mainFrame.getScoreView();
+    }
+
+    public EntryState viewEntryState() {
+        return getScoreView().editMode().getEntryState();
     }
 
     protected ScoreViewController getScoreViewController() {
@@ -529,8 +537,8 @@ public abstract class UIAction extends AbstractAction {
     }
 
     private boolean enableFromSelectedElements(ScoreView score) {
-        return rules.acceptsSelection(
-            score.getSelectionCoordinator().isLineSelected(), score.getRangeSize());
+        var coordinator = score.getSelectionCoordinator();
+        return rules.acceptsSelection(coordinator.isLineSelected(), coordinator.getRangeSize());
     }
 
     private boolean enableFromPlaybackState(ScoreView score) {
@@ -546,11 +554,13 @@ public abstract class UIAction extends AbstractAction {
     }
 
     private boolean enableFromGraceEntry() {
-        return hasFlag(Flag.ENABLED_DURING_GRACE_ENTRY) || !EditModeManager.getGraceEntry().isInProgress();
+        return hasFlag(Flag.ENABLED_DURING_GRACE_ENTRY)
+            || !getScoreView().editMode().getGraceEntry().isInProgress();
     }
 
     private boolean enableFromInsertionPointMode() {
-        return hasFlag(Flag.ENABLED_DURING_PLACEMENT) || !EditModeManager.getInsertionPointMode().isInProgress();
+        return hasFlag(Flag.ENABLED_DURING_PLACEMENT)
+            || !getScoreView().editMode().getInsertionPointMode().isInProgress();
     }
 
     private boolean enableFromTextEditingState() {
@@ -578,12 +588,12 @@ public abstract class UIAction extends AbstractAction {
     }
 
     private boolean enableFromChosenRestMode() {
-        return !hasFlag(Flag.DISABLE_IN_REST_MODE) || !EditModeManager.getEntryState().choices().restMode();
+        return !hasFlag(Flag.DISABLE_IN_REST_MODE) || !viewEntryState().choices().restMode();
     }
 
     private boolean enableFromChosenBar() {
         return !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED)
-            || !EditModeManager.getEntryState().choices().type().isNonDuration();
+            || !viewEntryState().choices().type().isNonDuration();
     }
 
     private boolean enableFromChosenGraceNote() {
@@ -591,7 +601,7 @@ public abstract class UIAction extends AbstractAction {
         // apply to it. Accidentals and articulations can, and stay enabled so the grace
         // note can be decorated before it is placed.
         return !hasFlag(Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED)
-            || EditModeManager.getEntryState().choices().type() != ElementType.GRACE_QUAVER;
+            || viewEntryState().choices().type() != ElementType.GRACE_QUAVER;
     }
 
     /**

@@ -32,7 +32,6 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.AttachmentRenderer;
 import songscribe.ui.renderer.AttributionRenderer;
@@ -97,7 +96,9 @@ class LineRenderer {
         var activeEditor = score.getActiveLyricEditor();
         var editedLyric = activeEditor == null ? null : activeEditor.editedLyric();
 
-        var highlights = LineHighlights.builder(line, line.index(), score.getLintReport(), score)
+        var lintReport = score.getLintReport();
+        var highlights = LineHighlights
+            .builder(line, line.index(), lintReport, score.getSelectionCoordinator())
             .setReplacementTarget(score.getPreviewManager().replacementTargetLocation())
             .setPlaying(lineComponent.getPlayingNote())
             .build();
@@ -178,7 +179,9 @@ class LineRenderer {
             return color;
         }
 
-        if (EditModeManager.getGraceEntry().isPendingCancel(lineComponent.getLine().getElement(elementIndex))) {
+        var element = lineComponent.getLine().getElement(elementIndex);
+
+        if (lineComponent.getScoreView().editMode().getGraceEntry().isPendingCancel(element)) {
             return ScoreColors.PENDING_CANCEL_COLOR;
         }
 
@@ -196,7 +199,8 @@ class LineRenderer {
      */
     private void renderPendingConnectGlissando(Graphics2D g2, LineInvariants invariants) {
         var line = invariants.line();
-        var note = EditModeManager.getGraceEntry().pendingConnectNoteOn(line);
+        var graceEntry = lineComponent.getScoreView().editMode().getGraceEntry();
+        var note = graceEntry.pendingConnectNoteOn(line);
 
         if (note == null) {
             return;

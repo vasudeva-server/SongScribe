@@ -62,11 +62,7 @@ public final class PlayStopAction extends UIAction {
             AvailabilityRules.DEFAULT.and(
                 Flag.DISABLE_WHEN_EDITING_TEXT,
                 Flag.DISABLE_WHEN_SONG_EMPTY,
-                Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
-                // Playback only reads the song. The playing indices it pushes into a line
-                // component color a note and nothing more, so one that a grace note shifts
-                // highlights the wrong note until the next update and touches no grace state.
-                Flag.ENABLED_DURING_GRACE_ENTRY
+                Flag.DISABLE_WHEN_MIDI_UNAVAILABLE
             )
         );
         preferenceBindings.onNotify(Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);

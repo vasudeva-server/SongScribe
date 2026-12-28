@@ -210,7 +210,8 @@ class SpeedRangeTest extends E2ETest {
     }
 
     private @Nullable StaffElement selectedElement() {
-        return GuiActionRunner.execute(() -> ScoreDriver.scoreView().getSingleSelectedElement());
+        return GuiActionRunner.execute(
+            () -> ScoreDriver.scoreView().getSelectionCoordinator().getSingleSelectedElement());
     }
 
     private static final class ClipboardRecorder {

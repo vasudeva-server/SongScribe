@@ -6,9 +6,8 @@ Read `ScoreView` first.
 
 - `ScoreView`
 - `ScoreViewController`
-- `ScoreViewState`
+- `ScoreViewRefresh`
 - `ScoreInputHandler`
-- `InputHandlerCallback`
 - `songscribe.ui.component.score`
 
 ## Rules

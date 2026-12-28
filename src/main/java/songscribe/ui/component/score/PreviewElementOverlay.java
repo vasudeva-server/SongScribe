@@ -32,7 +32,6 @@ import songscribe.dom.NoteElement;
 import songscribe.layout.LayoutElementMemo;
 import songscribe.layout.PreviewPlacement;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ElementFrame;
@@ -129,7 +128,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
     private @Nullable Double calculateElementXSs(
         LineComponent line, PreviewElementManager.ShownPreview preview
     ) {
-        var graceEntry = EditModeManager.getGraceEntry();
+        var graceEntry = getScoreView().editMode().getGraceEntry();
 
         if (graceEntry.isInProgress()) {
             var hostPreview = graceEntry.hostPreviewOn(line);

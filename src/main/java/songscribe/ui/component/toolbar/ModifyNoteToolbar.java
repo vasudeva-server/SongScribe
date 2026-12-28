@@ -20,19 +20,19 @@
 
 package songscribe.ui.component.toolbar;
 
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.action.Actions;
-import songscribe.ui.component.ScoreViewController;
 import songscribe.ui.component.ToolbarButton;
 import songscribe.ui.component.TupletPopupButton;
 
 public class ModifyNoteToolbar extends Toolbar {
 
-    public ModifyNoteToolbar(ScoreViewController controller, Actions actions) {
+    public ModifyNoteToolbar(MusicEditOperations operations, Actions actions) {
         add(new ToolbarButton(actions.glissandoAction));
         add(new ToolbarButton(actions.fallAction));
         add(new ToolbarButton(actions.toggleBeamAction));
         add(new ToolbarButton(actions.toggleTieAction));
-        add(new TupletPopupButton(controller, actions));
+        add(new TupletPopupButton(operations, actions));
         add(new ToolbarButton(actions.flipStemDirectionAction));
         add(new ToolbarButton(actions.editLyricAction));
     }

@@ -43,6 +43,6 @@ public abstract class RangeEditAction extends ScoreFocusedEditAction {
 
     @Override
     protected final boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getRangeSize() > 0;
+        return scoreView.getSelectionCoordinator().getRangeSize() > 0;
     }
 }

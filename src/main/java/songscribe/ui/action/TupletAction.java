@@ -71,12 +71,12 @@ public final class TupletAction extends SelectionMirroredUIAction {
 
     @Override
     protected boolean mirroredState() {
-        return getScoreViewController().tupletMenuState().checkedGrade() == grade;
+        return getMusicEditOperations().tupletMenuState().checkedGrade() == grade;
     }
 
     @Override
     protected boolean enableFromOwnRule() {
-        return getScoreViewController().tupletMenuState().validGrades().contains(grade);
+        return getMusicEditOperations().tupletMenuState().validGrades().contains(grade);
     }
 
     @Override

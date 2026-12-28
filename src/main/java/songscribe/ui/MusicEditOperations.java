@@ -64,7 +64,7 @@ import songscribe.undo.OpNames;
  *
  * <p>An instance edit acts on the selected range. The caller must have one selected, and the
  * edit's matching {@code can…} question, where it has one, must hold for it. A static edit acts on
- * the last insertion.
+ * the elements or the last insertion that the caller gives it.
  */
 public final class MusicEditOperations {
 
@@ -99,8 +99,7 @@ public final class MusicEditOperations {
      * <p>The move is recorded as {@link ProvisionalPitchShift#commit} states, which can delete a note
      * of the range. Nothing sounds when the song refuses the move.
      */
-    public void shiftPitch(Direction direction) {
-        var elementRange = requireSelectedRange();
+    public static void shiftPitch(ElementRangeInLine elementRange, Direction direction) {
         var notes = elementRange.line().notesIn(elementRange.range());
 
         if (notes.isEmpty()) {

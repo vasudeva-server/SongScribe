@@ -31,7 +31,7 @@ public final class EntryState {
 
     private EntryChoices choices = EntryChoices.DEFAULT;
 
-    EntryState() {}
+    public EntryState() {}
 
     public EntryChoices choices() {
         return choices;

@@ -32,19 +32,15 @@ import songscribe.message.notification.SongDidChangeNotification;
 /** The placed element that the edits at the last insertion act on. */
 public final class LastInsertion {
 
-    private static final LastInsertion INSTANCE = new LastInsertion();
-
-    static {
-        MessageSubscription.addProcessListener(INSTANCE);
-    }
-
     @Nullable
     private Insertion pendingInsertion = null;
 
     @Nullable
     private Insertion lastInsertion = null;
 
-    private LastInsertion() {}
+    LastInsertion() {
+        MessageSubscription.addProcessListener(this);
+    }
 
     /**
      * @return null when the latest change of a song was neither a placement nor followed by
@@ -53,8 +49,8 @@ public final class LastInsertion {
      *     placement or {@code keep}
      */
     @Nullable
-    public static Insertion get() {
-        return INSTANCE.lastInsertion;
+    public Insertion get() {
+        return lastInsertion;
     }
 
     /**
@@ -66,16 +62,16 @@ public final class LastInsertion {
      * @effects {@link #get} returns {@code insertion} until the next change of a song, of the mode
      *     or of the document
      */
-    public static void keep(Insertion insertion) {
-        INSTANCE.lastInsertion = insertion;
+    public void keep(Insertion insertion) {
+        lastInsertion = insertion;
     }
 
     /**
      * Only call this on a path that is certain to commit: the next song change of any kind
      * promotes an unclaimed pending insertion, which would then resurface as a stale target.
      */
-    static void arm(StaffElement element) {
-        INSTANCE.pendingInsertion = new Insertion(element);
+    void arm(StaffElement element) {
+        pendingInsertion = new Insertion(element);
     }
 
     @Handler

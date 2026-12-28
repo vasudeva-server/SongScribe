@@ -20,70 +20,64 @@
 
 package songscribe.ui.edit;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Line;
-import songscribe.error.RuntimeError;
+import songscribe.ui.action.ActionReflector;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.playback.NoteFeedback;
 
-/**
- * The edit mode of the score. Call {@link #init} before any other member.
- */
+/** The edit mode of one score view. */
 public final class EditModeManager {
 
-    @Nullable
-    private static EditModeManager INSTANCE = null;
-
-    /** Call once. */
-    public static void init(ScoreView scoreView) {
-        INSTANCE = new EditModeManager(scoreView);
-    }
-
-    private static EditModeManager instance() {
-        if (INSTANCE == null) {
-            throw RuntimeError.exit("EditModeManager not initialized — call init() first");
-        }
-
-        return INSTANCE;
-    }
-
-    private final EntryState entryState = new EntryState();
+    private final EntryState entryState;
     private final GraceEntry graceEntry;
     private final InsertionPointMode insertionPointMode;
     private final PastePlacement pastePlacement;
+    private final LastInsertion lastInsertion = new LastInsertion();
 
     private final PreviewElementManager previewManager;
 
-    private EditModeManager(ScoreView scoreView) {
-        previewManager = scoreView.getPreviewManager();
-        graceEntry = new GraceEntry(scoreView.getActionReflector(), previewManager);
+    /**
+     * @param entryState the one that {@code actionReflector} holds
+     */
+    public EditModeManager(
+        ScoreView scoreView,
+        EntryState entryState,
+        ActionReflector actionReflector,
+        PreviewElementManager previewManager
+    ) {
+        this.entryState = entryState;
+        this.previewManager = previewManager;
+        graceEntry = new GraceEntry(actionReflector, previewManager, entryState);
         insertionPointMode = new InsertionPointMode(scoreView);
         pastePlacement = new PastePlacement(scoreView, insertionPointMode);
     }
 
-    public static EntryState getEntryState() {
-        return instance().entryState;
+    public EntryState getEntryState() {
+        return entryState;
     }
 
-    public static GraceEntry getGraceEntry() {
-        return instance().graceEntry;
+    public GraceEntry getGraceEntry() {
+        return graceEntry;
     }
 
-    public static InsertionPointMode getInsertionPointMode() {
-        return instance().insertionPointMode;
+    public InsertionPointMode getInsertionPointMode() {
+        return insertionPointMode;
     }
 
-    public static PastePlacement getPastePlacement() {
-        return instance().pastePlacement;
+    public PastePlacement getPastePlacement() {
+        return pastePlacement;
+    }
+
+    public LastInsertion getLastInsertion() {
+        return lastInsertion;
     }
 
     /**
      * Call it while the song of a grace note that has no host yet is still the one that the score
      * shows, because the removal of the grace note changes that song.
      */
-    public static void cancelGraceEntryAndPlacement() {
+    public void cancelGraceEntryAndPlacement() {
         getGraceEntry().cancel();
         getInsertionPointMode().cancel();
     }
@@ -98,12 +92,12 @@ public final class EditModeManager {
      *
      * @param elementIndex the index the placed element has now
      */
-    public static void elementWasPlaced(Line line, int elementIndex) {
+    public void elementWasPlaced(Line line, int elementIndex) {
         var placedElement = line.getElement(elementIndex);
 
         line.getSong().whenAccepted(() -> {
-            LastInsertion.arm(placedElement);
-            instance().previewManager.renewPreviewElement();
+            lastInsertion.arm(placedElement);
+            previewManager.renewPreviewElement();
             NoteFeedback.INSERTED.play(placedElement);
         });
     }
@@ -117,8 +111,8 @@ public final class EditModeManager {
      *
      * @param elementIndex the index the placed element has now
      */
-    public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
-        instance().previewManager.renewPreviewElement();
+    public void elementWasPlacedProvisionally(Line line, int elementIndex) {
+        previewManager.renewPreviewElement();
         NoteFeedback.INSERTED.play(line.getElement(elementIndex));
     }
 }

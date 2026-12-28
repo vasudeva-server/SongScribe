@@ -40,6 +40,7 @@ import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.SelectionProvider;
 
 /**
  * Score-level coordinator that owns the score's one selection and the line it sits on.
@@ -56,7 +57,7 @@ import songscribe.ui.component.ScoreView;
  * The selection stays on its line when an edit, an undo or a redo moves that line to another place
  * in the song.
  */
-public final class SelectionCoordinator {
+public final class SelectionCoordinator implements SelectionProvider {
 
     private sealed interface State { }
 
@@ -96,6 +97,19 @@ public final class SelectionCoordinator {
 
     public boolean hasSelection() {
         return selection() != null;
+    }
+
+    /**
+     * The caller must have a selection.
+     */
+    public Selection requireSelection() {
+        var selection = selection();
+
+        if (selection == null) {
+            throw RuntimeError.exit("nothing selected");
+        }
+
+        return selection;
     }
 
     /**
@@ -234,6 +248,7 @@ public final class SelectionCoordinator {
      * {@link Selection.Range#showsAsSelected} states.
      */
     @SuppressWarnings("ObjectEquality")
+    @Override
     public boolean isElementSelected(int elementIndex, Line line) {
         var range = getRange();
         return range != null && range.line() == line && range.showsAsSelected(elementIndex);
@@ -249,6 +264,7 @@ public final class SelectionCoordinator {
     }
 
     /** A selected tie across a line break is selected on each of the two lines that draw it. */
+    @Override
     public boolean isSelected(HitTarget target, Line line) {
         if (!linesDrawingSelection().contains(line)) {
             return false;

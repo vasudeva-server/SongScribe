@@ -97,7 +97,7 @@ public final class PlaybackController {
         stop();
 
         // clearSelection() posts a notification even when nothing is selected.
-        if (score.getSelectedElementRange() != null) {
+        if (score.getSelectionCoordinator().getSelectedElementRange() != null) {
             score.clearSelection();
         }
     }
@@ -116,7 +116,7 @@ public final class PlaybackController {
         }
 
         try {
-            playback = new Playback(loaded.player(), score.getSelectedElementRange());
+            playback = new Playback(loaded.player(), score.getSelectionCoordinator().getSelectedElementRange());
         } catch (InvalidMidiDataException e) {
             LOG.error("Failed to start playback", e);
             OptionDialogs.showErrorMessage(

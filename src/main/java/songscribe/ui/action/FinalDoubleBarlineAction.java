@@ -68,7 +68,7 @@ public final class FinalDoubleBarlineAction extends StickyUIAction
 
     @Override
     public @Nullable OpName getUndoOpName() {
-        var element = getScoreView().getSingleSelectedElement();
+        var element = getScoreView().getSelectionCoordinator().getSingleSelectedElement();
 
         return element == null ? null : OpNames.changeBarName(element.getType());
     }

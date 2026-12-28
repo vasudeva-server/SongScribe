@@ -32,8 +32,8 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
+import songscribe.ui.edit.EntryState;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 
@@ -55,8 +55,11 @@ public final class ActionReflector {
     @Nullable
     private ElementRangeInLine lastReflectedElementRange = null;
 
-    public ActionReflector(SelectionCoordinator coordinator) {
+    private final EntryState entryState;
+
+    public ActionReflector(SelectionCoordinator coordinator, EntryState entryState) {
         this.coordinator = coordinator;
+        this.entryState = entryState;
         MessageSubscription.addProcessListener(this);
     }
 
@@ -122,7 +125,7 @@ public final class ActionReflector {
 
     private void showEntryChoices() {
         lastReflectedElementRange = null;
-        var choices = EditModeManager.getEntryState().choices();
+        var choices = entryState.choices();
 
         selectActionsThat(reflectable ->
             reflectable instanceof UIAction.EntryChooser<?> chooser && chooser.isChosenIn(choices));
@@ -150,6 +153,6 @@ public final class ActionReflector {
             }
         }
 
-        EditModeManager.getEntryState().choose(choices);
+        entryState.choose(choices);
     }
 }

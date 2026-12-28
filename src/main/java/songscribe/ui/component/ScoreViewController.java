@@ -20,19 +20,15 @@
 
 package songscribe.ui.component;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.Function;
-import javax.swing.SwingUtilities;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.binding.Bindings;
 import songscribe.dom.Direction;
 import songscribe.dom.EditOutcome;
+import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Fragment;
 import songscribe.dom.FragmentPaste;
@@ -44,83 +40,30 @@ import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
-import songscribe.dom.TieReach;
 import songscribe.dom.TupletGrade;
 import songscribe.hit.HitTarget;
 import songscribe.layout.EditFitGate;
-import songscribe.message.HandlerPriority;
-import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.AccidentalRestamp;
-import songscribe.message.mutation.ElementDeletion;
-import songscribe.message.mutation.ElementInsertion;
-import songscribe.message.mutation.ElementModification;
-import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.FootnotesChange;
-import songscribe.message.mutation.LineDeletion;
-import songscribe.message.mutation.LineInsertion;
-import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.RowHeightAdjustmentChange;
-import songscribe.message.mutation.SongMetadataChange;
-import songscribe.message.mutation.SpanAddition;
-import songscribe.message.mutation.SpanRemoval;
-import songscribe.message.mutation.TempoChange;
-import songscribe.message.mutation.TieAddition;
-import songscribe.message.mutation.TieRemoval;
-import songscribe.message.notification.EditWasRefusedNotification;
-import songscribe.message.notification.EntryStateDidChangeNotification;
-import songscribe.message.notification.ModeDidChangeNotification;
-import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.message.notification.TextEditingDidChangeNotification;
-import songscribe.message.notification.TextEditingDidChangeNotification.TextEditing;
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.EditResult;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
-import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.clipboard.ClipboardManager;
-import songscribe.ui.component.score.MainPanel;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.Insertion;
-import songscribe.ui.edit.LastInsertion;
-import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
-import songscribe.ui.selection.TupletMenuState;
 import songscribe.undo.OpNames;
-import songscribe.util.Debounce;
 
 /**
- * Coordinates message handling for the ScoreView component, and carries out the edits that the
- * score's actions request.
+ * Carries out the edits that the score's actions request.
  */
 public final class ScoreViewController {
-
-    private static final int REPAINT_DEBOUNCE_DELAY_MS = 300;
-
-    /**
-     * Must stay above {@link HandlerPriority#HIGH}: every other handler of a song change that reads
-     * the selection must run later, or it reads positions that no longer exist.
-     */
-    private static final int SELECTION_REVALIDATION_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final ScoreView score;
     private final MusicEditOperations operations;
     private final SelectionCoordinator selectionCoordinator;
     private final ClipboardManager clipboardManager;
-
-    final Debounce repaintDebounce;
-
-    // Never disposed: the controller lives as long as the process.
-    private final Bindings processBindings = new Bindings();
 
     public ScoreViewController(
         ScoreView score,
@@ -132,21 +75,6 @@ public final class ScoreViewController {
         this.operations = operations;
         this.selectionCoordinator = selectionCoordinator;
         this.clipboardManager = clipboardManager;
-
-        repaintDebounce = Debounce.rescheduling(REPAINT_DEBOUNCE_DELAY_MS, score::repaint);
-
-        MessageSubscription.addProcessListener(this);
-        processBindings.onNotify(
-            Prefs.property(PrefsKey.PAGE_SIZE), score::relayoutPage);
-    }
-
-    @Handler
-    public void entryStateDidChange(EntryStateDidChangeNotification message) {
-        rebuildPreviewElement();
-    }
-
-    private void rebuildPreviewElement() {
-        score.getPreviewManager().setPreviewElement(NoteEntrySelection.newElement());
     }
 
     /** A placement for which {@link LinePlacement#requiresLineSelection} holds needs a selected line. */
@@ -184,7 +112,8 @@ public final class ScoreViewController {
             return;
         }
 
-        var insertion = LastInsertion.get();
+        var lastInsertion = score.editMode().getLastInsertion();
+        var insertion = lastInsertion.get();
 
         if (insertion == null) {
             UIUtils.beep();
@@ -192,19 +121,18 @@ public final class ScoreViewController {
         }
 
         switch (operation.apply(insertion)) {
-            case MODIFIED -> LastInsertion.keep(insertion);
+            case MODIFIED -> lastInsertion.keep(insertion);
             case REFUSED -> UIUtils.beep();
             case REPORTED -> { }
         }
     }
 
-    /** A range of elements must be selected. */
-    public void shiftSelectionPitch(Direction direction) {
+    public void shiftSelectionPitch(ElementRangeInLine elementRange, Direction direction) {
         if (refusesEditDuringPlayback()) {
             return;
         }
 
-        operations.shiftPitch(direction);
+        MusicEditOperations.shiftPitch(elementRange, direction);
     }
 
     public void toggleBeamWithPrevious() {
@@ -243,156 +171,6 @@ public final class ScoreViewController {
     public void makeFirstSecondEnding() {
         operations.makeFirstSecondEnding();
         score.clearSelection();
-    }
-
-    public TupletMenuState tupletMenuState() {
-        return operations.tupletMenuState();
-    }
-
-    @Handler
-    public void textEditingDidChange(TextEditingDidChangeNotification message) {
-        score.setKeyBindingsEnabled(message.textEditing() == TextEditing.ENDED);
-    }
-
-    @Handler(priority = SELECTION_REVALIDATION_PRIORITY)
-    public void songDidChange(SongDidChangeNotification message) {
-        // Stays the first statement, so that nothing below reads the selection before it is
-        // brought up to date with this batch.
-        selectionCoordinator.revalidate(message);
-
-        var mainPanel = score.getMainPanel();
-
-        var batch = message.getBatch();
-        var changesFonts = batch.hasMutationOf(FontChange.class);
-
-        if (changesFonts) {
-            mainPanel.fontsDidChange();
-        }
-
-        // Three mutually exclusive cases for the staff, checked widest first: a line insert or
-        // delete rebuilds the LineComponent list; a change that reaches every line invalidates every
-        // LineComponent's layout; and a line-scoped change invalidates only the LineComponents the
-        // change affects: every line a mutation writes, which a lyric chain repair can carry onto
-        // the line before or after the edited one, every line a tie crossing a line break reaches,
-        // and every line a key move reaches.
-        //
-        // The rebuild is tested ahead of the every-line case because it subsumes it — it
-        // recreates every LineComponent, layout and all — while the reverse is not true, and a batch
-        // that changes fonts and inserts a line carries both.
-        if (batch.hasMutationOf(LineInsertion.class) || batch.hasMutationOf(LineDeletion.class)) {
-            // rebuildLineComponents() is the only add/remove primitive for LineComponents;
-            // per-line invalidation cannot add a component for an inserted line or remove one
-            // for a deleted line. Coarse (recreates every LineComponent) but correct for both
-            // forward edits and undo/redo replay, which funnel through this same handler.
-            mainPanel.rebuildLineComponents();
-        } else if (changesFonts || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
-            mainPanel.invalidateLineLayouts();
-        } else {
-            var touched = batch.linesTouched();
-
-            if (!touched.isEmpty()) {
-                var reach = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
-                reach.addAll(touched);
-                var keyInheritance = message.getSong().keyInheritance();
-
-                // Without the lines a key move reaches, those lines keep stale spacing or the old key.
-                for (var mutation : batch.mutations()) {
-                    reach.addAll(TieReach.reach(mutation));
-                    reach.addAll(keyInheritance.keyMoveReach(mutation));
-                }
-
-                mainPanel.invalidateLineLayouts(reach);
-            }
-        }
-
-        // Additive, not a fourth case in the chain: a Song Settings commit carries metadata
-        // alongside fonts and tempo and can arrive in the same batch as a line-scoped mutation
-        // elsewhere in the song, where the chain above would invalidate that line and leave
-        // line 0 — which lays out the attribution and the tempo mark — holding its stale layout.
-        invalidateMetadataViews(message, mainPanel);
-        invalidateLyricTextViews(message, mainPanel);
-
-        // Nothing re-fits the page here. Every branch above ends in a revalidate on the component
-        // whose size changed, and ScoreView.getPreferredSize derives the page height from its
-        // content, so the page follows on its own.
-
-        repaintDebounce.trigger();
-    }
-
-    private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
-        var firstLineAffected = false;
-
-        for (var mutation : message.getBatch().mutations()) {
-            switch (mutation) {
-                case SongMetadataChange _ -> {
-                    firstLineAffected = true;
-                    mainPanel.titlesDidChange();
-
-                    // The metadata says whether the translation is official, which its header states.
-                    mainPanel.lyricsDidChange();
-                }
-
-                case TempoChange _ -> firstLineAffected = true;
-
-                case FootnotesChange _ -> mainPanel.footnotesDidChange();
-
-                // Lists every other kind of change, so that a new kind does not compile until
-                // someone classifies it.
-                case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _,
-                     LineInsertion _, LineDeletion _, LineKeyChange _, SpanAddition _, SpanRemoval _,
-                     TieAddition _, TieRemoval _, AccidentalRestamp _, RowHeightAdjustmentChange _,
-                     LyricsChange _, FontChange _ -> { }
-            }
-        }
-
-        if (firstLineAffected) {
-            mainPanel.invalidateFirstLineLayout();
-        }
-    }
-
-    private static void invalidateLyricTextViews(SongDidChangeNotification message, MainPanel mainPanel) {
-        if (message.getBatch().hasMutationOf(LyricsChange.class)) {
-            mainPanel.lyricsDidChange();
-        }
-    }
-
-    @Handler
-    public void editWasRefused(EditWasRefusedNotification message) {
-        // The message does not name the lines that the edit touched. Their layouts can hold an
-        // attachment that the reversal replaced with a copy, or a grace note that the reversal took
-        // off the line.
-        score.getMainPanel().invalidateLineLayouts();
-
-        // A modal alert runs the event loop, and the code that made the edit has not yet put its own
-        // state back, so the alert must not open until that code finishes.
-        SwingUtilities.invokeLater(() -> OptionDialogs.showErrorMessage(
-            null,
-            Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
-            LocalizedMessage.of(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
-    }
-
-    public void setMode(Mode mode) {
-        score.setMode(mode);
-
-        // Select mode takes the preview element away.
-        if (mode == Mode.EDIT) {
-            score.clearSelection();
-            rebuildPreviewElement();
-        }
-
-        score.repaint();
-        MessageCenter.post(new ModeDidChangeNotification(mode));
-    }
-
-    @Handler
-    public void playbackStateDidChange(
-        PlaybackStateDidChangeNotification message
-    ) {
-        if (message.getState() == PlaybackState.PLAYING) {
-            return;
-        }
-
-        score.repaint();
     }
 
     /** The caller must have a range selected. The score must hold keyboard focus. */
@@ -463,11 +241,9 @@ public final class ScoreViewController {
         score.clearSelection();
     }
 
-    /** The score must hold keyboard focus. */
+    /** The caller must have a selection. The score must hold keyboard focus. */
     public void delete() {
-        switch (selectionCoordinator.selection()) {
-            case null -> score.clearSelection();
-
+        switch (selectionCoordinator.requireSelection()) {
             case Selection.Range range -> {
                 // Name the undo step from the categories of the user-selected elements
                 // (computed before removal, while they are still present on the line).
@@ -480,18 +256,6 @@ public final class ScoreViewController {
             }
 
             case Selection.WholeLine(var line) -> deleteSelectedLine(line);
-
-            case Selection.Target(_, HitTarget.Lyric(var element, var script)) -> {
-                // The selection layer clears a selection that is no longer live, so a selected
-                // lyric's element is in a line.
-                var line = element.requireParentLine();
-                var index = line.getElementIndex(element);
-
-                score.getSong().withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
-                    line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
-
-                score.clearSelection();
-            }
 
             case Selection.Target(var line, var target) -> {
                 if (deleteSelectedTarget(line, target) == EditOutcome.ACCEPTED) {
@@ -572,14 +336,15 @@ public final class ScoreViewController {
 
             case HitTarget.Attachment attachmentTarget -> deleteAttachment(line, attachmentTarget);
 
-            // Nothing to delete. Listed one per kind rather than folded into a `default` arm so
-            // that adding a selectable kind fails to compile here and forces the question of
-            // what Delete should do with it. A `default` would answer "nothing" silently, which
-            // is the failure mode SelectionCoordinator.isSelected avoids for the same reason.
-            //
-            // A lyric is selectable, and delete() deletes its syllable before reaching here. Every
-            // kind that is not selectable is excluded by the parameter type instead of by an arm.
-            case HitTarget.Lyric _ -> EditOutcome.ACCEPTED;
+            case HitTarget.Lyric(var element, var script) -> {
+                // The selection layer clears a selection that is no longer live, so a selected
+                // lyric's element is in a line.
+                var lyricLine = element.requireParentLine();
+                var index = lyricLine.getElementIndex(element);
+
+                yield lyricLine.getSong().edit(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
+                    lyricLine.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
+            }
         };
     }
 
@@ -701,7 +466,7 @@ public final class ScoreViewController {
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
-            EditModeManager.getPastePlacement().enter();
+            score.editMode().getPastePlacement().enter();
             return;
         }
 

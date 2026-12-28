@@ -127,13 +127,17 @@ when the user changes the decision.
 
 **Page and display**
 
-- At 100% zoom, the whole score, the page and the notes together, is life-size on every display.
+- At 100% zoom, the whole score, the page and the notes together, is life-size on the display that is the
+  main one when the app starts. The size does not change when the window moves to another display, or when
+  the main display changes while the app runs.
   A song holds the same number of staff spaces across its page on every display, so the main display
   never decides whether a file opens or where its margins fall.
 - Every zoom control works while a lyric is edited and while the app waits for the user to pick a spot: the
   buttons, the shortcuts, the slider, the percent menu, Cmd+scroll and the pinch.
 - A sideways scroll with Cmd held zooms the score, as a vertical one does. The user knows that sideways drift
   adds to the zoom on macOS, and chose to leave it.
+- While the score has the keyboard focus, Page Up and Page Down scroll it by the height of the window. A selected
+  note can scroll out of view.
 - A staff space is 1.75 mm. The app keeps no rule for a file made before this scale: every such file
   was made during development and is converted outside the app.
 - A file whose line is too wide for the narrowest page size at its least margin is refused with a
@@ -366,6 +370,7 @@ when the user changes the decision.
   drawn in the playing color while the note plays, also when the mark itself is selected. A beam, a tuplet, a
   hairpin and an ending do not light up with a note, so a selected one keeps the selection color.
 - File > Save is dimmed during playback, as Save As is, also for a song that already has a file.
+- Playback cannot start while a placed grace note waits for its host: Play is dimmed, and Space does nothing.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 - When a note that is selected, moved, entered or played by a click on an instrument starts while an earlier

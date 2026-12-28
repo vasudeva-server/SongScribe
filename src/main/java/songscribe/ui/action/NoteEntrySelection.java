@@ -28,7 +28,6 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
 
 /**
@@ -39,8 +38,7 @@ public final class NoteEntrySelection {
     private NoteEntrySelection() {}
 
     /** @return an element on no line; in rest mode, a pitched note type gives its rest */
-    public static StaffElement newElement() {
-        var choices = EditModeManager.getEntryState().choices();
+    public static StaffElement newElement(EntryChoices choices) {
         var type = choices.type();
 
         if (choices.restMode() && type.isPitchedNote()) {

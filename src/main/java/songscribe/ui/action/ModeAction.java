@@ -66,7 +66,7 @@ public final class ModeAction extends MirroredUIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().setMode(mode);
+        getScoreView().setMode(mode);
     }
 
     @Handler

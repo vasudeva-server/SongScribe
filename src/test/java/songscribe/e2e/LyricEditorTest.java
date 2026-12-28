@@ -691,7 +691,7 @@ class LyricEditorTest extends E2ETest {
 
         GuiActionRunner.execute(() -> {
             var expected = score.song().elementAt(note);
-            assertThat(ScoreDriver.scoreView().getSingleSelectedElement())
+            assertThat(ScoreDriver.scoreView().getSelectionCoordinator().getSingleSelectedElement())
                 .as("the Right arrow key selects the next note")
                 .isSameAs(expected);
         });

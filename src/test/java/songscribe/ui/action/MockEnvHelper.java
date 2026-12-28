@@ -35,8 +35,10 @@ import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
+import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.edit.EditModeManager;
+import songscribe.ui.edit.EntryState;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
@@ -50,8 +52,6 @@ import static org.mockito.Mockito.when;
  * used by action-level unit tests.
  */
 public final class MockEnvHelper {
-
-    private static boolean isEditModeInitialized = false;
 
     private MockEnvHelper() {
     }
@@ -84,7 +84,6 @@ public final class MockEnvHelper {
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
         when(mockScore.getLyricMeasurement()).thenReturn(LineLayouts.LYRIC_MEASUREMENT);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);
-        when(mockScore.getRangeSize()).thenReturn(0);
         when(mockScore.getController()).thenReturn(mockCtrl);
 
         // An action may read the song and its lint report when it computes its enabled state.
@@ -97,12 +96,10 @@ public final class MockEnvHelper {
         // Every action is performed through the undo history, which must run what it is given.
         when(mockScore.getUndoHistory()).thenReturn(new UndoHistory(emptySong, ChangeReport.EMPTY));
 
-        // An action reads the edit mode when it computes its enabled state. The edit mode is a
-        // process singleton that may be initialized once, so it keeps the first mock score view.
-        if (!isEditModeInitialized) {
-            EditModeManager.init(mockScore);
-            isEditModeInitialized = true;
-        }
+        // An action reads the edit mode when it computes its enabled state.
+        var editMode = new EditModeManager(
+            mockScore, new EntryState(), mock(ActionReflector.class), mock(PreviewElementManager.class));
+        when(mockScore.editMode()).thenReturn(editMode);
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);
     }

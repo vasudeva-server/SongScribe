@@ -29,7 +29,6 @@ import songscribe.dom.TupletGrade;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.edit.EditModeManager;
 
 /**
  * The commands of the main window.
@@ -126,8 +125,7 @@ public final class Actions {
     private final List<UIAction> registeredActions = new ArrayList<>();
 
     /**
-     * Called once per process. Requires {@code mainFrame} to hold its score view, and
-     * {@link EditModeManager#init} to have run.
+     * Called once per process. Requires {@code mainFrame} to hold its score view.
      */
     public Actions(MainFrame mainFrame) {
         modeActions = ModeActions.create(mainFrame);

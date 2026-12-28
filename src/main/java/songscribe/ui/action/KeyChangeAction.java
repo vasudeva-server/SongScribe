@@ -26,7 +26,6 @@ import songscribe.dom.Line;
 import songscribe.ui.component.InsertionPointBanner;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.KeyChangeDialogController;
-import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 
 /**
@@ -56,7 +55,7 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
 
     @Override
     protected void performAction(ActionEvent e) {
-        EditModeManager.getInsertionPointMode().enter(this);
+        getScoreView().editMode().getInsertionPointMode().enter(this);
     }
 
     @Override

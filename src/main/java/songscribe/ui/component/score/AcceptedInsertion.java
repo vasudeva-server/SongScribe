@@ -39,11 +39,13 @@ import songscribe.ui.edit.EditModeManager;
  */
 public final class AcceptedInsertion<E extends StaffElement> {
 
+    private final EditModeManager editMode;
     private final Line line;
     private final int index;
     private final E element;
 
-    AcceptedInsertion(Line line, int index, E element) {
+    AcceptedInsertion(EditModeManager editMode, Line line, int index, E element) {
+        this.editMode = editMode;
         this.line = line;
         this.index = index;
         this.element = element;
@@ -54,7 +56,7 @@ public final class AcceptedInsertion<E extends StaffElement> {
      */
     public E land() {
         line.insertRun(index, List.of(element));
-        EditModeManager.elementWasPlaced(line, index);
+        editMode.elementWasPlaced(line, index);
         return element;
     }
 
@@ -64,7 +66,7 @@ public final class AcceptedInsertion<E extends StaffElement> {
      */
     public static ProvisionalInsertion landProvisionally(AcceptedInsertion<NoteElement> accepted) {
         var provisional = accepted.line.insertProvisionally(accepted.index, accepted.element);
-        EditModeManager.elementWasPlacedProvisionally(accepted.line, accepted.index);
+        accepted.editMode.elementWasPlacedProvisionally(accepted.line, accepted.index);
         return provisional;
     }
 }
