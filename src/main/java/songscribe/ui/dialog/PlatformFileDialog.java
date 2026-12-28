@@ -19,41 +19,45 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Window;
 import java.io.File;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import com.formdev.flatlaf.util.SystemFileChooser;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.io.SongFormat;
+import songscribe.ui.component.MainFrame;
 
 /** The native windows in which the user chooses a file to open or to save. */
 public final class PlatformFileDialog {
 
+    static {
+        SystemFileChooser.setStateStore(new FileDialogStateStore());
+    }
+
     private PlatformFileDialog() {}
 
-    /**
-     * @param filters at least one; the first is selected when the window opens
-     * @return the chosen file, or null if the user cancels
-     */
-    public static @Nullable File showOpenDialog(
-        Window mainFrame,
-        String title,
-        SystemFileChooser.FileNameExtensionFilter... filters
-    ) {
-        var chooser = new SystemFileChooser();
-        chooser.setDialogTitle(title);
+    /** @return the chosen file, or null if the user cancels */
+    public static @Nullable File showOpenDialog(MainFrame mainFrame) {
+        var chooser = newChooser();
+        chooser.setDialogTitle(Strings.get(Strings.DIALOG_OPEN_TITLE));
         chooser.setDialogType(SystemFileChooser.OPEN_DIALOG);
 
-        for (var filter : filters) {
-            chooser.addChoosableFileFilter(filter);
+        var allSupported = newFilter(Strings.get(Strings.FILTER_ALL_SUPPORTED), SongFormat.allExtensions());
+        chooser.addChoosableFileFilter(allSupported);
+
+        for (var format : SongFormat.values()) {
+            chooser.addChoosableFileFilter(newFilter(format.displayName(), format.extensions()));
         }
 
         chooser.setAcceptAllFileFilterUsed(false);
-        chooser.setFileFilter(filters[0]);
+        chooser.setFileFilter(allSupported);
 
-        if (chooser.showOpenDialog(mainFrame) != SystemFileChooser.APPROVE_OPTION) {
+        int option = mainFrame.holdOpenRequests(() -> chooser.showOpenDialog(mainFrame));
+
+        if (option != SystemFileChooser.APPROVE_OPTION) {
             return null;
         }
 
@@ -64,21 +68,45 @@ public final class PlatformFileDialog {
      * @return the chosen file, with the extension of a saved song added when it does not have it, or
      * null if the user cancels
      */
-    public static @Nullable File showSaveDialog(Window mainFrame, String suggestedFileName) {
-        var chooser = new SystemFileChooser();
+    public static @Nullable File showSaveDialog(MainFrame mainFrame, String suggestedFileName) {
+        var chooser = newChooser();
         chooser.setDialogTitle(Strings.get(Strings.DIALOG_SAVE_AS_TITLE));
         chooser.setDialogType(SystemFileChooser.SAVE_DIALOG);
-        chooser.setFileFilter(new SystemFileChooser.FileNameExtensionFilter(
-            Strings.get(Strings.FILTER_MUSICXML),
-            SongFormat.savedExtension()
+        chooser.setFileFilter(newFilter(
+            SongFormat.saveFormat().displayName(),
+            List.of(SongFormat.savedExtension())
         ));
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setSelectedFile(new File(suggestedFileName));
 
-        if (chooser.showSaveDialog(mainFrame) != SystemFileChooser.APPROVE_OPTION) {
+        int option = mainFrame.holdOpenRequests(() -> chooser.showSaveDialog(mainFrame));
+
+        if (option != SystemFileChooser.APPROVE_OPTION) {
             return null;
         }
 
         return SongFormat.withSavedExtension(chooser.getSelectedFile());
+    }
+
+    private static SystemFileChooser.FileNameExtensionFilter newFilter(String name, List<String> extensions) {
+        var patterns = extensions.stream()
+            .map(extension -> "*." + extension)
+            .collect(Collectors.joining(", "));
+
+        return new SystemFileChooser.FileNameExtensionFilter(
+            Strings.get(Strings.FILTER_DESCRIPTION, name, patterns),
+            extensions.toArray(String[]::new)
+        );
+    }
+
+    private static SystemFileChooser newChooser() {
+        var chooser = new SystemFileChooser();
+
+        // FlatLaf asks for the current directory on a thread of its own while the window is shown
+        // (SystemFileChooserProvider.showDialog), and Prefs allows the event thread only. The
+        // chooser keeps what it reads here.
+        chooser.getCurrentDirectory();
+
+        return chooser;
     }
 }

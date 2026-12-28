@@ -20,10 +20,13 @@
 package songscribe.io;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
+
+import songscribe.Strings;
 
 /**
  * A format that SongScribe opens a song from, known by the extension of its file.
@@ -46,6 +49,25 @@ public enum SongFormat {
     /** Lowercase, without the dot. */
     public List<String> extensions() {
         return extensions;
+    }
+
+    /** The extensions of all formats, in the order of the constants: lowercase, without the dot. */
+    public static List<String> allExtensions() {
+        return Arrays.stream(values())
+            .flatMap(format -> format.extensions.stream())
+            .toList();
+    }
+
+    /** The localized name of the format, without its extensions. */
+    public String displayName() {
+        return Strings.get(switch (this) {
+            case MUSICXML -> Strings.FILTER_MUSICXML;
+            case LEGACY -> Strings.FILTER_SONGSCRIBE;
+        });
+    }
+
+    public static SongFormat saveFormat() {
+        return SAVE_FORMAT;
     }
 
     /**

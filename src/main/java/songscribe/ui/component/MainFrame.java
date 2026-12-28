@@ -45,6 +45,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -61,7 +62,6 @@ import javax.swing.text.JTextComponent;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
-import com.formdev.flatlaf.util.SystemFileChooser;
 import com.formdev.flatlaf.util.SystemInfo;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -92,7 +92,6 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
-import songscribe.ui.dialog.PropertiesStateStore;
 import songscribe.ui.dialog.VisibleDialogs;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.menu.MenuController;
@@ -212,8 +211,6 @@ public class MainFrame extends JFrame {
         if (Prefs.get(PrefsKey.FIRST_RUN)) {
             firstRun();
         }
-
-        SystemFileChooser.setStateStore(new PropertiesStateStore());
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
@@ -998,37 +995,8 @@ public class MainFrame extends JFrame {
         }
     }
 
-    private static SystemFileChooser.FileNameExtensionFilter[] openFilters() {
-        var formats = SongFormat.values();
-        var filters = new ArrayList<SystemFileChooser.FileNameExtensionFilter>();
-        var allExtensions = Arrays.stream(formats)
-            .flatMap(format -> format.extensions().stream())
-            .toArray(String[]::new);
-        filters.add(new SystemFileChooser.FileNameExtensionFilter(
-            Strings.get(Strings.FILTER_ALL_SUPPORTED),
-            allExtensions
-        ));
-
-        for (var format : formats) {
-            var label = switch (format) {
-                case MUSICXML -> Strings.FILTER_MUSICXML;
-                case LEGACY -> Strings.FILTER_SONGSCRIBE;
-            };
-            filters.add(new SystemFileChooser.FileNameExtensionFilter(
-                Strings.get(label),
-                format.extensions().toArray(String[]::new)
-            ));
-        }
-
-        return filters.toArray(SystemFileChooser.FileNameExtensionFilter[]::new);
-    }
-
     public void showOpenDialog() {
-        var file = openRequests.<@Nullable File>holdWhile(() -> PlatformFileDialog.showOpenDialog(
-            this,
-            Strings.get(Strings.DIALOG_OPEN_TITLE),
-            openFilters()
-        ));
+        var file = PlatformFileDialog.showOpenDialog(this);
 
         if (file != null) {
             openFile(file);
@@ -1045,6 +1013,16 @@ public class MainFrame extends JFrame {
      */
     public void openRequestedFiles(List<File> files) {
         openRequests.add(files);
+    }
+
+    /**
+     * The files that the system asks the app to open wait while {@code chooser} runs. Show a native
+     * file dialog only through {@link PlatformFileDialog}. Call on the EDT only.
+     *
+     * @return what {@code chooser} returns
+     */
+    public <T extends @Nullable Object> T holdOpenRequests(Supplier<T> chooser) {
+        return openRequests.holdWhile(chooser);
     }
 
     /** The document must have a file: {@link SongDocument#getFile()} is not null. */
@@ -1121,8 +1099,7 @@ public class MainFrame extends JFrame {
         var suggestedFileName = document.getFile() == null
             ? scoreView.getSong().getMetadata().suggestedFileName()
             : getDisplayName();
-        var saveFile = openRequests.<@Nullable File>holdWhile(
-            () -> PlatformFileDialog.showSaveDialog(this, suggestedFileName));
+        var saveFile = PlatformFileDialog.showSaveDialog(this, suggestedFileName);
 
         if (saveFile == null) {
             return false;

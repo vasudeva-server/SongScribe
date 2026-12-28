@@ -19,32 +19,34 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.prefs.Preferences;
+import java.util.HashMap;
 
 import com.formdev.flatlaf.util.SystemFileChooser;
 
 import org.jspecify.annotations.Nullable;
 
-public class PropertiesStateStore implements SystemFileChooser.StateStore {
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 
-    private final Preferences prefs;
-
-    public PropertiesStateStore() {
-        prefs = Preferences.userNodeForPackage(PropertiesStateStore.class)
-            .node("fileDialog");
-    }
+/** What the file windows remember from one opening to the next, kept with the user's preferences. */
+final class FileDialogStateStore implements SystemFileChooser.StateStore {
 
     @Override
-    public String get(String key, String def) {
-        return prefs.get(key, def);
+    public @Nullable String get(String key, @Nullable String def) {
+        var value = Prefs.get(PrefsKey.FILE_DIALOG_STATE).get(key);
+        return value != null ? value : def;
     }
 
     @Override
     public void put(String key, @Nullable String value) {
+        var state = new HashMap<>(Prefs.get(PrefsKey.FILE_DIALOG_STATE));
+
         if (value == null) {
-            prefs.remove(key);
+            state.remove(key);
         } else {
-            prefs.put(key, value);
+            state.put(key, value);
         }
+
+        Prefs.put(PrefsKey.FILE_DIALOG_STATE, state);
     }
 }

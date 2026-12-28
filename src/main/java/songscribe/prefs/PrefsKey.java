@@ -59,7 +59,10 @@ public final class PrefsKey<T> {
     public static final PrefsKey<Appearance> APPEARANCE = choice("appearance", Appearance.SYSTEM);
     /** A stored entry without both coordinates is left out, and one without both sizes has no size. */
     public static final PrefsKey<Map<String, DialogGeometry>> DIALOG_GEOMETRY =
-        register("dialogGeometry", new DialogGeometriesKind(), Map.of());
+        register("dialogGeometry", new MapKind<>(new DialogGeometryKind()), Map.of());
+    /** A stored entry whose value is not text is left out. */
+    public static final PrefsKey<Map<String, String>> FILE_DIALOG_STATE =
+        register("fileDialogState", new MapKind<>(new TextKind()), Map.of());
     public static final PrefsKey<Boolean> FIRST_RUN = yesNo("firstRun", true);
     public static final PrefsKey<MidiProgram> INSTRUMENT =
         register("instrument", new MidiProgramKind(), new MidiProgram(0));
@@ -295,7 +298,53 @@ public final class PrefsKey<T> {
         }
     }
 
-    private record DialogGeometriesKind() implements ValueKind<Map<String, DialogGeometry>> {
+    /** An entry that {@code values} cannot decode is left out. */
+    private record MapKind<V>(ValueKind<V> values) implements ValueKind<Map<String, V>> {
+
+        @Override
+        public @Nullable Map<String, V> decode(JsonElement element) {
+            if (!element.isJsonObject()) {
+                return null;
+            }
+
+            var map = new HashMap<String, V>();
+
+            for (var entry : element.getAsJsonObject().entrySet()) {
+                var value = values.decode(entry.getValue());
+
+                if (value != null) {
+                    map.put(entry.getKey(), value);
+                }
+            }
+
+            return Map.copyOf(map);
+        }
+
+        @Override
+        public JsonElement encode(Map<String, V> value) {
+            var object = new JsonObject();
+            value.forEach((key, item) -> object.add(key, values.encode(item)));
+
+            return object;
+        }
+    }
+
+    private record TextKind() implements ValueKind<String> {
+
+        @Override
+        public @Nullable String decode(JsonElement element) {
+            return element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()
+                ? element.getAsString()
+                : null;
+        }
+
+        @Override
+        public JsonElement encode(String value) {
+            return new JsonPrimitive(value);
+        }
+    }
+
+    private record DialogGeometryKind() implements ValueKind<DialogGeometry> {
 
         private static final String X = "x";
         private static final String Y = "y";
@@ -305,33 +354,7 @@ public final class PrefsKey<T> {
         private static final WholeNumberKind NUMBER = new WholeNumberKind();
 
         @Override
-        public @Nullable Map<String, DialogGeometry> decode(JsonElement element) {
-            if (!element.isJsonObject()) {
-                return null;
-            }
-
-            var geometries = new HashMap<String, DialogGeometry>();
-
-            for (var entry : element.getAsJsonObject().entrySet()) {
-                var geometry = decodeGeometry(entry.getValue());
-
-                if (geometry != null) {
-                    geometries.put(entry.getKey(), geometry);
-                }
-            }
-
-            return Map.copyOf(geometries);
-        }
-
-        @Override
-        public JsonElement encode(Map<String, DialogGeometry> value) {
-            var object = new JsonObject();
-            value.forEach((dialog, geometry) -> object.add(dialog, encodeGeometry(geometry)));
-
-            return object;
-        }
-
-        private static @Nullable DialogGeometry decodeGeometry(JsonElement element) {
+        public @Nullable DialogGeometry decode(JsonElement element) {
             if (!element.isJsonObject()) {
                 return null;
             }
@@ -351,12 +374,8 @@ public final class PrefsKey<T> {
             return new DialogGeometry(new Point(x, y), size);
         }
 
-        private static @Nullable Integer number(JsonObject object, String name) {
-            var member = object.get(name);
-            return member == null ? null : NUMBER.decode(member);
-        }
-
-        private static JsonObject encodeGeometry(DialogGeometry geometry) {
+        @Override
+        public JsonElement encode(DialogGeometry geometry) {
             var object = new JsonObject();
             object.addProperty(X, geometry.location().x);
             object.addProperty(Y, geometry.location().y);
@@ -369,6 +388,11 @@ public final class PrefsKey<T> {
             }
 
             return object;
+        }
+
+        private static @Nullable Integer number(JsonObject object, String name) {
+            var member = object.get(name);
+            return member == null ? null : NUMBER.decode(member);
         }
     }
 }

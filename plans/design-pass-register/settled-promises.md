@@ -198,6 +198,11 @@ when the user changes the decision.
   states the song's tempo. Anything else there — a note, a barline, a key, a second direction, or a
   hairpin or an annotation in that direction — refuses the file.
 
+**The Open and Save As windows**
+
+- The file type label in the Save As window names only the extension that a save adds: "SongScribe MusicXML
+  files (*.musicxml)". The Open window names each extension that it opens.
+
 **Files that cannot open**
 
 - A MusicXML file that SongScribe refuses for its content shows one alert, "Invalid format": a file that

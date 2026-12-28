@@ -85,7 +85,8 @@ final class OpenRequests {
     }
 
     /**
-     * Show each native file dialog through this method: it is no AWT window, so nothing else shows
+     * The requests wait while {@code chooser} runs. Show a native file dialog only through
+     * {@link songscribe.ui.dialog.PlatformFileDialog}: it is no AWT window, so nothing else shows
      * that it is up.
      */
     <T extends @Nullable Object> T holdWhile(Supplier<T> chooser) {
