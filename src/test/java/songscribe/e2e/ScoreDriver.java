@@ -70,6 +70,7 @@ import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.component.score.PreviewElementOverlay;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
@@ -685,10 +686,11 @@ final class ScoreDriver {
 
     String describePreview() {
         return AppDriver.readOnEventThread(() -> {
-            var previewManager = previewManager();
+            var isGhostShowing = Arrays.stream(scoreView().getComponents())
+                .anyMatch(component -> component instanceof PreviewElementOverlay && component.isVisible());
 
             return "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
-                canPlaceHost(), previewManager.isPreviewElementVisible(), previewManager.hover());
+                canPlaceHost(), isGhostShowing, previewManager().hover());
         });
     }
 

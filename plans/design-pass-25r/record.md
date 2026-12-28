@@ -8,7 +8,8 @@ Run by `/design-pass 25r` — register row `25r`, *Preview element*.
 `PreviewElementInserter.java`, `AcceptedInsertion.java`, `PreviewFollower.java`, `PreviewEffect.java`,
 `PreviewCursorHider.java`, `RecordedInkOverlay.java`, `PreviewElementOverlay.java`, `GraceGlissandoPreviewOverlay.java`.
 
-Tests: no unit test covers a type of the target. The e2e tests are in `src/test/java/songscribe/e2e/`:
+Tests: the one unit test class of the target is
+`src/test/java/songscribe/ui/component/score/PreviewEffectTest.java`. The e2e tests are in `src/test/java/songscribe/e2e/`:
 `PreviewTest.java`, `LineOverlayTest.java`, `StaffHeaderPointerTest.java`, and the methods of `BarlineClickTest.java`,
 `GraceEntryTest.java` and `ScoreMarkSelectionTest.java` that *Findings claimed* names. Their drivers are
 `ScoreDriver.java`, `HitRegionDriver.java` and `PixelCapture.java`.
@@ -18,9 +19,9 @@ Tests: no unit test covers a type of the target. The e2e tests are in `src/test/
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone: its items change types, so step 3 has its own document. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -251,11 +252,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 5.** `PreviewElementManager.isPreviewElementVisible()` (`:131`) is public and has no production caller
-  outside its class: the class calls it in `placeAt` (`:510`), and
-  `src/test/java/songscribe/e2e/ScoreDriver.java:671` calls it in the message of a failure. The *Tests* item on `LineOverlayTest.testTheGlissandoRunsFromTheGraceNoteToTheHost` relies on that message.
-- **→ Step 5.** Add to `BarlineClickTest`: in a song whose only element is its final bar, a barline or repeat preview
-  shows its ghost over that bar, and the click replaces it.
 - **→ Pass 25v.** `EditModeManager.init` says *Call once*, and each `ScoreView` calls it
   (`ui/component/ScoreView.java:217`), so a second view replaces the grace entry, the insertion-point mode and the
   paste placement of the first. It is one for the process because the actions of `ui/action` reach it with no view

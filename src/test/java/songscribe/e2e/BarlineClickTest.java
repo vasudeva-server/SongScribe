@@ -31,6 +31,7 @@ import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.action.ToggleNotationAction;
+import songscribe.ui.component.score.PreviewElementOverlay;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,8 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * click with a double barline on the single barline that a cautionary key signature draws replaces
  * it, and a click with a single barline on that double barline changes it back. A right repeat
  * takes the place of the song's final barline, by a click or on the selected barline, when the line
- * has room for it. The Undo step of a barline applied to a selection is named for the barline that
- * it replaces.
+ * has room for it, also where the final barline is the only element of the song. The Undo step of a
+ * barline applied to a selection is named for the barline that it replaces.
  */
 class BarlineClickTest extends E2ETest {
 
@@ -164,6 +165,24 @@ class BarlineClickTest extends E2ETest {
 
         undo.undo();
         undo.assertUnmodified(cleanTitle, "two Undos restore the song");
+    }
+
+    @Test
+    void testARightRepeatOverTheOnlyElementOfASongShowsItsPreviewAndReplacesTheFinalBarline() {
+        score.newSong();
+        var finalBarline = score.elementScreenPoint(new ElementLocation(FIRST_LINE, 0));
+
+        score.selectRepeat(ElementType.REPEAT_RIGHT);
+        app.robot().moveMouse(finalBarline);
+        app.pause();
+
+        assertThat(app.showingComponentsOf(PreviewElementOverlay.class)).as("the preview shows").hasSize(1);
+
+        app.clickAt(finalBarline);
+
+        assertThat(elementTypesWithFinalBarline())
+            .as("the song holds the right repeat alone")
+            .containsExactly(ElementType.REPEAT_RIGHT);
     }
 
     @Test

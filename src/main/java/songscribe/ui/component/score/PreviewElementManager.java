@@ -87,6 +87,7 @@ public final class PreviewElementManager {
         RECORD
     }
 
+    /** The preview element, with its place on a line when it has one. */
     private sealed interface Preview {
 
         StaffElement element();
@@ -115,7 +116,6 @@ public final class PreviewElementManager {
      */
     private @Nullable LineComponent currentMouseLine = null;
 
-    /** Adds the preview overlays to {@code scoreView}. */
     public PreviewElementManager(ScoreView scoreView) {
         this.scoreView = scoreView;
         elementOverlay = new PreviewElementOverlay(scoreView, this);
@@ -128,7 +128,7 @@ public final class PreviewElementManager {
         return preview == null ? null : preview.element();
     }
 
-    public boolean isPreviewElementVisible() {
+    private boolean isPreviewElementVisible() {
         return preview instanceof Placed placed && placed.shown();
     }
 
@@ -154,10 +154,9 @@ public final class PreviewElementManager {
     }
 
     /**
-     * Gives the preview a new element, made from what the user chose for the next click, after the
-     * preview element was placed on a line. The preview is not placed. Inside an edit, the change of
-     * the song then places it. Elsewhere, discard the layout of the changed line, then place the
-     * preview.
+     * Call after an insertion put the preview element on a line. The preview is not placed again:
+     * inside an edit, the change of the song does that. Elsewhere, discard the layout of the changed
+     * line, then call {@link #restorePreviewElement()}.
      */
     public void renewPreviewElement() {
         // Nothing here may ask what is under the pointer: the layout of the line does not hold the
@@ -383,14 +382,14 @@ public final class PreviewElementManager {
         return OverlayUpdate.RECORD;
     }
 
-    /** Null if no preview element is active. */
+    /** Null when the preview has no place. A placed preview can draw no ghost. */
     @Nullable LineComponent getCurrentInsertionLine() {
         var hover = hover();
 
         return hover == null ? null : hover.line();
     }
 
-    /** Null when no line shows the preview element. */
+    /** Null when the preview has no place. A placed preview can draw no ghost. */
     public @Nullable PreviewHover hover() {
         return preview instanceof Placed placed ? placed.hover() : null;
     }
@@ -417,8 +416,6 @@ public final class PreviewElementManager {
     }
 
     void trackMouse(LineComponent lc, MouseEvent e) {
-        // Every move, also one that places nothing: the hider tells a move from a repeat by the
-        // last position that it saw.
         cursorHider.cursorDidMove(e.getLocationOnScreen());
         updateOverlays(e.isAltDown() ? takeDown() : placeAt(lc, e.getPoint()));
     }
@@ -556,6 +553,8 @@ public final class PreviewElementManager {
             return;
         }
 
+        // Also for a click that enters nothing: otherwise the second click of a double-click could
+        // enter at a neighboring slot.
         EntryGesture.take();
         var click = resolveClick(placed);
 
@@ -565,7 +564,9 @@ public final class PreviewElementManager {
     }
 
     /**
-     * @return {@code null} when the insertion may not go ahead
+     * @param previewNote the note that is the current preview element
+     * @return {@code null} when the preview owns no click on {@code lc}, the final bar blocks the
+     *     click, or there is no room, of which the user has then seen the alert
      */
     public @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(LineComponent lc, NoteElement previewNote) {
         var placed = placedOn(lc);
@@ -639,7 +640,10 @@ public final class PreviewElementManager {
         return placedOn(lc) != null;
     }
 
-    /** Places the preview on the line that the pointer is over, if it is over one. */
+    /**
+     * Places nothing where no preview is allowed, so a caller need not test the mode, playback or a
+     * pending placement.
+     */
     public void restorePreviewElement() {
         updateOverlays(placeUnderPointer(currentMouseLine));
     }
@@ -684,11 +688,7 @@ public final class PreviewElementManager {
         return preview instanceof Placed ? update : takeDown();
     }
 
-    /**
-     * Only a note has a staff position; any other element is left as it is.
-     *
-     * @param element on no line
-     */
+    /** @param element on no line */
     private static void moveToStaffPosition(StaffElement element, StaffPosition staffPosition) {
         if (element instanceof NoteElement note) {
             ElementWrite.writeDetached(note, new ElementWrite.SetStaffPosition(staffPosition));

@@ -46,9 +46,6 @@ final class PreviewCursorHider {
      */
     private static final int CURSOR_HIDE_POLL_MS = 25;
 
-    /**
-     * Retriggered by every mouse move so it never fires while the mouse is moving.
-     */
     private final Debounce cursorHideDwell;
 
     /** Null before the first position is seen. */
@@ -66,6 +63,9 @@ final class PreviewCursorHider {
     }
 
     /**
+     * Report every position at which the pointer is seen, also one that places no preview. After a
+     * skipped one, a return to the last reported position reads as no move.
+     * <p>
      * Screen rather than component coordinates, so that a move that scrolls the score under a
      * stationary pointer still reads as "not a move".
      */

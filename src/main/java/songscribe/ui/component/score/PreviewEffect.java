@@ -46,6 +46,22 @@ enum PreviewEffect {
 
     INSERTS;
 
+    /**
+     * The first of these that applies decides:
+     * <ol>
+     * <li>On the final bar: {@link #REPLACES_FINAL_BAR} when the song accepts the element's
+     *     {@linkplain songscribe.dom.ElementType#terminalType() final-bar form} as its final bar,
+     *     else {@link #BLOCKED_ON_FINAL_BAR}. The song-start rule does not apply to the final bar.
+     * <li>Beside the elements, where {@link Line#canInsertRunAt} refuses the element:
+     *     {@link #NO_INSERTION}.
+     * <li>A breath mark on an element, or where a glissando reaches the slot: {@link #REFUSED}.
+     * <li>Beside the elements: {@link #INSERTS}.
+     * <li>On an element: {@link #REPLACES} when {@link Line#canReplaceElementAt} accepts the
+     *     element's type, else {@link #REFUSED}.
+     * </ol>
+     *
+     * @param slot a slot of {@code line}
+     */
     static PreviewEffect of(Line line, PreviewSlot slot, StaffElement element) {
         var index = slot.index();
         var onElement = slot instanceof PreviewSlot.OnElement;
@@ -84,6 +100,6 @@ enum PreviewEffect {
 
         var index = slot.index();
 
-        return slot instanceof PreviewSlot.OnElement || !line.canLeadRunAt(index) || line.hasGlissandoInto(index);
+        return slot instanceof PreviewSlot.OnElement || line.hasGlissandoInto(index);
     }
 }
