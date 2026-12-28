@@ -51,6 +51,7 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
+import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.Script;
@@ -520,6 +521,17 @@ public final class ScoreView extends JComponent {
         );
 
         scrollPane.dispatchEvent(forwardedEvent);
+    }
+
+    /**
+     * The focused component is this view, the parent of the scroll pane, so the scroll pane's own
+     * page key bindings never see a key.
+     */
+    void scrollByPage(Direction direction) {
+        var scrollBar = scrollPane.getVerticalScrollBar();
+        var pageHeight = scrollPane.getViewport().getExtentSize().height;
+        var delta = (direction == Direction.UP) ? -pageHeight : pageHeight;
+        scrollBar.setValue(scrollBar.getValue() + delta);
     }
 
     public ScoreViewController getController() {

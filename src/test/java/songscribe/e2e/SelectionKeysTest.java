@@ -40,6 +40,8 @@ class SelectionKeysTest extends E2ETest {
 
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
+    private final UndoDriver undo = new UndoDriver(app);
+
     @Test
     void testTheArrowKeysMoveTheSelectionAcrossALineBreak() {
         var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
@@ -67,6 +69,27 @@ class SelectionKeysTest extends E2ETest {
 
         app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.SHIFT_DOWN_MASK));
         assertSelected(first, first, "Shift-Left takes it out again");
+    }
+
+    @Test
+    void testTheUpArrowOnASelectedLineRaisesItsNotesAndOneUndoPutsThemBack() {
+        var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
+        score.loadFixture(fixture);
+        var first = fixture.at(Place.FIRST_NOTE);
+        var last = fixture.at(Place.LAST_NOTE_OF_FIRST_LINE);
+        var firstStart = score.staffPositionOf(first).value();
+        var lastStart = score.staffPositionOf(last).value();
+        score.selectLine(first.lineIndex());
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0));
+        assertThat(score.staffPositionOf(first).value()).as("the first note of the line rises")
+            .isEqualTo(firstStart - 1);
+        assertThat(score.staffPositionOf(last).value()).as("the last note of the line rises")
+            .isEqualTo(lastStart - 1);
+
+        undo.undo();
+        assertThat(score.staffPositionOf(first).value()).as("Undo puts the first note back").isEqualTo(firstStart);
+        assertThat(score.staffPositionOf(last).value()).as("Undo puts the last note back").isEqualTo(lastStart);
     }
 
     @Test

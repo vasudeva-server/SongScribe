@@ -20,7 +20,12 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
+
 import org.junit.jupiter.api.Test;
+
+import songscribe.e2e.SongFixture.Place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,6 +44,22 @@ class ScoreScrollBarTest extends E2ETest {
         assertThat(pageWidthWithPaddingViewPx()).as("the page and its padding fit beside the vertical scroll bar")
             .isLessThanOrEqualTo(score.viewRect().width);
         assertThat(isHorizontalScrollBarShowing()).as("the horizontal scroll bar for a tall song").isFalse();
+    }
+
+    @Test
+    void testPageDownAndPageUpScrollTheScoreByTheHeightOfTheView() {
+        var fixture = SongFixture.MANY_LINES;
+        score.loadFixture(fixture);
+        score.selectNote(fixture.at(Place.SECOND_NOTE_OF_THIRD_LINE));
+        var start = score.viewRect();
+        var lowest = AppDriver.readOnEventThread(() -> score.viewport().getView().getHeight()) - start.height;
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_DOWN, 0));
+        assertThat(score.viewRect().y).as("Page Down scrolls down by one view, up to the end of the page")
+            .isEqualTo(Math.min(start.y + start.height, lowest));
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_UP, 0));
+        assertThat(score.viewRect().y).as("Page Up scrolls back up").isEqualTo(start.y);
     }
 
     private boolean isVerticalScrollBarShowing() {

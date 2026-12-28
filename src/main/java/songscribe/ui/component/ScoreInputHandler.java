@@ -152,6 +152,8 @@ final class ScoreInputHandler extends KeyAdapter
             keyBindings,
             KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK),
             () -> extendSelection(Selection.Step.NEXT));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_UP, 0), () -> score.scrollByPage(Direction.UP));
+        bind(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_PAGE_DOWN, 0), () -> score.scrollByPage(Direction.DOWN));
 
         // The keystroke is the constant the action the binding falls through to also uses, not a
         // literal repeated here: the fall-through only reaches the right action while the two
