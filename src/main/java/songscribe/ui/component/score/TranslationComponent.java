@@ -20,121 +20,59 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
 import java.util.function.DoubleSupplier;
+
+import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
-import songscribe.dom.ViewPx;
-import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.renderer.ScoreColors;
-import songscribe.util.GraphicsState;
 
 /**
  * Component that renders translated lyrics with header.
  */
-public class TranslationComponent extends ScoreComponent {
+public class TranslationComponent extends TextBlockComponent {
 
     private static final Ss TRANSLATION_TOP_MARGIN_SS = new Ss(2.0);
 
-    private static final float HEADER_GAP_FONT_SIZE_DIVISOR = 4f;
+    private final DoubleSupplier sharedWidthViewPx;
 
-    private final DoubleSupplier blockLeftViewPx;
-
-    public TranslationComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
+    public TranslationComponent(ScoreView scoreView, DoubleSupplier sharedWidthViewPx) {
         super(scoreView);
-        this.blockLeftViewPx = blockLeftViewPx;
+        this.sharedWidthViewPx = sharedWidthViewPx;
     }
 
-    private int marginTopViewPx() {
+    @Override
+    @Nullable TextBlockContent content() {
+        var song = getSong();
+
+        if (!song.hasTranslation()) {
+            return null;
+        }
+
+        var lyricsFont = toViewFont(getFont());
+        var headerFont = lyricsFont.deriveFont(Font.BOLD, lyricsFont.getSize2D());
+
+        return new HeadedTextLines(
+            new TextLines(headerText(song), headerFont),
+            new TextLines(song.getTranslatedLyrics(), lyricsFont));
+    }
+
+    @Override
+    int marginTopViewPx() {
         return toViewPx(TRANSLATION_TOP_MARGIN_SS).positionPx();
     }
 
-    public double getTextWidthViewPx() {
-        var song = getSong();
-
-        if (!song.hasTranslation()) {
-            return 0;
-        }
-
-        var textLines = textLines(song);
-
-        return Math.max(
-            TextMeasurement.widestLineAdvance(headerFont(textLines.font()), headerText(song)),
-            textLines.widthViewPx());
-    }
-
-    private TextLines textLines(Song song) {
-        return new TextLines(song.getTranslatedLyrics(), toViewFont(getFont()));
-    }
-
     @Override
-    protected void render(Graphics2D g2) {
-        var song = getSong();
-
-        if (!song.hasTranslation()) {
-            return;
-        }
-
-        try (var _ = GraphicsState.save(g2)) {
-            var textLines = textLines(song);
-            var lyricsFont = textLines.font();
-
-            var headerFont = headerFont(lyricsFont);
-            g2.setFont(headerFont);
-            g2.setColor(ScoreColors.ELEMENT_COLOR);
-
-            var headerText = headerText(song);
-            var headerMetrics = TextMeasurement.fontMetrics(headerFont);
-
-            var xViewPx = (float) blockLeftViewPx.getAsDouble();
-            var yViewPx = (float) (marginTopViewPx() + headerMetrics.getAscent());
-
-            g2.drawString(headerText, xViewPx, yViewPx);
-            yViewPx += headerMetrics.getHeight();
-            yViewPx += headerGapViewPx(lyricsFont);
-
-            textLines.draw(new Point2D.Float(xViewPx, yViewPx), g2);
-        }
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        var song = getSong();
-
-        if (!song.hasTranslation()) {
-            return new Dimension(0, 0);
-        }
-
-        var textLines = textLines(song);
-        var lyricsFont = textLines.font();
-
-        var headerMetrics = TextMeasurement.fontMetrics(headerFont(lyricsFont));
-        var heightViewPx = (float) marginTopViewPx() + headerMetrics.getHeight();
-        heightViewPx += headerGapViewPx(lyricsFont);
-        heightViewPx += textLines.heightViewPx();
-
-        return new Dimension(
-            toViewPx(song.getLineWidthSs()).sizePx(),
-            new ViewPx(heightViewPx).sizePx());
-    }
-
-    private static Font headerFont(Font lyricsFont) {
-        return lyricsFont.deriveFont(Font.BOLD, lyricsFont.getSize2D());
+    double centeredWidthViewPx(double contentWidthViewPx) {
+        return sharedWidthViewPx.getAsDouble();
     }
 
     private static String headerText(Song song) {
         return Strings.get(song.getMetadata().attribution().unofficialTranslation()
             ? Strings.TRANSLATION_HEADER_UNOFFICIAL
             : Strings.TRANSLATION_HEADER_OFFICIAL);
-    }
-
-    private static float headerGapViewPx(Font lyricsFont) {
-        return lyricsFont.getSize2D() / HEADER_GAP_FONT_SIZE_DIVISOR;
     }
 }

@@ -121,6 +121,12 @@ public abstract class ScoreComponent extends JComponent {
 
     protected abstract void render(Graphics2D g2);
 
+    /** Call after the part of the song that this component shows changes. */
+    final void contentDidChange() {
+        revalidate();
+        repaint();
+    }
+
     /**
      * Score text is drawn with no zoom transform on the {@code Graphics2D}, so the zoom must be
      * baked into the font.

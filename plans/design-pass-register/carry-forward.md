@@ -412,13 +412,6 @@ the reason for it is still in hand.
   button or the tuplet button.
 - **→ Pass 25z.** `UIUtils.hexRgb` (`ui/UIUtils.java`) is the one format of a color as `#rrggbb`.
   `KeyCellRenderer` and the title bar of `MainFrame` read it.
-- **→ Pass 25t.** `TitleKind` keeps `songText` and `editorSection`, which only `TitleComponent` reads, because each is a
-  function of the kind alone. `TitleText` stays a collaborator that `TitleComponent` and `TitlePreview` each hold,
-  because the two have no common base.
-- **→ Pass 25t.** `TranslationComponent.render` (`ui/component/score/TranslationComponent.java:92-99`) puts the first
-  baseline of the translation at header ascent + header height + gap, and `getPreferredSize` (`:116-120`) reserves header
-  height + gap + the lines. With a header font whose ascent is more than the ascent plus leading of the lyric font, the
-  descent of the last line passes the reserved height.
 - **→ Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
   `configureButton` (`ui/action/UIAction.java:390`), `showFaceOn` (`:406`) for a button that has a tooltip and a
   selected state of its own, and `showPropertyChange` (`:418`), which a button calls from `actionPropertyChanged`.
@@ -456,10 +449,6 @@ the reason for it is still in hand.
   only those overlays take their line from the preview. `ScoreView.retargetOverlays` calls it after the line components are
   made again. `PreviewElementOverlay` alone holds the hidden cursor and sets the cursor of the score view: put no cursor code
   into the base class. `HIDDEN_CURSOR` stays `@Nullable`, because a headless toolkit makes no cursor.
-- **→ Pass 25t.** `TextLines` (`ui/component/score/TextLines.java`) is a text with its font, and gives its width and its
-  height and draws itself. `LyricsComponent`, `FootnotesComponent` and `TranslationComponent` each build it in one method, so
-  that the measured font is the drawn one. Pass 25k added no type between `ScoreComponent` and the text blocks, and left that
-  question to this pass. The fixture `text-blocks.musicxml`, which pass 25k added, shows them in `scripts/compare-rendering.sh`.
 - **→ Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:407`) is the one change of
   mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
   `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:734`)

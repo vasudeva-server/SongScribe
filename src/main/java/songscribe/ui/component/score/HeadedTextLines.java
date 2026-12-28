@@ -20,36 +20,31 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Font;
-import java.util.function.DoubleSupplier;
+import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
-import songscribe.dom.Ss;
-import songscribe.ui.component.ScoreView;
+/** A block of text with a header above it. */
+record HeadedTextLines(TextLines header, TextLines body) implements TextBlockContent {
 
-/**
- * Component that renders Bengali (Bangla) lyrics.
- */
-public class BanglaLyricsComponent extends LyricsComponent {
+    private static final float HEADER_GAP_FONT_SIZE_DIVISOR = 4f;
 
-    private static final Ss BANGLA_LYRICS_TOP_MARGIN_SS = new Ss(2.0);
-
-    public BanglaLyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
-        super(scoreView, blockLeftViewPx);
-    }
-
-    /** Recomputed per layout so it tracks the current zoom. */
     @Override
-    protected int marginTopViewPx() {
-        return toViewPx(BANGLA_LYRICS_TOP_MARGIN_SS).positionPx();
+    public double widthViewPx() {
+        return Math.max(header.widthViewPx(), body.widthViewPx());
     }
 
     @Override
-    protected String getLyrics() {
-        return getSong().getBanglaLyrics();
+    public float heightViewPx() {
+        return bodyOffsetViewPx() + body.heightViewPx();
     }
 
     @Override
-    protected Font getLyricsFont() {
-        return getFont();
+    public void draw(Point2D.Float topLeftViewPx, Graphics2D g2) {
+        header.draw(topLeftViewPx, g2);
+        body.draw(new Point2D.Float(topLeftViewPx.x, topLeftViewPx.y + bodyOffsetViewPx()), g2);
+    }
+
+    private float bodyOffsetViewPx() {
+        return header.heightViewPx() + body.font().getSize2D() / HEADER_GAP_FONT_SIZE_DIVISOR;
     }
 }

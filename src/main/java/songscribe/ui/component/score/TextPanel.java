@@ -20,10 +20,12 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 
+import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
+import songscribe.message.mutation.LyricsField;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -31,26 +33,23 @@ import songscribe.ui.component.ScoreView;
  */
 public class TextPanel extends JPanel {
 
-    private final UnderLyricsComponent underLyricsComponent;
+    private final LyricsComponent underLyricsComponent;
 
-    private final BanglaLyricsComponent banglaLyricsComponent;
+    private final LyricsComponent banglaLyricsComponent;
 
     private final TranslationComponent translationComponent;
 
-    private final ScoreView scoreView;
-
     public TextPanel(ScoreView scoreView) {
-        this.scoreView = scoreView;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setOpaque(false);
 
-        underLyricsComponent = new UnderLyricsComponent(scoreView, this::blockLeftViewPx);
+        underLyricsComponent = new LyricsComponent(scoreView, LyricsKind.UNDER, this::calculateUnionWidthViewPx);
         underLyricsComponent.setAlignmentX(LEFT_ALIGNMENT);
 
-        banglaLyricsComponent = new BanglaLyricsComponent(scoreView, this::blockLeftViewPx);
+        banglaLyricsComponent = new LyricsComponent(scoreView, LyricsKind.BANGLA, this::calculateUnionWidthViewPx);
         banglaLyricsComponent.setAlignmentX(LEFT_ALIGNMENT);
 
-        translationComponent = new TranslationComponent(scoreView, this::blockLeftViewPx);
+        translationComponent = new TranslationComponent(scoreView, this::calculateUnionWidthViewPx);
         translationComponent.setAlignmentX(LEFT_ALIGNMENT);
 
         add(underLyricsComponent);
@@ -65,25 +64,22 @@ public class TextPanel extends JPanel {
         translationComponent.invalidate();
     }
 
-    public UnderLyricsComponent getUnderLyricsComponent() {
-        return underLyricsComponent;
+    void applySongFonts(DocumentFonts fonts) {
+        var lyricsFont = fonts.getFont(FontKey.LYRICS);
+
+        underLyricsComponent.setFont(lyricsFont);
+        banglaLyricsComponent.setFont(fonts.getFont(FontKey.BANGLA));
+        translationComponent.setFont(lyricsFont);
     }
 
-    public BanglaLyricsComponent getBanglaLyricsComponent() {
-        return banglaLyricsComponent;
-    }
+    void lyricsDidChange(LyricsField field) {
+        var component = switch (field) {
+            case UNDER -> underLyricsComponent;
+            case BANGLA -> banglaLyricsComponent;
+            case TRANSLATED -> translationComponent;
+        };
 
-    public TranslationComponent getTranslationComponent() {
-        return translationComponent;
-    }
-
-    private double blockLeftViewPx() {
-        // The union width is measured with zoom-scaled fonts, so center against
-        // the view-scaled (zoomed) line width.
-        // A centering bound, not a size: rounding it to a whole pixel would throw away
-        // half a pixel of centering, and drawString takes a float anyway.
-        var lineWidthViewPx = scoreView.getViewScale().toViewPx(scoreView.getSong().getLineWidthSs()).value();
-        return (lineWidthViewPx - calculateUnionWidthViewPx()) / 2;
+        component.contentDidChange();
     }
 
     private double calculateUnionWidthViewPx() {
@@ -94,25 +90,5 @@ public class TextPanel extends JPanel {
         maxWidthViewPx = Math.max(maxWidthViewPx, translationComponent.getTextWidthViewPx());
 
         return maxWidthViewPx;
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        var underLyricsSizeViewPx = underLyricsComponent.getPreferredSize();
-        var banglaLyricsSizeViewPx = banglaLyricsComponent.getPreferredSize();
-        var translationSizeViewPx = translationComponent.getPreferredSize();
-
-        var widthViewPx = Math.max(
-            underLyricsSizeViewPx.width,
-            Math.max(banglaLyricsSizeViewPx.width, translationSizeViewPx.width)
-        );
-        var heightViewPx = underLyricsSizeViewPx.height + banglaLyricsSizeViewPx.height + translationSizeViewPx.height;
-
-        return new Dimension(widthViewPx, heightViewPx);
-    }
-
-    @Override
-    public Dimension getMaximumSize() {
-        return getPreferredSize();
     }
 }

@@ -254,23 +254,12 @@ public final class ScoreView
         return mainPanel;
     }
 
-    /** Null if not found. */
-    @Nullable
-    public LineComponent getLineComponent(int lineIndex) {
-        var linePanel = mainPanel.getLinePanel(lineIndex);
-        return linePanel == null ? null : linePanel.getLineComponent();
-    }
-
-    /**
-     * The line must be one the score draws; a caller that may hold a line without a component
-     * asks {@link #getLineComponent} instead.
-     */
+    /** The line must be one the score draws. */
     public LineComponent requireLineComponent(Line line) {
-        var lineIndex = line.index();
-        var lineComponent = getLineComponent(lineIndex);
+        var lineComponent = mainPanel.getStaffPanel().findLineComponent(line);
 
         if (lineComponent == null) {
-            throw RuntimeError.exit("no line component for line " + lineIndex);
+            throw RuntimeError.exit("no line component for line " + line.index());
         }
 
         return lineComponent;
@@ -454,15 +443,11 @@ public final class ScoreView
     }
 
     /**
-     * Does nothing for a line that is no longer in the song, because the selection of a deleted
-     * line can still be cleared.
+     * Does nothing for a line with no component, because the selection of a deleted line can still
+     * be cleared.
      */
     public void repaintLine(Line line) {
-        if (!getSong().contains(line)) {
-            return;
-        }
-
-        var lineComponent = getLineComponent(line.index());
+        var lineComponent = mainPanel.getStaffPanel().findLineComponent(line);
 
         if (lineComponent != null) {
             lineComponent.repaint();
@@ -591,12 +576,7 @@ public final class ScoreView
      * @param playing the note that plays, or null when no note plays
      */
     public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
-        var linesReached = playing == null ? null : playing.linesReached();
-
-        for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-            var isReached = linesReached != null && linesReached.contains(linePanel.getLineIndex());
-            linePanel.getLineComponent().setPlayingNote(isReached ? playing : null);
-        }
+        mainPanel.getStaffPanel().setPlayingNote(playing);
     }
 
     /**
@@ -612,9 +592,7 @@ public final class ScoreView
 
         // Before the post: a handler can read a missing-lyric placeholder, and a lint mark does
         // not say which script it belongs to, so a layout of the old script must not survive it.
-        for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-            linePanel.getLineComponent().invalidateLayout();
-        }
+        mainPanel.getStaffPanel().invalidateLines();
 
         MessageCenter.post(new ActiveScriptDidChangeNotification());
     }
@@ -692,8 +670,7 @@ public final class ScoreView
         selectionCoordinator.clearSelection();
 
         // Before anything below lays the score out, so that no line of the previous song is
-        // measured and no text is measured in the previous song's fonts.
-        mainPanel.applySongFonts();
+        // measured.
         mainPanel.songDidChange();
         retargetOverlays();
 

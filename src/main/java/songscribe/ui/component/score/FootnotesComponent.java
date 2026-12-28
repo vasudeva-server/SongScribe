@@ -20,20 +20,15 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
-import songscribe.font.TextMeasurement;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.renderer.ScoreColors;
-import songscribe.util.GraphicsState;
 
 /**
  * Component that renders footnotes.
  */
-public class FootnotesComponent extends ScoreComponent {
+public class FootnotesComponent extends TextBlockComponent {
 
     private static final Ss FOOTNOTES_MIN_MARGIN_TOP_SS = new Ss(5.0);
     private static final double MAX_WIDTH_PERCENTAGE = 2.0 / 3.0;
@@ -42,57 +37,22 @@ public class FootnotesComponent extends ScoreComponent {
         super(scoreView);
     }
 
-    private int marginTopViewPx() {
+    @Override
+    @Nullable TextBlockContent content() {
+        var footnotes = getSong().getFootnotes();
+
+        return footnotes.isEmpty() ? null : new TextLines(footnotes, toViewFont(getFont()));
+    }
+
+    @Override
+    int marginTopViewPx() {
         return toViewPx(FOOTNOTES_MIN_MARGIN_TOP_SS).positionPx();
     }
 
     @Override
-    protected void render(Graphics2D g2) {
-        var footnotes = getSong().getFootnotes();
+    double centeredWidthViewPx(double contentWidthViewPx) {
+        var maxWidthViewPx = toViewPx(getSong().getLineWidthSs()).value() * MAX_WIDTH_PERCENTAGE;
 
-        if (footnotes.isEmpty()) {
-            return;
-        }
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(ScoreColors.ELEMENT_COLOR);
-
-            var textLines = textLines(footnotes);
-            var metrics = TextMeasurement.fontMetrics(textLines.font());
-
-            var xViewPx = calculateRenderXViewPx(textLines.widthViewPx());
-            var yViewPx = (float) (marginTopViewPx() + metrics.getAscent());
-
-            textLines.draw(new Point2D.Float(xViewPx, yViewPx), g2);
-        }
-    }
-
-    private TextLines textLines(String footnotes) {
-        return new TextLines(footnotes, toViewFont(getFont()));
-    }
-
-    private float calculateRenderXViewPx(double textWidthViewPx) {
-        // The text width is measured with a zoom-scaled font, so center against the
-        // view-scaled (zoomed) line width.
-        // A centering bound, not a size: rounding it to a whole pixel would throw away
-        // half a pixel of centering, and drawString takes a float anyway.
-        var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
-        var maxWidthViewPx = lineWidthViewPx * MAX_WIDTH_PERCENTAGE;
-        var cappedWidthViewPx = Math.min(textWidthViewPx, maxWidthViewPx);
-        return (float) ((lineWidthViewPx - cappedWidthViewPx) / 2);
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        var song = getSong();
-        var footnotes = song.getFootnotes();
-
-        if (footnotes.isEmpty()) {
-            return new Dimension(0, 0);
-        }
-
-        var heightViewPx = marginTopViewPx() + textLines(footnotes).heightViewPx();
-
-        return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), heightViewPx);
+        return Math.min(contentWidthViewPx, maxWidthViewPx);
     }
 }

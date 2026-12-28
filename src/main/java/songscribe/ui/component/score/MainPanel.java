@@ -21,16 +21,14 @@
 package songscribe.ui.component.score;
 
 import java.awt.Dimension;
-import java.awt.Point;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
+import songscribe.message.mutation.LyricsField;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -116,10 +114,12 @@ public class MainPanel extends JPanel {
     /**
      * Call after the score view installs a new song.
      *
-     * @effects every line panel is rebuilt from the new song, and every child measures it
-     *          at the next layout
+     * @effects the children take the new song's fonts, every line component is rebuilt from the new
+     *          song, and every child measures it at the next layout
      */
     public void songDidChange() {
+        // Ahead of the rebuild, so that no text is measured in the previous song's fonts.
+        applySongFonts();
         staffPanel.rebuildLayout();
         textPanel.songDidChange();
         titleComponent.invalidate();
@@ -129,18 +129,28 @@ public class MainPanel extends JPanel {
         repaint();
     }
 
-    /** Call before the score is laid out with a new song, or after the song changes its fonts. */
+    /** Call after the song changes its fonts. */
     public void applySongFonts() {
         var fonts = scoreView.getSong().getFonts();
-        var lyricsFont = fonts.getFont(FontKey.LYRICS);
 
         titleComponent.setFont(fonts.getFont(FontKey.TITLE));
         subtitleComponent.setFont(fonts.getFont(FontKey.SUBTITLE));
-        textPanel.getUnderLyricsComponent().setFont(lyricsFont);
-        textPanel.getBanglaLyricsComponent().setFont(fonts.getFont(FontKey.BANGLA));
-        textPanel.getTranslationComponent().setFont(lyricsFont);
+        textPanel.applySongFonts(fonts);
         footnotesComponent.setFont(fonts.getFont(FontKey.FOOTNOTE));
         revalidate();
+    }
+
+    public void titlesDidChange() {
+        titleComponent.contentDidChange();
+        subtitleComponent.contentDidChange();
+    }
+
+    public void footnotesDidChange() {
+        footnotesComponent.contentDidChange();
+    }
+
+    public void lyricsDidChange(LyricsField field) {
+        textPanel.lyricsDidChange(field);
     }
 
     public TitleComponent getTitleComponent() {
@@ -153,65 +163,5 @@ public class MainPanel extends JPanel {
 
     public StaffPanel getStaffPanel() {
         return staffPanel;
-    }
-
-    public TextPanel getTextPanel() {
-        return textPanel;
-    }
-
-    public FootnotesComponent getFootnotesComponent() {
-        return footnotesComponent;
-    }
-
-    @Nullable
-    public LinePanel getLinePanelAt(Point pointViewPx) {
-        var scoreBoundsViewPx = staffPanel.getBounds();
-
-        if (scoreBoundsViewPx.contains(pointViewPx)) {
-            var localPointViewPx = new Point(
-                pointViewPx.x - scoreBoundsViewPx.x,
-                pointViewPx.y - scoreBoundsViewPx.y
-            );
-            return staffPanel.getLinePanelAt(localPointViewPx);
-        }
-
-        return null;
-    }
-
-    @Nullable
-    public LinePanel getLinePanel(int index) {
-        return staffPanel.getLinePanel(index);
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        var titleSizeViewPx = titleComponent.getPreferredSize();
-        var subtitleSizeViewPx = subtitleComponent.getPreferredSize();
-        var scoreSizeViewPx = staffPanel.getPreferredSize();
-        var textSizeViewPx = textPanel.getPreferredSize();
-        var footnotesSizeViewPx = footnotesComponent.getPreferredSize();
-
-        // Every child, subtitle included: BoxLayout gives this panel's width to each child, so a
-        // child left out of this maximum is one the panel can be too narrow to hold.
-        var widthViewPx = Math.max(
-            Math.max(titleSizeViewPx.width, subtitleSizeViewPx.width),
-            Math.max(scoreSizeViewPx.width, Math.max(textSizeViewPx.width, footnotesSizeViewPx.width))
-        );
-        var heightViewPx = titleSizeViewPx.height + subtitleSizeViewPx.height;
-
-        if (heightViewPx > 0 && scoreSizeViewPx.height > 0) {
-            heightViewPx += scoreMarginTopViewPx();
-        }
-
-        heightViewPx += scoreSizeViewPx.height;
-        heightViewPx += textSizeViewPx.height;
-        heightViewPx += footnotesSizeViewPx.height;
-
-        return new Dimension(widthViewPx, heightViewPx);
-    }
-
-    @Override
-    public Dimension getMaximumSize() {
-        return getPreferredSize();
     }
 }

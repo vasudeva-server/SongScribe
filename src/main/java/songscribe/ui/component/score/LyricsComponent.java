@@ -20,78 +20,39 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
 import java.util.function.DoubleSupplier;
 
-import songscribe.font.TextMeasurement;
+import org.jspecify.annotations.Nullable;
+
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.renderer.ScoreColors;
-import songscribe.util.GraphicsState;
 
-/**
- * Abstract base for lyrics components that render centered multi-line text.
- */
-public abstract class LyricsComponent extends ScoreComponent {
+/** One of the song's lyric text blocks below the staves. */
+public final class LyricsComponent extends TextBlockComponent {
 
-    private final DoubleSupplier blockLeftViewPx;
+    private final LyricsKind kind;
 
-    protected LyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
+    private final DoubleSupplier sharedWidthViewPx;
+
+    LyricsComponent(ScoreView scoreView, LyricsKind kind, DoubleSupplier sharedWidthViewPx) {
         super(scoreView);
-        this.blockLeftViewPx = blockLeftViewPx;
-    }
-
-    protected abstract String getLyrics();
-
-    protected abstract Font getLyricsFont();
-
-    protected abstract int marginTopViewPx();
-
-    public double getTextWidthViewPx() {
-        var lyrics = getLyrics();
-
-        if (lyrics.isEmpty()) {
-            return 0;
-        }
-
-        return textLines(lyrics).widthViewPx();
-    }
-
-    private TextLines textLines(String lyrics) {
-        return new TextLines(lyrics, toViewFont(getLyricsFont()));
+        this.kind = kind;
+        this.sharedWidthViewPx = sharedWidthViewPx;
     }
 
     @Override
-    protected void render(Graphics2D g2) {
-        var lyrics = getLyrics();
+    @Nullable TextBlockContent content() {
+        var lyrics = kind.songText(getSong());
 
-        if (lyrics.isEmpty()) {
-            return;
-        }
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(ScoreColors.ELEMENT_COLOR);
-
-            var textLines = textLines(lyrics);
-            var xViewPx = (float) blockLeftViewPx.getAsDouble();
-            var yViewPx = (float) (marginTopViewPx() + TextMeasurement.fontMetrics(textLines.font()).getAscent());
-
-            textLines.draw(new Point2D.Float(xViewPx, yViewPx), g2);
-        }
+        return lyrics.isEmpty() ? null : new TextLines(lyrics, toViewFont(getFont()));
     }
 
     @Override
-    public Dimension getPreferredSize() {
-        var lyrics = getLyrics();
+    int marginTopViewPx() {
+        return toViewPx(kind.topMargin()).positionPx();
+    }
 
-        if (lyrics.isEmpty()) {
-            return new Dimension(0, 0);
-        }
-
-        var heightViewPx = marginTopViewPx() + textLines(lyrics).heightViewPx();
-
-        return new Dimension(toViewPx(getSong().getLineWidthSs()).sizePx(), heightViewPx);
+    @Override
+    double centeredWidthViewPx(double contentWidthViewPx) {
+        return sharedWidthViewPx.getAsDouble();
     }
 }

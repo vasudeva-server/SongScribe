@@ -279,12 +279,8 @@ public final class PreviewElementManager {
         }
 
         // Not from currentMouseLine, which is the state this method recovers from.
-        var lineCount = scoreView.getSong().lineCount();
-
-        for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
-            var lineComponent = scoreView.getLineComponent(lineIndex);
-
-            if (lineComponent != null && pointOnLine(pointerInViewPx, lineComponent) != null) {
+        for (var lineComponent : scoreView.getMainPanel().getStaffPanel().getLineComponents()) {
+            if (pointOnLine(pointerInViewPx, lineComponent) != null) {
                 return lineComponent;
             }
         }

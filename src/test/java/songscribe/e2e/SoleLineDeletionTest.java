@@ -20,8 +20,6 @@
 
 package songscribe.e2e;
 
-import java.util.Objects;
-
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
@@ -74,9 +72,10 @@ class SoleLineDeletionTest extends E2ETest {
     private void requireTheViewShowsOnlyTheSongsLine() {
         GuiActionRunner.execute(() -> {
             assertThat(score.song().getLines()).as("the song has one line").hasSize(1);
-            assertThat(Objects.requireNonNull(ScoreDriver.scoreView().getLineComponent(SOLE_LINE)).getLine())
+            var soleLine = score.song().getLine(SOLE_LINE);
+            assertThat(ScoreDriver.scoreView().requireLineComponent(soleLine).getLine())
                 .as("the view shows that line")
-                .isSameAs(score.song().getLine(SOLE_LINE));
+                .isSameAs(soleLine);
         });
     }
 }

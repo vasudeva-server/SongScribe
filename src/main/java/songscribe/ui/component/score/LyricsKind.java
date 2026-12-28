@@ -20,32 +20,37 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Font;
-import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 
-import songscribe.ui.component.ScoreView;
+import songscribe.dom.Song;
+import songscribe.dom.Ss;
 
-/**
- * Component that renders the main under-lyrics section.
- */
-public class UnderLyricsComponent extends LyricsComponent {
+/** The two lyric text blocks below the staves. */
+enum LyricsKind {
 
-    public UnderLyricsComponent(ScoreView scoreView, DoubleSupplier blockLeftViewPx) {
-        super(scoreView, blockLeftViewPx);
+    UNDER(Song::getUnderLyrics),
+
+    BANGLA(Song::getBanglaLyrics);
+
+    private static final Ss BANGLA_TOP_MARGIN_SS = new Ss(2.0);
+
+    private final Function<Song, String> songText;
+
+    LyricsKind(Function<Song, String> songText) {
+        this.songText = songText;
     }
 
-    @Override
-    protected String getLyrics() {
-        return getSong().getUnderLyrics();
+    /**
+     * @return empty string for none
+     */
+    String songText(Song song) {
+        return songText.apply(song);
     }
 
-    @Override
-    protected Font getLyricsFont() {
-        return getFont();
-    }
-
-    @Override
-    protected int marginTopViewPx() {
-        return 0;
+    Ss topMargin() {
+        return switch (this) {
+            case UNDER -> new Ss(0);
+            case BANGLA -> BANGLA_TOP_MARGIN_SS;
+        };
     }
 }

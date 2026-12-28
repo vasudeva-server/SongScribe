@@ -38,13 +38,13 @@ That ordering shrinks the work here rather than adding to it:
 ### Layout and rendering
 - `ScoreView` (inside `JScrollPane` → `ScorePanel`) is a single white `JComponent` sized to one page width whose height grows without bound: `getPreferredSize()` derives `max(pageHeightPx, contentHeight + margins)` on every ask, from `MainPanel`'s preferred height. Margins are an `EmptyBorder` set in `layoutPage`.
   
-- `MainPanel` (`BoxLayout.Y_AXIS`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `TextPanel` → `FootnotesComponent`. `MainPanel.getPreferredSize()` manually sums child heights. No page-break concept exists anywhere.
+- `MainPanel` (`BoxLayout.Y_AXIS`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `TextPanel` → `FootnotesComponent`. `MainPanel`'s preferred height is the sum of its children's heights, as its `BoxLayout` computes it. No page-break concept exists anywhere.
   
-- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LinePanel> linePanels`. `rebuildLayout()` does `removeAll()` + `linePanels.clear()` and constructs a fresh `LinePanel` per line — there is no incremental add/remove.
+- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LineComponent> lineComponents`. `rebuildLayout()` does `removeAll()` + `lineComponents.clear()` and constructs a fresh `LineComponent` per line — there is no incremental add/remove.
   
 - `StaffPanel.layOutLines()` measures lines **sequentially, threading** the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) **across them** for a melisma or a word that continues across a line break. Line heights are therefore order-dependent, not independent.
   
-- Hit-testing is `MainPanel.getLinePanelAt(Point)` → `StaffPanel.getLinePanelAt` (linear bounds scan). `ScoreView` performs no mouse→model mapping of its own.
+- Hit-testing is Swing's: each `LineComponent` takes the mouse events of its bounds. `ScoreView` performs no mouse→model mapping of its own.
   
 - `PageModel` (all-static, `layout/PageModel.java`) is the page-geometry authority: `Size` enum from `PrefsKey.PAGE_SIZE`, `VERTICAL_MARGIN_INCHES = 0.5`, and `getHorizontalMargin(lineWidth)` which centers the line width. `getSize().pageWidth()`/`pageHeight()` are `DocPx`, at the fixed document scale and independent of view zoom.
   
@@ -88,7 +88,7 @@ record Block(double heightPx, Kind kind) { }
 
 enum Kind {
     PAGE_ONE_ONLY,       // title + subtitle
-    NORMAL,              // strut, each LinePanel, TextPanel
+    NORMAL,              // strut, each LineComponent, TextPanel
     PINNED_LAST_PAGE     // footnotes, copyright
 }
 ```
@@ -106,7 +106,7 @@ Callers map indices back to components. No Swing type crosses this boundary — 
   ─────  ────────────────  ────────────────────────────────
    0     PAGE_ONE_ONLY     the title and subtitle TitleComponents (one block)
    1     NORMAL            ScoreMarginStrut (SCORE_MARGIN_TOP_SS)
-   2..n  NORMAL            one per LinePanel — never split
+   2..n  NORMAL            one per LineComponent — never split
    n+1   NORMAL            TextPanel (under-lyrics/Bangla/translation), atomic
    n+2   PINNED_LAST_PAGE  FootnotesComponent
    n+3   PINNED_LAST_PAGE  CopyrightComponent
@@ -163,13 +163,13 @@ Line heights are order-dependent: `StaffPanel.layOutLines()` threads the enterin
   MEASURE (unchanged)              PAGINATE                POSITION
   ───────────────────              ────────                ────────
   one owner holds the       →      Paginator        →      PageComponents
-  ordered List<LinePanel>          (pure math over         place the
+  ordered List<LineComponent>          (pure math over         place the
   and runs ensureAll-              heights, §2)            existing
   LineLayouts() over the                                   instances
   WHOLE song, in order
 ```
 
-One component keeps the ordered `LinePanel` list and runs the full-song measurement pass before pagination, exactly as `StaffPanel` does today. `PageComponent`s are pure positioning containers. This makes pagination a _re-slice_ of an unchanged measurement pass and is what allows `Paginator` to be a pure function.
+One component keeps the ordered `LineComponent` list and runs the full-song measurement pass before pagination, exactly as `StaffPanel` does today. `PageComponent`s are pure positioning containers. This makes pagination a _re-slice_ of an unchanged measurement pass and is what allows `Paginator` to be a pure function.
 
 `MainPanel`/`StaffPanel`'s role as the single vertical stack is absorbed by the per-page containers, but the measurement pass itself does not move.
 ### 4. On-screen page surfaces
@@ -184,7 +184,7 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
             ├ TitleComponent (sub)        ├ ── gap ──
             ├ ScoreMarginStrut            ├ PageComponent 2 (white)
             ├ StaffPanel                  │   └ …
-            │  └ LinePanel×N              ├ ── gap ──
+            │  └ LineComponent×N          ├ ── gap ──
             ├ TextPanel                   └ PageComponent 3 (white)
             └ FootnotesComponent              └ …, CopyrightComponent
 ```
@@ -193,18 +193,18 @@ One component keeps the ordered `LinePanel` list and runs the full-song measurem
   
 - `PageComponent` is white, view-scaled to the page size, with `EmptyBorder` margins. It draws its own page number (§5).
   
-- **Sizing is O(1).** `PageComponent.getPreferredSize()` is computed from `PageModel` + `ViewScale` alone — a page's size is fixed by paper size × zoom and is completely independent of its children. Do **not** copy `MainPanel.getPreferredSize()`'s child-summing pattern; that is correct for an unbounded sheet and wrong for a fixed page. `ScorePanel`'s preferred size is `pageCount × (pageHeight + gap)` — also O(1).
+- **Sizing is O(1).** `PageComponent.getPreferredSize()` is computed from `PageModel` + `ViewScale` alone — a page's size is fixed by paper size × zoom and is completely independent of its children. Do **not** derive a page's size from its children, as `MainPanel`'s `BoxLayout` does; that is correct for an unbounded sheet and wrong for a fixed page. `ScorePanel`'s preferred size is `pageCount × (pageHeight + gap)` — also O(1).
   
 - `PageComponent` must return `false` from `isOptimizedDrawingEnabled()`. It has overlapping children (overlays), and the honest declaration is what lets Swing compute their dirty regions. `ScoreView` returns `false` today for the same reason.
   
 - **Rebuild and repaginate are distinct operations.**
   
-  - **Rebuild** — the song's structure changed. The measurement owner recreates the ordered `LinePanel` list, as `StaffPanel.rebuildLayout()` does today.
+  - **Rebuild** — the song's structure changed. The measurement owner recreates the ordered `LineComponent` list, as `StaffPanel.rebuildLayout()` does today.
     
-  - **Repaginate** — the page assignment of _existing_ `LinePanel` instances changed. Repagination **reparents**; it never constructs a component.
+  - **Repaginate** — the page assignment of _existing_ `LineComponent` instances changed. Repagination **reparents**; it never constructs a component.
     
   
-  This is not only a cost question. Overlay re-homing is defined as moving an overlay to its target line's new page; if repagination destroyed and recreated the `LinePanel`, there would be no line to re-home to and `LineOverlayComponent`'s `isDescendingFrom` guard would simply hide the overlay every time.
+  This is not only a cost question. Overlay re-homing is defined as moving an overlay to its target line's new page; if repagination destroyed and recreated the `LineComponent`, there would be no line to re-home to and `LineOverlayComponent`'s `isDescendingFrom` guard would simply hide the overlay every time.
   
 - **Reparenting is batched.** Perform all `remove`/`add` calls first, then a **single** `revalidate()` + `repaint()` on `ScorePanel`. Never revalidate inside the loop. Re-home overlays once after the loop completes, not per hierarchy event.
   
@@ -378,7 +378,7 @@ Unit tests only. Everything below runs headless — `JComponent` subclasses cons
 
 These are the highest-consequence branches in the change: a wrong page-count bound produces a runaway print job or a silently truncated score, and a broken overlay skip prints edit decorations onto paper. Neither is caught by eyeballing a test print.
 ### Component tree — headless `JComponent`
-- repagination **reparents the same instances** — capture `LinePanel` identity before and after and assert it is unchanged (guards §4's rebuild/repaginate split)
+- repagination **reparents the same instances** — capture `LineComponent` identity before and after and assert it is unchanged (guards §4's rebuild/repaginate split)
   
 - the pinned-block height `Paginator` reserved equals `CopyrightComponent.getPreferredSize().height` (guards §2's single measurement path against silent drift)
   

@@ -24,7 +24,6 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.Function;
-import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
@@ -89,8 +88,6 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.MainPanel;
-import songscribe.ui.component.score.StaffPanel;
-import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.Insertion;
 import songscribe.ui.edit.LastInsertion;
@@ -274,24 +271,24 @@ public final class ScoreViewController {
         }
 
         // Three mutually exclusive cases for the staff, checked widest first: a line insert or
-        // delete rebuilds the LinePanel list; a change that reaches every line invalidates every
-        // LinePanel's layout; and a line-scoped change invalidates only the LinePanels the change
-        // affects: every line a mutation writes, which a lyric chain repair can carry onto the
-        // line before or after the edited one, every line a tie crossing a line break reaches,
+        // delete rebuilds the LineComponent list; a change that reaches every line invalidates every
+        // LineComponent's layout; and a line-scoped change invalidates only the LineComponents the
+        // change affects: every line a mutation writes, which a lyric chain repair can carry onto
+        // the line before or after the edited one, every line a tie crossing a line break reaches,
         // and every line a key move reaches.
         //
         // The rebuild is tested ahead of the every-line case because it subsumes it — it
-        // recreates every LinePanel, layout and all — while the reverse is not true, and a batch
+        // recreates every LineComponent, layout and all — while the reverse is not true, and a batch
         // that changes fonts and inserts a line carries both.
         if (batch.hasMutationOf(LineInsertion.class) || batch.hasMutationOf(LineDeletion.class)) {
-            // StaffPanel.rebuildLayout() is the only add/remove primitive for LinePanels;
-            // per-panel invalidation cannot add a panel for an inserted line or remove one
-            // for a deleted line. Coarse (recreates every LinePanel) but correct for both
+            // StaffPanel.rebuildLayout() is the only add/remove primitive for LineComponents;
+            // per-line invalidation cannot add a component for an inserted line or remove one
+            // for a deleted line. Coarse (recreates every LineComponent) but correct for both
             // forward edits and undo/redo replay, which funnel through this same handler.
             mainPanel.getStaffPanel().rebuildLayout();
             score.retargetOverlays();
         } else if (changesFonts || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
-            invalidateEveryLine(mainPanel.getStaffPanel());
+            mainPanel.getStaffPanel().invalidateLines();
         } else {
             var touched = batch.linesTouched();
 
@@ -306,20 +303,7 @@ public final class ScoreViewController {
                     reach.addAll(keyInheritance.keyMoveReach(mutation));
                 }
 
-                var invalidated = 0;
-
-                for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-                    if (reach.contains(linePanel.getLine())) {
-                        linePanel.getLineComponent().invalidateLayout();
-                        invalidated++;
-
-                        // Every line the change reaches has been invalidated, so the panels
-                        // after this one have nothing left to be checked against.
-                        if (invalidated == reach.size()) {
-                            break;
-                        }
-                    }
-                }
+                mainPanel.getStaffPanel().invalidateLines(reach);
             }
         }
 
@@ -328,19 +312,13 @@ public final class ScoreViewController {
         // elsewhere in the song, where the chain above would invalidate that line and leave
         // line 0 — which lays out the attribution and the tempo mark — holding its stale layout.
         invalidateMetadataViews(message, mainPanel);
-        invalidateLyricTextViews(message, mainPanel.getTextPanel());
+        invalidateLyricTextViews(message, mainPanel);
 
         // Nothing re-fits the page here. Every branch above ends in a revalidate on the component
         // whose size changed, and ScoreView.getPreferredSize derives the page height from its
         // content, so the page follows on its own.
 
         repaintDebounce.trigger();
-    }
-
-    private static void invalidateEveryLine(StaffPanel staffPanel) {
-        for (var linePanel : staffPanel.getLinePanels()) {
-            linePanel.getLineComponent().invalidateLayout();
-        }
     }
 
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
@@ -350,13 +328,12 @@ public final class ScoreViewController {
             switch (mutation) {
                 case SongMetadataChange _ -> {
                     firstLineAffected = true;
-                    invalidate(mainPanel.getTitleComponent());
-                    invalidate(mainPanel.getSubtitleComponent());
+                    mainPanel.titlesDidChange();
                 }
 
                 case TempoChange _ -> firstLineAffected = true;
 
-                case FootnotesChange _ -> invalidate(mainPanel.getFootnotesComponent());
+                case FootnotesChange _ -> mainPanel.footnotesDidChange();
 
                 // Lists every other kind of change, so that a new kind does not compile until
                 // someone classifies it.
@@ -368,25 +345,16 @@ public final class ScoreViewController {
         }
 
         if (firstLineAffected) {
-            mainPanel.getStaffPanel().getLinePanels().getFirst().getLineComponent().invalidateLayout();
+            mainPanel.getStaffPanel().invalidateFirstLine();
         }
     }
 
-    private static void invalidateLyricTextViews(SongDidChangeNotification message, TextPanel textPanel) {
+    private static void invalidateLyricTextViews(SongDidChangeNotification message, MainPanel mainPanel) {
         for (var mutation : message.getBatch().mutations()) {
             if (mutation instanceof LyricsChange lyricsChange) {
-                invalidate(switch (lyricsChange.field()) {
-                    case UNDER -> textPanel.getUnderLyricsComponent();
-                    case BANGLA -> textPanel.getBanglaLyricsComponent();
-                    case TRANSLATED -> textPanel.getTranslationComponent();
-                });
+                mainPanel.lyricsDidChange(lyricsChange.field());
             }
         }
-    }
-
-    private static void invalidate(JComponent component) {
-        component.revalidate();
-        component.repaint();
     }
 
     @Handler
@@ -394,7 +362,7 @@ public final class ScoreViewController {
         // The message does not name the lines that the edit touched. Their layouts can hold an
         // attachment that the reversal replaced with a copy, or a grace note that the reversal took
         // off the line.
-        invalidateEveryLine(score.getMainPanel().getStaffPanel());
+        score.getMainPanel().getStaffPanel().invalidateLines();
 
         // A modal alert runs the event loop, and the code that made the edit has not yet put its own
         // state back, so the alert must not open until that code finishes.

@@ -143,7 +143,7 @@ public class LineComponent extends ScoreComponent
     }
 
     public MiddleLine getMiddleLine() {
-        // The painted extent: the staff must sit where StaffLinesLayout reserved room for it,
+        // The painted extent: the staff must sit where StaffSpacing reserved room for it,
         // and that reservation is floored. Using the measured content here would draw the staff
         // above the component's own top on any line whose ink stops at the staff, clipping it and
         // overlapping the line above.
@@ -261,15 +261,6 @@ public class LineComponent extends ScoreComponent
         return new Dimension(
             toViewPx(getSong().getLineWidthSs()).sizePx(),
             toViewPx(heightSs).sizePx());
-    }
-
-    /**
-     * No minimum height, so that the line shrinks with its panel, which {@link StaffLinesLayout} can
-     * make one pixel lower than the preferred height.
-     */
-    @Override
-    public Dimension getMinimumSize() {
-        return new Dimension(getPreferredSize().width, 0);
     }
 
     /**

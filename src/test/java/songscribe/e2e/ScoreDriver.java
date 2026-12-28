@@ -211,10 +211,9 @@ final class ScoreDriver {
     }
 
     LineComponent lineComponentOf(int lineIndex) {
-        var lineComponent = scoreView().getLineComponent(lineIndex);
-        assertThat(lineComponent).isNotNull();
+        var scoreView = scoreView();
 
-        return lineComponent;
+        return scoreView.requireLineComponent(scoreView.getSong().getLine(lineIndex));
     }
 
     LayoutResult layoutResultOf(int lineIndex) {

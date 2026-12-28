@@ -24,28 +24,16 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.LayoutManager2;
-import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Ss;
-import songscribe.layout.LayoutResult;
+import songscribe.layout.StaffSpacing;
 
 /**
- * Lays out the {@link LinePanel} children of a {@link StaffPanel} so that the distance
- * between adjacent staff midlines is uniform down the whole song, while each line is
- * sized to its own content. The distance is the worst adjacent pair, so adjacent lines'
- * <em>content</em> is always at least the inter-line gap apart, and content above the first
- * line's staff translates the whole block without widening the spacing.
- * <p>
- * Component <em>bounds</em> are the line's paint extents
- * ({@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs}). The
- * bounds of two lines never overlap, because a line takes the mouse events of its bounds, and a
- * staff position that another line covers cannot be pointed at.
+ * Lays out the {@link LineComponent} children of a {@link StaffPanel} as {@link StaffSpacing}
+ * places them. A component's bounds are its line's paint extents, and the bounds of two lines never
+ * overlap, because a line takes the mouse events of its bounds, and a staff position that another
+ * line covers cannot be pointed at.
  */
 public class StaffLinesLayout implements LayoutManager2 {
-
-    private static final double INTER_LINE_GAP_SS = 3.0;
 
     private final StaffPanel staffPanel;
 
@@ -53,84 +41,33 @@ public class StaffLinesLayout implements LayoutManager2 {
         this.staffPanel = staffPanel;
     }
 
-    private record Geometry(List<LayoutResult> lineLayouts, double spacingSs) {
-
-        int count() {
-            return lineLayouts.size();
-        }
-
-        double midlineYSs(int index) {
-            // Anchored on the painted extent so the first line's headroom cannot fall above
-            // y = 0, where the panel edge would clip it.
-            return lineLayouts.getFirst().paintAboveMidlineSs() + index * spacingSs;
-        }
-
-        Ss topYSs(int index) {
-            return new Ss(midlineYSs(index) - lineLayouts.get(index).paintAboveMidlineSs());
-        }
-
-        Ss heightSs(int index) {
-            return lineLayouts.get(index).paintLineHeightSs();
-        }
-
-        Ss totalHeightSs() {
-            var last = count() - 1;
-            return new Ss(midlineYSs(last) + lineLayouts.get(last).paintBelowMidlineSs());
-        }
-    }
-
-    /**
-     * @return null when there is no line to lay out
-     */
-    private @Nullable Geometry computeGeometry() {
-        var results = staffPanel.layOutLines();
-        var count = results.size();
-
-        if (count == 0) {
-            return null;
-        }
-
-        // With a single child there are no pairs, so the spacing stays 0 and it sits at y = 0.
-        var spacingSs = 0.0;
-
-        for (var i = 0; i < count - 1; i++) {
-            var contentPairSs =
-                results.get(i).belowMidlineSs() + INTER_LINE_GAP_SS + results.get(i + 1).aboveMidlineSs();
-            var boundsPairSs =
-                results.get(i).paintBelowMidlineSs() + results.get(i + 1).paintAboveMidlineSs();
-            spacingSs = Math.max(spacingSs, Math.max(contentPairSs, boundsPairSs));
-        }
-
-        return new Geometry(results, spacingSs);
+    private StaffSpacing computeSpacing() {
+        return StaffSpacing.of(staffPanel.layOutLines());
     }
 
     @Override
     public void layoutContainer(Container parent) {
         synchronized (parent.getTreeLock()) {
-            var geometry = computeGeometry();
-
-            if (geometry == null) {
-                return;
-            }
-
+            var spacing = computeSpacing();
             var viewScale = staffPanel.viewScale();
             var insetsViewPx = parent.getInsets();
             var widthViewPx = parent.getWidth() - insetsViewPx.left - insetsViewPx.right;
-            var linePanels = staffPanel.getLinePanels();
+            var lineComponents = staffPanel.getLineComponents();
+            var lineCount = lineComponents.size();
 
-            for (var i = 0; i < geometry.count(); i++) {
+            for (var i = 0; i < lineCount; i++) {
                 // Positions round to nearest so lines stay centered on their midline;
                 // sizes round up so no content is clipped at the component edge.
-                var yViewPx = viewScale.toViewPx(geometry.topYSs(i)).positionPx();
-                var heightViewPx = viewScale.toViewPx(geometry.heightSs(i)).sizePx();
+                var yViewPx = viewScale.toViewPx(spacing.lineTop(i)).positionPx();
+                var heightViewPx = viewScale.toViewPx(spacing.lineHeight(i)).sizePx();
 
                 // The two roundings can put the bottom of a line one pixel into the next line.
-                if (i < geometry.count() - 1) {
-                    var nextYViewPx = viewScale.toViewPx(geometry.topYSs(i + 1)).positionPx();
+                if (i < lineCount - 1) {
+                    var nextYViewPx = viewScale.toViewPx(spacing.lineTop(i + 1)).positionPx();
                     heightViewPx = Math.min(heightViewPx, nextYViewPx - yViewPx);
                 }
 
-                linePanels.get(i).setBounds(
+                lineComponents.get(i).setBounds(
                     insetsViewPx.left, insetsViewPx.top + yViewPx, widthViewPx, heightViewPx);
             }
         }
@@ -139,20 +76,16 @@ public class StaffLinesLayout implements LayoutManager2 {
     @Override
     public Dimension preferredLayoutSize(Container parent) {
         synchronized (parent.getTreeLock()) {
-            var geometry = computeGeometry();
-
-            if (geometry == null) {
-                return new Dimension(0, 0);
-            }
+            var spacing = computeSpacing();
 
             var widthViewPx = 0;
 
-            for (var linePanel : staffPanel.getLinePanels()) {
-                widthViewPx = Math.max(widthViewPx, linePanel.getPreferredSize().width);
+            for (var lineComponent : staffPanel.getLineComponents()) {
+                widthViewPx = Math.max(widthViewPx, lineComponent.getPreferredSize().width);
             }
 
             var insetsViewPx = parent.getInsets();
-            var heightViewPx = staffPanel.viewScale().toViewPx(geometry.totalHeightSs()).sizePx();
+            var heightViewPx = staffPanel.viewScale().toViewPx(spacing.totalHeight()).sizePx();
 
             return new Dimension(
                 widthViewPx + insetsViewPx.left + insetsViewPx.right,

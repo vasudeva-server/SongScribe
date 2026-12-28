@@ -27,29 +27,27 @@ import java.awt.geom.Point2D;
 import songscribe.font.TextMeasurement;
 
 /** A block of text set in one font, with one line of the block for each line of the text. */
-record TextLines(String text, Font font) {
+record TextLines(String text, Font font) implements TextBlockContent {
 
-    double widthViewPx() {
+    @Override
+    public double widthViewPx() {
         return TextMeasurement.widestLineAdvance(font, text);
     }
 
-    int heightViewPx() {
+    @Override
+    public float heightViewPx() {
         return lineHeightViewPx() * lines().length;
     }
 
-    /**
-     * Leaves the font of the block set on {@code g2}.
-     *
-     * @param firstBaselineViewPx the start of the first line's baseline
-     */
-    void draw(Point2D.Float firstBaselineViewPx, Graphics2D g2) {
+    @Override
+    public void draw(Point2D.Float topLeftViewPx, Graphics2D g2) {
         g2.setFont(font);
 
         var lineHeightViewPx = lineHeightViewPx();
-        var yViewPx = firstBaselineViewPx.y;
+        var yViewPx = topLeftViewPx.y + TextMeasurement.fontMetrics(font).getAscent();
 
         for (var line : lines()) {
-            g2.drawString(line, firstBaselineViewPx.x, yViewPx);
+            g2.drawString(line, topLeftViewPx.x, yViewPx);
             yViewPx += lineHeightViewPx;
         }
     }
