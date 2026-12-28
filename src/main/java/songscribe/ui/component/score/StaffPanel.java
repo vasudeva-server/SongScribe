@@ -36,7 +36,8 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
- * Panel containing all staff lines of a song.
+ * The staff lines of a song. It holds one line component for each line that the song had at
+ * construction or at the last {@link #rebuildLayout}, in song order, and never none.
  */
 public final class StaffPanel extends JPanel {
 
@@ -44,7 +45,7 @@ public final class StaffPanel extends JPanel {
 
     private final ScoreView scoreView;
 
-    public StaffPanel(ScoreView scoreView) {
+    StaffPanel(ScoreView scoreView) {
         this.scoreView = scoreView;
         setLayout(new StaffLinesLayout(this));
         setOpaque(false);
@@ -55,7 +56,7 @@ public final class StaffPanel extends JPanel {
         return scoreView.getViewScale();
     }
 
-    /** Builds one line component for each line of the score view's current song. */
+    /** Call after the score view installs a new song, and after its song gains or loses a line. */
     public void rebuildLayout() {
         removeAll();
         lineComponents.clear();
@@ -79,8 +80,8 @@ public final class StaffPanel extends JPanel {
     }
 
     /**
-     * @return null when the line has no component, as for a line that was inserted or deleted since
-     *         the last {@link #rebuildLayout}
+     * @return null when the last {@link #rebuildLayout}, or the construction, built no component for
+     *         the line, as for a line inserted since
      */
     public @Nullable LineComponent findLineComponent(Line line) {
         for (var lineComponent : lineComponents) {
@@ -98,9 +99,6 @@ public final class StaffPanel extends JPanel {
         }
     }
 
-    /**
-     * @param lines compared by its own {@code contains}; each of them has a component
-     */
     public void invalidateLines(Set<Line> lines) {
         var invalidated = 0;
 
@@ -134,9 +132,6 @@ public final class StaffPanel extends JPanel {
         }
     }
 
-    /**
-     * @return the layout of each line, in the order of the line components
-     */
     List<LayoutResult> layOutLines() {
         var results = new ArrayList<LayoutResult>(lineComponents.size());
         var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;

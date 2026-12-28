@@ -115,7 +115,7 @@ public class LineComponent extends ScoreComponent
     /** {@code null} before the first preview that displaces this line. */
     private @Nullable DisplacedLayout displacedLayout = null;
 
-    public LineComponent(ScoreView scoreView, Line line, int lineIndex) {
+    LineComponent(ScoreView scoreView, Line line, int lineIndex) {
         super(scoreView);
         this.line = line;
         this.lineIndex = lineIndex;
@@ -182,7 +182,7 @@ public class LineComponent extends ScoreComponent
     /**
      * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()}
      */
-    public void setEnteringLyricMark(LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+    void setEnteringLyricMark(LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         if (this.enteringLyricMark != enteringLyricMark) {
             this.enteringLyricMark = enteringLyricMark;
             committedLayout = null;

@@ -24,16 +24,10 @@ import java.util.List;
 
 import songscribe.dom.Ss;
 
-/**
- * The vertical positions of a song's staff lines. The distance between adjacent staff midlines
- * is uniform down the whole song, while each line is as high as its own paint extents. The
- * distance is that of the worst adjacent pair, so adjacent lines' <em>content</em> is always at
- * least the inter-line gap apart, the paint extents of two lines never overlap, and content above
- * the first line's staff translates the whole block without widening the spacing.
- */
+/** The vertical positions of a song's staff lines. */
 public final class StaffSpacing {
 
-    private static final double INTER_LINE_GAP_SS = 3.0;
+    public static final double INTER_LINE_GAP_SS = 3.0;
 
     private final List<LayoutResult> lineLayouts;
 
@@ -46,6 +40,14 @@ public final class StaffSpacing {
 
     /**
      * @param lineLayouts the layout of each line, top to bottom; at least one
+     * @invariant the staff midlines of every two adjacent lines are the same distance apart
+     * @invariant that distance is the smallest at which, for every two adjacent lines, the content is at
+     *     least {@value #INTER_LINE_GAP_SS} staff spaces apart and the paint extents do not overlap
+     * @invariant a line's midline is its {@link LayoutResult#paintAboveMidlineSs} below its
+     *     {@link #lineTop}
+     * @invariant a line's {@link #lineHeight} is its {@link LayoutResult#paintLineHeightSs}
+     * @invariant the top of the first line is 0
+     * @invariant {@link #totalHeight} is the bottom of the last line
      */
     public static StaffSpacing of(List<LayoutResult> lineLayouts) {
         // With a single line there are no pairs, so the spacing stays 0.

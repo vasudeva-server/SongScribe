@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.ui.component.ScoreView;
 
 /** One of the song's lyric text blocks below the staves. */
-public final class LyricsComponent extends TextBlockComponent {
+final class LyricsComponent extends TextBlockComponent {
 
     private final LyricsKind kind;
 

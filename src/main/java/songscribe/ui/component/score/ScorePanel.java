@@ -31,6 +31,7 @@ import javax.swing.SwingConstants;
 
 import songscribe.ui.FlatLafKey;
 
+/** The surround of the page in the score's scroll pane. */
 public class ScorePanel extends JPanel implements Scrollable {
 
     private static final int UNIT_INCREMENT_VIEW_PX = 30;

@@ -31,12 +31,10 @@ import songscribe.font.FontKey;
 import songscribe.message.mutation.LyricsField;
 import songscribe.ui.component.ScoreView;
 
-/**
- * Top-level panel for the score component hierarchy.
- */
+/** The content of a score, from the title to the footnotes. */
 public class MainPanel extends JPanel {
 
-    public static final Ss SCORE_MARGIN_TOP_SS = new Ss(1.5);
+    private static final Ss SCORE_MARGIN_TOP_SS = new Ss(1.5);
 
     private final TitleComponent titleComponent;
 
@@ -111,12 +109,7 @@ public class MainPanel extends JPanel {
         }
     }
 
-    /**
-     * Call after the score view installs a new song.
-     *
-     * @effects the children take the new song's fonts, every line component is rebuilt from the new
-     *          song, and every child measures it at the next layout
-     */
+    /** Call after the score view installs a new song. */
     public void songDidChange() {
         // Ahead of the rebuild, so that no text is measured in the previous song's fonts.
         applySongFonts();
@@ -151,14 +144,6 @@ public class MainPanel extends JPanel {
 
     public void lyricsDidChange(LyricsField field) {
         textPanel.lyricsDidChange(field);
-    }
-
-    public TitleComponent getTitleComponent() {
-        return titleComponent;
-    }
-
-    public TitleComponent getSubtitleComponent() {
-        return subtitleComponent;
     }
 
     public StaffPanel getStaffPanel() {

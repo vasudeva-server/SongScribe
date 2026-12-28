@@ -30,16 +30,14 @@ import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.ui.component.ScoreView;
 
-/**
- * Component that renders translated lyrics with header.
- */
-public class TranslationComponent extends TextBlockComponent {
+/** The translation of the lyrics below the staves, under a header. */
+final class TranslationComponent extends TextBlockComponent {
 
     private static final Ss TRANSLATION_TOP_MARGIN_SS = new Ss(2.0);
 
     private final DoubleSupplier sharedWidthViewPx;
 
-    public TranslationComponent(ScoreView scoreView, DoubleSupplier sharedWidthViewPx) {
+    TranslationComponent(ScoreView scoreView, DoubleSupplier sharedWidthViewPx) {
         super(scoreView);
         this.sharedWidthViewPx = sharedWidthViewPx;
     }

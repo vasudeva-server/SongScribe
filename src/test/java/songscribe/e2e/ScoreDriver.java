@@ -72,6 +72,7 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.component.score.PreviewElementOverlay;
+import songscribe.ui.component.score.TitleComponent;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryChoices;
@@ -199,15 +200,24 @@ final class ScoreDriver {
     /** The center of the block above the score that shows the text of {@code kind}. */
     Point titleScreenPoint(TitleKind kind) {
         return AppDriver.readOnEventThread(() -> {
-            var mainPanel = scoreView().getMainPanel();
-            var block = switch (kind) {
-                case TITLE -> mainPanel.getTitleComponent();
-                case SUBTITLE -> mainPanel.getSubtitleComponent();
-            };
+            var block = titleComponent(kind);
             var location = block.getLocationOnScreen();
 
             return new Point(location.x + block.getWidth() / 2, location.y + block.getHeight() / 2);
         });
+    }
+
+    /** The block above the score that shows the text of {@code kind}. Call on the event thread. */
+    static TitleComponent titleComponent(TitleKind kind) {
+        var titles = Arrays.stream(scoreView().getMainPanel().getComponents())
+            .filter(TitleComponent.class::isInstance)
+            .map(TitleComponent.class::cast)
+            .toList();
+
+        return switch (kind) {
+            case TITLE -> titles.getFirst();
+            case SUBTITLE -> titles.getLast();
+        };
     }
 
     LineComponent lineComponentOf(int lineIndex) {

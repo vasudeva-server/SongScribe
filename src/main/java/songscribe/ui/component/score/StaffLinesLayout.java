@@ -33,11 +33,11 @@ import songscribe.layout.StaffSpacing;
  * overlap, because a line takes the mouse events of its bounds, and a staff position that another
  * line covers cannot be pointed at.
  */
-public class StaffLinesLayout implements LayoutManager2 {
+final class StaffLinesLayout implements LayoutManager2 {
 
     private final StaffPanel staffPanel;
 
-    public StaffLinesLayout(StaffPanel staffPanel) {
+    StaffLinesLayout(StaffPanel staffPanel) {
         this.staffPanel = staffPanel;
     }
 

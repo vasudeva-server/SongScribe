@@ -28,10 +28,8 @@ import songscribe.font.FontKey;
 import songscribe.message.mutation.LyricsField;
 import songscribe.ui.component.ScoreView;
 
-/**
- * Container panel for under-lyrics text sections.
- */
-public class TextPanel extends JPanel {
+/** The lyric text blocks below the staves, which share one left edge. */
+final class TextPanel extends JPanel {
 
     private final LyricsComponent underLyricsComponent;
 
@@ -39,7 +37,7 @@ public class TextPanel extends JPanel {
 
     private final TranslationComponent translationComponent;
 
-    public TextPanel(ScoreView scoreView) {
+    TextPanel(ScoreView scoreView) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setOpaque(false);
 
