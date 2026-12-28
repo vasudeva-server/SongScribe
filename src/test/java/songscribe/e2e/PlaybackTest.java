@@ -154,26 +154,6 @@ class PlaybackTest extends E2ETest {
     }
 
     @Test
-    void testTheInsertionPreviewHidesWhileTheSongPlaysAndComesBackWhenItStops() {
-        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
-        score.selectDuration(AppDriver.quarterNoteAction());
-        app.robot().moveMouse(score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        app.pause();
-        assertThat(score.previewHover()).as("the preview before playback").isNotNull();
-        playback.loopPlayback();
-
-        // A shortcut, because a click on the Play button would take the mouse off the line.
-        app.pressShortcut(PlaybackDriver.actions().playStop());
-        playback.awaitPlaybackStart();
-        assertThat(score.previewHover()).as("the preview during playback").isNull();
-
-        app.pressShortcut(PlaybackDriver.actions().playStop());
-        playback.awaitPlaybackStop();
-        app.robot().waitForIdle();
-        assertThat(score.previewHover()).as("the preview after playback").isNotNull();
-    }
-
-    @Test
     void testADoubleClickOnTheTitleDuringPlaybackOpensNoDialog() {
         score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
         playback.loopPlayback();

@@ -47,8 +47,11 @@ reviewed.
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
-- `ui/component/score`: `BalancedWrap`, `EntryGesture`, `InsertionMarkerOverlay`, `LineOverlayComponent`, `LintCallout`,
-  `LintCalloutController`, `LintToolTipPlacement`, `NoteDragHandler`, `PressOwner`, `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
+- `ui/component/score`: `AcceptedInsertion`, `BalancedWrap`, `EntryGesture`, `GraceGlissandoPreviewOverlay`,
+  `InsertionMarkerOverlay`, `LineOverlayComponent`, `LintCallout`, `LintCalloutController`, `LintToolTipPlacement`,
+  `NoteDragHandler`, `PointerLookup`, `PressOwner`, `PreviewCursorHider`, `PreviewEffect`, `PreviewElementInserter`,
+  `PreviewElementManager`, `PreviewElementOverlay`, `PreviewFollower`, `RecordedInkOverlay`, `ScoreComponent`,
+  `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
@@ -84,7 +87,7 @@ reviewed.
   `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
   `LintMarkWasHoveredNotification`, `MidiAvailabilityDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `MouseInputDidBecomeAvailableNotification`, `PlaybackStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
-  `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
+  `PromptDidCloseNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,

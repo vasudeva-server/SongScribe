@@ -43,7 +43,6 @@ import songscribe.ui.Mode;
 import songscribe.ui.action.NoteEntrySelection;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.playback.PlaybackState;
 
 /**
  * The preview element of note input on one score view: what it is, where it is, and whether it

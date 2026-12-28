@@ -283,7 +283,7 @@ class GraceEntryTest extends E2ETest {
     void testWithTheGraceNoteToolANoteUnderThePointerShowsNoPreviewAndAClickEntersNothing() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.graceEighthNoteAction());
         var note = score.elementScreenPoint(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
 
         app.robot().moveMouse(note);

@@ -61,15 +61,12 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.ToggleNotationAction;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
-import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -343,7 +340,7 @@ class PreviewTest extends E2ETest {
     @Test
     void testAfterAZoomPutsAnotherLineUnderThePointerThePreviewShowsWhenTheMouseMoves() {
         score.loadFixture(SongFixture.MANY_LINES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.quarterNoteAction());
 
         // A zoom from the keyboard keeps the top edge of the view in place, so the line above the
         // pointer grows down to it.
@@ -355,7 +352,7 @@ class PreviewTest extends E2ETest {
             .as("the preview is on the second line before the zoom")
             .isSameAs(score.lineComponentOf(SECOND_LINE));
 
-        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+        app.pressShortcut(AppDriver.actions().zoomInAction);
 
         assertThat(requirePreviewHover().line())
             .as("the zoom puts the first line under the pointer")
@@ -374,7 +371,7 @@ class PreviewTest extends E2ETest {
     void testNoPreviewShowsWhileAltIsHeldAlsoAfterAChangeOfTheSong() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var notesBefore = score.elementCount(FIRST_LINE);
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.quarterNoteAction(), MIDDLE_STAFF_LINE);
         assertOneElementEntered(FIRST_LINE, notesBefore);
         hoverAt(FIRST_STEP);
         assertThat(score.isGhostShowing()).as("the preview shows before Alt is pressed").isTrue();
@@ -423,17 +420,19 @@ class PreviewTest extends E2ETest {
     @Test
     void testNoPreviewShowsDuringPlaybackAndItShowsAgainAfterTheStop() {
         score.loadFixture(SongFixture.MANY_LINES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.quarterNoteAction());
         hoverAt(FIRST_STEP);
         assertThat(score.isGhostShowing()).as("the preview shows before playback").isTrue();
+        assertThat(score.previewHover()).as("the preview position before playback").isNotNull();
 
         // The key leaves the pointer on the staff, which a click on the button would not.
-        app.pressShortcut(PlaybackController.PLAY_STOP_ACTION);
+        app.pressShortcut(PlaybackDriver.actions().playStop());
 
         try {
             playback.awaitPlaybackStart();
             app.robot().waitForIdle();
             assertThat(score.isGhostShowing()).as("the preview shows during playback").isFalse();
+            assertThat(score.previewHover()).as("the preview position during playback").isNull();
         } finally {
             playback.stopPlayback();
         }
@@ -441,6 +440,7 @@ class PreviewTest extends E2ETest {
         playback.awaitPlaybackStop();
         app.robot().waitForIdle();
         assertThat(score.isGhostShowing()).as("the preview shows after playback").isTrue();
+        assertThat(score.previewHover()).as("the preview position after playback").isNotNull();
     }
 
     @Test
@@ -448,12 +448,12 @@ class PreviewTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         score.copyWithShortcut(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
         score.enterEditMode();
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.quarterNoteAction());
         hoverAt(FIRST_STEP);
         assertThat(score.isGhostShowing()).as("the preview shows before the paste").isTrue();
 
         try {
-            app.pressShortcut(Actions.PASTE_ACTION);
+            app.pressShortcut(AppDriver.actions().pasteAction);
             assertThat(score.isPlacementPending()).as("the paste waits for its place").isTrue();
             assertThat(score.isGhostShowing()).as("the preview shows while the paste waits").isFalse();
         } finally {
@@ -466,7 +466,7 @@ class PreviewTest extends E2ETest {
     @Test
     void testABreathMarkClickedBetweenTwoNotesOfAGlissandoEntersItAndRemovesTheGlissando() {
         score.newSong();
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, FIRST_STEP, THIRD_STEP);
+        score.buildNotes(AppDriver.quarterNoteAction(), FIRST_STEP, THIRD_STEP);
         var first = new ElementLocation(FIRST_LINE, 0);
         var second = new ElementLocation(FIRST_LINE, 1);
         // A glissando made on one selected note runs to it from the note before.
@@ -475,7 +475,7 @@ class PreviewTest extends E2ETest {
         assertThat(slideOf(first)).as("the key joins the two notes").isEqualTo(Slide.GLISSANDO);
         score.deselectAll();
         score.enterEditMode();
-        app.clickMenuItem(Actions.BREATH_MARK_ACTION);
+        app.clickMenuItem(AppDriver.actions().breathMarkAction);
         var gap = score.insertionPointBefore(second, MIDDLE_STAFF_LINE);
 
         app.robot().moveMouse(gap);
@@ -566,7 +566,7 @@ class PreviewTest extends E2ETest {
         score.loadFixture(fixture);
         score.copyWithShortcut(fixture.at(Place.MARKED_NOTE));
         score.enterEditMode();
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.quarterNoteAction());
         var elementsBefore = score.elementCount(FIRST_LINE);
         var pointer = score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), MIDDLE_STAFF_LINE);
 
