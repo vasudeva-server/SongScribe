@@ -489,6 +489,13 @@ the reason for it is still in hand.
   syllable the open lyric editor hides. It is `null` also when the editor holds another script than the one shown. The two
   scripts cannot differ now, because `ScoreView.setActiveScript` has no caller. The pass that gives it one must
   decide what an open editor does when the shown script changes, because `setActiveScript` does not close it.
+  `LyricEditor` keeps the script that it opened on, by a decision of pass 25p.
+- **→ Pass 25v, Pass 25s.** `ScoreView` owns which lyric editor is open, by a decision of pass 25p. Every way to open
+  the editor goes through `ScoreView.openLyricEditor`, which does nothing while one is open. Only `addLyricEditor` and
+  `removeLyricEditor` of `ScoreView` write its field and its overlay child, and always together. Put no test for an open
+  editor back into the double-click paths of `LineComponent`. A press on the score or in the Messages panel while the
+  lyric does not fit closes the editor at the press and shows the alert at the release, so that the component under the
+  pointer gets the whole click. A press anywhere else does not end the edit: only a loss of focus does.
 - **→ Pass 26f11.** Pass 19h added `e2e/PlaybackTest.testASelectedMarkIsDrawnInThePlayingColorWhileItsNotePlays`,
   and moved the helper `readWhilePlaying` from `e2e/LyricEditorTest` to `e2e/PlaybackDriver`. Both are untriaged.
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` owns the whole preview: the element, its place, whether it shows,

@@ -71,3 +71,5 @@ Read `LyricChain` first.
   each word that it splits.
 - Continue a word and a melisma across a line break and never across a repeat, so the keys that
   continue a chain stop at a repeat, and Tab does not.
+- Give no focus to a control of the main window that must work while a lyric is edited, because a loss
+  of focus ends the edit.
