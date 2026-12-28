@@ -19,6 +19,7 @@
  */
 package songscribe.ui.menu;
 
+import java.util.List;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -27,71 +28,56 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
 import songscribe.Strings;
-
-import static songscribe.ui.action.Actions.AUTO_STEM_DIRECTION_ACTION;
-import static songscribe.ui.action.Actions.BREATH_MARK_ACTION;
-import static songscribe.ui.action.Actions.DYNAMIC_MARKING_ACTION_GROUP;
-import static songscribe.ui.action.Actions.EDIT_LYRIC_ACTION;
-import static songscribe.ui.action.Actions.FALL_ACTION;
-import static songscribe.ui.action.Actions.FERMATA_ACTION;
-import static songscribe.ui.action.Actions.FLIP_STEM_DIRECTION_ACTION;
-import static songscribe.ui.action.Actions.GLISSANDO_ACTION;
-import static songscribe.ui.action.Actions.HAIRPIN_CRESCENDO_ACTION;
-import static songscribe.ui.action.Actions.HAIRPIN_DIMINUENDO_ACTION;
-import static songscribe.ui.action.Actions.MAKE_ENDING_ACTION;
-import static songscribe.ui.action.Actions.REST_ACTION;
-import static songscribe.ui.action.Actions.STAFF_ANNOTATION_ACTIONS;
-import static songscribe.ui.action.Actions.TOGGLE_BEAM_ACTION;
-import static songscribe.ui.action.Actions.TOGGLE_TIE_ACTION;
-import static songscribe.ui.action.Actions.TRILL_ACTION;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.TupletAction;
 
 public class NotationMenu extends JMenu {
 
     public static final String NAME = Strings.get(Strings.MENU_NOTATION);
 
-    public NotationMenu() {
+    public NotationMenu(Actions actions) {
         super(NAME);
 
-        add(new DurationMenu());
-        add(new JCheckBoxMenuItem(REST_ACTION));
-        add(new DotMenu());
-        add(new AccidentalMenu());
+        add(new DurationMenu(actions.durationActionGroup));
+        add(new JCheckBoxMenuItem(actions.restAction));
+        add(new DotMenu(actions.dotActionGroup));
+        add(new AccidentalMenu(actions.accidentalActionGroup));
 
         addSeparator();
 
-        add(new RepeatsMenu());
-        add(new BarlineMenu());
+        add(new RepeatsMenu(actions.repeatActions));
+        add(new BarlineMenu(actions));
 
         addSeparator();
 
-        add(new ArticulationMenu());
-        add(createTupletMenu());
-        add(createDynamicsMenu());
-        add(new JCheckBoxMenuItem(TRILL_ACTION));
-        add(new JCheckBoxMenuItem(FERMATA_ACTION));
-        add(new JCheckBoxMenuItem(BREATH_MARK_ACTION));
+        add(new ArticulationMenu(actions));
+        add(createTupletMenu(actions.tupletActions));
+        add(createDynamicsMenu(actions));
+        add(new JCheckBoxMenuItem(actions.trillAction));
+        add(new JCheckBoxMenuItem(actions.fermataAction));
+        add(new JCheckBoxMenuItem(actions.breathMarkAction));
 
         addSeparator();
 
-        add(new JMenuItem(GLISSANDO_ACTION));
-        add(new JMenuItem(FALL_ACTION));
-        add(new JMenuItem(TOGGLE_BEAM_ACTION));
-        add(new JMenuItem(TOGGLE_TIE_ACTION));
-        add(createStemDirectionMenu());
-        add(new JMenuItem(EDIT_LYRIC_ACTION));
+        add(new JMenuItem(actions.glissandoAction));
+        add(new JMenuItem(actions.fallAction));
+        add(new JMenuItem(actions.toggleBeamAction));
+        add(new JMenuItem(actions.toggleTieAction));
+        add(createStemDirectionMenu(actions));
+        add(new JMenuItem(actions.editLyricAction));
 
         addSeparator();
 
-        for (var action : STAFF_ANNOTATION_ACTIONS) {
+        for (var action : actions.staffAnnotationActions) {
             add(action);
         }
 
         addSeparator();
 
-        add(new JMenuItem(MAKE_ENDING_ACTION));
+        add(new JMenuItem(actions.makeEndingAction));
     }
 
-    private static JMenu createTupletMenu() {
+    private static JMenu createTupletMenu(List<TupletAction> tupletActions) {
         var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
 
         // The submenu must not start empty: it is not established that an empty submenu of the
@@ -101,7 +87,7 @@ public class NotationMenu extends JMenu {
         menu.addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {
-                TupletMenuItems.rebuild(menu);
+                TupletMenuItems.rebuild(menu, tupletActions);
             }
 
             @Override
@@ -116,21 +102,21 @@ public class NotationMenu extends JMenu {
         return menu;
     }
 
-    private static JMenu createStemDirectionMenu() {
+    private static JMenu createStemDirectionMenu(Actions actions) {
         var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_STEM_DIRECTION));
-        menu.add(new JMenuItem(FLIP_STEM_DIRECTION_ACTION));
-        menu.add(new JMenuItem(AUTO_STEM_DIRECTION_ACTION));
+        menu.add(new JMenuItem(actions.flipStemDirectionAction));
+        menu.add(new JMenuItem(actions.autoStemDirectionAction));
         return menu;
     }
 
-    private static JMenu createDynamicsMenu() {
+    private static JMenu createDynamicsMenu(Actions actions) {
         var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_DYNAMICS));
-        menu.add(new JMenuItem(HAIRPIN_CRESCENDO_ACTION));
-        menu.add(new JMenuItem(HAIRPIN_DIMINUENDO_ACTION));
+        menu.add(new JMenuItem(actions.hairpinCrescendoAction));
+        menu.add(new JMenuItem(actions.hairpinDiminuendoAction));
 
         menu.addSeparator();
 
-        for (var action : DYNAMIC_MARKING_ACTION_GROUP.getActions()) {
+        for (var action : actions.dynamicMarkingActionGroup.getActions()) {
             menu.add(new JRadioButtonMenuItem(action));
         }
 

@@ -32,7 +32,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.ToggleNotationAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +58,7 @@ class LastInsertionTest extends E2ETest {
         var tied = after(beamed);
         var higher = after(tied);
         score.enterEditMode();
-        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().eighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
 
         app.pressKey(ToggleNotationAction.BEAM_KEYSTROKE);
@@ -90,7 +89,7 @@ class LastInsertionTest extends E2ETest {
         score.loadFixture(fixture);
         var host = fixture.at(Place.HOST_NOTE);
         score.enterEditMode();
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         // The grace note is on the middle line, so a note put there in place of its host takes it.
         var overTheHost = new Point(
             score.elementScreenPoint(host).x,

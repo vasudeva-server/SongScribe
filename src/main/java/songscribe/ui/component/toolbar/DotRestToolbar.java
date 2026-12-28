@@ -25,8 +25,8 @@ import songscribe.ui.component.ToolbarToggleButton;
 
 public class DotRestToolbar extends Toolbar {
 
-    public DotRestToolbar() {
-        add(new ToolbarToggleButton(Actions.DOT_ACTION));
-        add(new ToolbarToggleButton(Actions.REST_ACTION));
+    public DotRestToolbar(Actions actions) {
+        add(new ToolbarToggleButton(actions.dotAction));
+        add(new ToolbarToggleButton(actions.restAction));
     }
 }

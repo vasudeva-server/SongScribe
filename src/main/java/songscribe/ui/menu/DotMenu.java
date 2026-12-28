@@ -23,13 +23,14 @@ import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.ActionGroup;
+import songscribe.ui.action.DotAction;
 
 public class DotMenu extends JMenu {
 
-    public DotMenu() {
+    public DotMenu(ActionGroup<DotAction> dotActionGroup) {
         super(Strings.get(Strings.MENU_NOTATION_DOT));
-        for (var action : Actions.DOT_ACTION_GROUP.getActions()) {
+        for (var action : dotActionGroup.getActions()) {
             add(new JRadioButtonMenuItem(action));
         }
     }

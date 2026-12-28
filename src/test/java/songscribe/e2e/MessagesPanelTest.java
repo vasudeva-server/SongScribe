@@ -49,7 +49,6 @@ import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
 import songscribe.ui.Appearance;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -156,11 +155,11 @@ class MessagesPanelTest extends E2ETest {
 
     private void perform(Dismissal dismissal) {
         switch (dismissal) {
-            case ZOOM -> app.pressShortcut(Actions.ZOOM_IN_ACTION);
+            case ZOOM -> app.pressShortcut(AppDriver.actions().zoomInAction);
             case HIDE_PANEL -> {
-                app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
+                app.pressShortcut(AppDriver.actions().toggleMessagesAction);
                 assertThat(panel.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
-                app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
+                app.pressShortcut(AppDriver.actions().toggleMessagesAction);
             }
             case POINTER_LEAVES -> panel.movePointerOutOfTheList();
             case APPLICATION_SWITCH -> app.switchToOtherApplicationAndBack();
@@ -269,7 +268,7 @@ class MessagesPanelTest extends E2ETest {
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
         panel.clickRow(repeatRow);
         assertSelectedWithItsToolTip(repeatRow, "a click on a row");
-        app.clickMenuItem(Actions.UNDO_ACTION);
+        app.clickMenuItem(AppDriver.actions().undoAction);
 
         assertThat(panel.rowCount()).as("the Undo of the rest keeps every row").isEqualTo(rowsBeforeUndo);
         panel.assertNoRowSelectedAndNoToolTip("after an Undo that keeps the row");
@@ -278,7 +277,7 @@ class MessagesPanelTest extends E2ETest {
     @Test
     void testAnUndoThatRemovesTheRowClearsTheSelectionAndHidesTheToolTip() {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        score.buildNotes(LINE, Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(LINE, AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
         panel.showMessagesPanel();
 
         var insertedNote = score.elementsOf(LINE).get(NOTE_AFTER_REST);
@@ -287,7 +286,7 @@ class MessagesPanelTest extends E2ETest {
         var rowsBeforeUndo = panel.rowCount();
         panel.clickRow(insertedNoteRow);
         assertSelectedWithItsToolTip(insertedNoteRow, "a click on a row");
-        app.clickMenuItem(Actions.UNDO_ACTION);
+        app.clickMenuItem(AppDriver.actions().undoAction);
 
         assertThat(panel.rowCount()).as("the Undo of the note removes its row").isEqualTo(rowsBeforeUndo - 1);
         panel.assertNoRowSelectedAndNoToolTip("after an Undo that removes the row");
@@ -367,7 +366,7 @@ class MessagesPanelTest extends E2ETest {
 
         score.enterSelectMode();
         panel.hoverUntilAToolTipShows(score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT)));
-        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+        app.pressShortcut(AppDriver.actions().zoomInAction);
 
         panel.assertNoToolTipShows("after a zoom");
     }
@@ -669,7 +668,7 @@ class MessagesPanelTest extends E2ETest {
     private void deleteTheFirstNote() {
         var firstNote = SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE);
         score.selectNote(firstNote);
-        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.clickMenuItem(AppDriver.actions().deleteAction);
 
         assertThat(GuiActionRunner.execute(() -> score.song().elementAt(firstNote)
             .getType().isNote()))
@@ -687,13 +686,13 @@ class MessagesPanelTest extends E2ETest {
     private void toggleWith(Control control) {
         switch (control) {
             case BUTTON -> app.click(messagesButton());
-            case MENU_ITEM -> app.clickMenuItem(Actions.TOGGLE_MESSAGES_ACTION);
-            case SHORTCUT -> app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
+            case MENU_ITEM -> app.clickMenuItem(AppDriver.actions().toggleMessagesAction);
+            case SHORTCUT -> app.pressShortcut(AppDriver.actions().toggleMessagesAction);
         }
     }
 
     private AbstractButton messagesButton() {
-        return app.requireButtonOf(Actions.TOGGLE_MESSAGES_ACTION);
+        return app.requireButtonOf(AppDriver.actions().toggleMessagesAction);
     }
 
     private BufferedImage referenceIcon(ReportStatus status) {
@@ -721,7 +720,7 @@ class MessagesPanelTest extends E2ETest {
         assertThat(GuiActionRunner.execute(() -> button.getToolTipText())).as(when + ": the button's tooltip")
             .contains(shown ? hideText : showText)
             .doesNotContain(shown ? showText : hideText);
-        assertThat(app.isMenuItemChecked(Actions.TOGGLE_MESSAGES_ACTION)).as(when + ": the menu item is checked")
+        assertThat(app.isMenuItemChecked(AppDriver.actions().toggleMessagesAction)).as(when + ": the menu item is checked")
             .isEqualTo(shown);
     }
 }

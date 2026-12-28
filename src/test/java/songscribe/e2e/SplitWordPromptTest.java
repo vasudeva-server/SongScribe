@@ -23,7 +23,6 @@ import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -106,7 +105,7 @@ class SplitWordPromptTest extends E2ETest {
     private JOptionPaneFixture deleteLine(int lineIndex, String messageKey) {
         score.selectLine(lineIndex);
 
-        var prompt = dialogs.awaitAlertFromMenu(Actions.DELETE_ACTION);
+        var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
         assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(messageKey));
 
         return prompt;

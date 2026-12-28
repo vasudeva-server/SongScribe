@@ -26,16 +26,22 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ModeDidChangeNotification;
+import songscribe.ui.Mode;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.CycleModeAction;
 import songscribe.ui.action.ModeAction;
-
-import static songscribe.ui.action.Actions.CYCLE_MODE_ACTION;
-import static songscribe.ui.action.Actions.SELECT_MODE_ACTION;
+import songscribe.ui.action.ModeActions;
 
 /** A button that cycles between Edit Mode and Select Mode on each click. */
 public class ModeCycleButton extends ToolbarToggleButton {
 
-    public ModeCycleButton() {
+    private final CycleModeAction cycleModeAction;
+    private final ModeActions modeActions;
+
+    public ModeCycleButton(Actions actions) {
+        cycleModeAction = actions.cycleModeAction;
+        modeActions = actions.modeActions;
+        var selectModeAction = modeActions.of(Mode.SELECT);
         setName(ComponentNames.MODE_CYCLE_BUTTON);
 
         // Replace the ToggleButtonModel with a plain DefaultButtonModel so the
@@ -45,20 +51,20 @@ public class ModeCycleButton extends ToolbarToggleButton {
         // every armed release.
         setModel(new DefaultButtonModel());
 
-        updateButton(CYCLE_MODE_ACTION.getCurrentAction());
+        updateButton(cycleModeAction.getCurrentAction());
 
-        addActionListener(e -> CYCLE_MODE_ACTION.perform(this));
+        addActionListener(e -> cycleModeAction.perform(this));
 
-        // Not CYCLE_MODE_ACTION, which is disabled while the user edits text: this button stays
+        // Not cycleModeAction, which is disabled while the user edits text: this button stays
         // enabled then. The two mode actions are always enabled and disabled together.
-        SELECT_MODE_ACTION.addPropertyChangeListener(_ -> setEnabled(SELECT_MODE_ACTION.isEnabled()));
+        selectModeAction.addPropertyChangeListener(_ -> setEnabled(selectModeAction.isEnabled()));
 
         MessageSubscription.addProcessListener(this);
     }
 
     @Handler
     public void modeDidChange(ModeDidChangeNotification message) {
-        updateButton(Actions.modeAction(message.getMode()));
+        updateButton(modeActions.of(message.getMode()));
     }
 
     private void updateButton(ModeAction action) {

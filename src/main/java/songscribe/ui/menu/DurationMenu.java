@@ -23,14 +23,15 @@ import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.ActionGroup;
+import songscribe.ui.action.ElementTypeAction;
 
 public class DurationMenu extends JMenu {
 
-    public DurationMenu() {
+    public DurationMenu(ActionGroup<ElementTypeAction> durationActionGroup) {
         super(Strings.get(Strings.MENU_NOTATION_DURATION));
 
-        for (var action : Actions.DURATION_ACTION_GROUP.getActions()) {
+        for (var action : durationActionGroup.getActions()) {
             add(new JRadioButtonMenuItem(action));
         }
     }

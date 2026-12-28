@@ -45,7 +45,6 @@ import songscribe.dom.Stem;
 import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,11 +110,11 @@ class CommandUndoTest extends E2ETest {
 
         return Stream.of(
             new ActionCase(
-                "a sharp", Control.TOOLBAR_BUTTON, OtherNotes.SIGNS_FOLLOW, () -> Actions.SHARP_ACTION),
-            new ActionCase("an accent", Control.MENU_ITEM, unchanged, () -> Actions.ACCENT_ACTION),
-            new ActionCase("a fall added", Control.MENU_ITEM, unchanged, () -> Actions.FALL_ACTION),
+                "a sharp", Control.TOOLBAR_BUTTON, OtherNotes.SIGNS_FOLLOW, () -> AppDriver.actions().sharpAction),
+            new ActionCase("an accent", Control.MENU_ITEM, unchanged, () -> AppDriver.actions().accentAction),
+            new ActionCase("a fall added", Control.MENU_ITEM, unchanged, () -> AppDriver.actions().fallAction),
             new ActionCase(
-                "a flipped stem", Control.MENU_ITEM, unchanged, () -> Actions.FLIP_STEM_DIRECTION_ACTION));
+                "a flipped stem", Control.MENU_ITEM, unchanged, () -> AppDriver.actions().flipStemDirectionAction));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -209,7 +208,7 @@ class CommandUndoTest extends E2ETest {
         expected.set(note.elementIndex(), ElementType.MINIM);
         score.selectNote(note);
 
-        app.clickMenuItem(Actions.HALF_NOTE_ACTION);
+        app.clickMenuItem(AppDriver.actions().halfNoteAction);
 
         assertThat(score.elementTypes(FIRST_LINE)).as("the selected note is a half note")
             .isEqualTo(expected);
@@ -244,16 +243,16 @@ class CommandUndoTest extends E2ETest {
         return Stream.of(
             new AddedMarkCase(
                 "a tie", three, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
-                () -> Actions.TOGGLE_TIE_ACTION, test -> test.isTiedToNext(three.at(Place.FIRST_NOTE))),
+                () -> AppDriver.actions().toggleTieAction, test -> test.isTiedToNext(three.at(Place.FIRST_NOTE))),
             new AddedMarkCase(
                 "a first/second ending", ending, Place.FIRST_NOTE, Place.FIRST_NOTE_AFTER_REPEAT, Control.MENU_ITEM,
-                () -> Actions.MAKE_ENDING_ACTION, test -> test.endingCount() == 1),
+                () -> AppDriver.actions().makeEndingAction, test -> test.endingCount() == 1),
             new AddedMarkCase(
                 "a crescendo", three, Place.FIRST_NOTE, Place.THIRD_NOTE, Control.MENU_ITEM,
-                () -> Actions.HAIRPIN_CRESCENDO_ACTION, test -> test.hasHairpinOf(Hairpin.Kind.CRESCENDO)),
+                () -> AppDriver.actions().hairpinCrescendoAction, test -> test.hasHairpinOf(Hairpin.Kind.CRESCENDO)),
             new AddedMarkCase(
                 "a beam", eighths, Place.FIRST_NOTE, Place.SECOND_NOTE, Control.TOOLBAR_BUTTON,
-                () -> Actions.TOGGLE_BEAM_ACTION,
+                () -> AppDriver.actions().toggleBeamAction,
                 test -> test.isOneBeamOver(eighths.at(Place.FIRST_NOTE), eighths.at(Place.SECOND_NOTE))));
     }
 
@@ -318,8 +317,8 @@ class CommandUndoTest extends E2ETest {
 
     static Stream<ToggleCase> toggleCases() {
         return Stream.of(
-            new ToggleCase("trill", () -> Actions.TRILL_ACTION),
-            new ToggleCase("triplet", () -> Actions.tupletAction(TupletGrade.TRIPLET))
+            new ToggleCase("trill", () -> AppDriver.actions().trillAction),
+            new ToggleCase("triplet", () -> AppDriver.actions().tupletAction(TupletGrade.TRIPLET))
         );
     }
 
@@ -328,9 +327,9 @@ class CommandUndoTest extends E2ETest {
         var fixture = SongFixture.THREE_NOTES;
         score.loadFixture(fixture);
         score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
-        var button = app.requireButtonOf(Actions.ACCENT_ACTION);
+        var button = app.requireButtonOf(AppDriver.actions().accentAction);
 
-        app.clickToolbarButton(Actions.ACCENT_ACTION);
+        app.clickToolbarButton(AppDriver.actions().accentAction);
         assertThat(AppDriver.readOnEventThread(button::isSelected)).as("after the command").isTrue();
 
         undo.undo();
@@ -402,30 +401,30 @@ class CommandUndoTest extends E2ETest {
         return Stream.of(
             new NamedStepCase(
                 "a tie", three, first, Place.SECOND_NOTE,
-                () -> List.of(Actions.TOGGLE_TIE_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_TIE),
+                () -> List.of(AppDriver.actions().toggleTieAction), Strings.ACTION_EDIT_OP_TOGGLE_TIE),
             new NamedStepCase(
                 "a beam", SongFixture.TWO_EIGHTH_NOTES, first, Place.SECOND_NOTE,
-                () -> List.of(Actions.TOGGLE_BEAM_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_BEAM),
+                () -> List.of(AppDriver.actions().toggleBeamAction), Strings.ACTION_EDIT_OP_TOGGLE_BEAM),
             new NamedStepCase(
                 "a first/second ending", SongFixture.NOTE_BETWEEN_REPEATS, first, Place.FIRST_NOTE_AFTER_REPEAT,
-                () -> List.of(Actions.MAKE_ENDING_ACTION), Strings.ACTION_EDIT_OP_MAKE_ENDING),
+                () -> List.of(AppDriver.actions().makeEndingAction), Strings.ACTION_EDIT_OP_MAKE_ENDING),
             new NamedStepCase(
                 "a trill", three, first, third,
-                () -> List.of(Actions.TRILL_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_TRILL),
+                () -> List.of(AppDriver.actions().trillAction), Strings.ACTION_EDIT_OP_TOGGLE_TRILL),
             new NamedStepCase(
                 "a new triplet", three, first, third,
-                () -> List.of(Actions.tupletAction(TupletGrade.TRIPLET)), Strings.ACTION_EDIT_OP_ADD_TRIPLET),
+                () -> List.of(AppDriver.actions().tupletAction(TupletGrade.TRIPLET)), Strings.ACTION_EDIT_OP_ADD_TRIPLET),
             new NamedStepCase(
                 "a triplet made a sextuplet", three, first, third,
                 () -> List.of(
-                    Actions.tupletAction(TupletGrade.TRIPLET), Actions.tupletAction(TupletGrade.SEXTUPLET)),
+                    AppDriver.actions().tupletAction(TupletGrade.TRIPLET), AppDriver.actions().tupletAction(TupletGrade.SEXTUPLET)),
                 Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE),
             new NamedStepCase(
                 "a flipped stem", three, first, first,
-                () -> List.of(Actions.FLIP_STEM_DIRECTION_ACTION), Strings.ACTION_EDIT_OP_FLIP_STEM),
+                () -> List.of(AppDriver.actions().flipStemDirectionAction), Strings.ACTION_EDIT_OP_FLIP_STEM),
             new NamedStepCase(
                 "an automatic stem", three, first, first,
-                () -> List.of(Actions.FLIP_STEM_DIRECTION_ACTION, Actions.AUTO_STEM_DIRECTION_ACTION),
+                () -> List.of(AppDriver.actions().flipStemDirectionAction, AppDriver.actions().autoStemDirectionAction),
                 Strings.ACTION_EDIT_OP_AUTO_STEM));
     }
 
@@ -454,6 +453,6 @@ class CommandUndoTest extends E2ETest {
 
     /** @return null when the call on the event thread answers nothing, which fails the assertion */
     private static @Nullable String undoCommandText() {
-        return GuiActionRunner.execute(() -> (String) Actions.UNDO_ACTION.getValue(Action.NAME));
+        return GuiActionRunner.execute(() -> (String) AppDriver.actions().undoAction.getValue(Action.NAME));
     }
 }

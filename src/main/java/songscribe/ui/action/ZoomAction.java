@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.function.Function;
 import javax.swing.KeyStroke;
@@ -53,7 +54,7 @@ public final class ZoomAction extends UIAction {
     private final Bindings bindings = new Bindings();
 
     public static ZoomAction createZoomInAction(MainFrame mainFrame) {
-        return new ZoomAction(
+        var action = new ZoomAction(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_IN))
                 .withGlyphIcon("\uEF18", ZOOM_ICON_SIZE)
@@ -61,6 +62,13 @@ public final class ZoomAction extends UIAction {
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomStop::above
         );
+
+        // Cmd+Shift+= is a secondary accelerator for zoom-in (alongside Cmd+=), matching
+        // the common "=" / "+" key ambiguity across keyboard layouts.
+        action.bindKeystroke(KeyStroke.getKeyStroke(
+            KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK));
+
+        return action;
     }
 
     public static ZoomAction createZoomOutAction(MainFrame mainFrame) {

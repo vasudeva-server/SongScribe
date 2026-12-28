@@ -35,7 +35,6 @@ import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.e2e.AttachmentDialogDriver.DialogCase;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.AttachmentDialogDriver.BEAT_CHANGE;
@@ -186,7 +185,7 @@ class StartingMarkPromptTest extends E2ETest {
     private JOptionPaneFixture deleteTheFirstNote(MarkCase testCase) {
         score.selectNote(testCase.fixture().at(Place.FIRST_NOTE));
 
-        var prompt = dialogs.awaitAlertFromMenu(Actions.DELETE_ACTION);
+        var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
         assertThat(dialogs.messageOf(prompt))
             .as("the prompt names the mark")
             .contains(Strings.get(Strings.CONFIRM_STARTING_TEMPO, Strings.get(testCase.markNameKey())));

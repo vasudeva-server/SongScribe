@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Mode;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,17 +45,17 @@ class ScoreModeKeysTest extends E2ETest {
         score.newSong();
         assertThat(mode()).as("a new song starts in edit mode").isEqualTo(Mode.EDIT);
 
-        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+        app.pressShortcut(AppDriver.actions().cycleModeAction);
 
         assertThat(mode()).as("the shortcut switches to select mode").isEqualTo(Mode.SELECT);
-        assertThat(isChecked(Actions.SELECT_MODE_ACTION)).as("select mode is checked").isTrue();
-        assertThat(isChecked(Actions.EDIT_MODE_ACTION)).as("edit mode is not checked").isFalse();
+        assertThat(isChecked(AppDriver.actions().modeActions.of(Mode.SELECT))).as("select mode is checked").isTrue();
+        assertThat(isChecked(AppDriver.actions().modeActions.of(Mode.EDIT))).as("edit mode is not checked").isFalse();
 
-        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+        app.pressShortcut(AppDriver.actions().cycleModeAction);
 
         assertThat(mode()).as("the shortcut switches back to edit mode").isEqualTo(Mode.EDIT);
-        assertThat(isChecked(Actions.EDIT_MODE_ACTION)).as("edit mode is checked").isTrue();
-        assertThat(isChecked(Actions.SELECT_MODE_ACTION)).as("select mode is not checked").isFalse();
+        assertThat(isChecked(AppDriver.actions().modeActions.of(Mode.EDIT))).as("edit mode is checked").isTrue();
+        assertThat(isChecked(AppDriver.actions().modeActions.of(Mode.SELECT))).as("select mode is not checked").isFalse();
     }
 
     @Test
@@ -67,7 +66,7 @@ class ScoreModeKeysTest extends E2ETest {
 
         assertThat(mode()).as("the click switches to select mode").isEqualTo(Mode.SELECT);
         // The mode cycle button takes the action command of the current mode as its name.
-        assertThatCode(() -> app.requireButtonOf(Actions.SELECT_MODE_ACTION))
+        assertThatCode(() -> app.requireButtonOf(AppDriver.actions().modeActions.of(Mode.SELECT)))
             .as("the mode button shows select mode")
             .doesNotThrowAnyException();
     }

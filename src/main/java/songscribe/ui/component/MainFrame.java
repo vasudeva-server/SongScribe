@@ -126,6 +126,7 @@ public class MainFrame extends JFrame {
     public String appName;
 
     private final ScoreView scoreView;
+    private final Actions actions;
 
     private final PlaybackActions playbackActions;
 
@@ -235,7 +236,7 @@ public class MainFrame extends JFrame {
 
         // The actions reach the score view through this frame, and everything below reads the
         // actions.
-        Actions.initialize(this);
+        actions = new Actions(this);
         playbackActions = new PlaybackActions(this);
 
         initContent();
@@ -563,11 +564,11 @@ public class MainFrame extends JFrame {
         var desktop = Desktop.getDesktop();
 
         if (desktop.isSupported(Desktop.Action.APP_ABOUT)) {
-            desktop.setAboutHandler(_ -> performFromApplicationMenu(Actions.ABOUT_ACTION));
+            desktop.setAboutHandler(_ -> performFromApplicationMenu(actions.aboutAction));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_PREFERENCES)) {
-            desktop.setPreferencesHandler(_ -> performFromApplicationMenu(Actions.PREFERENCES_ACTION));
+            desktop.setPreferencesHandler(_ -> performFromApplicationMenu(actions.preferencesAction));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_OPEN_FILE)) {
@@ -618,7 +619,7 @@ public class MainFrame extends JFrame {
         contentPane.setLayout(new BorderLayout());
 
 
-        var toolbarPanel = new MainToolbarPanel(scoreView.getController(), playbackActions);
+        var toolbarPanel = new MainToolbarPanel(scoreView.getController(), actions, playbackActions);
 
 
         if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
@@ -660,8 +661,8 @@ public class MainFrame extends JFrame {
         initContentSplitPane();
         contentPane.add(contentSplitPane, BorderLayout.CENTER);
 
-        bindings.bind(Actions.TOGGLE_MESSAGES_ACTION::setStatus, reportPanel.status());
-        contentPane.add(new StatusBar(scoreView), BorderLayout.SOUTH);
+        bindings.bind(actions.toggleMessagesAction::setStatus, reportPanel.status());
+        contentPane.add(new StatusBar(scoreView, actions), BorderLayout.SOUTH);
     }
 
     private void initContentSplitPane() {
@@ -707,7 +708,7 @@ public class MainFrame extends JFrame {
      */
     private void applyMessagesPanelVisible(boolean visible) {
         reportPanel.setVisible(visible);
-        Actions.TOGGLE_MESSAGES_ACTION.setPanelShown(visible);
+        actions.toggleMessagesAction.setPanelShown(visible);
         contentSplitPane.setDividerSize(visible ? messagesDividerSize : 0);
 
         if (visible) {
@@ -788,7 +789,7 @@ public class MainFrame extends JFrame {
      */
     public void syncScoreAction() {
         var owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
-        Actions.FOCUS_SCORE_ACTION.setSelected(
+        actions.focusScoreAction.setSelected(
             owner != null && SwingUtilities.isDescendingFrom(owner, scoreView.getScrollPane()));
     }
 
@@ -919,6 +920,10 @@ public class MainFrame extends JFrame {
 
     public ScoreView getScoreView() {
         return scoreView;
+    }
+
+    public Actions getActions() {
+        return actions;
     }
 
     public ActivationGate getActivationGate() {

@@ -22,7 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.util.List;
+import java.util.Map;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
@@ -35,47 +35,38 @@ import songscribe.ui.component.MainFrame;
  */
 public final class ZoomStopAction extends UIAction {
 
-    private static final List<ZoomStopShortcut> ZOOM_STOP_SHORTCUTS = List.of(
-        new ZoomStopShortcut(ZoomStop.NATURAL, KeyEvent.VK_1),
-        new ZoomStopShortcut(ZoomStop.PERCENT_200, KeyEvent.VK_2),
-        new ZoomStopShortcut(ZoomStop.PERCENT_300, KeyEvent.VK_3),
-        new ZoomStopShortcut(ZoomStop.PERCENT_400, KeyEvent.VK_4),
-        new ZoomStopShortcut(ZoomStop.HIGHEST, KeyEvent.VK_8)
+    private static final Map<ZoomStop, Integer> VIRTUAL_KEYS = Map.of(
+        ZoomStop.NATURAL, KeyEvent.VK_1,
+        ZoomStop.PERCENT_200, KeyEvent.VK_2,
+        ZoomStop.PERCENT_300, KeyEvent.VK_3,
+        ZoomStop.PERCENT_400, KeyEvent.VK_4,
+        ZoomStop.HIGHEST, KeyEvent.VK_8
     );
 
     private final ZoomStop zoomStop;
 
-    public static List<ZoomStopAction> createActions(MainFrame mainFrame) {
-        return ZOOM_STOP_SHORTCUTS.stream()
-            .map(shortcut -> new ZoomStopAction(mainFrame, shortcut))
-            .toList();
+    public static ZoomStopAction createAction(MainFrame mainFrame, ZoomStop zoomStop) {
+        var percentValue = zoomStop.getPercent().value();
+        var presentation = ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, percentValue))
+            .withCommand("zoom-level-" + percentValue);
+        var virtualKey = VIRTUAL_KEYS.get(zoomStop);
+
+        if (virtualKey != null) {
+            presentation = presentation.withAccelerator(
+                KeyStroke.getKeyStroke(virtualKey, UIUtils.MENU_SHORTCUT_MASK));
+        }
+
+        return new ZoomStopAction(mainFrame, presentation, zoomStop);
     }
 
-    private ZoomStopAction(MainFrame mainFrame, ZoomStopShortcut shortcut) {
-        super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.percentValue()))
-                .withCommand("zoom-level-" + shortcut.percentValue())
-                .withAccelerator(KeyStroke.getKeyStroke(shortcut.virtualKey(), UIUtils.MENU_SHORTCUT_MASK)),
-            ZoomAction.ZOOM_RULES
-        );
+    private ZoomStopAction(MainFrame mainFrame, ActionPresentation presentation, ZoomStop zoomStop) {
+        super(mainFrame, presentation, ZoomAction.ZOOM_RULES);
 
-        zoomStop = shortcut.zoomStop();
-    }
-
-    public ZoomStop getZoomStop() {
-        return zoomStop;
+        this.zoomStop = zoomStop;
     }
 
     @Override
     protected void performAction(ActionEvent e) {
         getScoreView().zoomTo(zoomStop.getPercent());
-    }
-
-    private record ZoomStopShortcut(ZoomStop zoomStop, int virtualKey) {
-
-        int percentValue() {
-            return zoomStop.getPercent().value();
-        }
     }
 }

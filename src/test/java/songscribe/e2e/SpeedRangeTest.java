@@ -38,7 +38,6 @@ import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ClipboardDidChangeNotification;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BeatChangeDialog;
 import songscribe.ui.dialog.TempoDialog;
 
@@ -145,7 +144,7 @@ class SpeedRangeTest extends E2ETest {
         var clipboard = new ClipboardRecorder();
 
         try {
-            app.pressShortcut(Actions.CUT_ACTION);
+            app.pressShortcut(AppDriver.actions().cutAction);
             dismissRefusal(dialogs.awaitAlert());
         } finally {
             clipboard.subscription.dispose();
@@ -163,11 +162,11 @@ class SpeedRangeTest extends E2ETest {
         var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
         var cleanTitle = undo.cleanTitle();
         score.selectNote(SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.FIRST_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         score.selectNote(tempoChangeNote);
         var selected = selectedElement();
 
-        app.pressShortcut(Actions.PASTE_ACTION);
+        app.pressShortcut(AppDriver.actions().pasteAction);
         dismissRefusal(dialogs.awaitAlert());
 
         assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();

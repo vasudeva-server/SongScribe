@@ -478,6 +478,11 @@ when the user changes the decision.
   stays outside it.
 - The gap between a trill and what is below it is measured from the lowest ink of the "tr" sign.
 
+**The toolbars**
+
+- The accidental group of the toolbar has four buttons: double flat, flat, natural and sharp. The double sharp
+  is only in the Accidental menu and on its shortcut.
+
 **Undo names**
 
 - When an edit has no name of its own, its changes of the highest rank name it. Changes of one kind

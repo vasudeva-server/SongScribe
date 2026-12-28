@@ -27,13 +27,13 @@ import songscribe.ui.component.TupletPopupButton;
 
 public class ModifyNoteToolbar extends Toolbar {
 
-    public ModifyNoteToolbar(ScoreViewController controller) {
-        add(new ToolbarButton(Actions.GLISSANDO_ACTION));
-        add(new ToolbarButton(Actions.FALL_ACTION));
-        add(new ToolbarButton(Actions.TOGGLE_BEAM_ACTION));
-        add(new ToolbarButton(Actions.TOGGLE_TIE_ACTION));
-        add(new TupletPopupButton(controller));
-        add(new ToolbarButton(Actions.FLIP_STEM_DIRECTION_ACTION));
-        add(new ToolbarButton(Actions.EDIT_LYRIC_ACTION));
+    public ModifyNoteToolbar(ScoreViewController controller, Actions actions) {
+        add(new ToolbarButton(actions.glissandoAction));
+        add(new ToolbarButton(actions.fallAction));
+        add(new ToolbarButton(actions.toggleBeamAction));
+        add(new ToolbarButton(actions.toggleTieAction));
+        add(new TupletPopupButton(controller, actions));
+        add(new ToolbarButton(actions.flipStemDirectionAction));
+        add(new ToolbarButton(actions.editLyricAction));
     }
 }

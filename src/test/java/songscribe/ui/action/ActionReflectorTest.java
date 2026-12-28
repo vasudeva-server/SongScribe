@@ -109,8 +109,8 @@ class ActionReflectorTest extends UnitTest {
         coordinator = env.coordinator();
         // A reflector stays on the message bus for the life of the process, so the reflector of an
         // earlier test still answers each message. It must not reach the action of this test.
-        var reflectedActions = List.<UIAction>of(action);
-        var reflector = new ActionReflector(coordinator, () -> reflectedActions);
+        var reflector = new ActionReflector(coordinator);
+        reflector.setActions(List.of(action));
         when(env.score().getActionReflector()).thenReturn(reflector);
         lineOfNotes = lineOf(crotchet(), crotchet());
     }

@@ -67,11 +67,11 @@ public final class ZoomStatusBarPanel extends JPanel {
     // the process, so there is no retirement to release it at.
     private final Bindings bindings = new Bindings();
 
-    public ZoomStatusBarPanel(ScoreView scoreView) {
+    public ZoomStatusBarPanel(ScoreView scoreView, Actions actions) {
         super(new FlowLayout(FlowLayout.LEADING, CONTROL_GAP_VIEW_PX, 0));
         setOpaque(false);
 
-        add(new ZoomButton(Actions.ZOOM_OUT_ACTION));
+        add(new ZoomButton(actions.zoomOutAction));
 
         zoomSlider.setFocusable(false);
         zoomSlider.setOpaque(false);
@@ -80,9 +80,9 @@ public final class ZoomStatusBarPanel extends JPanel {
         );
         add(zoomSlider);
 
-        add(new ZoomButton(Actions.ZOOM_IN_ACTION));
+        add(new ZoomButton(actions.zoomInAction));
 
-        buildPercentMenu(scoreView);
+        buildPercentMenu(actions);
         percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
         Toolbar.showAsToolbarButton(percentButton);
         percentButton.addActionListener(_ -> percentPopup.click());
@@ -91,19 +91,16 @@ public final class ZoomStatusBarPanel extends JPanel {
         bindings.bind(this::updateState, scoreView.zoomPercent());
     }
 
-    private void buildPercentMenu(ScoreView scoreView) {
+    private void buildPercentMenu(Actions actions) {
         for (var stop : ZoomStop.values()) {
             var stopPercent = stop.getPercent();
             var item = new JCheckBoxMenuItem(percentLabel(stopPercent));
-            item.addActionListener(event -> scoreView.zoomTo(stopPercent));
-
-            var stopAction = Actions.zoomStopAction(stop);
+            var stopAction = actions.zoomStopAction(stop);
+            item.addActionListener(_ -> stopAction.perform(item));
 
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
-            if (stopAction != null) {
-                item.setAccelerator(stopAction.getAccelerator());
-            }
+            item.setAccelerator(stopAction.getAccelerator());
 
             stopItems.put(stopPercent, item);
             stopGroup.add(item);

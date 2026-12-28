@@ -41,7 +41,6 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -178,7 +177,7 @@ class PitchMoveSignsTest extends E2ETest {
             app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
             assertThat(looks()).as("the Delete key does nothing during the drag").isEqualTo(oneUp);
 
-            app.clickMenuItem(Actions.DELETE_ACTION);
+            app.clickMenuItem(AppDriver.actions().deleteAction);
             assertThat(looks()).as("Delete in the menu does nothing during the drag").isEqualTo(oneUp);
 
             moveMouseFrom(press, 2 * ONE_POSITION_UP);

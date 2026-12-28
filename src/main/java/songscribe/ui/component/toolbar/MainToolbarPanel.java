@@ -44,20 +44,20 @@ public final class MainToolbarPanel extends JPanel {
 
     private static final int TOOLBAR_MARGIN = 40;
 
-    public MainToolbarPanel(ScoreViewController controller, PlaybackActions playbackActions) {
+    public MainToolbarPanel(ScoreViewController controller, Actions actions, PlaybackActions playbackActions) {
         setLayout(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
         setBorder(new ThemeAwareMatteBorder(Set.of(Side.TOP, Side.BOTTOM), FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
         var toolsPanel = createRowPanel();
-        toolsPanel.add(createModeToolbarPanel());
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new DurationToolbar()));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new DotRestToolbar()));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new AccidentalToolbar()));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ArticulationToolbar()));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ModifyNoteToolbar(controller)));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new BarlineToolbar()));
-        toolsPanel.add(createStaffAnnotationToolbarPanel());
+        toolsPanel.add(createModeToolbarPanel(actions));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new DurationToolbar(actions.durationActionGroup)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new DotRestToolbar(actions)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new AccidentalToolbar(actions)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ArticulationToolbar(actions)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new ModifyNoteToolbar(controller, actions)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), new BarlineToolbar(actions)));
+        toolsPanel.add(createStaffAnnotationToolbarPanel(actions));
         add(toolsPanel, BorderLayout.WEST);
 
         add(Box.createHorizontalStrut(TOOLBAR_MARGIN), BorderLayout.CENTER);
@@ -87,16 +87,16 @@ public final class MainToolbarPanel extends JPanel {
         return panel;
     }
 
-    private static JPanel createModeToolbarPanel() {
+    private static JPanel createModeToolbarPanel(Actions actions) {
         var toolbar = new Toolbar();
-        toolbar.add(new ModeCycleButton());
+        toolbar.add(new ModeCycleButton(actions));
         return createUnseparatedToolbarPanel(toolbar);
     }
 
-    private static JPanel createStaffAnnotationToolbarPanel() {
+    private static JPanel createStaffAnnotationToolbarPanel(Actions actions) {
         var toolbar = new Toolbar();
-        toolbar.add(new StaffAnnotationPopupButton());
-        toolbar.add(new ToolbarToggleButton(Actions.TOGGLE_MESSAGES_ACTION));
+        toolbar.add(new StaffAnnotationPopupButton(actions.staffAnnotationActions));
+        toolbar.add(new ToolbarToggleButton(actions.toggleMessagesAction));
         return createUnseparatedToolbarPanel(toolbar);
     }
 }

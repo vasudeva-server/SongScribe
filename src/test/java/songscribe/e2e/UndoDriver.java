@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.undo.UndoHistory;
 
@@ -41,11 +40,11 @@ final class UndoDriver {
     }
 
     void undo() {
-        app.clickMenuItem(Actions.UNDO_ACTION);
+        app.clickMenuItem(AppDriver.actions().undoAction);
     }
 
     void redo() {
-        app.clickMenuItem(Actions.REDO_ACTION);
+        app.clickMenuItem(AppDriver.actions().redoAction);
     }
 
     private UndoHistory history() {

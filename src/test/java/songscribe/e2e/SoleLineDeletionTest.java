@@ -25,7 +25,6 @@ import java.util.Objects;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,13 +62,13 @@ class SoleLineDeletionTest extends E2ETest {
         deleteTheSoleLine();
 
         score.enterEditMode();
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
         assertThat(score.elementCount(SOLE_LINE)).as("a click enters a note on the fresh line").isEqualTo(1);
     }
 
     private void deleteTheSoleLine() {
         score.selectLine(SOLE_LINE);
-        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.clickMenuItem(AppDriver.actions().deleteAction);
     }
 
     private void requireTheViewShowsOnlyTheSongsLine() {

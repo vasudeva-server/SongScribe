@@ -65,6 +65,7 @@ import songscribe.SongScribe;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
+import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
@@ -87,6 +88,11 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * then.
  */
 final class AppDriver {
+
+    /** @return the commands of the main window, which this call builds when there is none */
+    static Actions actions() {
+        return MainFrame.getInstance().getActions();
+    }
 
     private static final int DOUBLE_CLICK = 2;
 
@@ -577,7 +583,10 @@ final class AppDriver {
         pause();
     }
 
-    /** @param action one of {@link songscribe.ui.action.Actions#BARLINE_ACTIONS} */
+    /**
+     * @param action one of {@link songscribe.ui.action.Actions#barlineActions}, or
+     *     {@link songscribe.ui.action.Actions#finalDoubleBarlineAction}
+     */
     void clickBarlineButton(UIAction action) {
         var name = commandOf(action);
         openPopup(

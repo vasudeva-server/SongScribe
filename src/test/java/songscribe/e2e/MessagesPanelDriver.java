@@ -49,7 +49,6 @@ import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
 import songscribe.ui.ToolTip;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportPanel;
 
@@ -80,7 +79,7 @@ final class MessagesPanelDriver {
 
     void showMessagesPanel() {
         if (!isMessagesPanelVisible()) {
-            app.clickMenuItem(Actions.TOGGLE_MESSAGES_ACTION);
+            app.clickMenuItem(AppDriver.actions().toggleMessagesAction);
         }
 
         assertThat(isMessagesPanelVisible()).as("the Messages panel shows").isTrue();
@@ -88,7 +87,7 @@ final class MessagesPanelDriver {
 
     void hideMessagesPanel() {
         if (isMessagesPanelVisible()) {
-            app.clickMenuItem(Actions.TOGGLE_MESSAGES_ACTION);
+            app.clickMenuItem(AppDriver.actions().toggleMessagesAction);
         }
 
         assertThat(isMessagesPanelVisible()).as("the Messages panel is hidden").isFalse();

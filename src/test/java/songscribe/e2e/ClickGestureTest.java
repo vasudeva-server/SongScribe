@@ -43,7 +43,6 @@ import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.DialogGeometry;
@@ -88,7 +87,7 @@ class ClickGestureTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         app.tripleClickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
 
         assertThat(score.elementCount(FIRST_LINE)).as("the three clicks enter one note").isEqualTo(notesBefore + 1);
@@ -102,7 +101,7 @@ class ClickGestureTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
 
         try {
             app.doubleClickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
@@ -143,7 +142,7 @@ class ClickGestureTest extends E2ETest {
     @Test
     void testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         var notesBefore = score.elementCount(FIRST_LINE);
         var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
 
@@ -228,7 +227,7 @@ class ClickGestureTest extends E2ETest {
     /** The gesture must forget this entry, so a test of that proves nothing without it. */
     private void enterOneNote() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         var notesBefore = score.elementCount(FIRST_LINE);
 
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));

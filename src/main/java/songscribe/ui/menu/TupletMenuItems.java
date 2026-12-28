@@ -20,6 +20,7 @@
 package songscribe.ui.menu;
 
 import java.awt.Container;
+import java.util.List;
 import java.util.Objects;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.TupletAction;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -46,7 +47,7 @@ public final class TupletMenuItems {
     }
 
     /** @param container a {@link JMenu} or a {@link JPopupMenu} */
-    public static void rebuild(Container container) {
+    public static void rebuild(Container container, List<TupletAction> tupletActions) {
         container.removeAll();
 
         var checkedGrade = checkedGrade();
@@ -55,7 +56,7 @@ public final class TupletMenuItems {
         // Radio items with no ButtonGroup: the grade of the selected tuplet is checked via
         // Action.SELECTED_KEY, and a selection that is not exactly a tuplet leaves all of them
         // unchecked.
-        for (var action : Actions.TUPLET_ACTIONS) {
+        for (var action : tupletActions) {
             if (action.isEnabled() || Objects.equals(action.getGrade(), checkedGrade)) {
                 container.add(new JRadioButtonMenuItem(action));
                 addedGrade = true;

@@ -54,7 +54,6 @@ import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.StatusBar;
@@ -112,7 +111,7 @@ class PreviewTest extends E2ETest {
 
     @AfterEach
     void turnTheDotAndTheSignOff() {
-        for (var action : List.of(Actions.DOT_ACTION, Actions.SHARP_ACTION)) {
+        for (var action : List.of(AppDriver.actions().dotAction, AppDriver.actions().sharpAction)) {
             if (AppDriver.readOnEventThread(action::isSelected)) {
                 app.clickToolbarButton(action);
             }
@@ -153,7 +152,7 @@ class PreviewTest extends E2ETest {
         hoverAt(MIDDLE_STAFF_LINE);
         awaitHiddenPointer();
 
-        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+        app.pressShortcut(AppDriver.actions().cycleModeAction);
 
         assertThat(isPointerHiddenOverTheScore()).as("the pointer is hidden in select mode").isFalse();
     }
@@ -183,7 +182,7 @@ class PreviewTest extends E2ETest {
         dialogs.dismissOverflowWarning();
         score.enterEditMode();
         var filled = score.elementsOf(FIRST_LINE);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
 
         app.clickAt(score.insertionPointBefore(
             SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
@@ -223,7 +222,7 @@ class PreviewTest extends E2ETest {
         var secondNote = new ElementLocation(FIRST_LINE, secondNoteIndex);
         var elementsBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         app.clickAt(score.elementScreenPoint(secondNote));
 
         assertThat(score.elementCount(FIRST_LINE)).as("the click enters no new note").isEqualTo(elementsBefore);
@@ -237,7 +236,7 @@ class PreviewTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var newNoteIndex = score.elementCount(FIRST_LINE);
 
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
 
         assertOneElementEntered(FIRST_LINE, newNoteIndex);
         var hover = requirePreviewHover();
@@ -250,7 +249,7 @@ class PreviewTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
         point.translate(CLEAR_OF_NEW_NOTE_X_VIEW_PX, 0);
         app.clickAt(point);
@@ -269,7 +268,7 @@ class PreviewTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         app.clickAt(hitRegions.screenPointOf(FIRST_LINE, new HitTarget.SongTempo()));
 
         assertOneElementEntered(FIRST_LINE, notesBefore);
@@ -285,9 +284,9 @@ class PreviewTest extends E2ETest {
         var thirdLineCount = score.elementCount(THIRD_LINE);
 
         // The room that this note needs also holds the next one, so the second staff stays in place.
-        score.buildNotes(THIRD_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
+        score.buildNotes(THIRD_LINE, AppDriver.actions().quarterNoteAction, StaffPosition.MIN);
         assertOneElementEntered(THIRD_LINE, thirdLineCount);
-        score.buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
+        score.buildNotes(SECOND_LINE, AppDriver.actions().quarterNoteAction, StaffPosition.MIN);
 
         assertOneElementEntered(SECOND_LINE, newNoteIndex);
         var hover = requirePreviewHover();
@@ -300,7 +299,7 @@ class PreviewTest extends E2ETest {
     @Test
     void testAZoomPlacesThePreviewWhereThePointerIsOnTheZoomedStaff() {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
 
         // A zoom from the keyboard keeps the top edge of the view in place. With the line at that edge,
         // the pointer moves up by a few positions only and is still on the staff after the zoom.
@@ -316,7 +315,7 @@ class PreviewTest extends E2ETest {
         app.pause();
         assertThat(requirePreviewHover().staffPosition()).as("the preview before the zoom").isEqualTo(BOTTOM_STAFF_LINE);
 
-        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+        app.pressShortcut(AppDriver.actions().zoomInAction);
 
         var positionAfterZoom = score.staffPositionAt(FIRST_LINE, pointer);
         assertThat(positionAfterZoom).as("the zoom moves the staff under the pointer").isNotEqualTo(BOTTOM_STAFF_LINE);
@@ -341,8 +340,8 @@ class PreviewTest extends E2ETest {
     @Test
     void testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce() {
         score.newSong();
-        app.clickToolbarButton(Actions.DOT_ACTION);
-        app.clickToolbarButton(Actions.SHARP_ACTION);
+        app.clickToolbarButton(AppDriver.actions().dotAction);
+        app.clickToolbarButton(AppDriver.actions().sharpAction);
         hoverAt(MIDDLE_STAFF_LINE);
 
         var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
@@ -464,8 +463,8 @@ class PreviewTest extends E2ETest {
         score.newSong();
         hoverAt(MIDDLE_STAFF_LINE);
 
-        app.pressShortcut(Actions.EIGHTH_NOTE_ACTION);
-        app.pressShortcut(Actions.DOT_ACTION);
+        app.pressShortcut(AppDriver.actions().eighthNoteAction);
+        app.pressShortcut(AppDriver.actions().dotAction);
 
         var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
         assertThat(AppDriver.readOnEventThread(preview::getType))
@@ -480,14 +479,14 @@ class PreviewTest extends E2ETest {
     @Test
     void testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState() {
         score.newSong();
-        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
-        app.pressShortcut(Actions.DOT_ACTION);
+        score.selectDuration(AppDriver.actions().eighthNoteAction);
+        app.pressShortcut(AppDriver.actions().dotAction);
 
         score.newSong();
 
-        assertThat(isChosen(Actions.QUARTER_NOTE_ACTION)).as("the quarter note is chosen").isTrue();
-        assertThat(isChosen(Actions.EIGHTH_NOTE_ACTION)).as("the eighth note is not").isFalse();
-        assertThat(isChosen(Actions.DOT_ACTION)).as("no dot is chosen").isFalse();
+        assertThat(isChosen(AppDriver.actions().quarterNoteAction)).as("the quarter note is chosen").isTrue();
+        assertThat(isChosen(AppDriver.actions().eighthNoteAction)).as("the eighth note is not").isFalse();
+        assertThat(isChosen(AppDriver.actions().dotAction)).as("no dot is chosen").isFalse();
         var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
         assertThat(AppDriver.readOnEventThread(preview::getType))
             .as("the preview takes the start duration")
@@ -498,7 +497,7 @@ class PreviewTest extends E2ETest {
     @Test
     void testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview() {
         score.newSong();
-        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().eighthNoteAction);
         score.enterRestMode();
 
         assertThat(previewType()).as("the preview is the eighth rest").isEqualTo(ElementType.QUAVER.toRest());
@@ -510,13 +509,13 @@ class PreviewTest extends E2ETest {
         score.leaveRestMode();
         score.selectBarline(ElementType.SINGLE_BARLINE);
 
-        assertThat(isChosen(Actions.EIGHTH_NOTE_ACTION)).as("the barline takes the place of the duration").isFalse();
+        assertThat(isChosen(AppDriver.actions().eighthNoteAction)).as("the barline takes the place of the duration").isFalse();
         assertThat(previewType()).as("the preview is the barline").isEqualTo(ElementType.SINGLE_BARLINE);
-        assertThat(app.isEnabled(Actions.REST_ACTION)).as("a barline has no rest").isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().restAction)).as("a barline has no rest").isFalse();
 
-        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().eighthNoteAction);
 
-        assertThat(isChosen(Actions.REST_ACTION)).as("rest mode stays off").isFalse();
+        assertThat(isChosen(AppDriver.actions().restAction)).as("rest mode stays off").isFalse();
         assertThat(previewType()).as("the preview is the eighth note").isEqualTo(ElementType.QUAVER);
     }
 

@@ -38,7 +38,6 @@ import songscribe.dom.MarkDamage;
 import songscribe.dom.Trill;
 import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -136,7 +135,7 @@ class ChangeReportTest extends E2ETest {
             .isEqualTo(ElementType.SINGLE_BARLINE);
 
         score.selectNote(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
-        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.clickMenuItem(AppDriver.actions().deleteAction);
 
         assertThat(score.elementTypes(ScoreDriver.FIRST_LINE))
             .as("deleting the first note removes the barline left first")
@@ -144,7 +143,7 @@ class ChangeReportTest extends E2ETest {
         assertThat(messages.changeRowCount()).as("the panel lists the removal").isEqualTo(1);
         assertThat(messages.findings()).as("the note that is left has a lyric, so there are no findings").isEmpty();
 
-        app.clickMenuItem(Actions.UNDO_ACTION);
+        app.clickMenuItem(AppDriver.actions().undoAction);
 
         assertThat(score.elementTypes(ScoreDriver.FIRST_LINE))
             .as("one Undo restores the note and the barline").isEqualTo(before);
@@ -250,7 +249,7 @@ class ChangeReportTest extends E2ETest {
         score.loadFixture(fixture);
         var first = fixture.at(Place.REST_FIRST_TUPLET_START);
         var last = fixture.at(Place.REST_IN_MIDDLE_TUPLET_END);
-        var triplet = Actions.tupletAction(TupletGrade.TRIPLET);
+        var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
         score.selectRange(first, last);
         app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
         assertThat(app.isEnabled(triplet)).as("the menu offers a number that fits the selection").isTrue();

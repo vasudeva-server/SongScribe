@@ -31,7 +31,6 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -147,7 +146,7 @@ class PasteBreathMarkPromptTest extends E2ETest {
         score.selectNote(BARLINE_FIXTURE.at(Place.FIRST_NOTE));
         var selectionBefore = score.selection();
 
-        var alert = dialogs.awaitAlertFromMenu(Actions.PASTE_ACTION);
+        var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().pasteAction);
 
         dismissPasteAlert(alert, Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE);
         assertThat(score.selection()).as("the selection stays").isEqualTo(selectionBefore);
@@ -161,11 +160,11 @@ class PasteBreathMarkPromptTest extends E2ETest {
         var cleanTitle = undo.cleanTitle();
         var typesBefore = score.elementTypes(ScoreDriver.FIRST_LINE);
         score.selectRange(FIXTURE.at(Place.BREATH_MARK), FIXTURE.at(Place.LAST_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         score.selectRange(FIXTURE.at(Place.BREATH_MARK), FIXTURE.at(Place.LAST_NOTE));
 
         // Queued, so that an alert this paste should not show fails the test and does not hold its thread.
-        SwingUtilities.invokeLater(app.menuItemClick(Actions.PASTE_ACTION));
+        SwingUtilities.invokeLater(app.menuItemClick(AppDriver.actions().pasteAction));
         app.robot().waitForIdle();
 
         assertThat(dialogs.showingAlerts()).as("the breath mark stands where it did, so nothing is asked").isEmpty();
@@ -176,7 +175,7 @@ class PasteBreathMarkPromptTest extends E2ETest {
 
     private void copyTheBreathMarkAndTheBarline() {
         score.selectRange(BARLINE_FIXTURE.at(Place.BREATH_MARK), BARLINE_FIXTURE.at(Place.BARLINE));
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         score.deselectAll();
     }
 
@@ -188,7 +187,7 @@ class PasteBreathMarkPromptTest extends E2ETest {
 
     private JOptionPaneFixture pasteTheBreathMarkAndTheLastNoteBeforeTheFirstNote() {
         score.selectRange(FIXTURE.at(Place.BREATH_MARK), FIXTURE.at(Place.LAST_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         score.deselectAll();
 
         score.startPaste();

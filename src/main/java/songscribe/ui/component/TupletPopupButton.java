@@ -20,6 +20,7 @@
 
 package songscribe.ui.component;
 
+import java.util.List;
 import javax.swing.event.PopupMenuEvent;
 
 import net.engio.mbassy.listener.Handler;
@@ -32,27 +33,31 @@ import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.TupletAction;
 import songscribe.ui.menu.TupletMenuItems;
 
 public class TupletPopupButton extends PopupMenuButton {
 
     private final ScoreViewController controller;
 
-    public TupletPopupButton(ScoreViewController controller) {
+    private final List<TupletAction> tupletActions;
+
+    public TupletPopupButton(ScoreViewController controller, Actions actions) {
         super(
-            Actions.TUPLET_ACTIONS,
-            Actions.tupletAction(TupletGrade.TRIPLET),
+            actions.tupletActions,
+            actions.tupletAction(TupletGrade.TRIPLET),
             ItemStyle.RADIO,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET)))
         );
         this.controller = controller;
+        tupletActions = actions.tupletActions;
         MessageSubscription.addProcessListener(this);
     }
 
     @Override
     public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-        TupletMenuItems.rebuild(popup());
+        TupletMenuItems.rebuild(popup(), tupletActions);
         super.popupMenuWillBecomeVisible(e);
     }
 
@@ -82,7 +87,7 @@ public class TupletPopupButton extends PopupMenuButton {
     private void updateDefaultAction() {
         var menuState = controller.tupletMenuState();
 
-        for (var action : Actions.TUPLET_ACTIONS) {
+        for (var action : tupletActions) {
             if (menuState.validGrades().contains(action.getGrade())) {
                 showOnFace(action);
                 return;

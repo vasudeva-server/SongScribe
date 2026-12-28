@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.InsertionPointBanner;
 import songscribe.ui.component.MainFrame;
 
@@ -64,7 +63,7 @@ class PasteTest extends E2ETest {
         assertThat(selection.range()).as("the grace note alone is selected")
             .isEqualTo(ElementRange.single(fixture.at(Place.GRACE_NOTE).elementIndex()));
 
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
 
         assertThat(isPasteEnabled()).as("the clipboard is empty").isFalse();
     }
@@ -77,7 +76,7 @@ class PasteTest extends E2ETest {
         var elementsBefore = score.elementsOf(ScoreDriver.FIRST_LINE);
         // The line has room for one more note, so the paste takes two.
         score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.SECOND_NOTE));
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
 
         try {
             score.startPaste();
@@ -130,7 +129,7 @@ class PasteTest extends E2ETest {
         var typesAfterPaste = Stream.concat(Stream.of(typesBefore.get(lastNote.elementIndex())), typesBefore.stream())
             .toList();
         score.selectRange(fixture.at(Place.BARLINE), lastNote);
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         score.deselectAll();
 
         try {
@@ -270,6 +269,6 @@ class PasteTest extends E2ETest {
     }
 
     private static boolean isPasteEnabled() {
-        return AppDriver.readOnEventThread(Actions.PASTE_ACTION::isEnabled);
+        return AppDriver.readOnEventThread(AppDriver.actions().pasteAction::isEnabled);
     }
 }

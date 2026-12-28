@@ -45,6 +45,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
+import songscribe.ui.action.Actions;
 
 /**
  * Status bar pinned at the bottom of the main window. In insert mode, describes the current
@@ -57,7 +58,7 @@ public final class StatusBar extends JPanel {
     private final JLabel baseLabel = new JLabel(EMPTY_CONTENT);
     private final JLabel octaveDurationLabel = new JLabel();
 
-    public StatusBar(ScoreView scoreView) {
+    public StatusBar(ScoreView scoreView, Actions actions) {
         setLayout(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
@@ -83,7 +84,7 @@ public final class StatusBar extends JPanel {
         var zoomConstraints = new GridBagConstraints();
         zoomConstraints.gridx = 1;
         zoomConstraints.anchor = GridBagConstraints.LINE_END;
-        add(new ZoomStatusBarPanel(scoreView), zoomConstraints);
+        add(new ZoomStatusBarPanel(scoreView, actions), zoomConstraints);
 
         MessageSubscription.addProcessListener(this);
     }

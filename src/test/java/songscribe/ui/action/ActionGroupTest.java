@@ -28,7 +28,6 @@ import javax.swing.Action;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.ui.component.MainFrame;
@@ -86,16 +85,5 @@ class ActionGroupTest extends UnitTest {
 
         assertThat(first.isSelected()).as("the member checked before").isFalse();
         assertThat(second.isSelected()).as("the member checked last").isTrue();
-    }
-
-    @ParameterizedTest(name = "already checked: {0}")
-    @ValueSource(booleans = {false, true})
-    void testCheckAndPerformIfUncheckedPerformsAMemberOnlyWhenItWasNotChecked(boolean checked) {
-        first.setSelected(checked);
-
-        group.checkAndPerformIfUnchecked(first, this);
-
-        assertThat(first.isSelected()).isTrue();
-        assertThat(first.performCount).isEqualTo(checked ? 0 : 1);
     }
 }

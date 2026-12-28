@@ -27,9 +27,9 @@ import songscribe.ui.action.Actions;
 
 public class ArticulationMenu extends JMenu {
 
-    public ArticulationMenu() {
+    public ArticulationMenu(Actions actions) {
         super(Strings.get(Strings.MENU_NOTATION_ARTICULATION));
-        add(new JCheckBoxMenuItem(Actions.ACCENT_ACTION));
-        add(new JCheckBoxMenuItem(Actions.STACCATO_ACTION));
+        add(new JCheckBoxMenuItem(actions.accentAction));
+        add(new JCheckBoxMenuItem(actions.staccatoAction));
     }
 }

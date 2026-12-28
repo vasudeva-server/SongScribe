@@ -63,7 +63,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.ToolTip;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -562,7 +561,7 @@ public class LineComponent extends ScoreComponent
 
         return switch (clickHit) {
             case HitTarget.Attribution _ ->
-                Actions.SONG_SETTINGS_ACTION.openAt(SongSettingsDialog.Section.ATTRIBUTION);
+                MainFrame.getInstance().getActions().songSettingsAction.openAt(SongSettingsDialog.Section.ATTRIBUTION);
             case HitTarget.SongTempo _ -> {
                 SongTempoController.edit(MainFrame.getInstance(), getSong());
                 yield true;
@@ -664,7 +663,7 @@ public class LineComponent extends ScoreComponent
 
         if (getScoreView().getMode() == Mode.EDIT
             && (e.isAltDown() || pressHit instanceof HitTarget.StaffLine)) {
-            Actions.SELECT_MODE_ACTION.perform(this);
+            getScoreView().getController().setMode(Mode.SELECT);
         }
 
         // A lyric is selectable in EDIT mode too, in place and without switching modes; nothing else

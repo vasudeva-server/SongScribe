@@ -53,8 +53,8 @@ public class MacNativeMenuController {
 
     private final List<MemorySegment> managedItems;
 
-    public MacNativeMenuController() {
-        var titlePrefixes = Actions.getAppMenuActions()
+    public MacNativeMenuController(Actions actions) {
+        var titlePrefixes = actions.getAppMenuActions()
             .stream()
             .map(AppMenuAction::getNativeMenuTitle)
             .toList();

@@ -22,7 +22,6 @@ package songscribe.ui.action;
 
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -49,23 +48,22 @@ public final class ActionReflector {
 
     private final SelectionCoordinator coordinator;
 
-    private final Supplier<List<UIAction>> actions;
+    private List<UIAction> actions = List.of();
 
     @Nullable
     private ElementRangeInLine lastReflectedElementRange = null;
 
-    /**
-     * @param actions read on each use, because the list is still empty when the reflector is
-     *                constructed
-     */
-    public ActionReflector(SelectionCoordinator coordinator, Supplier<List<UIAction>> actions) {
+    public ActionReflector(SelectionCoordinator coordinator) {
         this.coordinator = coordinator;
-        this.actions = actions;
         MessageSubscription.addProcessListener(this);
     }
 
+    public void setActions(List<UIAction> actions) {
+        this.actions = actions;
+    }
+
     private List<UIAction.Reflectable<?>> getReflectableActions() {
-        return actions.get().stream()
+        return actions.stream()
             .filter(UIAction.Reflectable.class::isInstance)
             .<UIAction.Reflectable<?>>map(action -> (UIAction.Reflectable<?>) action)
             .toList();

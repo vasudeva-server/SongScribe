@@ -26,11 +26,11 @@ import songscribe.ui.component.StickyToggleButton;
 
 public class BarlineToolbar extends Toolbar {
 
-    public BarlineToolbar() {
-        for (var action : Actions.REPEAT_ACTIONS) {
+    public BarlineToolbar(Actions actions) {
+        for (var action : actions.repeatActions) {
             add(new StickyToggleButton(action));
         }
 
-        add(new BarlinePopupButton());
+        add(new BarlinePopupButton(actions));
     }
 }

@@ -20,20 +20,14 @@
 
 package songscribe.ui.component.toolbar;
 
-import java.util.List;
-
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.ActionGroup;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.component.StickyToggleButton;
 
 public class DurationToolbar extends Toolbar {
 
-    @SuppressWarnings("NonFinalStaticVariableUsedInClassInitialization")
-    private static final List<ElementTypeAction> ACTIONS =
-        Actions.DURATION_ACTION_GROUP.getActions();
-
-    public DurationToolbar() {
-        for (var action : ACTIONS) {
+    public DurationToolbar(ActionGroup<ElementTypeAction> durationActionGroup) {
+        for (var action : durationActionGroup.getActions()) {
             add(new StickyToggleButton(action));
         }
     }

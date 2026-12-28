@@ -86,7 +86,6 @@ import songscribe.ui.Output;
 import songscribe.ui.PinchZoom;
 import songscribe.ui.ViewScale;
 import songscribe.ui.action.ActionReflector;
-import songscribe.ui.action.Actions;
 import songscribe.ui.clipboard.ClipboardManager;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.LineOverlayComponent;
@@ -181,7 +180,7 @@ public final class ScoreView
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
-        actionReflector = new ActionReflector(selectionCoordinator, Actions::allActions);
+        actionReflector = new ActionReflector(selectionCoordinator);
         clipboardManager = new ClipboardManager();
 
         inputHandler = new ScoreInputHandler(this);
@@ -668,6 +667,12 @@ public final class ScoreView
 
     void announceDocument() {
         selectionChanged();
+
+        if (getMode() != Mode.EDIT) {
+            controller.setMode(Mode.EDIT);
+        }
+
+        EditModeManager.getEntryState().reset();
         MessageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
     }
 

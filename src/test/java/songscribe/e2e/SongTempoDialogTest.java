@@ -28,7 +28,6 @@ import songscribe.Strings;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.OtherValueDialog;
 import songscribe.ui.dialog.TempoDialog;
 
@@ -173,7 +172,7 @@ class SongTempoDialogTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var markPoint = hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.SongTempo());
         score.enterEditMode();
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         var before = staffPositions();
         var clickedPosition = score.staffPositionAt(ScoreDriver.FIRST_LINE, markPoint);
 

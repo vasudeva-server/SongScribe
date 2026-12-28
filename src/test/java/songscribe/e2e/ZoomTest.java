@@ -42,7 +42,6 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.ZoomStatusBarPanel;
@@ -69,18 +68,18 @@ class ZoomTest extends E2ETest {
 
         score.zoomTo(ZoomStop.HIGHEST);
         assertEveryControlShows(ZoomPercent.MAX);
-        assertThat(app.isEnabled(Actions.ZOOM_IN_ACTION)).as("Zoom In at the highest zoom").isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().zoomInAction)).as("Zoom In at the highest zoom").isFalse();
 
-        app.pressShortcut(Actions.ZOOM_OUT_ACTION);
+        app.pressShortcut(AppDriver.actions().zoomOutAction);
         assertEveryControlShows(STOP_BELOW_THE_HIGHEST.getPercent());
-        assertThat(app.isEnabled(Actions.ZOOM_IN_ACTION)).as("Zoom In below the highest zoom").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().zoomInAction)).as("Zoom In below the highest zoom").isTrue();
 
         openPercentMenu();
         assertThat(checkedStops()).as("the menu checks the zoom of the score")
             .containsExactly(textOf(STOP_BELOW_THE_HIGHEST.getPercent()));
         app.click(menuItemOf(ZoomPercent.MIN));
         assertEveryControlShows(ZoomPercent.MIN);
-        assertThat(app.isEnabled(Actions.ZOOM_OUT_ACTION)).as("Zoom Out at the lowest zoom").isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().zoomOutAction)).as("Zoom Out at the lowest zoom").isFalse();
 
         openPercentMenu();
         app.click(menuItemOf(ZoomPercent.MIN));
@@ -97,7 +96,7 @@ class ZoomTest extends E2ETest {
         assertThat(ZoomStop.values()).extracting(ZoomStop::getPercent).as("the drag ends between stops")
             .doesNotContain(dragged);
         assertEveryControlShows(dragged);
-        assertThat(app.isEnabled(Actions.ZOOM_OUT_ACTION)).as("Zoom Out above the lowest zoom").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().zoomOutAction)).as("Zoom Out above the lowest zoom").isTrue();
 
         app.click(zoomInButton());
         var stopAbove = Arrays.stream(ZoomStop.values())
@@ -156,9 +155,9 @@ class ZoomTest extends E2ETest {
         lyrics.openLyricEditorOn(note);
         lyrics.type(LyricEditorDriver.SYLLABLE);
         var editor = AppDriver.readOnEventThread(lyrics::activeEditor);
-        assertThat(app.isEnabled(Actions.ZOOM_IN_ACTION)).as("Zoom In while a lyric is edited").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().zoomInAction)).as("Zoom In while a lyric is edited").isTrue();
 
-        lyrics.pressEditorShortcut(Actions.ZOOM_IN_ACTION);
+        lyrics.pressEditorShortcut(AppDriver.actions().zoomInAction);
 
         assertThat(zoomOfTheScore()).as("the shortcut zooms in").isGreaterThan(ZoomPercent.NATURAL);
         assertThat(AppDriver.readOnEventThread(lyrics::activeEditor)).as("the same editor is open").isSameAs(editor);
@@ -172,7 +171,7 @@ class ZoomTest extends E2ETest {
 
         // The key of this shortcut is the one that ends a syllable with a hyphen.
         var zoomedIn = zoomOfTheScore();
-        lyrics.pressEditorShortcut(Actions.ZOOM_OUT_ACTION);
+        lyrics.pressEditorShortcut(AppDriver.actions().zoomOutAction);
 
         assertThat(zoomOfTheScore()).as("the shortcut zooms out").isLessThan(zoomedIn);
         assertThat(AppDriver.readOnEventThread(lyrics::activeEditor)).as("the same editor is open").isSameAs(editor);
@@ -289,7 +288,7 @@ class ZoomTest extends E2ETest {
         return app.robot().finder().find(zoomPanel(), new GenericTypeMatcher<>(JButton.class) {
             @Override
             protected boolean isMatching(JButton button) {
-                return button.getAction() == Actions.ZOOM_IN_ACTION;
+                return button.getAction() == AppDriver.actions().zoomInAction;
             }
         });
     }

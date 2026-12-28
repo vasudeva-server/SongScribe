@@ -41,7 +41,6 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Song;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
@@ -111,7 +110,7 @@ class OpenFileTest extends E2ETest {
         // can push the second note out of the view, so the selection goes there by key.
         score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
         app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
-        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.clickMenuItem(AppDriver.actions().deleteAction);
         app.pause();
 
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the note is deleted")
@@ -236,7 +235,7 @@ class OpenFileTest extends E2ETest {
     void testASongRequestedWhileNewAsksAboutUnsavedChangesOpensAfterTheAnswer(@TempDir Path directory)
         throws IOException, URISyntaxException {
         score.newSong();
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
         var openSong = currentSong();
         var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
         var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);

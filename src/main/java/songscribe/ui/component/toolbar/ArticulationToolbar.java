@@ -25,8 +25,8 @@ import songscribe.ui.component.ToolbarToggleButton;
 
 public class ArticulationToolbar extends Toolbar {
 
-    public ArticulationToolbar() {
-        add(new ToolbarToggleButton(Actions.ACCENT_ACTION));
-        add(new ToolbarToggleButton(Actions.STACCATO_ACTION));
+    public ArticulationToolbar(Actions actions) {
+        add(new ToolbarToggleButton(actions.accentAction));
+        add(new ToolbarToggleButton(actions.staccatoAction));
     }
 }

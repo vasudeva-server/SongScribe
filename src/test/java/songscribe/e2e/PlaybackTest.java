@@ -43,7 +43,6 @@ import songscribe.engraving.StaffPosition;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.action.UIAction;
@@ -146,7 +145,7 @@ class PlaybackTest extends E2ETest {
     @Test
     void testTheInsertionPreviewHidesWhileTheSongPlaysAndComesBackWhenItStops() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().quarterNoteAction);
         app.robot().moveMouse(score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.pause();
         assertThat(score.previewHover()).as("the preview before playback").isNotNull();
@@ -290,10 +289,10 @@ class PlaybackTest extends E2ETest {
             SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE));
         var onTheRun = enabledStatesOfCommandsOnTheSelection();
         assertThat(onTheRun)
-            .containsEntry(AppDriver.commandOf(Actions.FLIP_STEM_DIRECTION_ACTION), true)
-            .containsEntry(AppDriver.commandOf(Actions.TOGGLE_BEAM_ACTION), false)
-            .containsEntry(AppDriver.commandOf(Actions.TOGGLE_TIE_ACTION), false);
-        assertThat(Actions.TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
+            .containsEntry(AppDriver.commandOf(AppDriver.actions().flipStemDirectionAction), true)
+            .containsEntry(AppDriver.commandOf(AppDriver.actions().toggleBeamAction), false)
+            .containsEntry(AppDriver.commandOf(AppDriver.actions().toggleTieAction), false);
+        assertThat(AppDriver.actions().tupletActions).as("the run takes some tuplet grades and not others")
             .anyMatch(app::isEnabled)
             .anyMatch(action -> !app.isEnabled(action));
         playAndStop();
@@ -321,7 +320,7 @@ class PlaybackTest extends E2ETest {
         try {
             playback.awaitPlaybackStart();
             assertThat(score.isModeCycleButtonEnabled()).as("the mode button during playback").isFalse();
-            assertThat(app.isEnabled(Actions.CYCLE_MODE_ACTION)).as("the mode shortcut during playback").isFalse();
+            assertThat(app.isEnabled(AppDriver.actions().cycleModeAction)).as("the mode shortcut during playback").isFalse();
         } finally {
             playback.stopPlayback();
         }
@@ -329,7 +328,7 @@ class PlaybackTest extends E2ETest {
         playback.awaitPlaybackStop();
         app.robot().waitForIdle();
         assertThat(score.isModeCycleButtonEnabled()).as("the mode button after playback").isTrue();
-        assertThat(app.isEnabled(Actions.CYCLE_MODE_ACTION)).as("the mode shortcut after playback").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().cycleModeAction)).as("the mode shortcut after playback").isTrue();
     }
 
     @Test
@@ -414,12 +413,12 @@ class PlaybackTest extends E2ETest {
     private static Stream<UIAction> commandsOnTheSelection() {
         return Stream.concat(
             Stream.of(
-                Actions.TOGGLE_BEAM_ACTION,
-                Actions.TOGGLE_TIE_ACTION,
-                Actions.FLIP_STEM_DIRECTION_ACTION,
-                Actions.AUTO_STEM_DIRECTION_ACTION,
-                Actions.TEMPO_CHANGE_ACTION,
-                Actions.BEAT_CHANGE_ACTION),
-            Actions.TUPLET_ACTIONS.stream());
+                AppDriver.actions().toggleBeamAction,
+                AppDriver.actions().toggleTieAction,
+                AppDriver.actions().flipStemDirectionAction,
+                AppDriver.actions().autoStemDirectionAction,
+                AppDriver.actions().tempoChangeAction,
+                AppDriver.actions().beatChangeAction),
+            AppDriver.actions().tupletActions.stream());
     }
 }

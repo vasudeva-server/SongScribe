@@ -20,16 +20,18 @@
 
 package songscribe.ui.component;
 
+import java.util.List;
+
 import songscribe.Strings;
 import songscribe.ui.ToolTip;
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
 import songscribe.util.GraphicUtils;
 
 public class StaffAnnotationPopupButton extends PopupMenuButton {
 
-    public StaffAnnotationPopupButton() {
+    public StaffAnnotationPopupButton(List<UIAction> staffAnnotationActions) {
         super(
-            Actions.STAFF_ANNOTATION_ACTIONS,
+            staffAnnotationActions,
             null,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS)))

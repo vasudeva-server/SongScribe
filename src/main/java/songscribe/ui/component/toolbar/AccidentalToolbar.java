@@ -25,10 +25,10 @@ import songscribe.ui.component.ToolbarToggleButton;
 
 public class AccidentalToolbar extends Toolbar {
 
-    public AccidentalToolbar() {
-        add(new ToolbarToggleButton(Actions.DOUBLE_FLAT_ACTION));
-        add(new ToolbarToggleButton(Actions.FLAT_ACTION));
-        add(new ToolbarToggleButton(Actions.NATURAL_ACTION));
-        add(new ToolbarToggleButton(Actions.SHARP_ACTION));
+    public AccidentalToolbar(Actions actions) {
+        add(new ToolbarToggleButton(actions.doubleFlatAction));
+        add(new ToolbarToggleButton(actions.flatAction));
+        add(new ToolbarToggleButton(actions.naturalAction));
+        add(new ToolbarToggleButton(actions.sharpAction));
     }
 }

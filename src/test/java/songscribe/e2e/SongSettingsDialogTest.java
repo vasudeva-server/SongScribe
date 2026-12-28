@@ -75,7 +75,6 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.BaseDialog;
@@ -708,12 +707,12 @@ class SongSettingsDialogTest extends E2ETest {
         score.newSong();
         var dialog = dialogs.openSongSettings();
 
-        assertThat(app.isEnabled(Actions.PREFERENCES_ACTION)).as("Settings while a dialog is open").isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().preferencesAction)).as("Settings while a dialog is open").isFalse();
 
         dialogs.pressCancel(dialog);
         app.pause();
 
-        assertThat(app.isEnabled(Actions.PREFERENCES_ACTION)).as("Settings after the dialog closed").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().preferencesAction)).as("Settings after the dialog closed").isTrue();
     }
 
     private enum TitleBlockPart {

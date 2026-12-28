@@ -48,7 +48,6 @@ import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -113,7 +112,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
         app.robot().pressMouse(press, LEFT_BUTTON);
         holdForADrag();
@@ -157,7 +156,7 @@ class GraceEntryTest extends E2ETest {
 
         dragAGraceNoteOntoTheNextNote(press, accented.elementIndex());
 
-        assertThat(isButtonSelected(Actions.ACCENT_ACTION)).as("the toolbar shows the accent of the host").isTrue();
+        assertThat(isButtonSelected(AppDriver.actions().accentAction)).as("the toolbar shows the accent of the host").isTrue();
         var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
         assertThat(AppDriver.readOnEventThread(() -> preview.hasArticulation(ArticulationType.ACCENT)))
             .as("the preview takes the accent before any other choice")
@@ -176,7 +175,7 @@ class GraceEntryTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
             .as("the grace note is paired with the note that has the fermata")
             .isEqualTo(Slide.GLISSANDO);
-        assertThat(app.isMenuItemChecked(Actions.FERMATA_ACTION))
+        assertThat(app.isMenuItemChecked(AppDriver.actions().fermataAction))
             .as("the Fermata menu item is checked, with nothing selected")
             .isFalse();
     }
@@ -187,7 +186,7 @@ class GraceEntryTest extends E2ETest {
      */
     private void dragAGraceNoteOntoTheNextNote(Point press, int graceIndex) {
         var elementCountBefore = score.elementsOf(FIRST_LINE).size();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.robot().pressMouse(press, LEFT_BUTTON);
         holdForADrag();
         assertAGraceNoteWasPlaced(elementCountBefore);
@@ -206,7 +205,7 @@ class GraceEntryTest extends E2ETest {
         var hostIndex = graceNote.elementIndex() + 1;
         var expected = new ArrayList<>(lineNotes());
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointAfter(firstNote, ScoreDriver.MIDDLE_STAFF_LINE));
 
         var withGraceNote = lineNotes();
@@ -236,7 +235,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testAGraceNoteTakesThePitchThatTheHoverShowed() {
         score.newSong();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
 
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.pause();
@@ -264,7 +263,7 @@ class GraceEntryTest extends E2ETest {
         var before = score.elementsOf(FIRST_LINE);
         var notesBefore = score.elementCount(FIRST_LINE);
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         assertAGraceNoteWasPlaced(before.size());
 
@@ -284,7 +283,7 @@ class GraceEntryTest extends E2ETest {
     void testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         var before = score.elementsOf(FIRST_LINE);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
@@ -299,7 +298,7 @@ class GraceEntryTest extends E2ETest {
                 .as("Escape removes the grace note")
                 .containsExactlyElementsOf(before);
             assertThat(playback.isPlaying()).as("the song is still playing").isTrue();
-            assertThat(app.isEnabled(Actions.GRACE_EIGHTH_NOTE_ACTION))
+            assertThat(app.isEnabled(AppDriver.actions().graceEighthNoteAction))
                 .as("the grace note button is enabled during playback")
                 .isFalse();
         } finally {
@@ -310,7 +309,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testTheModeButtonStaysDisabledWhenPlaybackStopsDuringGraceEntry() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 
@@ -342,7 +341,7 @@ class GraceEntryTest extends E2ETest {
     void testARightClickWhileTheGraceNoteIsHeldDoesNotReleaseIt() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
         app.robot().pressMouse(press, LEFT_BUTTON);
 
@@ -368,7 +367,7 @@ class GraceEntryTest extends E2ETest {
     void testAClickDuringPlaybackLeavesTheGraceNoteWaitingForItsHost() {
         score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
         var sizeBefore = score.elementsOf(FIRST_LINE).size();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
@@ -392,7 +391,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.robot().pressMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE), LEFT_BUTTON);
 
         try {
@@ -412,7 +411,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testTheMouseOnAnotherLineShowsNoPreviewWhileTheGraceNoteWaits() {
         score.loadFixture(SongFixture.MANY_LINES);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 
@@ -443,17 +442,17 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testAFileOpenedBeforeTheHostEndsGraceEntryAndEnablesTheCommandsThatItDisables() throws URISyntaxException {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
-        assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
+        assertThat(app.isEnabled(AppDriver.actions().songSettingsAction))
             .as("grace entry disables Song Settings")
             .isFalse();
 
         app.openFile(Fixtures.file(SongFixture.GRACE_PAIR.fileName()));
 
         assertThat(score.isGraceEntryInProgress()).as("grace entry is over when the new song shows").isFalse();
-        assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
+        assertThat(app.isEnabled(AppDriver.actions().songSettingsAction))
             .as("Song Settings is enabled on the new song")
             .isTrue();
     }
@@ -461,7 +460,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testADoubleClickOnTheTitleDuringGraceEntryOpensNoDialog() {
         score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 
@@ -482,7 +481,7 @@ class GraceEntryTest extends E2ETest {
         var filled = score.elementsOf(FIRST_LINE);
         var undoLabel = undo.undoLabel();
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointBefore(
             SongFixture.FULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
@@ -504,7 +503,7 @@ class GraceEntryTest extends E2ETest {
         var filled = score.elementsOf(FIRST_LINE);
         var undoLabel = undo.undoLabel();
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointBefore(
             SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
@@ -522,7 +521,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testAPlacedHostFormsAPairAndTheToolbarShowsTheQuarterNote() {
         score.newSong();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
         app.clickAt(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
@@ -530,17 +529,17 @@ class GraceEntryTest extends E2ETest {
         var pair = lineNotes();
         assertThat(pair).as("the line holds one grace-host pair").hasSize(NOTES_IN_A_PAIR);
         assertThat(pair.getFirst().getType()).isEqualTo(ElementType.GRACE_QUAVER);
-        assertThat(isButtonSelected(Actions.GRACE_EIGHTH_NOTE_ACTION))
+        assertThat(isButtonSelected(AppDriver.actions().graceEighthNoteAction))
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();
-        assertThat(isButtonSelected(Actions.QUARTER_NOTE_ACTION)).as("the toolbar shows the current duration").isTrue();
+        assertThat(isButtonSelected(AppDriver.actions().quarterNoteAction)).as("the toolbar shows the current duration").isTrue();
     }
 
     @Test
     void testTheHostCarriesNoneOfTheAccidentalChosenForItsGraceNote() {
         score.newSong();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        app.clickToolbarButton(Actions.SHARP_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
+        app.clickToolbarButton(AppDriver.actions().sharpAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
 
@@ -562,7 +561,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testTheFirstClickPlacesTheHostAfterAPressDuringWhichTheMouseMovedSlightly() {
         score.newSong();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
         app.drag(press, new Point(press.x + MOVE_WITHIN_A_CLICK_VIEW_PX, press.y));
         score.awaitHostCanBePlaced();
@@ -579,7 +578,7 @@ class GraceEntryTest extends E2ETest {
     void testAShortPressLeavesTheGraceNoteWaitingHoweverFarTheMouseMoves() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var sizeBefore = score.elementsOf(FIRST_LINE).size();
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
 
         try {
             dragLeftFrom(
@@ -596,7 +595,7 @@ class GraceEntryTest extends E2ETest {
     void testAReleaseAtTheTimeLimitRemovesTheGraceNoteThatWasDraggedAwayBefore() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
 
         try {
             dragLeftFrom(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE), GraceEntry.MIN_DRAG_MILLIS);
@@ -647,7 +646,7 @@ class GraceEntryTest extends E2ETest {
     @Test
     void testNoMarkerShowsInTheSlotInsideAPairAndAMarkerShowsInASlotThatAcceptsAGraceNote() {
         score.loadFixture(SongFixture.GRACE_PAIR);
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
 
         var scoreView = score.scoreView();
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
@@ -672,7 +671,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.GRACE_PAIR);
         var pair = lineNotes();
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(betweenTheNotesOfThePair());
 
         assertThat(lineNotes()).as("a press inside the pair inserts nothing").containsExactlyElementsOf(pair);
@@ -683,7 +682,7 @@ class GraceEntryTest extends E2ETest {
         score.loadFixture(SongFixture.GRACE_PAIR);
         var firstPair = lineNotes();
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointBefore(
             SongFixture.GRACE_PAIR.at(Place.GRACE_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         assertThat(lineNotes())
@@ -709,7 +708,7 @@ class GraceEntryTest extends E2ETest {
 
         var before = score.elementsOf(FIRST_LINE);
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
 
         assertAGraceNoteWasPlaced(before.size());
@@ -736,7 +735,7 @@ class GraceEntryTest extends E2ETest {
         var firstNote = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
         var graceIndex = firstNote.elementIndex() + 1;
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointAfter(firstNote, ScoreDriver.MIDDLE_STAFF_LINE));
         assertAGraceNoteWasPlaced(before.size());
         score.awaitHostCanBePlaced();
@@ -778,7 +777,7 @@ class GraceEntryTest extends E2ETest {
         });
         app.pause();
 
-        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        score.selectDuration(AppDriver.actions().graceEighthNoteAction);
         app.clickAt(score.insertionPointAfter(noteBeforeTheEnding, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
         // The grace note took the ending note's index, so the ending's first note is one further on.

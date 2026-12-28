@@ -23,9 +23,7 @@ import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
-
-import static songscribe.ui.action.Actions.BARLINE_ACTIONS;
-import static songscribe.ui.action.Actions.FINAL_DOUBLE_BARLINE_ACTION;
+import songscribe.ui.action.Actions;
 
 /**
  * The barline palette. The final double barline trails the drawable barlines because it acts on
@@ -33,15 +31,14 @@ import static songscribe.ui.action.Actions.FINAL_DOUBLE_BARLINE_ACTION;
  */
 public class BarlineMenu extends JMenu {
 
-    public BarlineMenu() {
+    public BarlineMenu(Actions actions) {
         super(Strings.get(Strings.MENU_NOTATION_BARLINES));
 
-        for (var action : BARLINE_ACTIONS) {
-            if (action == FINAL_DOUBLE_BARLINE_ACTION) {
-                addSeparator();
-            }
-
+        for (var action : actions.barlineActions) {
             add(new JRadioButtonMenuItem(action));
         }
+
+        addSeparator();
+        add(new JRadioButtonMenuItem(actions.finalDoubleBarlineAction));
     }
 }

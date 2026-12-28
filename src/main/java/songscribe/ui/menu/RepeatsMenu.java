@@ -19,19 +19,19 @@
  */
 package songscribe.ui.menu;
 
+import java.util.List;
 import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
-
-import static songscribe.ui.action.Actions.REPEAT_ACTIONS;
+import songscribe.ui.action.BarTypeAction;
 
 public class RepeatsMenu extends JMenu {
 
-    public RepeatsMenu() {
+    public RepeatsMenu(List<BarTypeAction> repeatActions) {
         super(Strings.get(Strings.MENU_NOTATION_REPEATS));
 
-        for (var action : REPEAT_ACTIONS) {
+        for (var action : repeatActions) {
             add(new JRadioButtonMenuItem(action));
         }
     }

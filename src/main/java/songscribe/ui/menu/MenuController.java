@@ -45,15 +45,8 @@ import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.InsertLineAction;
-import songscribe.ui.action.NewAction;
-import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.action.QuitAction;
-import songscribe.ui.action.RevertToSavedAction;
-import songscribe.ui.action.SaveAction;
-import songscribe.ui.action.SaveAsAction;
-import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 
@@ -62,6 +55,7 @@ public class MenuController {
     private static final Logger LOG = LoggerFactory.getLogger(MenuController.class);
 
     private final MainFrame mainFrame;
+    private final Actions actions;
     JMenu openRecentMenu;
 
     // The current generation of per-entry actions. Each subscribes itself to the bus in its
@@ -79,6 +73,7 @@ public class MenuController {
 
     private MenuController(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
+        actions = mainFrame.getActions();
         initMenus();
         processBindings.onNotify(RecentDocumentsManager.recents(), this::rebuildOpenRecentMenu);
     }
@@ -88,7 +83,7 @@ public class MenuController {
 
         menuBar.add(initFileMenu());
         menuBar.add(initEditMenu());
-        menuBar.add(new NotationMenu());
+        menuBar.add(new NotationMenu(actions));
         menuBar.add(initWindowMenu());
 
         if (SystemInfo.isMacOS) {
@@ -100,7 +95,7 @@ public class MenuController {
 
         if (SystemInfo.isMacOS) {
             try {
-                new MacNativeMenuController();
+                new MacNativeMenuController(actions);
             } catch (Throwable e) {
                 if (GraphicsEnvironment.isHeadless()) {
                     LOG.debug("MacNativeMenuController not available: {}", e.getMessage());
@@ -111,38 +106,35 @@ public class MenuController {
         }
     }
 
-    private static <A extends UIAction> A evaluated(A action) {
-        action.updateEnabledState();
-        return action;
-    }
-
     @Initializer
     JMenu initFileMenu() {
         var menu = new JMenu(Strings.get(Strings.MENU_FILE));
-        menu.add(evaluated(NewAction.createAction(mainFrame)));
-        menu.add(evaluated(OpenAction.createAction(mainFrame)));
+        menu.add(actions.newAction);
+        menu.add(actions.openAction);
         openRecentMenu = new JMenu(Strings.get(Strings.MENU_FILE_OPEN_RECENT));
         rebuildOpenRecentMenu();
         menu.add(openRecentMenu);
-        menu.add(evaluated(QuitAction.createCloseWindowAction(mainFrame)));
+        menu.add(actions.closeWindowAction);
 
         menu.addSeparator();
 
-        menu.add(evaluated(SaveAction.createAction(mainFrame)));
-        menu.add(evaluated(SaveAsAction.createAction(mainFrame)));
-        menu.add(evaluated(RevertToSavedAction.createAction(mainFrame)));
+        menu.add(actions.saveAction);
+        menu.add(actions.saveAsAction);
+        menu.add(actions.revertToSavedAction);
 
         menu.addSeparator();
 
-        menu.add(Actions.SONG_SETTINGS_ACTION);
+        menu.add(actions.songSettingsAction);
 
         menu.addSeparator();
 
-        menu.add(Actions.PRINT_ACTION);
+        menu.add(actions.printAction);
 
         if (!SystemInfo.isMacOS) {
             menu.addSeparator();
-            menu.add(evaluated(QuitAction.createQuitAction(mainFrame)));
+            var quitAction = QuitAction.createQuitAction(mainFrame);
+            quitAction.updateEnabledState();
+            menu.add(quitAction);
         }
 
         return menu;
@@ -160,16 +152,18 @@ public class MenuController {
             openRecentMenu.add(noRecentItem);
         } else {
             var labels = buildLabels(recents);
-            var actions = new ArrayList<OpenRecentAction>(recents.size());
+            var recentActions = new ArrayList<OpenRecentAction>(recents.size());
 
             for (var i = 0; i < recents.size(); i++) {
-                actions.add(evaluated(new OpenRecentAction(mainFrame, labels.get(i), recents.get(i))));
+                var recentAction = new OpenRecentAction(mainFrame, labels.get(i), recents.get(i));
+                recentAction.updateEnabledState();
+                recentActions.add(recentAction);
             }
 
-            openRecentActions = List.copyOf(actions);
+            openRecentActions = List.copyOf(recentActions);
             openRecentActions.forEach(openRecentMenu::add);
             openRecentMenu.addSeparator();
-            openRecentMenu.add(Actions.CLEAR_RECENTS_ACTION);
+            openRecentMenu.add(actions.clearRecentsAction);
         }
     }
 
@@ -266,12 +260,12 @@ public class MenuController {
             Toolkit.getDefaultToolkit().createImage("NSImage://NSMenuOnStateTemplate")
         );
 
-        menu.add(Actions.MINIMIZE_WINDOW_ACTION);
-        menu.add(Actions.ZOOM_WINDOW_ACTION);
+        menu.add(actions.minimizeWindowAction);
+        menu.add(actions.zoomWindowAction);
         menu.addSeparator();
-        menu.add(checkItem(Actions.TOGGLE_MESSAGES_ACTION, checkmark));
+        menu.add(checkItem(actions.toggleMessagesAction, checkmark));
         menu.addSeparator();
-        menu.add(checkItem(Actions.FOCUS_SCORE_ACTION, checkmark));
+        menu.add(checkItem(actions.focusScoreAction, checkmark));
 
         return menu;
     }
@@ -285,28 +279,28 @@ public class MenuController {
     JMenu initEditMenu() {
         var menu = new JMenu(Strings.get(Strings.MENU_EDIT));
 
-        menu.add(Actions.UNDO_ACTION);
-        menu.add(Actions.REDO_ACTION);
+        menu.add(actions.undoAction);
+        menu.add(actions.redoAction);
         menu.addSeparator();
 
-        menu.add(Actions.CUT_ACTION);
-        menu.add(Actions.COPY_ACTION);
-        menu.add(Actions.PASTE_ACTION);
-        menu.add(Actions.DELETE_ACTION);
-        menu.add(Actions.SELECT_ALL_ELEMENTS_ACTION);
-        menu.add(Actions.DESELECT_ACTION);
+        menu.add(actions.cutAction);
+        menu.add(actions.copyAction);
+        menu.add(actions.pasteAction);
+        menu.add(actions.deleteAction);
+        menu.add(actions.selectAllElementsAction);
+        menu.add(actions.deselectAction);
 
         menu.addSeparator();
 
         var lineMenu = new JMenu(Strings.get(Strings.MENU_SONG_LINE));
-        lineMenu.add(evaluated(InsertLineAction.createAddLineAction(mainFrame)));
-        lineMenu.add(evaluated(InsertLineAction.createInsertLineBeforeAction(mainFrame)));
-        lineMenu.add(evaluated(InsertLineAction.createInsertLineAfterAction(mainFrame)));
+        lineMenu.add(actions.addLineAction);
+        lineMenu.add(actions.insertLineBeforeAction);
+        lineMenu.add(actions.insertLineAfterAction);
         menu.add(lineMenu);
 
         if (!SystemInfo.isMacOS) {
             menu.addSeparator();
-            menu.add(Actions.PREFERENCES_ACTION);
+            menu.add(actions.preferencesAction);
         }
 
         return menu;

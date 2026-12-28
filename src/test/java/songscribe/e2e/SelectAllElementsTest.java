@@ -23,7 +23,6 @@ package songscribe.e2e;
 import org.junit.jupiter.api.Test;
 
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,9 +35,9 @@ class SelectAllElementsTest extends E2ETest {
         score.loadFixture(fixture);
         var secondLineNote = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
         score.selectNote(secondLineNote);
-        assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).as("a selected note enables it").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().selectAllElementsAction)).as("a selected note enables it").isTrue();
 
-        app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
+        app.clickMenuItem(AppDriver.actions().selectAllElementsAction);
 
         var selection = score.selection();
         var line = AppDriver.readOnEventThread(() -> score.song().getLine(secondLineNote.lineIndex()));
@@ -54,6 +53,6 @@ class SelectAllElementsTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_EMPTY_LINES);
         app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
 
-        assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().selectAllElementsAction)).isFalse();
     }
 }

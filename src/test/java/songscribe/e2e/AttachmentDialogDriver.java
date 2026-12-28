@@ -39,7 +39,6 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.AnnotationDialog;
 import songscribe.ui.dialog.BeatChangeDialog;
@@ -54,7 +53,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
-        () -> Actions.ANNOTATION_ACTION,
+        () -> AppDriver.actions().annotationAction,
         AnnotationDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_ANNOTATION, Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION),
         element -> {
@@ -67,7 +66,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase BEAT_CHANGE = new DialogCase(
         "beat change",
-        () -> Actions.BEAT_CHANGE_ACTION,
+        () -> AppDriver.actions().beatChangeAction,
         BeatChangeDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE),
         element -> {
@@ -80,7 +79,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
-        () -> Actions.TEMPO_CHANGE_ACTION,
+        () -> AppDriver.actions().tempoChangeAction,
         TempoDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE),
         element -> {

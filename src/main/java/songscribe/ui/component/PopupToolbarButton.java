@@ -51,12 +51,12 @@ public class PopupToolbarButton extends BasePopupButton {
 
     private final Toolbar toolbar;
 
-    public PopupToolbarButton(ToolTip toolTip, SelectableUIAction... actions) {
+    public PopupToolbarButton(ToolTip toolTip, List<? extends SelectableUIAction> actions) {
         // One list, shared with the superclass. The superclass registers listeners that call
         // refreshFromActions(), which this class overrides to read this field — so the field has
         // to be assigned before any other statement can run, not merely before the first listener
         // happens to fire.
-        var hostedActions = List.of(actions);
+        var hostedActions = List.<SelectableUIAction>copyOf(actions);
         super(hostedActions, toolTip);
         this.actions = hostedActions;
 

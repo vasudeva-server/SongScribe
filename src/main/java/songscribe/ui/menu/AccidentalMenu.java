@@ -23,13 +23,14 @@ import javax.swing.JMenu;
 import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
+import songscribe.ui.action.AccidentalAction;
+import songscribe.ui.action.ActionGroup;
 
 public class AccidentalMenu extends JMenu {
 
-    public AccidentalMenu() {
+    public AccidentalMenu(ActionGroup<AccidentalAction> accidentalActionGroup) {
         super(Strings.get(Strings.MENU_NOTATION_ACCIDENTAL));
-        for (var action : Actions.ACCIDENTAL_ACTION_GROUP.getActions()) {
+        for (var action : accidentalActionGroup.getActions()) {
             add(new JRadioButtonMenuItem(action));
         }
     }

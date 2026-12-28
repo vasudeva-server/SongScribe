@@ -20,9 +20,13 @@
 
 package songscribe.ui.component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import songscribe.Strings;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.SelectableUIAction;
 import songscribe.util.GraphicUtils;
 
 /**
@@ -33,12 +37,19 @@ public class BarlinePopupButton extends PopupToolbarButton {
     private static final String ICON = "barlines.svg";
     private static final int ICON_SIZE_VIEW_PX = 30;
 
-    public BarlinePopupButton() {
+    public BarlinePopupButton(Actions actions) {
         super(
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))),
-            Actions.BARLINE_ACTIONS
+            barlinesThenFinal(actions)
         );
         setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
+    }
+
+    private static List<SelectableUIAction> barlinesThenFinal(Actions actions) {
+        var barlines = new ArrayList<SelectableUIAction>(actions.barlineActions);
+        barlines.add(actions.finalDoubleBarlineAction);
+
+        return barlines;
     }
 }

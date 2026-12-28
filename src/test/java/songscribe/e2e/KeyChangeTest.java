@@ -42,7 +42,6 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,7 +91,7 @@ class KeyChangeTest extends E2ETest {
         var thirdLine = score.elementsOf(ScoreDriver.THIRD_LINE);
 
         score.selectLine(ScoreDriver.SECOND_LINE);
-        app.clickMenuItem(Actions.DELETE_ACTION);
+        app.clickMenuItem(AppDriver.actions().deleteAction);
 
         assertThat(score.lineCount()).as("the selected line is deleted").isEqualTo(lineCount - 1);
         assertThat(keys.runningKeyOf(ScoreDriver.SECOND_LINE))
@@ -277,12 +276,12 @@ class KeyChangeTest extends E2ETest {
     /** Selects the run from {@code first} to {@code last}, two notes of one line, and copies it. */
     private void copyRun(ElementLocation first, ElementLocation last) {
         score.selectRange(first, last);
-        app.clickMenuItem(Actions.COPY_ACTION);
+        app.clickMenuItem(AppDriver.actions().copyAction);
         score.deselectAll();
     }
 
     private void pasteAt(Point screenPoint) {
-        app.clickMenuItem(Actions.PASTE_ACTION);
+        app.clickMenuItem(AppDriver.actions().pasteAction);
         app.clickAt(screenPoint);
     }
 

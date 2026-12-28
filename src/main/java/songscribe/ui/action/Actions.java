@@ -20,359 +20,288 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import javax.swing.KeyStroke;
-
-import net.engio.mbassy.listener.Handler;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.TupletGrade;
-import songscribe.message.HandlerPriority;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EditModeManager;
 
-import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
-
 /**
- * A repository for global action-related constants and action groups.
- *
- * <p>Constants are populated by {@link #initialize(MainFrame)}, which must be called
- * before any constant is first read.
+ * The commands of the main window and their action groups.
  *
  * <h2>Lifecycle</h2>
- * All constants live for the process; nothing tears them down.
+ * The actions live for the process; nothing tears them down.
  */
-// The action constants are @NonNull but populated lazily by initialize() (which needs
-// the MainFrame, unavailable at class-load), not at declaration. NullAway.Init suppresses
-// the "uninitialized field" check for them; keeping them non-null avoids poisoning the
-// ~70 call sites across the codebase with nullability.
-@SuppressWarnings({
-    "NullAway.Init",
-    "StaticVariableMayNotBeInitialized",
-    "StaticNonFinalField",
-    "StaticVariableUsedBeforeInitialization"
-})
 public final class Actions {
 
-    public static ModeAction SELECT_MODE_ACTION;
-    public static ModeAction EDIT_MODE_ACTION;
-    public static CycleModeAction CYCLE_MODE_ACTION;
-    public static ActionGroup<ModeAction> MODE_ACTION_GROUP;
+    public final ModeActions modeActions;
+    public final CycleModeAction cycleModeAction;
 
-    public static GraceNoteAction GRACE_EIGHTH_NOTE_ACTION;
-    public static DurationTypeAction THIRTY_SECOND_NOTE_ACTION;
-    public static DurationTypeAction SIXTEENTH_NOTE_ACTION;
-    public static DurationTypeAction EIGHTH_NOTE_ACTION;
-    public static DurationTypeAction QUARTER_NOTE_ACTION;
-    public static DurationTypeAction HALF_NOTE_ACTION;
-    public static DurationTypeAction WHOLE_NOTE_ACTION;
+    public final GraceNoteAction graceEighthNoteAction;
+    public final DurationTypeAction eighthNoteAction;
+    public final DurationTypeAction quarterNoteAction;
+    public final DurationTypeAction halfNoteAction;
 
-    public static ActionGroup<ElementTypeAction> DURATION_ACTION_GROUP;
+    public final ActionGroup<ElementTypeAction> durationActionGroup;
 
-    public static DotAction DOT_ACTION;
-    public static DotAction DOUBLE_DOT_ACTION;
-    public static ActionGroup<DotAction> DOT_ACTION_GROUP;
+    public final DotAction dotAction;
+    public final DotAction doubleDotAction;
+    public final ActionGroup<DotAction> dotActionGroup;
 
-    public static RestModeAction REST_ACTION;
+    public final RestModeAction restAction;
 
-    public static AccidentalAction FLAT_ACTION;
-    public static AccidentalAction DOUBLE_FLAT_ACTION;
-    public static AccidentalAction NATURAL_ACTION;
-    public static AccidentalAction SHARP_ACTION;
-    public static AccidentalAction DOUBLE_SHARP_ACTION;
+    public final AccidentalAction flatAction;
+    public final AccidentalAction doubleFlatAction;
+    public final AccidentalAction naturalAction;
+    public final AccidentalAction sharpAction;
 
-    public static ActionGroup<AccidentalAction> ACCIDENTAL_ACTION_GROUP;
+    public final ActionGroup<AccidentalAction> accidentalActionGroup;
 
-    public static BarTypeAction[] REPEAT_ACTIONS;
-    public static StickyUIAction[] BARLINE_ACTIONS;
+    public final List<BarTypeAction> repeatActions;
+    public final List<BarTypeAction> barlineActions;
+    public final FinalDoubleBarlineAction finalDoubleBarlineAction;
 
-    // Also a member of BARLINE_ACTIONS. BarlineMenu identifies it through this field rather
-    // than by array index.
-    public static FinalDoubleBarlineAction FINAL_DOUBLE_BARLINE_ACTION;
+    public final BreathMarkAction breathMarkAction;
 
-    public static BreathMarkAction BREATH_MARK_ACTION;
+    public final FirstSecondEndingAction makeEndingAction;
+    public final ArticulationAction accentAction;
+    public final ArticulationAction staccatoAction;
 
-    public static FirstSecondEndingAction MAKE_ENDING_ACTION;
-    public static ArticulationAction ACCENT_ACTION;
-    public static ArticulationAction STACCATO_ACTION;
+    public final ToggleNotationAction toggleBeamAction;
+    public final ToggleNotationAction toggleTieAction;
+    public final ToggleNotationAction glissandoAction;
+    public final ToggleNotationAction fallAction;
 
-    public static ToggleNotationAction TOGGLE_BEAM_ACTION;
-    public static ToggleNotationAction TOGGLE_TIE_ACTION;
-    public static ToggleNotationAction GLISSANDO_ACTION;
-    public static ToggleNotationAction FALL_ACTION;
+    public final List<TupletAction> tupletActions;
 
-    public static List<TupletAction> TUPLET_ACTIONS;
+    public final StemDirectionAction flipStemDirectionAction;
+    public final StemDirectionAction autoStemDirectionAction;
+    public final EditLyricAction editLyricAction;
+    public final TrillAction trillAction;
 
-    public static StemDirectionAction FLIP_STEM_DIRECTION_ACTION;
-    public static StemDirectionAction AUTO_STEM_DIRECTION_ACTION;
-    public static EditLyricAction EDIT_LYRIC_ACTION;
-    public static TrillAction TRILL_ACTION;
+    public final HairpinAction hairpinCrescendoAction;
+    public final HairpinAction hairpinDiminuendoAction;
 
-    public static HairpinAction HAIRPIN_CRESCENDO_ACTION;
-    public static HairpinAction HAIRPIN_DIMINUENDO_ACTION;
+    public final ActionGroup<DynamicMarkingAction> dynamicMarkingActionGroup;
 
-    public static DynamicMarkingAction DYNAMIC_PP_ACTION;
-    public static DynamicMarkingAction DYNAMIC_P_ACTION;
-    public static DynamicMarkingAction DYNAMIC_MP_ACTION;
-    public static DynamicMarkingAction DYNAMIC_MF_ACTION;
-    public static DynamicMarkingAction DYNAMIC_F_ACTION;
-    public static DynamicMarkingAction DYNAMIC_FF_ACTION;
-    public static ActionGroup<DynamicMarkingAction> DYNAMIC_MARKING_ACTION_GROUP;
+    public final TempoChangeAction tempoChangeAction;
+    public final BeatChangeAction beatChangeAction;
+    public final AnnotationAction annotationAction;
+    public final KeyChangeAction keyChangeAction;
 
-    public static TempoChangeAction TEMPO_CHANGE_ACTION;
-    public static BeatChangeAction BEAT_CHANGE_ACTION;
-    public static AnnotationAction ANNOTATION_ACTION;
-    public static KeyChangeAction KEY_CHANGE_ACTION;
+    public final List<UIAction> staffAnnotationActions;
+    public final FermataAction fermataAction;
 
-    public static List<UIAction> STAFF_ANNOTATION_ACTIONS;
-    public static FermataAction FERMATA_ACTION;
+    public final PreferencesOpenAction preferencesAction;
+    public final SongSettingsOpenAction songSettingsAction;
+    public final AboutOpenAction aboutAction;
 
-    public static PreferencesOpenAction PREFERENCES_ACTION;
-    public static SongSettingsOpenAction SONG_SETTINGS_ACTION;
-    public static AboutOpenAction ABOUT_ACTION;
+    public final NewAction newAction;
+    public final OpenAction openAction;
+    public final QuitAction closeWindowAction;
+    public final SaveAction saveAction;
+    public final SaveAsAction saveAsAction;
+    public final RevertToSavedAction revertToSavedAction;
 
-    public static PrintAction PRINT_ACTION;
-    public static ClearRecentsAction CLEAR_RECENTS_ACTION;
+    public final PrintAction printAction;
+    public final ClearRecentsAction clearRecentsAction;
 
-    public static UndoAction UNDO_ACTION;
-    public static RedoAction REDO_ACTION;
+    public final UndoAction undoAction;
+    public final RedoAction redoAction;
 
-    public static CutAction CUT_ACTION;
-    public static CopyAction COPY_ACTION;
-    public static PasteAction PASTE_ACTION;
-    public static DeleteAction DELETE_ACTION;
-    public static SelectAllElementsAction SELECT_ALL_ELEMENTS_ACTION;
-    public static DeselectAction DESELECT_ACTION;
+    public final CutAction cutAction;
+    public final CopyAction copyAction;
+    public final PasteAction pasteAction;
+    public final DeleteAction deleteAction;
+    public final SelectAllElementsAction selectAllElementsAction;
+    public final DeselectAction deselectAction;
 
-    public static ZoomAction ZOOM_IN_ACTION;
-    public static ZoomAction ZOOM_OUT_ACTION;
-    private static List<ZoomStopAction> ZOOM_STOP_ACTIONS;
+    public final InsertLineAction addLineAction;
+    public final InsertLineAction insertLineBeforeAction;
+    public final InsertLineAction insertLineAfterAction;
 
-    public static MinimizeWindowAction MINIMIZE_WINDOW_ACTION;
-    public static ZoomWindowAction ZOOM_WINDOW_ACTION;
-    public static FocusScoreAction FOCUS_SCORE_ACTION;
-    public static ToggleMessagesAction TOGGLE_MESSAGES_ACTION;
+    public final ZoomAction zoomInAction;
+    public final ZoomAction zoomOutAction;
+    private final List<ZoomStopAction> zoomStopActions;
 
-    private static final List<UIAction> registeredActions = new ArrayList<>();
+    public final MinimizeWindowAction minimizeWindowAction;
+    public final ZoomWindowAction zoomWindowAction;
+    public final FocusScoreAction focusScoreAction;
+    public final ToggleMessagesAction toggleMessagesAction;
 
-    private static List<AppMenuAction> appMenuActions = List.of();
+    private final List<UIAction> registeredActions = new ArrayList<>();
+
+    private final List<AppMenuAction> appMenuActions;
 
     /**
-     * Called once per process, before any constant in this class is first referenced.
-     * Requires {@code mainFrame} to hold its score view, and
+     * Called once per process. Requires {@code mainFrame} to hold its score view, and
      * {@link EditModeManager#init} to have run.
      */
-    public static void initialize(MainFrame mainFrame) {
-        // Constructed here rather than in a static initializer so that merely loading this
-        // class cannot register the handler before the constants it dereferences exist.
-        new ResetHandler();
+    public Actions(MainFrame mainFrame) {
+        modeActions = ModeActions.create(mainFrame);
+        register(modeActions.of(Mode.SELECT));
+        register(modeActions.of(Mode.EDIT));
+        cycleModeAction = register(CycleModeAction.createAction(mainFrame, modeActions));
 
-        SELECT_MODE_ACTION = register(ModeAction.createSelectModeAction(mainFrame));
-        EDIT_MODE_ACTION = register(ModeAction.createEditModeAction(mainFrame));
-        CYCLE_MODE_ACTION = register(CycleModeAction.createAction(mainFrame));
-        MODE_ACTION_GROUP = new ActionGroup<>(SELECT_MODE_ACTION, EDIT_MODE_ACTION);
+        graceEighthNoteAction = register(GraceNoteAction.createAction(mainFrame));
+        var thirtySecondNoteAction = register(DurationTypeAction.createThirtySecondNoteAction(mainFrame));
+        var sixteenthNoteAction = register(DurationTypeAction.createSixteenthNoteAction(mainFrame));
+        eighthNoteAction = register(DurationTypeAction.createEighthNoteAction(mainFrame));
+        quarterNoteAction = register(DurationTypeAction.createQuarterNoteAction(mainFrame));
+        halfNoteAction = register(DurationTypeAction.createHalfNoteAction(mainFrame));
+        var wholeNoteAction = register(DurationTypeAction.createWholeNoteAction(mainFrame));
 
-        GRACE_EIGHTH_NOTE_ACTION = register(GraceNoteAction.createAction(mainFrame));
-        THIRTY_SECOND_NOTE_ACTION = register(DurationTypeAction.createThirtySecondNoteAction(mainFrame));
-        SIXTEENTH_NOTE_ACTION = register(DurationTypeAction.createSixteenthNoteAction(mainFrame));
-        EIGHTH_NOTE_ACTION = register(DurationTypeAction.createEighthNoteAction(mainFrame));
-        QUARTER_NOTE_ACTION = register(DurationTypeAction.createQuarterNoteAction(mainFrame));
-        HALF_NOTE_ACTION = register(DurationTypeAction.createHalfNoteAction(mainFrame));
-        WHOLE_NOTE_ACTION = register(DurationTypeAction.createWholeNoteAction(mainFrame));
-
-        DURATION_ACTION_GROUP = new ActionGroup<>(
-            GRACE_EIGHTH_NOTE_ACTION,
-            THIRTY_SECOND_NOTE_ACTION,
-            SIXTEENTH_NOTE_ACTION,
-            EIGHTH_NOTE_ACTION,
-            QUARTER_NOTE_ACTION,
-            HALF_NOTE_ACTION,
-            WHOLE_NOTE_ACTION
+        durationActionGroup = new ActionGroup<>(
+            graceEighthNoteAction,
+            thirtySecondNoteAction,
+            sixteenthNoteAction,
+            eighthNoteAction,
+            quarterNoteAction,
+            halfNoteAction,
+            wholeNoteAction
         );
 
-        DOT_ACTION = register(DotAction.createDotAction(mainFrame));
-        DOUBLE_DOT_ACTION = register(DotAction.createDoubleDotAction(mainFrame));
-        DOT_ACTION_GROUP = new ActionGroup<>(DOT_ACTION, DOUBLE_DOT_ACTION);
+        dotAction = register(DotAction.createDotAction(mainFrame));
+        doubleDotAction = register(DotAction.createDoubleDotAction(mainFrame));
+        dotActionGroup = new ActionGroup<>(dotAction, doubleDotAction);
 
-        REST_ACTION = register(RestModeAction.createAction(mainFrame));
+        restAction = register(RestModeAction.createAction(mainFrame));
 
-        FLAT_ACTION = register(AccidentalAction.createFlatAction(mainFrame));
-        DOUBLE_FLAT_ACTION = register(AccidentalAction.createDoubleFlatAction(mainFrame));
-        NATURAL_ACTION = register(AccidentalAction.createNaturalAction(mainFrame));
-        SHARP_ACTION = register(AccidentalAction.createSharpAction(mainFrame));
-        DOUBLE_SHARP_ACTION = register(AccidentalAction.createDoubleSharpAction(mainFrame));
-        ACCIDENTAL_ACTION_GROUP = new ActionGroup<>(
-            DOUBLE_FLAT_ACTION,
-            FLAT_ACTION,
-            NATURAL_ACTION,
-            SHARP_ACTION,
-            DOUBLE_SHARP_ACTION
+        flatAction = register(AccidentalAction.createFlatAction(mainFrame));
+        doubleFlatAction = register(AccidentalAction.createDoubleFlatAction(mainFrame));
+        naturalAction = register(AccidentalAction.createNaturalAction(mainFrame));
+        sharpAction = register(AccidentalAction.createSharpAction(mainFrame));
+        var doubleSharpAction = register(AccidentalAction.createDoubleSharpAction(mainFrame));
+        accidentalActionGroup = new ActionGroup<>(
+            doubleFlatAction,
+            flatAction,
+            naturalAction,
+            sharpAction,
+            doubleSharpAction
         );
 
-        REPEAT_ACTIONS = new BarTypeAction[]{
+        repeatActions = List.of(
             register(BarTypeAction.createLeftRepeatAction(mainFrame)),
             register(BarTypeAction.createRightRepeatAction(mainFrame)),
-            register(BarTypeAction.createLeftRightRepeatAction(mainFrame)),
-        };
-        FINAL_DOUBLE_BARLINE_ACTION = register(FinalDoubleBarlineAction.createAction(mainFrame));
-        BARLINE_ACTIONS = new StickyUIAction[]{
+            register(BarTypeAction.createLeftRightRepeatAction(mainFrame))
+        );
+        finalDoubleBarlineAction = register(FinalDoubleBarlineAction.createAction(mainFrame));
+        barlineActions = List.of(
             register(BarTypeAction.createDoubleBarlineAction(mainFrame)),
-            register(BarTypeAction.createSingleBarlineAction(mainFrame)),
-            FINAL_DOUBLE_BARLINE_ACTION,
-        };
-        BREATH_MARK_ACTION = register(BreathMarkAction.createAction(mainFrame));
+            register(BarTypeAction.createSingleBarlineAction(mainFrame))
+        );
+        breathMarkAction = register(BreathMarkAction.createAction(mainFrame));
 
-        MAKE_ENDING_ACTION = register(new FirstSecondEndingAction(mainFrame));
-        ACCENT_ACTION = register(ArticulationAction.createAccentAction(mainFrame));
-        STACCATO_ACTION = register(ArticulationAction.createStaccatoAction(mainFrame));
+        makeEndingAction = register(new FirstSecondEndingAction(mainFrame));
+        accentAction = register(ArticulationAction.createAccentAction(mainFrame));
+        staccatoAction = register(ArticulationAction.createStaccatoAction(mainFrame));
 
-        TOGGLE_BEAM_ACTION = register(ToggleNotationAction.createBeamAction(mainFrame));
-        TOGGLE_TIE_ACTION = register(ToggleNotationAction.createTieAction(mainFrame));
-        GLISSANDO_ACTION = register(ToggleNotationAction.createGlissandoAction(mainFrame));
-        FALL_ACTION = register(ToggleNotationAction.createFallAction(mainFrame));
+        toggleBeamAction = register(ToggleNotationAction.createBeamAction(mainFrame));
+        toggleTieAction = register(ToggleNotationAction.createTieAction(mainFrame));
+        glissandoAction = register(ToggleNotationAction.createGlissandoAction(mainFrame));
+        fallAction = register(ToggleNotationAction.createFallAction(mainFrame));
 
-        TUPLET_ACTIONS = Arrays.stream(TupletGrade.values())
+        tupletActions = Arrays.stream(TupletGrade.values())
             .map(grade -> register(TupletAction.createAction(mainFrame, grade)))
             .toList();
 
-        FLIP_STEM_DIRECTION_ACTION = register(StemDirectionAction.createFlipAction(mainFrame));
-        AUTO_STEM_DIRECTION_ACTION = register(StemDirectionAction.createAutoAction(mainFrame));
-        EDIT_LYRIC_ACTION = register(EditLyricAction.createAction(mainFrame));
-        TRILL_ACTION = register(TrillAction.createAction(mainFrame));
+        flipStemDirectionAction = register(StemDirectionAction.createFlipAction(mainFrame));
+        autoStemDirectionAction = register(StemDirectionAction.createAutoAction(mainFrame));
+        editLyricAction = register(EditLyricAction.createAction(mainFrame));
+        trillAction = register(TrillAction.createAction(mainFrame));
 
-        HAIRPIN_CRESCENDO_ACTION = register(HairpinAction.createCrescendoAction(mainFrame));
-        HAIRPIN_DIMINUENDO_ACTION = register(HairpinAction.createDiminuendoAction(mainFrame));
+        hairpinCrescendoAction = register(HairpinAction.createCrescendoAction(mainFrame));
+        hairpinDiminuendoAction = register(HairpinAction.createDiminuendoAction(mainFrame));
 
-        DYNAMIC_PP_ACTION = register(DynamicMarkingAction.createPianissimoAction(mainFrame));
-        DYNAMIC_P_ACTION = register(DynamicMarkingAction.createPianoAction(mainFrame));
-        DYNAMIC_MP_ACTION = register(DynamicMarkingAction.createMezzoPianoAction(mainFrame));
-        DYNAMIC_MF_ACTION = register(DynamicMarkingAction.createMezzoForteAction(mainFrame));
-        DYNAMIC_F_ACTION = register(DynamicMarkingAction.createForteAction(mainFrame));
-        DYNAMIC_FF_ACTION = register(DynamicMarkingAction.createFortissimoAction(mainFrame));
-        DYNAMIC_MARKING_ACTION_GROUP = new ActionGroup<>(
-            DYNAMIC_PP_ACTION,
-            DYNAMIC_P_ACTION,
-            DYNAMIC_MP_ACTION,
-            DYNAMIC_MF_ACTION,
-            DYNAMIC_F_ACTION,
-            DYNAMIC_FF_ACTION
+        dynamicMarkingActionGroup = new ActionGroup<>(
+            register(DynamicMarkingAction.createPianissimoAction(mainFrame)),
+            register(DynamicMarkingAction.createPianoAction(mainFrame)),
+            register(DynamicMarkingAction.createMezzoPianoAction(mainFrame)),
+            register(DynamicMarkingAction.createMezzoForteAction(mainFrame)),
+            register(DynamicMarkingAction.createForteAction(mainFrame)),
+            register(DynamicMarkingAction.createFortissimoAction(mainFrame))
         );
 
-        TEMPO_CHANGE_ACTION = register(TempoChangeAction.createAction(mainFrame));
-        BEAT_CHANGE_ACTION = register(BeatChangeAction.createAction(mainFrame));
-        ANNOTATION_ACTION = register(AnnotationAction.createAction(mainFrame));
-        KEY_CHANGE_ACTION = register(KeyChangeAction.createAction(mainFrame));
-        STAFF_ANNOTATION_ACTIONS = List.of(
-            TEMPO_CHANGE_ACTION,
-            BEAT_CHANGE_ACTION,
-            ANNOTATION_ACTION,
-            KEY_CHANGE_ACTION
+        tempoChangeAction = register(TempoChangeAction.createAction(mainFrame));
+        beatChangeAction = register(BeatChangeAction.createAction(mainFrame));
+        annotationAction = register(AnnotationAction.createAction(mainFrame));
+        keyChangeAction = register(KeyChangeAction.createAction(mainFrame));
+        staffAnnotationActions = List.of(
+            tempoChangeAction,
+            beatChangeAction,
+            annotationAction,
+            keyChangeAction
         );
 
-        FERMATA_ACTION = register(FermataAction.createAction(mainFrame));
-        PREFERENCES_ACTION = register(PreferencesOpenAction.createAction(mainFrame));
-        SONG_SETTINGS_ACTION = register(SongSettingsOpenAction.createAction(mainFrame));
-        ABOUT_ACTION = register(AboutOpenAction.createAction(mainFrame));
-        PRINT_ACTION = register(PrintAction.createAction(mainFrame));
-        CLEAR_RECENTS_ACTION = register(ClearRecentsAction.createAction(mainFrame));
+        fermataAction = register(FermataAction.createAction(mainFrame));
+        preferencesAction = register(PreferencesOpenAction.createAction(mainFrame));
+        songSettingsAction = register(SongSettingsOpenAction.createAction(mainFrame));
+        aboutAction = register(AboutOpenAction.createAction(mainFrame));
 
-        UNDO_ACTION = register(UndoAction.createAction(mainFrame));
-        REDO_ACTION = register(RedoAction.createAction(mainFrame));
+        newAction = register(NewAction.createAction(mainFrame));
+        openAction = register(OpenAction.createAction(mainFrame));
+        closeWindowAction = register(QuitAction.createCloseWindowAction(mainFrame));
+        saveAction = register(SaveAction.createAction(mainFrame));
+        saveAsAction = register(SaveAsAction.createAction(mainFrame));
+        revertToSavedAction = register(RevertToSavedAction.createAction(mainFrame));
 
-        CUT_ACTION = register(CutAction.createAction(mainFrame));
-        COPY_ACTION = register(CopyAction.createAction(mainFrame));
-        PASTE_ACTION = register(PasteAction.createAction(mainFrame));
-        DELETE_ACTION = register(DeleteAction.createAction(mainFrame));
-        SELECT_ALL_ELEMENTS_ACTION = register(SelectAllElementsAction.createAction(mainFrame));
-        DESELECT_ACTION = register(DeselectAction.createAction(mainFrame));
+        printAction = register(PrintAction.createAction(mainFrame));
+        clearRecentsAction = register(ClearRecentsAction.createAction(mainFrame));
 
-        ZOOM_IN_ACTION = register(ZoomAction.createZoomInAction(mainFrame));
-        ZOOM_OUT_ACTION = register(ZoomAction.createZoomOutAction(mainFrame));
-        ZOOM_STOP_ACTIONS = ZoomStopAction.createActions(mainFrame);
-        ZOOM_STOP_ACTIONS.forEach(Actions::register);
+        undoAction = register(UndoAction.createAction(mainFrame));
+        redoAction = register(RedoAction.createAction(mainFrame));
 
-        MINIMIZE_WINDOW_ACTION = register(MinimizeWindowAction.createAction(mainFrame));
-        ZOOM_WINDOW_ACTION = register(ZoomWindowAction.createAction(mainFrame));
-        FOCUS_SCORE_ACTION = register(FocusScoreAction.createAction(mainFrame));
-        TOGGLE_MESSAGES_ACTION = register(ToggleMessagesAction.createAction(mainFrame));
+        cutAction = register(CutAction.createAction(mainFrame));
+        copyAction = register(CopyAction.createAction(mainFrame));
+        pasteAction = register(PasteAction.createAction(mainFrame));
+        deleteAction = register(DeleteAction.createAction(mainFrame));
+        selectAllElementsAction = register(SelectAllElementsAction.createAction(mainFrame));
+        deselectAction = register(DeselectAction.createAction(mainFrame));
 
-        // Cmd+Shift+= is a secondary accelerator for zoom-in (alongside Cmd+=), matching
-        // the common "=" / "+" key ambiguity across keyboard layouts.
-        ZOOM_IN_ACTION.bindKeystroke(
-            KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK));
+        addLineAction = register(InsertLineAction.createAddLineAction(mainFrame));
+        insertLineBeforeAction = register(InsertLineAction.createInsertLineBeforeAction(mainFrame));
+        insertLineAfterAction = register(InsertLineAction.createInsertLineAfterAction(mainFrame));
+
+        zoomInAction = register(ZoomAction.createZoomInAction(mainFrame));
+        zoomOutAction = register(ZoomAction.createZoomOutAction(mainFrame));
+        zoomStopActions = Arrays.stream(ZoomStop.values())
+            .map(stop -> register(ZoomStopAction.createAction(mainFrame, stop)))
+            .toList();
+
+        minimizeWindowAction = register(MinimizeWindowAction.createAction(mainFrame));
+        zoomWindowAction = register(ZoomWindowAction.createAction(mainFrame));
+        focusScoreAction = register(FocusScoreAction.createAction(mainFrame));
+        toggleMessagesAction = register(ToggleMessagesAction.createAction(mainFrame));
 
         appMenuActions = registeredActions.stream()
             .filter(AppMenuAction.class::isInstance)
             .map(AppMenuAction.class::cast)
             .toList();
 
-        // Not in register: an action evaluated there could read one that does not exist yet.
-        registeredActions.forEach(UIAction::updateEnabledState);
+        mainFrame.getScoreView().getActionReflector().setActions(Collections.unmodifiableList(registeredActions));
     }
 
-    private static <A extends UIAction> A register(A action) {
+    private <A extends UIAction> A register(A action) {
+        action.updateEnabledState();
         registeredActions.add(action);
         return action;
     }
 
-    public static List<UIAction> allActions() {
-        return Collections.unmodifiableList(registeredActions);
+    public ZoomStopAction zoomStopAction(ZoomStop stop) {
+        return zoomStopActions.get(stop.ordinal());
     }
 
-    public static ModeAction modeAction(Mode mode) {
-        return switch (mode) {
-            case SELECT -> SELECT_MODE_ACTION;
-            case EDIT -> EDIT_MODE_ACTION;
-        };
+    public TupletAction tupletAction(TupletGrade grade) {
+        return tupletActions.get(grade.ordinal());
     }
 
-    /** @return {@code null} for a stop that has no keyboard shortcut */
-    public static @Nullable ZoomStopAction zoomStopAction(ZoomStop stop) {
-        return ZOOM_STOP_ACTIONS.stream()
-            .filter(action -> action.getZoomStop() == stop)
-            .findFirst()
-            .orElse(null);
-    }
-
-    public static TupletAction tupletAction(TupletGrade grade) {
-        return TUPLET_ACTIONS.stream()
-            .filter(action -> action.getGrade() == grade)
-            .findFirst()
-            .orElseThrow();
-    }
-
-    private static void resetToDefaults() {
-        MODE_ACTION_GROUP.checkAndPerformIfUnchecked(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
-        EditModeManager.getEntryState().reset();
-    }
-
-    public static List<AppMenuAction> getAppMenuActions() {
+    public List<AppMenuAction> getAppMenuActions() {
         return appMenuActions;
-    }
-
-    private Actions() {
-    }
-
-    /** Lives for the process. */
-    private static final class ResetHandler {
-
-        private ResetHandler() {
-            MessageSubscription.addProcessListener(this);
-        }
-
-        @Handler(priority = HandlerPriority.HIGH)
-        public void documentDidLoad(DocumentDidLoadNotification message) {
-            resetToDefaults();
-        }
     }
 }

@@ -28,7 +28,6 @@ import org.assertj.swing.edt.GuiActionRunner;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LyricNotes;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.LyricEditor;
 
@@ -57,10 +56,10 @@ final class LyricEditorDriver {
         score.selectNote(location);
         // A click on the button of a disabled action does nothing and reports nothing.
         assertThat(score.selection()).as("the click selects the note").isNotNull();
-        assertThat(AppDriver.readOnEventThread(Actions.EDIT_LYRIC_ACTION::isEnabled))
+        assertThat(AppDriver.readOnEventThread(AppDriver.actions().editLyricAction::isEnabled))
             .as("Edit Lyric is enabled for the selected note")
             .isTrue();
-        app.clickToolbarButton(Actions.EDIT_LYRIC_ACTION);
+        app.clickToolbarButton(AppDriver.actions().editLyricAction);
         assertEditorOn(location,"Edit Lyric opens the editor on the selected note");
     }
 

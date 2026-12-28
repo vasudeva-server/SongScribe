@@ -29,7 +29,6 @@ import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.ToggleNotationAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -152,7 +151,7 @@ class BarlineClickTest extends E2ETest {
             .as("the song ends in the right repeat")
             .endsWith(ElementType.REPEAT_RIGHT);
 
-        app.clickBarlineButton(Actions.FINAL_DOUBLE_BARLINE_ACTION);
+        app.clickBarlineButton(AppDriver.actions().finalDoubleBarlineAction);
         assertThat(elementTypesWithFinalBarline())
             .as("the song ends in the final barline again")
             .endsWith(ElementType.FINAL_DOUBLE_BARLINE);

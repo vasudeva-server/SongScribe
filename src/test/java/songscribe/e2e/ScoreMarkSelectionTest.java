@@ -50,7 +50,6 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.DecorationLayout;
 import songscribe.layout.DecorationLayouts;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.Actions;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -238,12 +237,12 @@ class ScoreMarkSelectionTest extends E2ETest {
         var note = SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE);
         hitRegions.selectDecoration(
             ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
-        assertThat(app.isEnabled(Actions.DESELECT_ACTION)).as("a selected mark enables Deselect").isTrue();
+        assertThat(app.isEnabled(AppDriver.actions().deselectAction)).as("a selected mark enables Deselect").isTrue();
 
-        app.clickMenuItem(Actions.DESELECT_ACTION);
+        app.clickMenuItem(AppDriver.actions().deselectAction);
 
         assertThat(hitRegions.selectedTarget()).as("Deselect clears the mark").isNull();
-        assertThat(app.isEnabled(Actions.DESELECT_ACTION)).as("nothing is left to deselect").isFalse();
+        assertThat(app.isEnabled(AppDriver.actions().deselectAction)).as("nothing is left to deselect").isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -261,7 +260,7 @@ class ScoreMarkSelectionTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
         score.selectNote(note);
-        app.clickMenuItem(Actions.FERMATA_ACTION);
+        app.clickMenuItem(AppDriver.actions().fermataAction);
 
         return hitRegions.selectDecoration(
             ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));

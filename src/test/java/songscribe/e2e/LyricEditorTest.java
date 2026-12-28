@@ -42,7 +42,6 @@ import songscribe.dom.LyricNotes;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricLayoutBuilder;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.ScoreColors;
@@ -140,7 +139,7 @@ class LyricEditorTest extends E2ETest {
     static Stream<LeaveCase> leaveCases() {
         return Stream.of(
             new LeaveCase("a Focus Score command",
-                (driver, scoreDriver) -> driver.clickMenuItem(Actions.FOCUS_SCORE_ACTION)),
+                (driver, scoreDriver) -> driver.clickMenuItem(AppDriver.actions().focusScoreAction)),
             new LeaveCase("a switch to another application",
                 (driver, scoreDriver) -> driver.switchToOtherApplicationAndBack()),
             new LeaveCase("a click on another note", (driver, scoreDriver) ->
@@ -467,7 +466,7 @@ class LyricEditorTest extends E2ETest {
         assertThat(selection).as("the click selects the note").isNotNull();
         assertThat(selection.range().begin()).as("the clicked note").isEqualTo(clicked.elementIndex());
         assertThat(selection.range().end()).as("the clicked note alone").isEqualTo(clicked.elementIndex());
-        assertThat(AppDriver.readOnEventThread(Actions.EDIT_LYRIC_ACTION::isEnabled))
+        assertThat(AppDriver.readOnEventThread(AppDriver.actions().editLyricAction::isEnabled))
             .as("the edit is over, so Edit Lyric is enabled for the note")
             .isTrue();
         assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getNoteDragHandler().isDragActive()))
@@ -674,7 +673,7 @@ class LyricEditorTest extends E2ETest {
     void testPrintJudgesTheSongWithTheSyllableThatIsStillInTheEditor() {
         typeASyllableOnTheNoteWithoutOne();
 
-        var alert = dialogs.awaitAlertFromMenu(Actions.PRINT_ACTION);
+        var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
 
         assertThat(dialogs.messageOf(alert))
             .as("the typed syllable leaves the song with no error, so Print is not refused")

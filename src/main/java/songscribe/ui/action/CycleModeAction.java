@@ -29,11 +29,13 @@ import songscribe.ui.component.MainFrame;
 /** The command that switches the score view to its other mode. */
 public final class CycleModeAction extends UIAction {
 
-    public static CycleModeAction createAction(MainFrame mainFrame) {
-        return new CycleModeAction(mainFrame);
+    private final ModeActions modeActions;
+
+    public static CycleModeAction createAction(MainFrame mainFrame, ModeActions modeActions) {
+        return new CycleModeAction(mainFrame, modeActions);
     }
 
-    private CycleModeAction(MainFrame mainFrame) {
+    private CycleModeAction(MainFrame mainFrame, ModeActions modeActions) {
         super(
             mainFrame,
             ActionPresentation.unnamed()
@@ -41,14 +43,15 @@ public final class CycleModeAction extends UIAction {
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_EDITING_TEXT, Flag.DISABLE_WHEN_PLAYING)
         );
+        this.modeActions = modeActions;
     }
 
     public ModeAction getCurrentAction() {
-        return Actions.modeAction(getScoreView().getMode());
+        return modeActions.of(getScoreView().getMode());
     }
 
     @Override
     protected void performAction(ActionEvent e) {
-        Actions.modeAction(getScoreView().getMode().other()).perform(e.getSource());
+        modeActions.of(getScoreView().getMode().other()).perform(e.getSource());
     }
 }

@@ -48,7 +48,6 @@ import org.assertj.swing.fixture.JTextComponentFixture;
 
 import songscribe.Strings;
 import songscribe.checks.TestNames;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.AboutDialog;
 import songscribe.ui.dialog.BaseDialog;
@@ -300,7 +299,7 @@ final class DialogDriver {
     }
 
     DialogFixture openPreferences() {
-        return awaitDialog(() -> Actions.PREFERENCES_ACTION.perform(Actions.PREFERENCES_ACTION), PreferencesDialog.class);
+        return awaitDialog(() -> AppDriver.actions().preferencesAction.perform(AppDriver.actions().preferencesAction), PreferencesDialog.class);
     }
 
     void selectTab(DialogFixture dialog, String titleKey) {
@@ -310,7 +309,7 @@ final class DialogDriver {
     }
 
     DialogFixture openSongSettings() {
-        return awaitDialogFromMenu(Actions.SONG_SETTINGS_ACTION, SongSettingsDialog.class);
+        return awaitDialogFromMenu(AppDriver.actions().songSettingsAction, SongSettingsDialog.class);
     }
 
     void enterText(JTextComponentFixture field, String text) {

@@ -9,8 +9,8 @@ import javax.swing.Action;
  * A set of actions of which at most one is selected at a time.
  *
  * <h2>Lifecycle</h2>
- * Every group is a public constant of {@code Actions} and lives for the process, as do the
- * actions it listens to, so nothing ends the registrations.
+ * A group lives for the process, as do the actions it listens to, so nothing ends the
+ * registrations.
  */
 public class ActionGroup<T extends SelectableUIAction> implements PropertyChangeListener {
 
@@ -27,18 +27,6 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
 
     public List<T> getActions() {
         return actions;
-    }
-
-    /**
-     * @param source as for {@link UIAction#perform}
-     */
-    public void checkAndPerformIfUnchecked(T action, Object source) {
-        var changed = !action.isSelected();
-        action.setSelected(true);
-
-        if (changed) {
-            action.perform(source);
-        }
     }
 
     @Override

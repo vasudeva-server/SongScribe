@@ -26,7 +26,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.File;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -58,13 +57,12 @@ import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
+import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.DurationTypeAction;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
-import songscribe.ui.action.StickyUIAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -216,19 +214,19 @@ final class ScoreDriver {
     }
 
     void enterEditMode() {
-        if (currentModeAction() != Actions.EDIT_MODE_ACTION) {
+        if (currentModeAction() != AppDriver.actions().modeActions.of(Mode.EDIT)) {
             clickModeCycleButton();
         }
     }
 
     void enterSelectMode() {
-        if (currentModeAction() != Actions.SELECT_MODE_ACTION) {
+        if (currentModeAction() != AppDriver.actions().modeActions.of(Mode.SELECT)) {
             clickModeCycleButton();
         }
     }
 
     private static ModeAction currentModeAction() {
-        return AppDriver.readOnEventThread(Actions.CYCLE_MODE_ACTION::getCurrentAction);
+        return AppDriver.readOnEventThread(AppDriver.actions().cycleModeAction::getCurrentAction);
     }
 
     private void clickModeCycleButton() {
@@ -241,18 +239,18 @@ final class ScoreDriver {
 
     /** The component name of the mode cycle button is the action command of the current mode. */
     private AbstractButton modeCycleButton() {
-        return app.requireButtonOf(AppDriver.readOnEventThread(Actions.CYCLE_MODE_ACTION::getCurrentAction));
+        return app.requireButtonOf(AppDriver.readOnEventThread(AppDriver.actions().cycleModeAction::getCurrentAction));
     }
 
     void enterRestMode() {
-        if (!isSelected(Actions.REST_ACTION)) {
-            app.clickToolbarButton(Actions.REST_ACTION);
+        if (!isSelected(AppDriver.actions().restAction)) {
+            app.clickToolbarButton(AppDriver.actions().restAction);
         }
     }
 
     void leaveRestMode() {
-        if (isSelected(Actions.REST_ACTION)) {
-            app.clickToolbarButton(Actions.REST_ACTION);
+        if (isSelected(AppDriver.actions().restAction)) {
+            app.clickToolbarButton(AppDriver.actions().restAction);
         }
     }
 
@@ -274,13 +272,13 @@ final class ScoreDriver {
     /** Leaves nothing selected. */
     void copyWithShortcut(ElementLocation location) {
         selectNote(location);
-        app.pressShortcut(Actions.COPY_ACTION);
+        app.pressShortcut(AppDriver.actions().copyAction);
         deselectAll();
     }
 
     /** The paste is left waiting for its place. */
     void startPaste() {
-        app.clickMenuItem(Actions.PASTE_ACTION);
+        app.clickMenuItem(AppDriver.actions().pasteAction);
         assertThat(isPlacementPending()).as("the paste starts paste mode").isTrue();
     }
 
@@ -292,9 +290,7 @@ final class ScoreDriver {
 
     /** @param stop one that has a keyboard shortcut */
     void zoomTo(ZoomStop stop) {
-        var stopAction = Actions.zoomStopAction(stop);
-        assertThat(stopAction).as("the action of the zoom stop %s", stop).isNotNull();
-        app.pressShortcut(stopAction);
+        app.pressShortcut(AppDriver.actions().zoomStopAction(stop));
     }
 
     int lineCount() {
@@ -315,8 +311,8 @@ final class ScoreDriver {
     }
 
     void deselectAll() {
-        GuiActionRunner.execute(() -> Actions.DESELECT_ACTION.actionPerformed(
-            new ActionEvent(Actions.DESELECT_ACTION, ActionEvent.ACTION_PERFORMED, "")));
+        GuiActionRunner.execute(() -> AppDriver.actions().deselectAction.actionPerformed(
+            new ActionEvent(AppDriver.actions().deselectAction, ActionEvent.ACTION_PERFORMED, "")));
     }
 
     /**
@@ -332,7 +328,7 @@ final class ScoreDriver {
      * the selected elements. The toolbar button of the barlines is enabled.
      */
     void selectBarline(ElementType type) {
-        selectWith(app::clickBarlineButton, actionFor(Actions.BARLINE_ACTIONS, type));
+        selectWith(app::clickBarlineButton, actionFor(AppDriver.actions().barlineActions, type));
     }
 
     /**
@@ -340,7 +336,7 @@ final class ScoreDriver {
      * the selected elements. The toolbar button of the repeat is enabled.
      */
     void selectRepeat(ElementType type) {
-        selectWith(app::clickToolbarButton, actionFor(Actions.REPEAT_ACTIONS, type));
+        selectWith(app::clickToolbarButton, actionFor(AppDriver.actions().repeatActions, type));
     }
 
     private static void selectWith(Consumer<UIAction> click, ElementTypeAction action) {
@@ -360,19 +356,17 @@ final class ScoreDriver {
     }
 
     static ElementTypeAction barlineAction(ElementType type) {
-        return actionFor(Actions.BARLINE_ACTIONS, type);
+        return actionFor(AppDriver.actions().barlineActions, type);
     }
 
     static ElementTypeAction repeatAction(ElementType type) {
-        return actionFor(Actions.REPEAT_ACTIONS, type);
+        return actionFor(AppDriver.actions().repeatActions, type);
     }
 
-    private static ElementTypeAction actionFor(StickyUIAction[] actions, ElementType type) {
+    private static ElementTypeAction actionFor(List<? extends ElementTypeAction> actions, ElementType type) {
         var choices = EntryChoices.DEFAULT.withType(type);
 
-        return Arrays.stream(actions)
-            .filter(ElementTypeAction.class::isInstance)
-            .map(ElementTypeAction.class::cast)
+        return actions.stream()
             .filter(action -> action.isChosenIn(choices))
             .findFirst()
             .orElseThrow();
@@ -395,7 +389,7 @@ final class ScoreDriver {
      */
     void insertQuarterRestAt(Point screenPoint) {
         enterEditMode();
-        selectDuration(Actions.QUARTER_NOTE_ACTION);
+        selectDuration(AppDriver.actions().quarterNoteAction);
         enterRestMode();
         app.clickAt(screenPoint);
         leaveRestMode();

@@ -36,7 +36,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
 import songscribe.io.SongFormat;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.QuitAction;
 import songscribe.ui.action.RevertToSavedAction;
@@ -111,7 +110,7 @@ class SaveFileTest extends E2ETest {
     void testPrintOfASongWithErrorsWarnsThatItCannotBePrinted(@TempDir Path directory) throws IOException {
         openAFileWithANoteWithNoLyric(directory);
 
-        var alert = dialogs.awaitAlertFromMenu(Actions.PRINT_ACTION);
+        var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
 
         alert.requireTitle(Strings.get(Strings.ALERT_TITLE_PRINT));
         assertThat(dialogs.messageOf(alert))
@@ -176,7 +175,7 @@ class SaveFileTest extends E2ETest {
         score.newSong(file.toFile());
         panel.showMessagesPanel();
 
-        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.actions().quarterNoteAction, ScoreDriver.MIDDLE_STAFF_LINE);
 
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().isEmpty()))
             .as("the note the click inserted has no lyric, so the report is not empty")

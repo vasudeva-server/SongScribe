@@ -28,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Key;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 /**
@@ -63,7 +62,7 @@ final class KeyChangeDriver {
 
     DialogFixture openAtNewPosition(ElementLocation location) {
         score.enterEditMode();
-        app.clickMenuItem(Actions.KEY_CHANGE_ACTION);
+        app.clickMenuItem(AppDriver.actions().keyChangeAction);
         app.clickAt(score.insertionPointBefore(location, ScoreDriver.MIDDLE_STAFF_LINE));
 
         return dialogs.awaitDialog(KeyChangeDialog.class);

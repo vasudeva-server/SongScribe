@@ -23,7 +23,7 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 
-import songscribe.ui.action.Actions;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -48,13 +48,10 @@ public final class TitleComponent extends ScoreComponent {
     /**
      * No hit testing: the component is exactly as wide as its text, so a click that reached it
      * is a click on the title.
-     * <p>
-     * {@code SONG_SETTINGS_ACTION} is deliberately not null-guarded, so a startup-ordering
-     * regression fails loudly instead of becoming a gesture that silently does nothing.
      */
     @Override
     protected boolean openEditor() {
-        return Actions.SONG_SETTINGS_ACTION.openAt(kind.editorSection());
+        return MainFrame.getInstance().getActions().songSettingsAction.openAt(kind.editorSection());
     }
 
     private TitleText.Block block() {
