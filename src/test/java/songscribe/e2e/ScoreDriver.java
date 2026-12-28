@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javax.swing.AbstractButton;
+import javax.swing.Action;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -68,8 +69,8 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -333,7 +334,7 @@ final class ScoreDriver {
             click.accept(action);
         }
 
-        assertThat(isSelected(action)).as(action.getName() + " is selected").isTrue();
+        assertThat(isSelected(action)).as(action.getValue(Action.NAME) + " is selected").isTrue();
     }
 
     private static boolean isSelected(SelectableUIAction action) {

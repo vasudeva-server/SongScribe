@@ -547,7 +547,7 @@ final class AppDriver {
 
     KeyStroke requireShortcutOf(UIAction action) {
         var keyStroke = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
-        assertThat(keyStroke).as(action.getName() + " has a keyboard shortcut").isNotNull();
+        assertThat(keyStroke).as(action.getValue(Action.NAME) + " has a keyboard shortcut").isNotNull();
 
         return keyStroke;
     }
@@ -746,7 +746,7 @@ final class AppDriver {
     }
 
     private static String descriptionOf(UIAction action) {
-        return "action " + action.getName();
+        return "action " + action.getValue(Action.NAME);
     }
 
     private static Predicate<JMenuItem> isItemOf(UIAction action) {

@@ -30,7 +30,6 @@ import java.util.Set;
  */
 public record AvailabilityRules(SelectionRequirement selection, LineRule line, Set<UIAction.Flag> flags) {
 
-    /** Any number of selected elements, a selected line judged by that number, and no flag. */
     public static final AvailabilityRules DEFAULT =
         new AvailabilityRules(SelectionRequirement.ANY_NUMBER, LineRule.JUDGED_BY_COUNT, Set.of());
 
@@ -48,7 +47,6 @@ public record AvailabilityRules(SelectionRequirement selection, LineRule line, S
         return new AvailabilityRules(selection, rule, flags);
     }
 
-    /** Keeps the flags that these rules already have. */
     public AvailabilityRules and(UIAction.Flag... extra) {
         var merged = EnumSet.noneOf(UIAction.Flag.class);
         merged.addAll(flags);

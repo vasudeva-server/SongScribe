@@ -53,7 +53,7 @@ public abstract non-sealed class StickyUIAction extends SelectableUIAction {
     }
 
     /**
-     * Called only when the action has just been checked.
+     * The action is already checked when this is called.
      */
     protected abstract void applySelectedState(ActionEvent e);
 }

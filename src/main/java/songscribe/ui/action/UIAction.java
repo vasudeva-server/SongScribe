@@ -58,18 +58,15 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.util.GraphicUtils;
 
-/**
- * Base class for all application actions. Subclasses implement
- * {@link #performAction(ActionEvent)}, and never override {@link #actionPerformed(ActionEvent)}.
- *
- * <p>The undo op-name is captured only by a modification bracket opened synchronously during
- * dispatch (a modal dialog qualifies). A bracket opened off-stack ({@code invokeLater},
- * {@code Timer}, {@code SwingWorker}) declares its name with the labeled
- * {@code withModification(String, Runnable)} overload instead.
- */
+/** Base class for all application actions. */
 public abstract class UIAction extends AbstractAction {
 
+    /** A property of an action that decides when it is enabled. */
     public enum Flag {
+        /**
+         * The action is off in rest mode. While elements are selected, it is off instead when the
+         * selection holds a rest.
+         */
         DISABLE_IN_REST_MODE,
         DISABLE_WHEN_PLAYING,
         DISABLE_WHEN_EDITING_TEXT,
@@ -96,12 +93,17 @@ public abstract class UIAction extends AbstractAction {
         ENABLED_DURING_PLACEMENT
     }
 
+    /** An action with a checked state. */
     public interface Selectable {
         boolean isSelected();
 
         void setSelected(boolean selected);
     }
 
+    /**
+     * An action that acts on elements of type {@code E}, and whose checked state can show whether
+     * a run of elements already has what the action gives.
+     */
     public interface Reflectable<E extends StaffElement> extends Selectable {
         /**
          * Returns {@code null} when this action does not act on the element at all.
@@ -171,6 +173,7 @@ public abstract class UIAction extends AbstractAction {
         record Admitted<E extends StaffElement>(E element, int index) {}
     }
 
+    /** An action that also answers an item of the application menu that the platform provides. */
     @FunctionalInterface
     public interface AppMenuAction {
         /**
@@ -179,6 +182,10 @@ public abstract class UIAction extends AbstractAction {
         String getNativeMenuTitle();
     }
 
+    /**
+     * Whether an application to a selection gives the elements what the action stands for, or
+     * takes it away.
+     */
     public enum Toggle {
         APPLY,
         REMOVE;
@@ -188,6 +195,7 @@ public abstract class UIAction extends AbstractAction {
         }
     }
 
+    /** A reflectable action that can be applied to a run of selected elements. */
     public interface SelectionApplicable<E extends StaffElement> extends Reflectable<E> {
         /**
          * Mutates nothing.
@@ -202,6 +210,7 @@ public abstract class UIAction extends AbstractAction {
         }
     }
 
+    /** An action that changes the elements it acts on and leaves each of them in its place. */
     public interface ElementModifiable<E extends StaffElement> extends SelectionApplicable<E> {
         /**
          * Mutates nothing.
@@ -238,8 +247,8 @@ public abstract class UIAction extends AbstractAction {
     }
 
     /**
-     * Always widens: a replacement can be any element type, so its extent is unrelated to the
-     * one it displaces.
+     * An action that puts a new element in the place of each element it acts on. It always widens:
+     * a replacement can be any element type, so its extent is unrelated to the one it displaces.
      */
     public interface ElementReplaceable<E extends StaffElement> extends WidensColumn<E> {
         /**
@@ -268,6 +277,7 @@ public abstract class UIAction extends AbstractAction {
 
     private static final String FONT_ICON_KEY = "font-icon";
 
+    /** An icon that is a glyph of a font, which Swing's {@link Icon} does not hold. */
     private record FontIcon(String text, Font font) {}
 
     private final MainFrame mainFrame;
@@ -415,10 +425,6 @@ public abstract class UIAction extends AbstractAction {
             .bindTo(mainFrame.getRootPane());
     }
 
-    public @Nullable String getName() {
-        return (String) getValue(NAME);
-    }
-
     protected void setName(String name) {
         putValue(NAME, name);
     }
@@ -431,11 +437,22 @@ public abstract class UIAction extends AbstractAction {
         return (KeyStroke) getValue(ACCELERATOR_KEY);
     }
 
+    /**
+     * Performs the action also while it is disabled.
+     *
+     * @param source the control that the user operated, or what stands for it: a
+     *     {@link SelectableUIAction} tells a keyboard shortcut from a click by it
+     */
     public void perform(Object source) {
         actionPerformed(new ActionEvent(source, ActionEvent.ACTION_PERFORMED, getActionCommand()));
     }
 
     /**
+     * The name reaches only an edit that is made before {@link #performAction} returns, which
+     * includes an edit made from a modal dialog that it shows. An edit that is made later, such as
+     * from {@code invokeLater}, a {@code Timer} or a {@code SwingWorker}, is given its name where it
+     * is made, with {@link Song#withModification(OpName, Runnable)}.
+     *
      * @return the name of the undo step this action makes; {@code null} gives the step the name
      *     given around the action, if any, else the name of its main change
      */
@@ -448,7 +465,7 @@ public abstract class UIAction extends AbstractAction {
      * the release.
      */
     @Override
-    public void actionPerformed(ActionEvent e) {
+    public final void actionPerformed(ActionEvent e) {
         var scoreView = getScoreView();
 
         if (scoreView.isDraggingNotes()) {
@@ -464,6 +481,9 @@ public abstract class UIAction extends AbstractAction {
 
     protected abstract void performAction(ActionEvent e);
 
+    /**
+     * @return whether the action is now enabled
+     */
     public boolean updateEnabledState() {
         // If an action is going to be enabled based on a single flag,
         // we have to check the entire context to see if the action can in fact be enabled.
@@ -576,11 +596,11 @@ public abstract class UIAction extends AbstractAction {
     }
 
     /**
-     * The last check, so it runs only when every other check allows the action: the action's own
-     * rule for whether it is enabled. Answers {@code true} unless a subclass overrides it.
+     * The action's own rule for whether it is enabled. It is asked only when every other check
+     * allows the action.
      *
-     * @implSpec An override states the action's own rule over the score, the selection or the
-     *     document, and changes nothing. It may assume the checks above it have passed.
+     * @implSpec An override states the rule over the score, the selection or the document, and
+     *     changes nothing.
      */
     protected boolean enableFromOwnRule() {
         return true;

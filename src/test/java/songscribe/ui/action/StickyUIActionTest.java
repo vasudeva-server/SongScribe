@@ -21,10 +21,14 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JRootPane;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.ui.component.MainFrame;
@@ -32,7 +36,8 @@ import songscribe.ui.component.MainFrame;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What a click on a menu item does to an action that the user can check but not uncheck.
+ * What a click on a menu item and a keyboard shortcut do to an action that the user can check but
+ * not uncheck.
  */
 class StickyUIActionTest extends UnitTest {
 
@@ -50,6 +55,34 @@ class StickyUIActionTest extends UnitTest {
         }
     }
 
+    /**
+     * @param checked     whether the action is checked when the user chooses it
+     * @param choose      how the user chooses it
+     * @param applyCount  how many times the choice applies the action
+     */
+    private record ChoiceCase(
+        String description,
+        boolean checked,
+        BiConsumer<CountingAction, JCheckBoxMenuItem> choose,
+        int applyCount) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ChoiceCase> choiceCases() {
+        BiConsumer<CountingAction, JCheckBoxMenuItem> click = (_, menuItem) -> menuItem.doClick(0);
+        BiConsumer<CountingAction, JCheckBoxMenuItem> shortcut = (action, _) -> action.perform(new JRootPane());
+
+        return Stream.of(
+            new ChoiceCase("a click on a checked action", true, click, 0),
+            new ChoiceCase("a click on an unchecked action", false, click, 1),
+            new ChoiceCase("a shortcut of a checked action", true, shortcut, 0),
+            new ChoiceCase("a shortcut of an unchecked action", false, shortcut, 1));
+    }
+
     private CountingAction action;
     private JCheckBoxMenuItem menuItem;
 
@@ -59,26 +92,15 @@ class StickyUIActionTest extends UnitTest {
         menuItem = new JCheckBoxMenuItem(action);
     }
 
-    private void clickMenuItem() {
-        menuItem.doClick(0);
-    }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("choiceCases")
+    void testAChoiceLeavesTheActionCheckedAndAppliesItOnlyWhenItWasNot(ChoiceCase testCase) {
+        action.setSelected(testCase.checked());
 
-    @Test
-    void testAClickOnACheckedActionLeavesItCheckedAndAppliesNothing() {
-        action.setSelected(true);
-
-        clickMenuItem();
+        testCase.choose().accept(action, menuItem);
 
         assertThat(action.isSelected()).as("the action is checked").isTrue();
         assertThat(menuItem.isSelected()).as("the menu item is checked").isTrue();
-        assertThat(action.applyCount).isZero();
-    }
-
-    @Test
-    void testAClickOnAnUncheckedActionChecksItAndAppliesItOnce() {
-        clickMenuItem();
-
-        assertThat(action.isSelected()).isTrue();
-        assertThat(action.applyCount).isEqualTo(1);
+        assertThat(action.applyCount).isEqualTo(testCase.applyCount());
     }
 }

@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import javax.swing.Action;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
@@ -389,6 +390,6 @@ class CommandUndoTest extends E2ETest {
 
     /** @return null when the call on the event thread answers nothing, which fails the assertion */
     private static @Nullable String undoCommandText() {
-        return GuiActionRunner.execute(Actions.UNDO_ACTION::getName);
+        return GuiActionRunner.execute(() -> (String) Actions.UNDO_ACTION.getValue(Action.NAME));
     }
 }

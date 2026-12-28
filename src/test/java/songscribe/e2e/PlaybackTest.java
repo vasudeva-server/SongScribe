@@ -33,8 +33,6 @@ import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
@@ -57,13 +55,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
  * The Play button starts the song at the selection, and a preference changed while the song plays
- * applies to it. The Loop and Play with Repeats buttons each toggle their selected state. While the
- * song's repeats are unbalanced, Play with repeats disables
- * the Play button, whose tooltip gives the reason; which rule blocks playback is a declaration in
+ * applies to it. While the song's repeats are unbalanced, Play with repeats disables the Play
+ * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the score refuses on the current selection stays
  * disabled when playback ends, since playback disables every command here and its end recomputes
- * them all. While the song plays, a double-click on the title opens no dialog. What the sequence holds
- * for a song is unit-tested in {@code songscribe.midi}.
+ * them all. While the song plays, a double-click on the title opens no dialog. What the sequence
+ * holds for a song is unit-tested in {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
@@ -77,25 +74,18 @@ class PlaybackTest extends E2ETest {
      * @param action answers the action, which exists only once the frame is built
      * @param key    the preference that the action stores
      */
-    private record ToggleCase(String description, Supplier<PreferenceToggleAction> action, PrefsKey<Boolean> key) {
+    private record PreferenceToggle(Supplier<PreferenceToggleAction> action, PrefsKey<Boolean> key) {}
 
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<ToggleCase> toggleCases() {
+    private static Stream<PreferenceToggle> preferenceToggles() {
         return Stream.of(
-            new ToggleCase("loop playback", () -> PlaybackController.LOOP_PLAYBACK_ACTION, PrefsKey.LOOP_PLAYBACK),
-            new ToggleCase(
-                "play with repeats", () -> PlaybackController.PLAY_WITH_REPEATS_ACTION, PrefsKey.PLAY_WITH_REPEATS));
+            new PreferenceToggle(() -> PlaybackController.LOOP_PLAYBACK_ACTION, PrefsKey.LOOP_PLAYBACK),
+            new PreferenceToggle(() -> PlaybackController.PLAY_WITH_REPEATS_ACTION, PrefsKey.PLAY_WITH_REPEATS));
     }
 
     @BeforeEach
     void rememberPreferences() {
-        toggleCases().forEach(testCase ->
-            startValues.put(testCase.key(), AppDriver.readOnEventThread(() -> Prefs.get(testCase.key()))));
+        preferenceToggles().forEach(toggle ->
+            startValues.put(toggle.key(), AppDriver.readOnEventThread(() -> Prefs.get(toggle.key()))));
         startTempo = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PLAYBACK_TEMPO));
     }
 
@@ -104,7 +94,8 @@ class PlaybackTest extends E2ETest {
         playback.stopPlayback();
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, startTempo));
         startValues.forEach((key, value) -> {
-            var action = toggleCases().filter(testCase -> testCase.key() == key).findFirst().orElseThrow().action().get();
+            var action = preferenceToggles().filter(toggle -> toggle.key() == key)
+                .findFirst().orElseThrow().action().get();
 
             GuiActionRunner.execute(() -> {
                 Prefs.put(key, value);
@@ -234,20 +225,6 @@ class PlaybackTest extends E2ETest {
     private void close(DialogFixture dialog) {
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("toggleCases")
-    void testTheButtonTogglesItsSelectedState(ToggleCase testCase) {
-        score.loadFixture(SongFixture.THREE_NOTES);
-
-        var action = testCase.action().get();
-        var before = AppDriver.readOnEventThread(action::isSelected);
-        assertThat(app.isEnabled(action)).as("the button is enabled").isTrue();
-
-        app.clickToolbarButton(action);
-
-        assertThat(AppDriver.readOnEventThread(action::isSelected)).as("the click toggles the button").isEqualTo(!before);
     }
 
     @Test

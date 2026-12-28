@@ -18,6 +18,9 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
 
     private final List<T> actions;
 
+    /**
+     * @param actions each of them unchecked
+     */
     @SafeVarargs
     public ActionGroup(T... actions) {
         this.actions = List.of(actions);
@@ -28,6 +31,9 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
         return actions;
     }
 
+    /**
+     * @return the checked member, or {@code null} when no member is checked
+     */
     @Nullable
     public T getSelected() {
         return actions.stream().filter(SelectableUIAction::isSelected).findFirst().orElse(null);
@@ -41,6 +47,11 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
         return actions.stream().anyMatch(SelectableUIAction::isSelected);
     }
 
+    /**
+     * Checks {@code action}, and performs it only when it was not already checked.
+     *
+     * @param source as for {@link UIAction#perform}
+     */
     public void select(T action, Object source) {
         var changed = !action.isSelected();
         action.setSelected(true);

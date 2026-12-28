@@ -15,18 +15,19 @@ Tests:
 
 - `src/test/java/songscribe/ui/action/ReflectableTest.java`
 - `src/test/java/songscribe/ui/action/StickyUIActionTest.java`
-- `src/test/java/songscribe/ui/action/PreferenceToggleActionTest.java` (untriaged, claimed below)
-- `src/test/java/songscribe/e2e/PlaybackTest.java`, only `testTheButtonTogglesItsSelectedState` (untriaged, claimed
-  below)
+- `src/test/java/songscribe/ui/action/PreferenceToggleActionTest.java` (claimed below, kept)
+- `src/test/java/songscribe/ui/action/ActionGroupTest.java`
+
+`e2e/PlaybackTest.testTheButtonTogglesItsSelectedState`, claimed below, is deleted.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -109,7 +110,7 @@ tag of another pass stays in that file for the other pass.
   `ui/component`: the keys would become public. (Also tagged for 25j.)
 - `UIAction.bindKeystroke` (`ui/action/UIAction.java:475`) binds a keystroke on the root pane of the main
   window with the action itself as the key, because an action can have an accelerator and no command. Do not key it by
-  the command. `getName`, `getActionCommand` and `getAccelerator` are `@Nullable`, because some actions have none.
+  the command. `getActionCommand` and `getAccelerator` are `@Nullable`, because some actions have none.
 
 ## Findings raised
 
@@ -125,8 +126,6 @@ findings document rather than argued where it was found. Harvested at step 9 to
   that step 3 removed. The entry on `OpName` producers names `UIAction.setUndoOpName` and its callers: an action now
   overrides `UIAction.getUndoOpName`. The entry tagged *Pass 24f* names `Flag.REQUIRES_SINGLE_SELECTION`: the actions
   now state `SelectionRequirement.SINGLE` and `LineRule.DISABLES` in their `AvailabilityRules`.
-- **→ Step 5.** `UIAction.getName` (`ui/action/UIAction.java:418`) has four callers, all in e2e test code
-  (`AppDriver.java:550`, `:749`, `ScoreDriver.java:336`, `CommandUndoTest.java:392`).
 - (For 24d + 24e.) `TupletAction` keeps a checked state with `putValue(SELECTED_KEY, …)`
   (`ui/action/TupletAction.java:116`) and is not a `SelectableUIAction`. It waits, because
   `PopupMenuButton.setCurrentAction` (`ui/component/PopupMenuButton.java:106`) checks every `Selectable` that is
@@ -138,8 +137,8 @@ findings document rather than argued where it was found. Harvested at step 9 to
   to `enableFromOwnRule` adds that check, and whether a selected syllable holder always passes it is a question of
   that row.
 - (For 24j.) Three flag checks of `UIAction` read the registry: `Actions.REST_ACTION`
-  (`ui/action/UIAction.java:509`), `Actions.NON_DURATION_ACTION_GROUP` (`:546`), and
-  `Actions.DURATION_ACTION_GROUP` with `Actions.GRACE_EIGHTH_NOTE_ACTION` (`:566`).
+  (`ui/action/UIAction.java:528`), `Actions.NON_DURATION_ACTION_GROUP` (`:565`), and
+  `Actions.DURATION_ACTION_GROUP` with `Actions.GRACE_EIGHTH_NOTE_ACTION` (`:585`).
 
 ## Domain promises decided
 
