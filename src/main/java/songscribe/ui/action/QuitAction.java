@@ -25,8 +25,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
-import com.formdev.flatlaf.util.SystemInfo;
-
 import songscribe.Strings;
 import songscribe.lifecycle.Shutdown;
 import songscribe.ui.component.MainFrame;
@@ -36,8 +34,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class QuitAction extends UIAction {
 
+    /** For systems other than macOS, which provides its own Quit item. */
     public static QuitAction createQuitAction(MainFrame mainFrame) {
-        return new QuitAction(mainFrame, quitPresentation());
+        return new QuitAction(
+            mainFrame,
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_EXIT))
+                .withCommand("quit")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F4, InputEvent.ALT_DOWN_MASK))
+        );
     }
 
     public static QuitAction createCloseWindowAction(MainFrame mainFrame) {
@@ -48,18 +52,6 @@ public final class QuitAction extends UIAction {
     // waits for its host, even when the user then cancels the shutdown.
     private QuitAction(MainFrame mainFrame, ActionPresentation presentation) {
         super(mainFrame, presentation, AvailabilityRules.DEFAULT);
-    }
-
-    private static ActionPresentation quitPresentation() {
-        var name = Strings.get(SystemInfo.isMacOS ? Strings.ACTION_FILE_QUIT : Strings.ACTION_FILE_EXIT);
-        var presentation = ActionPresentation.named(name).withCommand("quit");
-
-        // On macOS, the system sets the accelerator for the Quit menu item
-        if (SystemInfo.isMacOS) {
-            return presentation;
-        }
-
-        return presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F4, InputEvent.ALT_DOWN_MASK));
     }
 
     @Override

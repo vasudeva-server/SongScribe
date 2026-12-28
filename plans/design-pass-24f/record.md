@@ -28,7 +28,7 @@ other e2e tests that perform these actions (`OpenFileTest`, `SaveFileTest`, `Swi
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | Result of `/check --pass 24f`: one function in `MenuController` gives the folder text of an Open Recent entry, with the new `MenuControllerTest`. Where an entry shows its whole folder path, the path now starts with its drive or first slash, or with `~` for the home folder. `AttachmentOpenAction` is now `MarkDialogOpenAction`, and `Actions.zoomStopAction` returns null for a stop with no shortcut. Decision of the user: Save is dimmed during playback (*Settled promises*). The save that the question about unsaved changes makes still works during playback. Decisions of the advisor: the File menu creates the Quit command itself, because it is the only reader, on systems other than macOS; an Open Recent command has no command identifier, because nothing reads it. Nothing was declined, and no finding is left open. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -63,7 +63,7 @@ delete every note that no later step acts on. A finding for a later step goes in
 Items taken at step 0 from `plans/design-pass-register/carry-forward.md`, and what
 each turned out to be. Deleted from that file when claimed.
 
-- The action of a zoom stop has one lookup, `Actions.zoomStopAction` (`ui/action/Actions.java:344`). `ZoomAction`
+- The action of a zoom stop has one lookup, `Actions.zoomStopAction` (`ui/action/Actions.java:340`). `ZoomAction`
   holds one function that gives the next stop, and exits with an error when it is performed at a limit, because it is
   disabled there. `Toolbar.showAsToolbarButton` (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a
   toolbar its flat look and takes the focus off. (Also tagged 25y, which keeps its own line.)
@@ -76,11 +76,11 @@ each turned out to be. Deleted from that file when claimed.
   drops the file from the recents. Pass 16e deleted an existence check from each, because a file can vanish between a
   check and the read, and each check showed its own alert. Do not add one back: the *Settled promises* lines on a
   missing file depend on it. (Also tagged 25z, which keeps its own line.)
-- `AnnotationAction`, `BeatChangeAction` and `TempoChangeAction` each give `AttachmentOpenAction`
-  (`ui/action/AttachmentOpenAction.java`) one static opener of `AttachmentDialogController`
+- `AnnotationAction`, `BeatChangeAction` and `TempoChangeAction` each give `MarkDialogOpenAction`
+  (`ui/action/MarkDialogOpenAction.java`) one static opener of `AttachmentDialogController`
   (`editAnnotationOnSelection`, `editBeatChangeOnSelection`, `editTempoChangeOnSelection`). The opener reads
   `SelectionCoordinator.requireSingleSelectedElement`, which stops the app when no single element is selected.
-  `AttachmentOpenAction` holds `SelectionRequirement.SINGLE` and `LineRule.DISABLES` for the three. The openers stay on
+  `MarkDialogOpenAction` holds `SelectionRequirement.SINGLE` and `LineRule.DISABLES` for the three. The openers stay on
   `AttachmentDialogController`: do not move one to the controller of its mark, because the lookup of the selection is
   one rule for the three.
 - `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way in for a double-click on a
@@ -100,10 +100,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Pass 24j, Pass 26f9.** `MenuController.initFileMenu` (`ui/menu/MenuController.java:123` to `:134`) builds
+- **→ Pass 24j, Pass 26f9.** `MenuController.initFileMenu` (`ui/menu/MenuController.java:122` to `:145`) builds
   `NewAction`, `OpenAction`, the Close command, `SaveAction`, `SaveAsAction` and `RevertToSavedAction` itself, with
-  `evaluated(...)`. `Actions.initialize` builds and registers every other single action of the row, so
-  `Actions.allActions()` does not hold these six.
+  `evaluated(...)`, and on systems other than macOS also the Quit command. `Actions.initialize` builds and registers
+  every other single action of the row, so `Actions.allActions()` does not hold these seven.
 
 ## Domain promises decided
 

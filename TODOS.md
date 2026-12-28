@@ -170,9 +170,8 @@ click-handler paths.
 via two manual `rg` checks in the plan's verification checklist
 (`rg "MainFrame.getInstance\(\)"` and `rg "mockStatic\(MainFrame.class\)"`). A
 manual grep is not run on CI and silently rots: the moment someone reintroduces
-a transitive `getInstance()` in an action path, every unit test still passes
-(they self-inject via `Actions.initialize(mockFrame)`), so the regression is
-invisible until it surfaces as a hard-to-mock test or a startup NPE. An
+a transitive `getInstance()` in an action path, every unit test still passes,
+so the regression is invisible until it surfaces as a hard-to-mock test or a startup NPE. An
 automated guard makes the decoupling a permanent, enforced property instead of a
 point-in-time cleanup.
 

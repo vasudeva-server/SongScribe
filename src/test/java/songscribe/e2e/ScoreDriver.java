@@ -282,7 +282,9 @@ final class ScoreDriver {
 
     /** @param stop one that has a keyboard shortcut */
     void zoomTo(ZoomStop stop) {
-        app.pressShortcut(Actions.zoomStopAction(stop).orElseThrow());
+        var stopAction = Actions.zoomStopAction(stop);
+        assertThat(stopAction).as("the action of the zoom stop %s", stop).isNotNull();
+        app.pressShortcut(stopAction);
     }
 
     int lineCount() {

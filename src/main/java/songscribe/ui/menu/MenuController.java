@@ -24,7 +24,6 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,11 +140,9 @@ public class MenuController {
 
         menu.add(Actions.PRINT_ACTION);
 
-        // Even though the quit action is not added on macOS, we need to
-        // instantiate the action so it is registered in the global action map.
         if (!SystemInfo.isMacOS) {
             menu.addSeparator();
-            menu.add(Actions.QUIT_ACTION);
+            menu.add(evaluated(QuitAction.createQuitAction(mainFrame)));
         }
 
         return menu;
@@ -176,6 +173,16 @@ public class MenuController {
         }
     }
 
+    /**
+     * A file name that is in the list once is the whole label. Files with the same name get the
+     * name, " — " and their folder, with the smallest number of folder names, the same for each of
+     * them, that makes the labels differ. A folder with no more names than that is given as its
+     * whole path, with the home folder as {@code ~}.
+     *
+     * @param paths each absolute, and none in the list twice
+     * @return the labels, in the order of the paths
+     * @invariant Different files get different labels.
+     */
     static List<String> buildLabels(List<? extends Path> paths) {
         var nameToIndices = new LinkedHashMap<String, List<Integer>>();
 
@@ -200,66 +207,54 @@ public class MenuController {
         return List.of(labels);
     }
 
-    static void disambiguate(
+    private static void disambiguate(
         List<? extends Path> paths,
         List<Integer> indices,
         String filename,
         String[] labels
     ) {
-        var homePath = Path.of(System.getProperty("user.home"));
-        var maxDepth = paths.stream()
-            .mapToInt(p -> p.getNameCount() - 1)
-            .max()
-            .orElse(0);
+        var folderTexts = new ArrayList<String>(indices.size());
+        var wantedNameCount = 0;
 
-        for (var depth = 1; depth <= maxDepth; depth++) {
-            var suffixMap = new HashMap<Integer, String>();
-            var seen = new HashSet<String>();
-            var allUnique = true;
+        do {
+            wantedNameCount++;
+            folderTexts.clear();
 
-            for (var idx : indices) {
-                // Paths from RecentDocumentsManager are always absolute, so parent is always non-null
-                var parent = paths.get(idx).getParent();
+            for (var index : indices) {
+                var path = paths.get(index);
+                var folder = path.getParent();
 
-                if (parent == null) {
-                    continue;
+                if (folder == null) {
+                    throw new IllegalArgumentException("Path is not absolute: " + path);
                 }
 
-                var nameCount = parent.getNameCount();
-                var start = Math.max(0, nameCount - depth);
-                var suffix = parent.subpath(start, nameCount).toString();
-                var suffixStr = tildeSubstitute(suffix, homePath);
-                suffixMap.put(idx, suffixStr);
-
-                if (!seen.add(suffixStr)) {
-                    allUnique = false;
-                }
+                folderTexts.add(folderText(folder, wantedNameCount));
             }
+        } while (new HashSet<>(folderTexts).size() < folderTexts.size());
 
-            if (allUnique) {
-                for (var idx : indices) {
-                    labels[idx] = filename + " — " + suffixMap.get(idx);
-                }
-
-                return;
-            }
-        }
-
-        for (var idx : indices) {
-            labels[idx] = tildeSubstitute(paths.get(idx).toString(), homePath);
+        for (var i = 0; i < indices.size(); i++) {
+            labels[indices.get(i)] = filename + " — " + folderTexts.get(i);
         }
     }
 
-    static String tildeSubstitute(String pathStr, Path homePath) {
-        var path = Path.of(pathStr);
+    private static String folderText(Path folder, int wantedNameCount) {
+        var nameCount = folder.getNameCount();
 
-        if (path.startsWith(homePath)) {
-            var relative = homePath.relativize(path);
-            var relStr = relative.toString();
-            return relStr.isEmpty() ? "~" : "~/" + relStr;
+        if (nameCount > wantedNameCount) {
+            return folder.subpath(nameCount - wantedNameCount, nameCount).toString();
         }
 
-        return pathStr;
+        return tildeSubstitute(folder);
+    }
+
+    private static String tildeSubstitute(Path path) {
+        var homePath = Path.of(System.getProperty("user.home"));
+
+        if (path.startsWith(homePath)) {
+            return Path.of("~").resolve(homePath.relativize(path)).toString();
+        }
+
+        return path.toString();
     }
 
     JMenu initWindowMenu() {

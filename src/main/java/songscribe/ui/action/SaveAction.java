@@ -32,19 +32,21 @@ import songscribe.ui.component.MainFrame;
  */
 public final class SaveAction extends UIAction {
 
+    // Not ENABLED_DURING_GRACE_ENTRY: a save ends a grace note entry, which removes the grace note that
+    // waits for its host.
+    static final AvailabilityRules SAVE_RULES = AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING);
+
     public static SaveAction createAction(MainFrame mainFrame) {
         return new SaveAction(mainFrame);
     }
 
-    // Not ENABLED_DURING_GRACE_ENTRY: a save ends a grace note entry, which removes the grace note that
-    // waits for its host.
     private SaveAction(MainFrame mainFrame) {
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE))
                 .withCommand("save")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK)),
-            AvailabilityRules.DEFAULT
+            SAVE_RULES
         );
     }
 

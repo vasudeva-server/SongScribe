@@ -45,7 +45,7 @@ public final class SaveAsAction extends UIAction {
                 .withAccelerator(
                     KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK + UIUtils.MENU_SHORTCUT_MASK)
                 ),
-            AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.OPENS_DIALOG)
+            SaveAction.SAVE_RULES.and(Flag.OPENS_DIALOG)
         );
     }
 

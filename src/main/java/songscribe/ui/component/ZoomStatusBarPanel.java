@@ -97,10 +97,13 @@ public final class ZoomStatusBarPanel extends JPanel {
             var item = new JCheckBoxMenuItem(percentLabel(stopPercent));
             item.addActionListener(event -> scoreView.zoomTo(stopPercent));
 
+            var stopAction = Actions.zoomStopAction(stop);
+
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
-            Actions.zoomStopAction(stop)
-                .ifPresent(action -> item.setAccelerator(action.getAccelerator()));
+            if (stopAction != null) {
+                item.setAccelerator(stopAction.getAccelerator());
+            }
 
             stopItems.put(stopPercent, item);
             stopGroup.add(item);

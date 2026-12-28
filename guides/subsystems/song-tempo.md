@@ -34,8 +34,6 @@ Read `Tempo` first.
 
 ## Rules
 
-- Make the commands that add a tempo change or a beat change on the song's first element
-  unavailable, because the song's own tempo applies there.
 - Ask `Line.takesTempoChangeAt` before a command offers a tempo change, and `Line.takesBeatChangeAt`
   before one offers a beat change, because the document model does not refuse one inside a tuplet.
 - Before an edit that can leave a mark on the song's first element, ask the user through

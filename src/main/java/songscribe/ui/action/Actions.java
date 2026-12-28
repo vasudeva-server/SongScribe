@@ -26,10 +26,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.TupletGrade;
 import songscribe.message.HandlerPriority;
@@ -50,9 +50,7 @@ import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
  * before any constant is first read.
  *
  * <h2>Lifecycle</h2>
- * All constants live for the process; nothing tears them down. A caller that replaces them must
- * first have retired the bus they joined, because the constants it replaces keep whatever
- * registrations they made.
+ * All constants live for the process; nothing tears them down.
  */
 // The action constants are @NonNull but populated lazily by initialize() (which needs
 // the MainFrame, unavailable at class-load), not at declaration. NullAway.Init suppresses
@@ -144,7 +142,6 @@ public final class Actions {
     public static AboutOpenAction ABOUT_ACTION;
 
     public static PrintAction PRINT_ACTION;
-    public static QuitAction QUIT_ACTION;
     public static ClearRecentsAction CLEAR_RECENTS_ACTION;
 
     public static UndoAction UNDO_ACTION;
@@ -287,7 +284,6 @@ public final class Actions {
         SONG_SETTINGS_ACTION = register(SongSettingsOpenAction.createAction(mainFrame));
         ABOUT_ACTION = register(AboutOpenAction.createAction(mainFrame));
         PRINT_ACTION = register(PrintAction.createAction(mainFrame));
-        QUIT_ACTION = register(QuitAction.createQuitAction(mainFrame));
         CLEAR_RECENTS_ACTION = register(ClearRecentsAction.createAction(mainFrame));
 
         UNDO_ACTION = register(UndoAction.createAction(mainFrame));
@@ -340,11 +336,12 @@ public final class Actions {
         };
     }
 
-    /** @return empty for a stop that has no keyboard shortcut */
-    public static Optional<ZoomStopAction> zoomStopAction(ZoomStop stop) {
+    /** @return {@code null} for a stop that has no keyboard shortcut */
+    public static @Nullable ZoomStopAction zoomStopAction(ZoomStop stop) {
         return ZOOM_STOP_ACTIONS.stream()
             .filter(action -> action.getZoomStop() == stop)
-            .findFirst();
+            .findFirst()
+            .orElse(null);
     }
 
     public static TupletAction tupletAction(TupletGrade grade) {

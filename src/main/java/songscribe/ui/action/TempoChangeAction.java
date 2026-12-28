@@ -26,7 +26,7 @@ import songscribe.ui.dialog.AttachmentDialogController;
 /**
  * Adds or edits the tempo change of the selected element.
  */
-public final class TempoChangeAction extends AttachmentOpenAction {
+public final class TempoChangeAction extends MarkDialogOpenAction {
 
     public static TempoChangeAction createAction(MainFrame mainFrame) {
         return new TempoChangeAction(mainFrame);

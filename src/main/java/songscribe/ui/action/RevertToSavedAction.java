@@ -28,7 +28,7 @@ import songscribe.message.notification.ModifiedStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
 /**
- * Discards the unsaved changes of the open song by reading its file again.
+ * Discards the unsaved changes of the open song.
  */
 public final class RevertToSavedAction extends UIAction {
 

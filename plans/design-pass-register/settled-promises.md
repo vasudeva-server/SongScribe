@@ -352,6 +352,7 @@ when the user changes the decision.
 - During playback, every articulation and decoration that lights up with a note, a slide and a tie included, is
   drawn in the playing color while the note plays, also when the mark itself is selected. A beam, a tuplet, a
   hairpin and an ending do not light up with a note, so a selected one keeps the selection color.
+- File > Save is dimmed during playback, as Save As is, also for a song that already has a file.
 - How a grace note with no glissando sounds in playback is not decided. It waits for the support of
   unpaired grace notes (GitHub issue #877).
 - When a note that is selected, moved, entered or played by a click on an instrument starts while an earlier

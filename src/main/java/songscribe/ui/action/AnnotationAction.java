@@ -26,7 +26,7 @@ import songscribe.ui.dialog.AttachmentDialogController;
 /**
  * Adds or edits the annotation of the selected element.
  */
-public final class AnnotationAction extends AttachmentOpenAction {
+public final class AnnotationAction extends MarkDialogOpenAction {
 
     public static AnnotationAction createAction(MainFrame mainFrame) {
         return new AnnotationAction(mainFrame);

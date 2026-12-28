@@ -35,7 +35,7 @@ public final class OpenRecentAction extends UIAction implements Disposable {
     public OpenRecentAction(MainFrame mainFrame, String label, Path path) {
         super(
             mainFrame,
-            ActionPresentation.named(label).withCommand(label),
+            ActionPresentation.named(label),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
         this.path = path;

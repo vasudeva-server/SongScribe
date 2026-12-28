@@ -27,7 +27,7 @@ import songscribe.ui.component.MainFrame;
 /**
  * An action that opens the dialog of a mark on the one selected element.
  */
-abstract class AttachmentOpenAction extends UIAction {
+abstract class MarkDialogOpenAction extends UIAction {
 
     private final Consumer<? super MainFrame> opener;
 
@@ -35,7 +35,7 @@ abstract class AttachmentOpenAction extends UIAction {
      * @param opener     may rely on exactly one element being selected
      * @param extraFlags the availability flags that this command adds to those of every such command
      */
-    protected AttachmentOpenAction(
+    protected MarkDialogOpenAction(
         MainFrame mainFrame,
         ActionPresentation presentation,
         Consumer<? super MainFrame> opener,
