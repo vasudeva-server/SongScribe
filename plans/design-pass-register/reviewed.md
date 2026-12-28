@@ -21,7 +21,7 @@ reviewed.
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
 - `ui/component`: `ActivationGate`, `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
-  `DigitsFilter`, `EditFilter`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
+  `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
@@ -37,12 +37,13 @@ reviewed.
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
-- `ui/component/score`: `BalancedWrap`, `SelectionDragTracker`, `TitleKind`, `TitlePreview`, `TitleText`
+- `ui/component/score`: `BalancedWrap`, `EntryGesture`, `InsertionMarkerOverlay`, `LineOverlayComponent`, `PressOwner`,
+  `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
   `DotRowRenderer`, `ElementFrame`, `EndingRenderer`, `GlyphAttachmentRenderer`, `HairpinRenderer`, `KeySignatureRenderer`,
-  `LineHighlights`, `LineInvariants`, `LyricConnectorRenderer`, `LyricTextRenderer`, `MetronomeRenderer`, `NoteRenderer`,
+  `LineHighlights`, `LineInvariants`, `LyricConnectorRenderer`, `LyricTextRenderer`, `MetronomeRenderer`, `MiddleLine`, `NoteRenderer`,
   `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
   `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`

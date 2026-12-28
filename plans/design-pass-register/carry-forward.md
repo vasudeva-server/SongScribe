@@ -742,3 +742,36 @@ the reason for it is still in hand.
   `PreviewTest.testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview`,
   `GraceEntryTest.testAGraceNoteDraggedOntoAnAccentedNoteShowsItsAccentInTheToolbarAndThePreview` and
   `GraceEntryTest.testAGraceNoteDraggedOntoANoteWithAFermataLeavesTheFermataItemUnchecked`.
+- **→ Pass 25r, Pass 25v.** Pass 25k settled the overlays above the score. `ScoreView` is their only host: the interface
+  `OverlayHost` and the move of an overlay to another host are deleted, because nothing used them, and
+  `specs/184-pagination.md` says what the pages must write. The constructor of `LineOverlayComponent`
+  (`ui/component/score/LineOverlayComponent.java`) adds the overlay to its score view as its last statement, so a creator
+  adds nothing, and an overlay is a child of one view for its whole life. The base class keeps the last placement as one
+  value, `Shown`, which is null while the overlay is hidden, and tells a subclass of a change between hidden and shown
+  through `visibilityDidChange()`. Do not override `setVisible`: the constructor calls it before the fields of the subclass
+  exist. `ScoreView.addOverlay` always puts the component that is added last on top.
+- **→ Pass 25r, Pass 25v.** `retarget()` is on `RecordedInkOverlay` alone, with no default on `LineOverlayComponent`, because
+  only those overlays take their line from the preview. `ScoreView.retargetOverlays` calls it after the line components are
+  made again. `PreviewElementOverlay` alone holds the hidden cursor and sets the cursor of the score view: put no cursor code
+  into the base class. `HIDDEN_CURSOR` stays `@Nullable`, because a headless toolkit makes no cursor.
+- **→ Pass 25r, Pass 25s.** `MiddleLine` (`ui/renderer/MiddleLine.java`) is the one conversion between a Y of the layout or a
+  staff position and a Y of the line component, in both directions. `LineComponent.getMiddleLine()` answers it, and
+  `LineInvariants` holds one. Add no staff position to the Y of the middle line by hand.
+- **→ Pass 25t.** `TextLines` (`ui/component/score/TextLines.java`) is a text with its font, and gives its width and its
+  height and draws itself. `LyricsComponent`, `FootnotesComponent` and `TranslationComponent` each build it in one method, so
+  that the measured font is the drawn one. Pass 25k added no type between `ScoreComponent` and the text blocks, and left that
+  question to this pass. The fixture `text-blocks.musicxml`, which pass 25k added, shows them in `scripts/compare-rendering.sh`.
+- **→ Pass 25r, Pass 25s.** Pass 25k added these e2e tests, which are untriaged:
+  `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer` (25r), and the class `MouseSelectionTest` with
+  `testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection` (25s), whose subject is the promise on
+  `LineSelectionHandler.handlePress`. It also changed `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r).
+- **→ Any pass that changes `EntryGesture`.** `EntryGesture.install` (`ui/component/score/EntryGesture.java`) adds one
+  application-wide listener that ends a click gesture. Refused: an end when a dialog closes, because an alert and a file dialog
+  post no `DialogVisibilityDidChangeNotification`; and a comparison of press times, because on macOS Java stamps a press when it
+  handles it, so a slow double-click could enter two notes. The class stays static, because the toolkit counts clicks for one
+  pointer.
+- **→ Any pass that runs `ClickGestureTest`.**
+  `e2e/ClickGestureTest.testTheClickThatBringsTheApplicationBackEntersNoNoteAndTheNextClickEntersOne` failed one time during
+  pass 19b (seed -3666209204793921821): for 10 seconds after the click no component had the focus, or the glass pane still
+  blocked clicks. The cause is not known. The timeout message of `AppDriver.awaitReturn` names the focus owner, the focused
+  window, the active window and the state of the glass pane, so read it at the next failure.
