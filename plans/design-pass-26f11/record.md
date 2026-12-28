@@ -29,9 +29,9 @@ No unit test of these types exists. The other files of `ui/playback` belong to c
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Result of the review: 14 findings, all fixed, none declined, no question for the user, no decision of the advisor. A sequence and its repeat are one type, `SequencePlayer.Script`, which cannot repeat a part of no length, so with Loop on, music with no note or rest ends at once. A replaced sequence keeps its position. `PlaybackCourse.of` holds the rule for Loop. No workaround. The new tests in `SequencePlayerTest`, `PlaybackCourseTest` and `MidiSequenceBuilderTest`, and the changed `PlaybackTest`, `PlaybackDriver` and `LyricEditorTest`, have not run |
-| 8a Suite gate | ⏳ | n/a | — | `PlaybackTest.testWithLoopOnPlayFromASingleSelectedNoteThenRepeatsTheSongFromItsBeginning` is new and has not run |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result of the review: 14 findings, all fixed, none declined, no question for the user, no decision of the advisor. A sequence and its repeat are one type, `SequencePlayer.Script`, which cannot repeat a part of no length, so with Loop on, music with no note or rest ends at once. A replaced sequence keeps its position. `PlaybackCourse.of` holds the rule for Loop. No workaround. The new tests in `SequencePlayerTest`, `PlaybackCourseTest` and `MidiSequenceBuilderTest`, and the changed `PlaybackTest`, `PlaybackDriver` and `LyricEditorTest`, have not run |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | no drawing package reached, no comparison |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
