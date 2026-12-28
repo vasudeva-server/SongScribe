@@ -23,11 +23,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.action.Actions;
 import songscribe.ui.action.ToggleNotationAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,12 +38,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * A click with a barline or a repeat. A repeat that then stands directly beside its opposite leaves
  * one sign, whether the click is on an element or in a space; which signs join is unit-tested. A
  * click with a double barline on the single barline that a cautionary key signature draws replaces
- * it, and a click with a single barline on that double barline changes it back.
+ * it, and a click with a single barline on that double barline changes it back. A right repeat
+ * takes the place of the song's final barline, by a click or on the selected barline, when the line
+ * has room for it. The Undo step of a barline applied to a selection is named for the barline that
+ * it replaces.
  */
 class BarlineClickTest extends E2ETest {
 
     private static final int FIRST_LINE = ScoreDriver.FIRST_LINE;
 
+    private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(score);
 
     @Test
@@ -110,6 +116,98 @@ class BarlineClickTest extends E2ETest {
         undo.undo();
         undo.undo();
         assertThat(elementTypesWithFinalBarline()).as("two Undos restore the line").isEqualTo(typesBefore);
+    }
+
+    @Test
+    void testARightRepeatClickedOnTheFinalBarlineReplacesItAndOneUndoRestoresIt() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var terminal = terminalLocation();
+
+        score.selectRepeat(ElementType.REPEAT_RIGHT);
+        app.clickAt(score.elementScreenPoint(terminal));
+
+        assertThat(elementTypesWithFinalBarline())
+            .as("the song ends in the right repeat")
+            .hasSize(terminal.elementIndex() + 1)
+            .endsWith(ElementType.REPEAT_RIGHT);
+
+        undo.undo();
+
+        undo.assertUnmodified(cleanTitle, "one Undo takes the click back");
+        assertThat(elementTypesWithFinalBarline())
+            .as("Undo restores the final barline")
+            .endsWith(ElementType.FINAL_DOUBLE_BARLINE);
+    }
+
+    @Test
+    void testTheSelectedFinalBarlineBecomesARightRepeatAndBackAndTwoUndosRestoreIt() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var cleanTitle = undo.cleanTitle();
+        score.selectNote(terminalLocation());
+
+        app.clickToolbarButton(ScoreDriver.repeatAction(ElementType.REPEAT_RIGHT));
+        assertThat(elementTypesWithFinalBarline())
+            .as("the song ends in the right repeat")
+            .endsWith(ElementType.REPEAT_RIGHT);
+
+        app.clickBarlineButton(Actions.FINAL_DOUBLE_BARLINE_ACTION);
+        assertThat(elementTypesWithFinalBarline())
+            .as("the song ends in the final barline again")
+            .endsWith(ElementType.FINAL_DOUBLE_BARLINE);
+
+        undo.undo();
+        assertThat(elementTypesWithFinalBarline())
+            .as("one Undo brings the right repeat back")
+            .endsWith(ElementType.REPEAT_RIGHT);
+
+        undo.undo();
+        undo.assertUnmodified(cleanTitle, "two Undos restore the song");
+    }
+
+    @Test
+    void testARightRepeatClickedOnTheFinalBarlineOfAFullLineShowsAnAlertAndChangesNothing() {
+        score.loadFixture(SongFixture.FULL_TO_FINAL_BARLINE);
+        score.enterEditMode();
+        var filled = score.elementsOf(FIRST_LINE);
+        var undoLabel = undo.undoLabel();
+
+        score.selectRepeat(ElementType.REPEAT_RIGHT);
+        app.clickAt(score.elementScreenPoint(terminalLocation()));
+        dialogs.dismissAlert(dialogs.awaitAlert());
+        app.pause();
+
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the final barline stays")
+            .containsExactlyElementsOf(filled);
+        assertThat(undo.undoLabel()).as("the refusal leaves no undo step").isEqualTo(undoLabel);
+    }
+
+    @Test
+    void testABarlineAppliedToANoteAndABarlineNamesItsUndoStepAsAChangeOfBarline() {
+        var fixture = SongFixture.BARLINE_BETWEEN_NOTES;
+        score.loadFixture(fixture);
+        var typesBefore = elementTypesWithFinalBarline();
+        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.BARLINE));
+
+        app.clickBarlineButton(ScoreDriver.barlineAction(ElementType.DOUBLE_BARLINE));
+
+        assertThat(score.elementTypes(FIRST_LINE).get(fixture.at(Place.BARLINE).elementIndex()))
+            .as("the barline is replaced")
+            .isEqualTo(ElementType.DOUBLE_BARLINE);
+        assertThat(undo.undoLabel())
+            .as("the step is named for the barline that changed")
+            .isEqualTo(UndoDriver.undoLabelOf(Strings.ACTION_EDIT_OP_CHANGE_BARLINE));
+
+        undo.undo();
+
+        assertThat(elementTypesWithFinalBarline()).as("one Undo restores the line").isEqualTo(typesBefore);
+    }
+
+    /** The place of the barline that ends a song of one line. */
+    private ElementLocation terminalLocation() {
+        return new ElementLocation(FIRST_LINE, score.elementCount(FIRST_LINE));
     }
 
     private List<ElementType> elementTypesWithFinalBarline() {

@@ -334,6 +334,9 @@ final class ScoreDriver {
     private static void selectWith(Consumer<UIAction> click, ElementTypeAction action) {
         // A click on the button of a selected action can turn the action off.
         if (!isSelected(action)) {
+            assertThat(AppDriver.readOnEventThread(action::isEnabled))
+                .as(action.getValue(Action.NAME) + " is enabled before the click")
+                .isTrue();
             click.accept(action);
         }
 
@@ -342,6 +345,14 @@ final class ScoreDriver {
 
     private static boolean isSelected(SelectableUIAction action) {
         return AppDriver.readOnEventThread(action::isSelected);
+    }
+
+    static ElementTypeAction barlineAction(ElementType type) {
+        return actionFor(Actions.BARLINE_ACTIONS, type);
+    }
+
+    static ElementTypeAction repeatAction(ElementType type) {
+        return actionFor(Actions.REPEAT_ACTIONS, type);
     }
 
     private static ElementTypeAction actionFor(StickyUIAction[] actions, ElementType type) {

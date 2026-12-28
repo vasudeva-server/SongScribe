@@ -131,6 +131,12 @@ enum SongFixture {
         Place.FIRST_NOTE, onFirstLine(0),
         Place.SECOND_NOTE, onFirstLine(1))),
 
+    /**
+     * Two quarter notes on one line, the first with a syllable so wide that the line has room for
+     * its final double barline but none for a wider bar in its place. A load shows no warning.
+     */
+    FULL_TO_FINAL_BARLINE("full-to-final-barline", Map.of()),
+
     /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2, joined by a glissando. */
     GRACE_PAIR("grace-pair", Map.of(
         Place.GRACE_NOTE, onFirstLine(0),
