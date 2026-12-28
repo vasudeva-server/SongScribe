@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Accidental;
+import songscribe.dom.ArticulationType;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
@@ -136,8 +137,58 @@ class GraceEntryTest extends E2ETest {
         var expected = new ArrayList<>(lineNotes());
         var elementCountBefore = score.elementsOf(FIRST_LINE).size();
 
+        dragAGraceNoteOntoTheNextNote(score.insertionPointAfter(firstNote, HOST_STAFF_POSITION), graceIndex);
+
+        assertThat(score.elementsOf(FIRST_LINE)).as("the line gains one element").hasSize(elementCountBefore + 1);
+        var notes = lineNotes();
+        var graceNote = (NoteElement) notes.get(graceIndex);
+        expected.add(graceIndex, graceNote);
+        assertThat(notes).as("the release adds the grace note alone").containsExactlyElementsOf(expected);
+        assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
+            .as("the grace note is paired with the next note")
+            .isEqualTo(Slide.GLISSANDO);
+    }
+
+    @Test
+    void testAGraceNoteDraggedOntoAnAccentedNoteShowsItsAccentInTheToolbarAndThePreview() {
+        var fixture = SongFixture.DECORATED_NOTES;
+        score.loadFixture(fixture);
+        var accented = fixture.at(Place.ACCENT_NOTE);
+        var press = score.insertionPointAfter(fixture.at(Place.FERMATA_NOTE), HOST_STAFF_POSITION);
+
+        dragAGraceNoteOntoTheNextNote(press, accented.elementIndex());
+
+        assertThat(isButtonSelected(Actions.ACCENT_ACTION)).as("the toolbar shows the accent of the host").isTrue();
+        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        assertThat(AppDriver.readOnEventThread(() -> preview.hasArticulation(ArticulationType.ACCENT)))
+            .as("the preview takes the accent before any other choice")
+            .isTrue();
+    }
+
+    @Test
+    void testAGraceNoteDraggedOntoANoteWithAFermataLeavesTheFermataItemUnchecked() {
+        var fixture = SongFixture.DECORATED_NOTES;
+        score.loadFixture(fixture);
+        var marked = fixture.at(Place.FERMATA_NOTE);
+
+        dragAGraceNoteOntoTheNextNote(score.insertionPointBefore(marked, HOST_STAFF_POSITION), marked.elementIndex());
+
+        var graceNote = (NoteElement) lineNotes().get(marked.elementIndex());
+        assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
+            .as("the grace note is paired with the note that has the fermata")
+            .isEqualTo(Slide.GLISSANDO);
+        assertThat(app.isMenuItemChecked(Actions.FERMATA_ACTION))
+            .as("the Fermata menu item is checked, with nothing selected")
+            .isFalse();
+    }
+
+    /**
+     * Presses a grace note at {@code press} and drags it onto the note that was at
+     * {@code graceIndex}, then releases.
+     */
+    private void dragAGraceNoteOntoTheNextNote(Point press, int graceIndex) {
+        var elementCountBefore = score.elementsOf(FIRST_LINE).size();
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        var press = score.insertionPointAfter(firstNote, HOST_STAFF_POSITION);
         app.robot().pressMouse(press, LEFT_BUTTON);
         holdForADrag();
         assertAGraceNoteWasPlaced(elementCountBefore);
@@ -146,14 +197,6 @@ class GraceEntryTest extends E2ETest {
         app.pause();
         app.robot().releaseMouseButtons();
         app.pause();
-
-        var notes = lineNotes();
-        var graceNote = (NoteElement) notes.get(graceIndex);
-        expected.add(graceIndex, graceNote);
-        assertThat(notes).as("the release adds the grace note alone").containsExactlyElementsOf(expected);
-        assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
-            .as("the grace note is paired with the next note")
-            .isEqualTo(Slide.GLISSANDO);
     }
 
     @Test

@@ -324,6 +324,23 @@ class CommandUndoTest extends E2ETest {
         );
     }
 
+    @Test
+    void testUndoAndRedoMoveTheToolbarButtonOfAMarkOnTheSameRun() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
+        var button = app.requireButtonOf(Actions.ACCENT_ACTION);
+
+        app.clickToolbarButton(Actions.ACCENT_ACTION);
+        assertThat(AppDriver.readOnEventThread(button::isSelected)).as("after the command").isTrue();
+
+        undo.undo();
+        assertThat(AppDriver.readOnEventThread(button::isSelected)).as("after Undo").isFalse();
+
+        undo.redo();
+        assertThat(AppDriver.readOnEventThread(button::isSelected)).as("after Redo").isTrue();
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("toggleCases")
     void testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection(ToggleCase testCase) {

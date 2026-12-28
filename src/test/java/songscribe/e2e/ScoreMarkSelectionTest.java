@@ -232,6 +232,20 @@ class ScoreMarkSelectionTest extends E2ETest {
         );
     }
 
+    @Test
+    void testDeselectInTheMenuIsEnabledForASelectedMarkAndClearsIt() {
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+        var note = SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE);
+        hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
+        assertThat(app.isEnabled(Actions.DESELECT_ACTION)).as("a selected mark enables Deselect").isTrue();
+
+        app.clickMenuItem(Actions.DESELECT_ACTION);
+
+        assertThat(hitRegions.selectedTarget()).as("Deselect clears the mark").isNull();
+        assertThat(app.isEnabled(Actions.DESELECT_ACTION)).as("nothing is left to deselect").isFalse();
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("revalidationCases")
     void testAnEditThatRemovesASelectedDecorationsNotationDeselectsIt(RevalidationCase testCase) {

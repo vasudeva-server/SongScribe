@@ -364,8 +364,7 @@ final class ScoreDriver {
     }
 
     /**
-     * The screen point lies on a line. A click on a duration turns rest mode off, so the duration
-     * is chosen first.
+     * The screen point lies on a line.
      */
     void insertQuarterRestAt(Point screenPoint) {
         enterEditMode();

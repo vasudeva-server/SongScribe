@@ -28,9 +28,9 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Review complete, 36 fixes made. `EntryState` (`ui/edit`) now owns what the next click enters, and the check marks only show it. The score view alone holds the mode. An action is built off, and its builder evaluates it. **Visible:** Deselect is on for a selected mark; Edit Lyric uses the menu key of the platform; after a grace note gets its host, the preview takes on at once what the toolbar shows; after a drag to a note with a fermata or a dynamic, that button does not stay lit with nothing selected. **Advisor:** the entry state gets its owner now and does not wait for 24b + 24c; the builder evaluates an action, because a constructor cannot run the rule of a subclass; the promise in the Javadoc of `enableFromOwnRule` stays (that finding was declined). The final check only compiled: every new and changed test is not run yet. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review complete, 36 fixes made. `EntryState` (`ui/edit`) now owns what the next click enters, and the check marks only show it. The score view alone holds the mode. An action is built off, and its builder evaluates it. **Visible:** Deselect is on for a selected mark; Edit Lyric uses the menu key of the platform; after a grace note gets its host, the preview takes on at once what the toolbar shows; after a drag to a note with a fermata or a dynamic, that button does not stay lit with nothing selected. **Advisor:** the entry state gets its owner now and does not wait for 24b + 24c; the builder evaluates an action, because a constructor cannot run the rule of a subclass; the promise in the Javadoc of `enableFromOwnRule` stays (that finding was declined). The final check only compiled: every new and changed test is not run yet. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. No e2e test sees the enabled state of the commands at launch. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

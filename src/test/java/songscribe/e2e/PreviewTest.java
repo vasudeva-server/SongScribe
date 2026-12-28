@@ -55,6 +55,8 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
+import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -452,6 +454,60 @@ class PreviewTest extends E2ETest {
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview stays under the pointer")
             .isEqualTo(MIDDLE_STAFF_LINE);
+    }
+
+    @Test
+    void testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState() {
+        score.newSong();
+        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        app.pressShortcut(Actions.DOT_ACTION);
+
+        score.newSong();
+
+        assertThat(isChosen(Actions.QUARTER_NOTE_ACTION)).as("the quarter note is chosen").isTrue();
+        assertThat(isChosen(Actions.EIGHTH_NOTE_ACTION)).as("the eighth note is not").isFalse();
+        assertThat(isChosen(Actions.DOT_ACTION)).as("no dot is chosen").isFalse();
+        var preview = (NoteElement) AppDriver.readOnEventThread(PreviewElementManager::getPreviewElement);
+        assertThat(AppDriver.readOnEventThread(preview::getType))
+            .as("the preview takes the start duration")
+            .isEqualTo(ElementType.CROTCHET);
+        assertThat(AppDriver.readOnEventThread(preview::dots)).as("the preview drops the dot").isEqualTo(Dots.NONE);
+    }
+
+    @Test
+    void testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview() {
+        score.newSong();
+        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+        score.enterRestMode();
+
+        assertThat(previewType()).as("the preview is the eighth rest").isEqualTo(ElementType.QUAVER.toRest());
+        var barlineButton = app.robot().finder().findByType(BarlinePopupButton.class);
+        assertThat(AppDriver.readOnEventThread(barlineButton::isEnabled))
+            .as("rest mode offers no barline")
+            .isFalse();
+
+        score.leaveRestMode();
+        score.selectBarline(ElementType.SINGLE_BARLINE);
+
+        assertThat(isChosen(Actions.EIGHTH_NOTE_ACTION)).as("the barline takes the place of the duration").isFalse();
+        assertThat(previewType()).as("the preview is the barline").isEqualTo(ElementType.SINGLE_BARLINE);
+        assertThat(app.isEnabled(Actions.REST_ACTION)).as("a barline has no rest").isFalse();
+
+        score.selectDuration(Actions.EIGHTH_NOTE_ACTION);
+
+        assertThat(isChosen(Actions.REST_ACTION)).as("rest mode stays off").isFalse();
+        assertThat(previewType()).as("the preview is the eighth note").isEqualTo(ElementType.QUAVER);
+    }
+
+    private boolean isChosen(UIAction action) {
+        var button = app.requireButtonOf(action);
+
+        return AppDriver.readOnEventThread(button::isSelected);
+    }
+
+    private static ElementType previewType() {
+        return AppDriver.readOnEventThread(
+            () -> Objects.requireNonNull(PreviewElementManager.getPreviewElement()).getType());
     }
 
     @Test

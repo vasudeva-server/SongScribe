@@ -31,6 +31,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.ModeAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
  * The keys of the score's two modes: the shortcut that switches between edit mode and select
@@ -56,6 +57,19 @@ class ScoreModeKeysTest extends E2ETest {
         assertThat(mode()).as("the shortcut switches back to edit mode").isEqualTo(Mode.EDIT);
         assertThat(isChecked(Actions.EDIT_MODE_ACTION)).as("edit mode is checked").isTrue();
         assertThat(isChecked(Actions.SELECT_MODE_ACTION)).as("select mode is not checked").isFalse();
+    }
+
+    @Test
+    void testAClickOnTheStaffHeaderSwitchesToSelectModeAndTheModeButtonShowsIt() {
+        score.newSong();
+
+        app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
+
+        assertThat(mode()).as("the click switches to select mode").isEqualTo(Mode.SELECT);
+        // The mode cycle button takes the action command of the current mode as its name.
+        assertThatCode(() -> app.requireButtonOf(Actions.SELECT_MODE_ACTION))
+            .as("the mode button shows select mode")
+            .doesNotThrowAnyException();
     }
 
     @Test

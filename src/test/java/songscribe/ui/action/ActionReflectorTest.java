@@ -101,7 +101,10 @@ class ActionReflectorTest extends UnitTest {
         action.updateEnabledState();
         button = new JToggleButton(action);
         coordinator = env.coordinator();
-        var reflector = new ActionReflector(coordinator, () -> List.of(action));
+        // A reflector stays on the message bus for the life of the process, so the reflector of an
+        // earlier test still answers each message. It must not reach the action of this test.
+        var reflectedActions = List.<UIAction>of(action);
+        var reflector = new ActionReflector(coordinator, () -> reflectedActions);
         when(env.score().getActionReflector()).thenReturn(reflector);
         lineOfNotes = lineOf(crotchet(), crotchet());
     }
