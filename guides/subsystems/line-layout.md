@@ -33,6 +33,7 @@ Read `LayoutEngine` first.
 - `TypesetItem`
 - `LineStack`
 - `TieLayout`
+- `StaffSpacing`
 
 ## Rules
 

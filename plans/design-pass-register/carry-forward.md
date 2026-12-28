@@ -450,6 +450,23 @@ the reason for it is still in hand.
   `PreviewFollower` places the preview again after a song change and after a load. `PreviewElementOverlay` alone holds the
   hidden cursor and sets the cursor of the score view: put no cursor code into the base class. `HIDDEN_CURSOR` stays
   `@Nullable`, because a headless toolkit makes no cursor.
+- **→ Pass 25v.** `MainPanel` (`ui/component/score/MainPanel.java`) is the one way from `ScoreView`, `ScoreViewController`
+  and `PreviewElementManager` to the staff lines and the text blocks. It has an operation for each change
+  (`songDidChange`, `fontsDidChange`, `titlesDidChange`, `lyricsDidChange`, `footnotesDidChange`,
+  `rebuildLineComponents`, `invalidateLineLayouts`, `invalidateFirstLineLayout`, `setPlayingNote`), and
+  `findLineComponent` finds the component of a line by the identity of the line. `StaffPanel` is package-private. Add no
+  getter for a child panel, no lookup of a component by index, and no index stored beside a line:
+  `specs/184-pagination.md` replaces the one stack of lines behind these operations.
+- **→ Pass 25v.** A text block reads its font from the song each time it builds its content, through
+  `TextBlockComponent.viewFont` or the `FontKey` of `TitleKind`. No component holds a copy of a font of the song, so a font
+  change has no order to keep in `ScoreViewController.songDidChange`. The under-lyrics, the Bangla lyrics and the translation
+  are one component, `LyricBlocksComponent`, because they share one left edge. A change of the metadata refreshes it too,
+  because the header of the translation says whether the translation is official.
+- **→ Pass 25v.** `StaffPanel` builds its line components in its constructor, so it is never empty. `ScoreView.showDocument`
+  then builds them a second time while the score view is constructed. Pass 25t accepted this, because the alternatives were
+  a panel that can be empty or a spacing of no lines, and each needs null tests.
+- **→ Pass 25z.** `ComponentNames.title(TitleKind)` and `ComponentNames.LYRIC_BLOCKS` name the title blocks and the lyric
+  blocks, so that `ScoreDriver` finds a block by its name and not by its place among the children of the main panel.
 - **→ Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:407`) is the one change of
   mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
   `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:734`)

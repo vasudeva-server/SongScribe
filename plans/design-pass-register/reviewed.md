@@ -46,12 +46,14 @@ reviewed.
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`
-- `ui/component/score`: `AcceptedInsertion`, `BalancedWrap`, `EntryGesture`, `GraceGlissandoPreviewOverlay`,
+- `ui/component/score`: `AcceptedInsertion`, `BalancedWrap`, `EntryGesture`, `FootnotesComponent`,
+  `GraceGlissandoPreviewOverlay`, `HeadedTextLines`,
   `InsertionMarkerOverlay`, `LineComponent`, `LineOverlayComponent`, `LinePointer`, `LineRenderer`, `LineSelectionHandler`,
-  `LintCallout`, `LintCalloutController`, `LintMarkHit`, `LintToolTipPlacement`,
-  `NoteDragHandler`, `PointerLookup`, `Press`, `PreviewCursorHider`, `PreviewEffect`, `PreviewElementInserter`,
+  `LintCallout`, `LintCalloutController`, `LintMarkHit`, `LintToolTipPlacement`, `LyricBlocksComponent`, `LyricsKind`,
+  `MainPanel`, `NoteDragHandler`, `PointerLookup`, `Press`, `PreviewCursorHider`, `PreviewEffect`, `PreviewElementInserter`,
   `PreviewElementManager`, `PreviewElementOverlay`, `PreviewFollower`, `RecordedInkOverlay`, `ScoreComponent`,
-  `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
+  `ScorePanel`, `SelectionDragTracker`, `StaffLinesLayout`, `StaffPanel`, `TextBlockComponent`, `TextBlockContent`,
+  `TextBlockStack`, `TextLines`, `TitleComponent`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
@@ -69,7 +71,7 @@ reviewed.
   `LineColumns`, `LineCrossingLimits`, `LineEndAnchor`, `LineKeys`, `LineStack`, `LyricBoxLayout`, `LyricConnectorLayout`,
   `LyricFontMetrics`, `LyricLayoutBuilder`, `LyricMeasurement`,
   `LyricPlace`, `LyricRowGeometry`, `LyricWidths`, `MarkRegions`, `MetronomeContent`, `NoteGeometry`,
-  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StemGeometry`,
+  `OpeningNoteOffsetLimits`, `PageModel`, `SlideLayout`, `SpanEnd`, `StaffFit`, `StaffHeader`, `StaffSpacing`, `StemGeometry`,
   `TextBlock`, `TextItem`, `TieLayout`, `TypesetItem`, `VerticalBand`, `BeamEnds`, `BracketRange`,
   `EndingBracketGeometry`, `TrillGeometry`, `TupletGeometry`, `GapKind`, `HorizontalSpacingCalculator`,
   `LyricLift`, `OpticalSpacing`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `SprungGap`, `Chord`, `LinearRun`,
