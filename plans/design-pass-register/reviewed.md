@@ -9,8 +9,9 @@ reviewed.
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
-- `ui/action`: `ActionPresentation`, `ActionReflector`, `MirroredUIAction`, `NoteEntrySelection`, `PreferenceToggleAction`,
-  `ScoreFocusedEditAction`, `SelectionActionApplier`, `ToggleUIAction`
+- `ui/action`: `ActionGroup`, `ActionPresentation`, `ActionReflector`, `AvailabilityRules`, `LineRule`, `MirroredUIAction`,
+  `NoteEntrySelection`, `PreferenceToggleAction`, `ScoreFocusedEditAction`, `SelectableUIAction`, `SelectionActionApplier`,
+  `SelectionRequirement`, `StickyUIAction`, `ToggleUIAction`, `UIAction`
 - `ui`: `Appearance`, `AppearanceManager`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
   `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and
@@ -66,10 +67,10 @@ reviewed.
 - `shape`: `AccentShape`, `BezierBow`, `BezierBow.Baseline`, `BezierBow.SlurShape`, `HairpinShape`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
-- `message/notification`: `ActiveScriptDidChangeNotification`, `ApplicationDidEnterBackgroundNotification`, `ClipboardDidChangeNotification`, `DialogVisibilityDidChangeNotification`,
-  `DocumentDidLoadNotification`,
+- `message/notification`: `ActiveScriptDidChangeNotification`, `ApplicationDidEnterBackgroundNotification`, `ClipboardDidChangeNotification`,
+  `CommandAvailabilityDidChangeNotification`, `DialogVisibilityDidChangeNotification`, `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
-  `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
+  `EntryStateDidChangeNotification`, `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `MouseInputDidBecomeAvailableNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,

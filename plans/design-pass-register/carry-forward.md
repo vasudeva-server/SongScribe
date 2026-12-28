@@ -97,16 +97,13 @@ the reason for it is still in hand.
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
-  - rows 24a to 24e, actions (24a holds `UIAction`; 24b holds `ElementTypeAction`; 24c holds the
-    accidental, articulation, dynamic, fermata and dot actions; 24d holds the trill, ending,
-    notation, stem and tuplet actions; 24e holds the paste, cut and line actions):
-    `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:507`) and
-    its 13 callers (`TrillAction.java:59`, `ElementTypeAction.java:239`, `PasteAction.java:48`,
-    `FirstSecondEndingAction.java:42`, `InsertLineAction.java:62`, `ToggleNotationAction.java:160`,
-    `AccidentalAction.java:158`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
-    `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
-    `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
-    `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
+  - rows 24b to 24e, actions: `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) answers null, and each action
+    that names its undo step overrides it. `UIAction` holds no name and no setter, by a decision of pass 24a, so that
+    the name cannot change after construction. The 14 overrides: `AccidentalAction.java:159`,
+    `ArticulationAction.java:91`, `DotAction.java:101`, `DynamicMarkingAction.java:109`, `ElementTypeAction.java:297`,
+    `FermataAction.java:50` (24b, 24c), `CutAction.java:55`, `FirstSecondEndingAction.java:45`, `InsertLineAction.java:64`,
+    `PasteAction.java:50`, `StemDirectionAction.java:84`, `ToggleNotationAction.java:151`, `TrillAction.java:60` and
+    `TupletAction.java:121` (24d, 24e). `TupletAction.baseAddKey()` (`:129`) holds a key until then.
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -165,7 +162,7 @@ the reason for it is still in hand.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
-  (`ui/action/UIAction.java:226`) answers an `ElementWrite<? super E>` for an element; `plan`
+  (`ui/action/UIAction.java:240`) answers an `ElementWrite<? super E>` for an element; `plan`
   applies it to a stand-in clone through `ElementWrite.applied`, and `Plan.run` lands it
   through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
   `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
@@ -188,7 +185,7 @@ the reason for it is still in hand.
     caller passes `Line.notesIn` (`dom/Line.java:466`) and collects no tied notes itself.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
-    `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:89-90`), and
+    `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
     `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
@@ -196,14 +193,14 @@ the reason for it is still in hand.
     and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
     height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
     on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
-- **→ Pass 24a, Pass 25q, Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
+- **→ Pass 25q, Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
   `NoteDragHandler` (`ui/component/ScoreView.java:164`), and `NoteDragHandler.end`
   (`ui/component/score/NoteDragHandler.java:264`) is the one end of a drag. The release calls it, and so does
   `ScoreView.finishPendingEntry` (`:635`). A listener that exists only during a drag calls it when Swing did not deliver the
   release (`NoteDragHandler.java:232`, `:246`); no test covers that case, because no gesture reaches it.
   While a drag is open, a command does nothing. Two places keep that rule, and both ask `ScoreView.isDraggingNotes`
   (`:382`): `ScoreView.processKeyEvent` (`:387`) for each key, and `UIAction.actionPerformed`
-  (`ui/action/UIAction.java:536`) for each action. Do not add the drag to the enabled state of an action, because each press
+  (`ui/action/UIAction.java:491`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
   ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
 - **→ Pass 25k, Pass 25q, Pass 25s, Pass 26f11.** These e2e tests of pass 23h are untriaged:
@@ -292,11 +289,9 @@ the reason for it is still in hand.
     rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
     every early return, and ends the band at every release. A new early return in the press goes after
     `beginPress`.
-- **→ Pass 25v.** `e2e/ScoreModeKeysTest` and four methods of `e2e/CommandUndoTest`
-  (`testMakeFirstSecondEndingAddsTheEndingOverTheSelectionAndOneUndoRemovesIt`,
-  `testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt`,
-  `testToggleBeamOverTwoEighthNotesBeamsThemAndOneUndoRemovesTheBeam` and
-  `testToggleTieOnTwoNotesOfOnePitchTiesThemAndOneUndoRemovesTheTie`) are untriaged: their subjects are the mode keys of the score, and the span and tie
+- **→ Pass 25v.** `e2e/ScoreModeKeysTest` and
+  `e2e/CommandUndoTest.testTheCommandAddsItsMarkOverTheSelectionAndOneUndoRemovesIt`, with its cases for a tie, a first and
+  second ending, a crescendo and a beam, are untriaged: their subjects are the mode keys of the score, and the span and tie
   edits that the score's actions request.
 - **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:170-171`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:96`), and
@@ -309,11 +304,11 @@ the reason for it is still in hand.
   `ui/action/TupletAction.java:107` (`LOW`)
   and `ActionReflector.songDidChange` (`ui/action/ActionReflector.java:142`, `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
-- **→ Pass 24b, Pass 24j.** The bus holds a process listener strongly, and a subscription made with
+- **→ Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The callers: `ui/action/Actions.java:406` (24j),
-  `ui/action/NonDurationActionGroup.java:43` and `ui/action/DurationActionGroup.java:36` (24b).
+  whether it stays reachable. The callers: `ui/action/Actions.java:369` (24j), and
+  `ui/action/ActionReflector.java:64`, which is reviewed.
 - **→ Pass 25n, Pass 25o, Pass 25r, Pass 25v, Pass 25w, Pass 25x, Pass 25y, Pass 25z.** The bus holds a
   process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
@@ -546,11 +541,10 @@ the reason for it is still in hand.
 - **→ Pass 24e, Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
-- **→ Pass 24d, Pass 26f9.** Two places give an action `DISABLE_WHEN_LINE_SELECTED`.
-  `NotationMenu.disableWhenLineSelected` (`ui/menu/NotationMenu.java:99-107`) sets it on each action that the menu holds
-  when it is built, which is the only `setFlags` call on an action that the caller does not own. `TupletAction` declares
-  it (`ui/action/TupletAction.java:73`), because its items join the menu when the submenu opens. Decide on one owner. Do
-  not delete the flag of `TupletAction` while the menu sets it on the others.
+- **→ Pass 24d, Pass 26f9.** Each action of the Notation menu states in its own rules that a selected line turns it off, with
+  `AvailabilityRules.onSelectedLine(LineRule.DISABLES)` (`ui/action/AvailabilityRules.java:45`). `NotationMenu` sets nothing on an
+  action, by a decision of pass 24a, because the rule then does not depend on whether the menu was built. An action that a
+  later change adds to the menu must state the rule itself.
 - **→ Pass 25v.** Pass 26e added `testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack` to
   `e2e/CommandUndoTest`. It is untriaged.
 - **→ Pass 25s.** Every renderer that `LineRenderer` calls is now a class of static methods. `AttachmentRenderer.render` and
@@ -584,10 +578,15 @@ the reason for it is still in hand.
 - **→ Pass 25r, Pass 25s.** `GraceEntry.hostPreviewOn(LineComponent)` (`ui/edit/GraceEntry.java:280`) is the one question
   about the preview of a host. It answers null for a line that does not hold the grace note. Do not split it
   into questions for the index, the place and the line.
-- **→ Pass 24b, Pass 24c.** `ui/action/NoteEntrySelection` holds the dot, accidental and articulation toggles in two lists: one that
-  `decorate` (`:84`) reads and one that `clearNoteDecorations` (`:100`) clears. An action that adds a decoration of
-  a new note goes into both. `NoteEntrySelectionTest` has a case for each member of the dot and accidental
-  groups, and names the accent and the staccato: add a new articulation to it.
+- **→ Pass 24b, Pass 24c, Pass 25r, Pass 25v.** What the next click enters has one owner, `EntryState` (`ui/edit/EntryState.java`),
+  which `EditModeManager.getEntryState()` answers. It holds an immutable `EntryChoices`: the element type, rest mode, the dots, the
+  accidental and the articulations. An action that chooses a part of it implements `UIAction.EntryChooser`
+  (`ui/action/UIAction.java:181`) and calls `choose()`, which posts `EntryStateDidChangeNotification` (`ui/edit/EntryState.java:62`).
+  `ScoreViewController` (`:150`) rebuilds the preview element from it, and `ActionReflector` (`:80`) the check marks. A check
+  mark only shows the entry state or the selected run: never read one to find what the next click enters. A new
+  decoration of a new note goes into `EntryChoices`, and `NoteEntrySelectionTest` takes its cases from the enums.
+- **→ Pass 24b.** The score view alone holds the mode. `CycleModeAction` asks it, and each `ModeAction` is a
+  `MirroredUIAction` that sets its own check mark. `ModeCycleButton` writes no check mark.
 - **→ Pass 24b, Pass 25y.** `ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.
@@ -659,9 +658,9 @@ the reason for it is still in hand.
   `e2e/LineOverlayTest.testThePreviewOfAnEighthNoteCarriesItsFlag` (25l, 25r). Both are untriaged. The fixture
   `beams-stems-and-slides.musicxml` serves `scripts/compare-rendering.sh` too.
 - **→ Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
-  `configureButton` (`ui/action/UIAction.java:422`), `configureButtonWithoutToolTip` (`:431`) for a button that has a
-  tooltip of its own, and `showPropertyChange` (`:450`), which a button calls from `actionPropertyChanged`. `setIcon`
-  (`:401`) keeps an action to one kind of icon, a `FontIcon` or a drawn one. Do not move these to a helper in
+  `configureButton` (`ui/action/UIAction.java:390`), `configureButtonWithoutToolTip` (`:399`) for a button that has a
+  tooltip of its own, and `showPropertyChange` (`:418`), which a button calls from `actionPropertyChanged`. `setIcon`
+  (`:369`) keeps an action to one kind of icon, a `FontIcon` or a drawn one. Do not move these to a helper in
   `ui/component`: the keys would become public.
 - **→ Pass 25j.** Every action of `ToolbarButton` and `ToolbarToggleButton` is a `UIAction`, and both cast it with no test.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no
@@ -718,7 +717,7 @@ the reason for it is still in hand.
   (`ui/action/TempoChangeAction.java:55`) each call one static opener of `AttachmentDialogController`
   (`editAnnotationOnSelection`, `editBeatChangeOnSelection`, `editTempoChangeOnSelection`). The opener reads
   `SelectionCoordinator.requireSingleSelectedElement`, which stops the app when no single element is selected. So each
-  action must keep `Flag.REQUIRES_SINGLE_SELECTION`, and must not be enabled for a selected line. The openers stay on
+  action must keep `SelectionRequirement.SINGLE` and `LineRule.DISABLES` in its rules. The openers stay on
   `AttachmentDialogController`: do not move one to the controller of its mark, because the lookup of the selection is
   one rule for the three.
 - **→ Pass 24f, Pass 25s, Pass 25k.** `SongSettingsOpenAction.openAt` (`ui/action/SongSettingsOpenAction.java`) is the only way
@@ -741,3 +740,25 @@ the reason for it is still in hand.
 - **→ Pass 25s.** `LineComponent.editDoubleClickedAttachment` calls `AttachmentDialogController.edit`, which answers
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
+- **→ Pass 24d.** `TupletAction` keeps a checked state with `putValue(SELECTED_KEY, …)` (`ui/action/TupletAction.java:112`) and is
+  not a `SelectableUIAction`. Pass 24a left it, because `PopupMenuButton.setCurrentAction`
+  (`ui/component/PopupMenuButton.java:106`) checks every `Selectable` that is chosen, so the change alters what the tuplet
+  button does.
+- **→ Pass 24d, Pass 24e.** `TrillAction.enableFromSelection` (`ui/action/TrillAction.java:65`) and
+  `EditLyricAction.enableFromSelection` (`ui/action/EditLyricAction.java:64`) state the action's own rule in an override of a flag
+  check, and not in `enableFromOwnRule`. The second does not call `super`, so the flag `DISABLE_WHEN_BAR_SELECTED` of its rules is
+  not checked for a selection. A move to `enableFromOwnRule` adds that check: find out first whether a selected element that
+  holds a syllable always passes it. With both moved, `UIAction.enableFromSelection` can be private.
+- **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
+  `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:327`),
+  `PlaybackController.initialize` (`ui/playback/PlaybackController.java:138-141`) and one helper of `MenuController`
+  (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
+  before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
+- **→ Pass 24b, Pass 24c, Pass 24d, Pass 25r.** Pass 24a added these e2e tests, which are untriaged:
+  `ScoreModeKeysTest.testAClickOnTheStaffHeaderSwitchesToSelectModeAndTheModeButtonShowsIt` (24b),
+  `CommandUndoTest.testUndoAndRedoMoveTheToolbarButtonOfAMarkOnTheSameRun` (24c),
+  `ScoreMarkSelectionTest.testDeselectInTheMenuIsEnabledForASelectedMarkAndClearsIt` (24d), and, for the entry state and the
+  preview (25r), `PreviewTest.testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState`,
+  `PreviewTest.testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview`,
+  `GraceEntryTest.testAGraceNoteDraggedOntoAnAccentedNoteShowsItsAccentInTheToolbarAndThePreview` and
+  `GraceEntryTest.testAGraceNoteDraggedOntoANoteWithAFermataLeavesTheFermataItemUnchecked`.

@@ -15,7 +15,7 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Have whoever opens the dialog construct the controller and pass `controller.ops()`.
 - Take a dialog's input from `read` on each opening, never at construction; a dialog that seems to need no input is smuggling it in through the constructor.
 - Take all spacing from FlatLaf props and the framework's spacer struts; never write a pixel gap in a dialog. See [flatlaf-props](flatlaf-props.md).
-- Build an action that opens a `BaseDialog` with `DialogOpenAction` or set `UIAction.Flag.OPENS_DIALOG` on it, because the flag is what disables the action while another dialog is visible.
+- Build an action that opens a `BaseDialog` with `DialogOpenAction`, or put `UIAction.Flag.OPENS_DIALOG` in its `AvailabilityRules`, because the flag is what disables the action while another dialog is visible.
 - State a rule on one control's own value, which the user can break while typing, as `requireValid` and not in `validate`, because OK is then unavailable the moment the rule breaks.
 - Put in `validate` only a rule on the gathered values as a whole, such as one spanning tabs or needing the document to answer.
 - Do not disable OK because nothing changed; override `wouldChange` so that OK closes and writes nothing, because "commit" and "dismiss" would otherwise be two questions for one button.
