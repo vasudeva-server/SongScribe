@@ -31,7 +31,13 @@ import songscribe.Strings;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.TupletAction;
 
-/** The Notation menu. */
+/**
+ * The Notation menu.
+ * <p>
+ * An action listed here must be turned off on a selected line by its own rules, with
+ * {@code AvailabilityRules.onSelectedLine(LineRule.DISABLES)}. The menu sets nothing on an
+ * action, so that the rule holds whether or not a menu was built.
+ */
 final class NotationMenu extends JMenu {
 
     NotationMenu(Actions actions) {

@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -66,6 +67,34 @@ class RecentDocumentsTest extends UnitTest {
                 List.of("Hymn.musicxml — a/songs", "Hymn.musicxml — b/songs")
             ),
             new LabelCase(
+                "each file of a name has as many folder names as the closest two need, in list order",
+                List.of(
+                    Path.of("/x/a/songs/Hymn.musicxml"),
+                    Path.of("/x/Song.musicxml"),
+                    Path.of("/x/b/songs/Hymn.musicxml"),
+                    Path.of("/x/a/other/Hymn.musicxml")
+                ),
+                List.of(
+                    "Hymn.musicxml — a/songs",
+                    "Song.musicxml",
+                    "Hymn.musicxml — b/songs",
+                    "Hymn.musicxml — a/other"
+                )
+            ),
+            new LabelCase(
+                "a name that is the label of another file gets its folder",
+                List.of(
+                    Path.of("/p/b.musicxml/H.musicxml"),
+                    Path.of("/q/c/H.musicxml"),
+                    Path.of("/z/H.musicxml — b.musicxml")
+                ),
+                List.of(
+                    "H.musicxml — /p/b.musicxml",
+                    "H.musicxml — /q/c",
+                    "H.musicxml — b.musicxml — /z"
+                )
+            ),
+            new LabelCase(
                 "the home folder in a whole path is a tilde",
                 List.of(
                     HOME.resolve("songs/Hymn.musicxml"),
@@ -77,6 +106,16 @@ class RecentDocumentsTest extends UnitTest {
                 )
             )
         );
+    }
+
+    /** Only an edited preferences file holds such a path. */
+    @Test
+    void testAPathWithNoFileNameIsLeftOut() {
+        var document = HOME.resolve("Hymn.musicxml");
+
+        var documents = new RecentDocuments(List.of(Path.of("/"), document));
+
+        assertThat(documents.paths()).containsExactly(document);
     }
 
     @ParameterizedTest(name = "{0}")

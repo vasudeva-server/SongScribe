@@ -30,7 +30,10 @@ import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.component.MainFrame;
 
-/** The menu of the recently opened files, which follows the list of them. */
+/**
+ * The menu of the recently opened files, which follows the list of them. Create it once: nothing
+ * releases what it creates.
+ */
 final class OpenRecentMenu extends JMenu {
 
     private final MainFrame mainFrame;
@@ -41,7 +44,6 @@ final class OpenRecentMenu extends JMenu {
     // handle every notification until the collector reaches it.
     private List<OpenRecentAction> openRecentActions = List.of();
 
-    // Never disposed: the menu lives as long as the process.
     private final Bindings processBindings = new Bindings();
 
     OpenRecentMenu(MainFrame mainFrame, Action clearRecentsAction) {

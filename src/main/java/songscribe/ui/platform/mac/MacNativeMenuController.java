@@ -33,13 +33,10 @@ import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 
 /**
- * Disables native macOS application menu items while a blocking dialog is
- * visible.
+ * Disables native macOS application menu items while a {@code BaseDialog} is on screen.
  * <p>
  * The About and Preferences handlers bypass the Swing action system, so disabling the
  * corresponding {@code UIAction} has no effect on the native menu.
- * <p>
- * Lives for the process: nothing releases what it creates.
  */
 public class MacNativeMenuController {
 

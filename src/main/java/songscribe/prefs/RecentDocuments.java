@@ -21,15 +21,18 @@ package songscribe.prefs;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * The documents that the user used last, newest first.
  *
  * @param paths each absolute, normalized and with a file name, none twice, and at most
- *              {@value #MAX_SIZE} of them. The constructor takes any list and makes it so.
+ *              {@value #MAX_SIZE} of them. The constructor takes any list and makes it so: of
+ *              two that are the same the first stays, and past the limit the first ones stay.
  */
 public record RecentDocuments(List<Path> paths) {
 
@@ -60,61 +63,51 @@ public record RecentDocuments(List<Path> paths) {
     }
 
     /**
-     * A file name that is in the list once is the whole label. Files with the same name get the
-     * name, " — " and their folder, with the smallest number of folder names, the same for each of
-     * them, that makes the labels differ. A folder with no more names than that is given as its
-     * whole path, with the home folder as {@code ~}.
+     * A label is the file name alone, or the name, " — " and the last names of its folder. Each
+     * label starts as the name alone. While files have the same label, every file that has the
+     * name of one of them gets one more folder name. A folder with no more names than that is
+     * given as its whole path, with the home folder as {@code ~}.
      *
      * @return the labels, in the order of the paths
      * @invariant Different files get different labels.
      */
     public List<String> labels() {
-        var nameToIndices = new LinkedHashMap<String, List<Integer>>();
+        var folderNameCounts = new HashMap<String, Integer>();
 
-        for (var i = 0; i < paths.size(); i++) {
-            var filename = paths.get(i).getFileName().toString();
-            nameToIndices.computeIfAbsent(filename, k -> new ArrayList<>()).add(i);
-        }
+        while (true) {
+            var labels = paths.stream()
+                .map(path -> label(path, folderNameCounts.getOrDefault(fileName(path), 0)))
+                .toList();
 
-        var labels = new String[paths.size()];
+            var sharingNames = IntStream.range(0, paths.size())
+                .filter(i -> Collections.frequency(labels, labels.get(i)) > 1)
+                .mapToObj(i -> fileName(paths.get(i)))
+                .collect(Collectors.toSet());
 
-        for (var entry : nameToIndices.entrySet()) {
-            var filename = entry.getKey();
-            var indices = entry.getValue();
-
-            if (indices.size() == 1) {
-                labels[indices.getFirst()] = filename;
-            } else {
-                disambiguate(indices, filename, labels);
+            if (sharingNames.isEmpty()) {
+                return labels;
             }
-        }
 
-        return List.of(labels);
+            sharingNames.forEach(name -> folderNameCounts.merge(name, 1, Integer::sum));
+        }
     }
 
-    private void disambiguate(List<Integer> indices, String filename, String[] labels) {
-        var folderTexts = new ArrayList<String>(indices.size());
-        var wantedNameCount = 0;
+    private static String fileName(Path path) {
+        return path.getFileName().toString();
+    }
 
-        do {
-            wantedNameCount++;
-            folderTexts.clear();
-
-            for (var index : indices) {
-                var path = paths.get(index);
-                var folder = path.getParent();
-
-                if (folder == null) {
-                    throw new IllegalStateException("No parent folder: " + path);
-                }
-
-                folderTexts.add(folderText(folder, wantedNameCount));
-            }
-        } while (new HashSet<>(folderTexts).size() < folderTexts.size());
-
-        for (var i = 0; i < indices.size(); i++) {
-            labels[indices.get(i)] = filename + " — " + folderTexts.get(i);
+    private static String label(Path path, int folderNameCount) {
+        if (folderNameCount == 0) {
+            return fileName(path);
         }
+
+        var folder = path.getParent();
+
+        if (folder == null) {
+            throw new IllegalStateException("No parent folder: " + path);
+        }
+
+        return fileName(path) + " — " + folderText(folder, folderNameCount);
     }
 
     private static Path absoluteNormalized(Path document) {

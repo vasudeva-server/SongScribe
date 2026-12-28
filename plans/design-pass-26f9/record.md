@@ -18,9 +18,9 @@ Run by `/design-pass 26f9` — register row `26f9`, *Menus*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -78,9 +78,9 @@ each turned out to be. Deleted from that file when claimed.
   change, so no notification on the bus names a preference. `OpenRecentMenu` follows
   `RecentDocumentsManager.recents()` (`ui/menu/OpenRecentMenu.java:52`) through a process `Bindings` of its own.
 - Untriaged e2e test of pass 28a:
-  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere`.
+  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere`. Triaged: keep.
 - Untriaged e2e tests of pass 23a: the five methods of `OpenFileTest`
-  whose names start with `testASongRequested` or `testTwoSongsRequested`.
+  whose names start with `testASongRequested` or `testTwoSongsRequested`. Triaged: keep.
 - Each action of the Notation menu states in its own rules that a selected line turns it off, with
   `AvailabilityRules.onSelectedLine(LineRule.DISABLES)` (`ui/action/AvailabilityRules.java:45`). `NotationMenu` sets nothing on an
   action, by a decision of pass 24a, because the rule then does not depend on whether the menu was built. An action that a
@@ -102,8 +102,9 @@ each turned out to be. Deleted from that file when claimed.
   because the title of the window would show in the wrong place at every start, and an exception would need its own path.
   The rule that a type of the package is for macOS only is stated once, in `package-info.java`.
 - Untriaged e2e test of pass 26f2: `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen`.
+  Triaged: keep.
 - Untriaged e2e test of pass 26f4:
-  `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog`.
+  `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog`. Triaged: keep.
 - An action is off when it is built, and the code that builds it calls
   `updateEnabledState` after the constructor of its class returns: `register` of `Actions`, which its constructor calls (`ui/action/Actions.java:268`),
   the constructor of `PlaybackActions` (`ui/playback/PlaybackActions.java:77-80`), `FileMenu` for Quit
@@ -117,6 +118,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
+- Not established: whether the About and Settings items of the macOS application menu can be used while a
+  `JOptionPane` alert is up. Only a `BaseDialog` posts `DialogVisibilityDidChangeNotification`
+  (`ui/dialog/VisibleDialogs.java:71`, `:93`), and `MainFrame.performFromApplicationMenu` checks only those.
+  A run of the app shows it.
 
 ## Domain promises decided
 
