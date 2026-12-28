@@ -120,6 +120,8 @@ when the user changes the decision.
   end, and keeps a question mark, an exclamation mark and a closing quotation mark or bracket.
 - The lyrics of a line keep their gap from the lowest note head, stem, tie, staccato or accent, and ignore
   accidentals. A sharp or a natural on a low note can enter the row of lyrics.
+- When the lyric in the lyric editor does not fit on its line and the user clicks another note, one alert shows.
+  Then the lyric goes back to what it was, the editor closes, and the clicked note is selected.
 
 **Page and display**
 

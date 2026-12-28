@@ -44,6 +44,7 @@ import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
+import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.ZoomStatusBarPanel;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -178,6 +179,23 @@ class ZoomTest extends E2ETest {
         var textAfterZoomOut = AppDriver.readOnEventThread(editor::getText);
         assertThat(textAfterZoomOut).as("the typed text").isEqualTo(LyricEditorDriver.SYLLABLE);
 
+        var beforeButton = zoomOfTheScore();
+        app.click(zoomInButton());
+
+        assertThat(zoomOfTheScore()).as("the button zooms in").isGreaterThan(beforeButton);
+        assertTheEditGoesOn(editor, "after the Zoom In button");
+
+        openPercentMenu();
+        app.click(menuItemOf(ZoomPercent.MIN));
+
+        assertThat(zoomOfTheScore()).as("the percent menu zooms").isEqualTo(ZoomPercent.MIN);
+        assertTheEditGoesOn(editor, "after the percent menu");
+
+        app.drag(sliderPointOf(ZoomPercent.MIN), sliderPointOf(BETWEEN_STOPS));
+
+        assertThat(zoomOfTheScore()).as("the slider zooms").isGreaterThan(ZoomPercent.MIN);
+        assertTheEditGoesOn(editor, "after the slider");
+
         lyrics.closeEditor();
     }
 
@@ -207,6 +225,15 @@ class ZoomTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(() -> percentButton().getText())).as("the percent in the status bar")
             .startsWith(textOf(percent));
         assertThat(AppDriver.readOnEventThread(() -> slider().getValue())).as("the slider").isEqualTo(percent.value());
+    }
+
+    private void assertTheEditGoesOn(LyricEditor editor, String when) {
+        assertThat(AppDriver.readOnEventThread(lyrics::activeEditor)).as("the same editor is open " + when)
+            .isSameAs(editor);
+        var text = AppDriver.readOnEventThread(editor::getText);
+        assertThat(text).as("the typed text " + when).isEqualTo(LyricEditorDriver.SYLLABLE);
+        assertThat(AppDriver.readOnEventThread(editor::isFocusOwner)).as("the editor has the focus " + when)
+            .isTrue();
     }
 
     private ZoomPercent zoomOfTheScore() {

@@ -566,8 +566,7 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * A lyric editor open elsewhere on the line must not block editing an attachment. Answering
-     * false is safe: {@code handleClick} consumes every click while selection is active.
+     * Answering false is safe: {@code handleClick} consumes every click while selection is active.
      */
     private boolean editDoubleClickedAttachment(@Nullable HitTarget clickHit) {
         if (!(clickHit instanceof HitTarget.Attachment attachmentHit)) {

@@ -72,6 +72,7 @@ import static org.assertj.core.api.Assertions.within;
  * last note where the line has little room left. When the line can close up, a hyphen shows after the
  * syllable inside the staff. When it cannot, committing the syllable, with a key or with a switch to
  * another application, shows the alert one time, keeps the line as it was and leaves the editor open.
+ * A click on the score or in the Messages panel shows the same alert and then closes the editor.
  * <p>
  * Tab moves the editor to the next note and Shift-Tab moves it back, keeping the word and the melisma
  * that each note is in. Escape writes nothing that was typed.
@@ -110,12 +111,24 @@ class LyricEditorTest extends E2ETest {
     /** More letters than any syllable may hold. */
     private static final int MORE_LETTERS_THAN_A_SYLLABLE_HOLDS = 40;
 
+    /**
+     * With {@link #LAST_SYLLABLE_WIDE_LETTERS}, syllables on the two notes of a line of
+     * {@link SongFixture#TWO_LINES_OF_TWO_NOTES} that fit, and leave no room for a melisma to run on
+     * to the next line. They depend on the line width and the lyrics font of the fixture.
+     */
+    private static final int FIRST_SYLLABLE_LETTERS = 16;
+
+    private static final int LAST_SYLLABLE_WIDE_LETTERS = 28;
+
+    private static final String NARROW_LETTER = "i";
+
     /** A character that macOS types for an Option key press, as Option-A types this one. */
     private static final String MAC_OPTION_CHARACTER = "\u00E5";
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
     private final PlaybackDriver playback = new PlaybackDriver();
+    private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
 
     private record LeaveCase(String description, BiConsumer<AppDriver, ScoreDriver> leave) {
 
@@ -404,6 +417,93 @@ class LyricEditorTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> LyricNotes.notation(score.song()));
     }
 
+    @Test
+    void testADoubleClickOnANoteOpensTheLyricEditorOnIt() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
+        score.enterSelectMode();
+
+        app.doubleClickAt(score.elementScreenPoint(note));
+
+        lyrics.assertEditorOn(note, "a double-click on a note opens the editor on it");
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testAnUnderscoreThatWouldOverfillTheLineBeforeShowsTheAlertAndChangesNothing() {
+        score.loadFixture(SongFixture.TWO_LINES_OF_TWO_NOTES);
+        var lastNoteOfFirstLine = SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.LAST_NOTE_OF_FIRST_LINE);
+        var firstNoteOfSecondLine = SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.FIRST_NOTE_OF_SECOND_LINE);
+        lyrics.openLyricEditorOn(SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.FIRST_NOTE));
+        paste(WIDEST_LETTER.repeat(FIRST_SYLLABLE_LETTERS));
+        lyrics.type(" ");
+        lyrics.assertEditorOn(lastNoteOfFirstLine, "the first syllable fits, and Space moves on");
+        // The second syllable fills the line so far that a melisma line out of it has no room.
+        paste(WIDEST_LETTER.repeat(LAST_SYLLABLE_WIDE_LETTERS) + NARROW_LETTER);
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        var before = songNotation();
+        lyrics.openLyricEditorOn(firstNoteOfSecondLine);
+
+        var alert = dialogs.awaitAlert(() -> lyrics.typeNow('_'));
+
+        alert.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_OTHER_LINE));
+        dialogs.dismissAlert(alert);
+        app.pause();
+        lyrics.assertEditorOn(firstNoteOfSecondLine, "the editor stays open on the note");
+        assertThat(songNotation()).as("the refused melisma changes no lyric").isEqualTo(before);
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testAClickOnAnotherNoteWithASyllableTheLineCannotHoldShowsOneAlertDropsItAndSelectsThatNote() {
+        pasteASyllableTheLineCannotHold();
+        var before = lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE);
+        var clicked = SongFixture.TWO_LINES_OF_TWO_NOTES.at(Place.FIRST_NOTE);
+
+        score.selectNote(clicked);
+        closeLineFullAlert(dialogs.awaitAlert());
+
+        assertTheSyllableIsDropped(before);
+        var selection = score.selection();
+        assertThat(selection).as("the click selects the note").isNotNull();
+        assertThat(selection.range().begin()).as("the clicked note").isEqualTo(clicked.elementIndex());
+        assertThat(selection.range().end()).as("the clicked note alone").isEqualTo(clicked.elementIndex());
+        assertThat(AppDriver.readOnEventThread(Actions.EDIT_LYRIC_ACTION::isEnabled))
+            .as("the edit is over, so Edit Lyric is enabled for the note")
+            .isTrue();
+        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getNoteDragHandler().isDragActive()))
+            .as("the release of the press ends its drag")
+            .isFalse();
+    }
+
+    @Test
+    void testAClickInTheMessagesPanelWithASyllableTheLineCannotHoldShowsOneAlertAndDropsIt() {
+        pasteASyllableTheLineCannotHold();
+        var before = lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE);
+        // The notes with no lyric give the panel its rows.
+        panel.showMessagesPanel();
+
+        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark));
+        closeLineFullAlert(dialogs.awaitAlert());
+
+        assertTheSyllableIsDropped(before);
+        // A row acts when its press is released. The callout that it then shows closes as the alert
+        // takes the focus, so the state of the list is what is left of the click.
+        assertThat(AppDriver.readOnEventThread(() -> panel.reportList().getValueIsAdjusting()))
+            .as("the list gets the release of the press")
+            .isFalse();
+    }
+
+    private void assertTheSyllableIsDropped(List<String> lyricsBefore) {
+        assertNoAlertShows("one refused click shows one alert");
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+            .as("the refused click closes the editor")
+            .isNull();
+        assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
+            .as("the refused syllable leaves the line's lyrics as they were")
+            .isEqualTo(lyricsBefore);
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("pasteCases")
     void testAPasteKeepsOnlyItsFirstWord(PasteCase testCase) {
@@ -468,7 +568,46 @@ class LyricEditorTest extends E2ETest {
 
         assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
             .as("Tab keeps the hyphen of the edited syllable, the melisma and its last carrier")
-            .containsExactly("lo-", LyricEditorDriver.SYLLABLE + MELISMA_MARK, STOPS_MARK);
+            .containsExactly("lo-", LyricEditorDriver.SYLLABLE + MELISMA_MARK, STOPS_MARK, "");
+    }
+
+    @Test
+    void testALoneHyphenContinuesTheWordBeforeOntoTheNoteAndMovesOn() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        lyrics.openLyricEditorOn(SongFixture.THREE_NOTES.at(Place.FIRST_NOTE));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        lyrics.assertEditorOn(
+            SongFixture.THREE_NOTES.at(Place.SECOND_NOTE), "a hyphen after a syllable opens the next note");
+
+        lyrics.type("-");
+
+        lyrics.assertEditorOn(SongFixture.THREE_NOTES.at(Place.THIRD_NOTE), "a lone hyphen moves to the next note");
+        assertThat(lyrics.lyricNotationOfElement(SongFixture.THREE_NOTES.at(Place.FIRST_NOTE)))
+            .as("the word before continues")
+            .isEqualTo(LyricEditorDriver.SYLLABLE + "-");
+        assertThat(lyrics.lyricNotationOfElement(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE)))
+            .as("the note carries the word's hyphen")
+            .isEqualTo("-");
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testSpaceOverAMelismaStandInErasesTheCarrierAndMovesOn() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        lyrics.openLyricEditorOn(SongFixture.THREE_NOTES.at(Place.FIRST_NOTE));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("_");
+        lyrics.closeEditor();
+        lyrics.openLyricEditorOn(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
+
+        lyrics.type(" ");
+
+        lyrics.assertEditorOn(SongFixture.THREE_NOTES.at(Place.THIRD_NOTE), "Space moves to the next note");
+        assertThat(lyrics.lyricNotationOfElement(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE)))
+            .as("Space over the stand-in erases the carrier")
+            .isEmpty();
+        lyrics.closeEditor();
     }
 
     @Test
@@ -497,7 +636,7 @@ class LyricEditorTest extends E2ETest {
 
         assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
             .as("no syllable follows, so Escape ends the word at the syllable before")
-            .containsExactly(LyricEditorDriver.SYLLABLE, "", "");
+            .containsExactly(LyricEditorDriver.SYLLABLE, "", "", "");
     }
 
     @Test

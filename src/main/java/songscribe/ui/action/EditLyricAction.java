@@ -59,9 +59,7 @@ public final class EditLyricAction extends UIAction {
 
     @Override
     protected boolean enableFromOwnRule() {
-        var scoreView = getScoreView();
-        return scoreView.getActiveLyricEditor() == null
-            && scoreView.getSelectionCoordinator().getSelectedSyllableHolder() != null;
+        return getScoreView().getSelectionCoordinator().getSelectedSyllableHolder() != null;
     }
 
     @Override

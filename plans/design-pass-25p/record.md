@@ -19,9 +19,9 @@ and one method of each of `src/test/java/songscribe/e2e/ZoomTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | Result of `/check --pass 25p`: `ScoreView.openLyricEditor` is the one way to open the editor, and Edit Lyric is disabled while an editor is open. The Javadoc of `LyricEditor` now promises the accented letters, the paste rule, the length limit and Escape on an element with no lyric. Decision of the advisor: the score view tests its own state, because the focus can be elsewhere while the editor is open. Effect in the app: a double-click on a note while an editor is still open, after a refused lyric, does nothing more; before, it could open the dialog of another mark. Declined: a precondition on `editLyricOnSelection`, which that structure makes pointless. No finding is left open. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result of `/check --pass 25p`: `ScoreView.openLyricEditor` is the one way to open the editor. The Javadoc of `LyricEditor` now promises the accented letters, the paste rule, the length limit and Escape on an element with no lyric. Decision of the advisor: the score view tests its own state, because the focus can be elsewhere while the editor is open. Declined: a precondition on `editLyricOnSelection`, which that structure makes pointless. No finding is left open. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. A press off the score and the Messages panel no longer ends the lyric edit, so that the zoom controls keep it (*Settled promises*). E2e revisions: `testEscapeOnANoteWithNoLyricEndsTheWordThatTheSyllableBeforeLeftOpen` 1; `testALoneHyphenContinuesTheWordBeforeOntoTheNoteAndMovesOn` 1; `testAClickOnAnotherNoteWithASyllableTheLineCannotHoldShowsOneAlertDropsItAndSelectsThatNote` 1 (the user's rule for this click is in `settled-promises.md`); `testAClickInTheMessagesPanelWithASyllableTheLineCannotHoldShowsOneAlertAndDropsIt` 1. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -104,6 +104,13 @@ findings document rather than argued where it was found. Harvested at step 9 to
   `testAPasteKeepsOnlyItsFirstWord`, `testTabKeepsTheWordAndTheMelismaOfEachNote`,
   `testEscapeWritesNothingThatWasTyped`,
   `testEscapeOnANoteWithNoLyricEndsTheWordThatTheSyllableBeforeLeftOpen`,
+  `testADoubleClickOnANoteOpensTheLyricEditorOnIt`,
+  `testAnUnderscoreThatWouldOverfillTheLineBeforeShowsTheAlertAndChangesNothing`,
+  `testAClickOnAnotherNoteWithASyllableTheLineCannotHoldShowsOneAlertDropsItAndSelectsThatNote`,
+  `testAClickInTheMessagesPanelWithASyllableTheLineCannotHoldShowsOneAlertAndDropsIt`,
+  `ZoomTest.testAZoomWhileALyricIsEditedKeepsTheEditorOpenOnItsNote`,
+  `testALoneHyphenContinuesTheWordBeforeOntoTheNoteAndMovesOn`,
+  `testSpaceOverAMelismaStandInErasesTheCarrierAndMovesOn`,
   `testAltWithAOrNInsertsTheAccentedLetterAndShiftMakesItACapital` and
   `testLeavingTheEditorWritesTheSyllableAndTheScoreKeysWork`.
 

@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.MenuSelectionManager;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -74,6 +75,7 @@ import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
+import songscribe.layout.EditFitGate;
 import songscribe.layout.LyricFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
@@ -96,11 +98,16 @@ import songscribe.util.LogUtils;
  * the song yet. So a command that reads or changes the song must be disabled while the editor is
  * open, or must first end the edit.
  * <p>
- * Enter, Tab, Shift-Tab, a loss of the focus and a click outside the editor write what the field
- * holds into the song. Escape writes nothing that was typed. On an element that had no lyric, Escape
- * also settles a word that the syllable before left open: the word runs on to its next syllable, or
- * ends when none follows. A commit that would make a line that fits overflow the staff is not made:
- * the user sees one alert, and the editor stays open with its text.
+ * Enter, Tab, Shift-Tab, a loss of the focus and a click on the score or in the Messages panel write
+ * what the field holds into the song. A menu, and a control that takes no focus, such as a zoom
+ * control, leave the editor open with its text. Escape writes nothing that was typed. On an element
+ * that had no lyric, Escape also settles a word that the syllable before left open: the word runs on
+ * to its next syllable, or ends when none follows.
+ * <p>
+ * A commit that would make a line that fits overflow the staff is not made, and the user sees one
+ * alert. On a press on the score or in the Messages panel, the editor then does what Escape does and
+ * closes, the press does what it does with no editor open, and the alert shows at its release. In
+ * every other case the editor stays open with its text.
  * <p>
  * Alt with A or N types ā or ñ, and Shift makes it a capital. The character that macOS types for the
  * same key press does not appear. A paste keeps only the word that it starts with. A change that
@@ -435,7 +442,8 @@ public final class LyricEditor extends BaseTextField {
 
     @Override
     protected void editingFocusLost(FocusEvent e) {
-        if (getParent() == null) {
+        // An open menu takes the focus and gives it back when it closes, so the edit goes on.
+        if (getParent() == null || MenuSelectionManager.defaultManager().getSelectedPath().length > 0) {
             return;
         }
 
@@ -601,21 +609,14 @@ public final class LyricEditor extends BaseTextField {
 
         bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), ACTION_KEY_ESCAPE, () -> {
             logState("key ESCAPE");
-
-            // The typed text is discarded, but a word that the commit before this editor left open
-            // onto this empty element is still settled: it runs on to its next syllable, or ends
-            // when none follows.
-            if (openingLyric == null) {
-                setText("");
-                commitEdit(new LyricEdit.Write(new LyricWrite.Erase()));
-            }
-
-            endEditing();
+            discardAndEnd();
         });
     }
 
     /**
-     * Covers clicks on the score canvas, which is not focusable so {@code focusLost} never fires.
+     * A press on the score or in the Messages panel ends the edit before it does its work, which a
+     * loss of the focus would report too late. A press anywhere else is left to the focus: a control
+     * that takes it ends the edit, and one that takes none leaves the editor open.
      */
     private AWTEventListener createOutsideClickListener() {
         return event -> {
@@ -629,12 +630,82 @@ public final class LyricEditor extends BaseTextField {
                 return;
             }
 
-            // The editor asks for the focus only after it opens, and a further quick press before it
-            // has the focus must not close the editor that has just opened.
-            if (hasHadFocus) {
-                finish();
+            // The buttons of the alert that refuses a key's commit are presses too. The editor asks
+            // for the focus only after it opens, and a further quick press before it has the focus must not
+            // close the editor that has just opened.
+            if (showingLyricFitAlert || !hasHadFocus) {
+                return;
+            }
+
+            if (isOnScoreOrMessages(source)) {
+                endOnPress();
             }
         };
+    }
+
+    /**
+     * Writes what the field holds, or, when that does not fit, nothing that was typed, and closes
+     * the editor either way. The press then does its work as it does with no editor open.
+     */
+    private void endOnPress() {
+        logState("press");
+        var edit = new LyricEdit.Write(neutralWrite());
+        var verdict = judge(edit);
+
+        if (verdict instanceof EditFitGate.Verdict.Fits) {
+            writeAndEnd(edit);
+            return;
+        }
+
+        discardAndEnd();
+        tellRefusalOnRelease(verdict);
+    }
+
+    /**
+     * A modal alert that opens before the release of a press takes the release from the component
+     * that was pressed, so a row of the Messages panel would not act and a drag of a note would
+     * stay open.
+     */
+    private static void tellRefusalOnRelease(EditFitGate.Verdict verdict) {
+        var toolkit = Toolkit.getDefaultToolkit();
+
+        toolkit.addAWTEventListener(new AWTEventListener() {
+            @Override
+            public void eventDispatched(AWTEvent event) {
+                if (event.getID() != MouseEvent.MOUSE_RELEASED) {
+                    return;
+                }
+
+                toolkit.removeAWTEventListener(this);
+
+                // The toolkit calls this listener before the component handles the release.
+                SwingUtilities.invokeLater(() -> tellRefusal(verdict));
+            }
+        }, AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    private static boolean tellRefusal(EditFitGate.Verdict verdict) {
+        return FitRefusals.fitsOrTellsUser(verdict, null, new FitRefusals.EditedLineFullAlert(
+            Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
+    }
+
+    private boolean isOnScoreOrMessages(Component component) {
+        return SwingUtilities.isDescendingFrom(component, score.getScrollPane().getViewport())
+            || SwingUtilities.getAncestorOfClass(ReportPanel.class, component) != null;
+    }
+
+    /**
+     * Writes nothing that was typed. A word that the commit before this editor left open onto an
+     * element with no lyric is still settled: it runs on to its next syllable, or ends when none
+     * follows.
+     */
+    private void discardAndEnd() {
+        if (openingLyric == null) {
+            setText("");
+            commitEdit(new LyricEdit.Write(new LyricWrite.Erase()));
+        }
+
+        endEditing();
     }
 
     private void bindKey(KeyStroke keyStroke, String actionKey, Runnable handler) {
@@ -699,23 +770,27 @@ public final class LyricEditor extends BaseTextField {
             return false;
         }
 
+        var verdict = judge(edit);
+        showingLyricFitAlert = true;
+
+        try {
+            return tellRefusal(verdict);
+        } finally {
+            showingLyricFitAlert = false;
+        }
+    }
+
+    private EditFitGate.Verdict judge(LyricEdit edit) {
         if (edit instanceof LyricEdit.Write(LyricWrite.Erase _)) {
             trace("fit check: the commit erases the lyric, allowing it");
-            return true;
+            return new EditFitGate.Verdict.Fits();
         }
 
         var lyricMeasurement = new LyricMeasurement(score.getLyricFontMetrics(), activeScript);
         var verdict = LyricFitCalculator.judge(position, edit, lyricMeasurement);
 
         trace("fit check: {} at {}: {}", edit, position.index(), verdict);
-        showingLyricFitAlert = true;
-
-        try {
-            return FitRefusals.fitsOrTellsUser(verdict, null, new FitRefusals.EditedLineFullAlert(
-                Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
-        } finally {
-            showingLyricFitAlert = false;
-        }
+        return verdict;
     }
 
     /**
@@ -976,17 +1051,33 @@ public final class LyricEditor extends BaseTextField {
      *     is written, and the editor is still open
      */
     boolean finish() {
+        if (commitAndEnd()) {
+            return true;
+        }
+
+        requestFocusInWindow();
+        return false;
+    }
+
+    /**
+     * @return false when the lyric does not fit on the line: the user has seen the alert, nothing
+     *     is written, and the editor is still open
+     */
+    private boolean commitAndEnd() {
         logState("finish");
         var edit = new LyricEdit.Write(neutralWrite());
 
         if (!ensureLyricFits(edit)) {
-            requestFocusInWindow();
             return false;
         }
 
+        writeAndEnd(edit);
+        return true;
+    }
+
+    private void writeAndEnd(LyricEdit edit) {
         commitEdit(edit);
         endEditing();
-        return true;
     }
 
     /**
