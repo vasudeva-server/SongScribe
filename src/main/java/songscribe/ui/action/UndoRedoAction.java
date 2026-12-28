@@ -29,6 +29,7 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
+/** A command that moves one step through the undo history, and is labeled with that step. */
 abstract class UndoRedoAction extends UIAction {
 
     /**

@@ -28,6 +28,7 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
+/** The command that clears the selection. */
 public final class DeselectAction extends ScoreFocusedAction {
 
     public static DeselectAction createAction(MainFrame mainFrame) {

@@ -28,6 +28,7 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
+/** The command that copies the selected range to the clipboard. */
 public final class CopyAction extends RangeEditAction {
 
     public static CopyAction createAction(MainFrame mainFrame) {

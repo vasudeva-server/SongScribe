@@ -94,9 +94,8 @@ public class PopupMenuButton extends BasePopupButton {
 
         action.configureButtonWithoutToolTip(this);
 
-        // This is called when an item is selected from the popup,
-        // in which case this button is selected. We want to
-        // deselect the button when the popup is hidden.
+        // The call above copies the action's check mark onto this button, whose own selected
+        // state means that its popup is shown.
         setSelected(false);
     }
 }

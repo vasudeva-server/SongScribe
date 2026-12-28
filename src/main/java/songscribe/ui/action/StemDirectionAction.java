@@ -28,6 +28,7 @@ import songscribe.dom.OpName;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
+/** A command that sets which way the stems of the selected notes point. */
 public final class StemDirectionAction extends UIAction {
 
     private static final int FLIP_ICON_SIZE = 18;

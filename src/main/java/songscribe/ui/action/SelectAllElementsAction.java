@@ -28,6 +28,7 @@ import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/** The command that selects every element of the active line except the song's terminal. */
 public final class SelectAllElementsAction extends UIAction {
 
     public static SelectAllElementsAction createAction(MainFrame mainFrame) {

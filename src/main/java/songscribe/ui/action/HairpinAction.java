@@ -28,6 +28,7 @@ import songscribe.dom.Hairpin;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
+/** The command that puts a hairpin of one {@link Hairpin.Kind} on the selection. */
 public final class HairpinAction extends UIAction {
 
     private final Hairpin.Kind kind;
@@ -41,12 +42,8 @@ public final class HairpinAction extends UIAction {
     }
 
     private HairpinAction(MainFrame mainFrame, Hairpin.Kind kind) {
-        // DISABLE_IN_REST_MODE is deliberately absent. With it, a selection that contains a
-        // rest would disable both hairpins, and a selection with a rest between two notes
-        // must keep them enabled. The resolution in enableFromOwnRule() could not recover from
-        // it, because that runs only when every flag already allows the action.
-        // resolveHairpinAction() answers for rests through Hairpin.spanning: rests inside
-        // the selection are fine, and a rest at either end makes the selection INELIGIBLE.
+        // No DISABLE_IN_REST_MODE: with a selection, that flag turns an action off for any rest in
+        // it, and a hairpin must stay enabled for a selection with a rest between two notes.
         super(
             mainFrame,
             ActionPresentation.named(Strings.get(new HairpinResolution.Ineligible(kind).nameKey()))
@@ -67,7 +64,6 @@ public final class HairpinAction extends UIAction {
     @Override
     public boolean updateEnabledState() {
         if (!super.updateEnabledState()) {
-            // Nothing else resets the label.
             applyLabel(new HairpinResolution.Ineligible(kind));
             return false;
         }

@@ -31,6 +31,7 @@ import songscribe.Strings;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
+/** A command that adds a notation to the selected notes, or takes it off them. */
 public final class ToggleNotationAction extends UIAction {
 
     // Constants, not read off the actions: the score binds the same keystrokes for its
@@ -111,6 +112,7 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
+    /** What tells one notation command from another, apart from how it is presented. */
     private record Behavior(
         SelectionRequirement selection,
         Predicate<? super MusicEditOperations> canToggle,

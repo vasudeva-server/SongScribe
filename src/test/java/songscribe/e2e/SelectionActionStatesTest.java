@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.NoteElement;
 import songscribe.dom.TupletGrade;
 import songscribe.ui.action.Actions;
 
@@ -96,7 +97,7 @@ class SelectionActionStatesTest extends E2ETest {
         dialogs.dismissAlert(optionPane);
         app.pause();
 
-        assertThat(app.isMenuItemChecked(Actions.FALL_ACTION)).as("the fall is lit after the refusal").isFalse();
+        assertThat(hasFall(fixture.at(SongFixture.Place.FIRST_NOTE))).as("the refused fall is added").isFalse();
         assertThat(undo.isModified()).as("the refusal leaves an undo step").isFalse();
     }
 
@@ -128,6 +129,10 @@ class SelectionActionStatesTest extends E2ETest {
     private boolean hasFermata(ElementLocation location) {
         return AppDriver.readOnEventThread(() -> score.song().elementAt(location)
             .findAttachment(AttachmentKind.FERMATA) != null);
+    }
+
+    private boolean hasFall(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> ((NoteElement) score.song().elementAt(location)).hasFall());
     }
 
     private static boolean isEighthNoteChosen() {

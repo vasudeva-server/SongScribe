@@ -27,10 +27,7 @@ import songscribe.dom.OpName;
 import songscribe.dom.Trill;
 import songscribe.ui.component.MainFrame;
 
-/**
- * Checkable action that toggles a {@link Trill} over the current selection; unchecking removes
- * every trill overlapping the selection.
- */
+/** The command that toggles a {@link Trill} on the selection. */
 public final class TrillAction extends SelectionMirroredUIAction {
 
     public static TrillAction createAction(MainFrame mainFrame) {

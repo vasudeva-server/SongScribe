@@ -33,6 +33,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
+/** The command that pastes the clipboard into the score. */
 public final class PasteAction extends ScoreFocusedEditAction {
 
     public static PasteAction createAction(MainFrame mainFrame) {

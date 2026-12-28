@@ -25,6 +25,7 @@ import java.awt.event.ActionEvent;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.MainFrame;
 
+/** The command that undoes the last edit. */
 public final class UndoAction extends UndoRedoAction {
 
     public static UndoAction createAction(MainFrame mainFrame) {

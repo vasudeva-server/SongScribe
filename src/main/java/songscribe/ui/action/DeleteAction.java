@@ -29,6 +29,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
+/** The command that deletes what is selected. */
 public final class DeleteAction extends ScoreFocusedEditAction {
 
     public static DeleteAction createAction(MainFrame mainFrame) {

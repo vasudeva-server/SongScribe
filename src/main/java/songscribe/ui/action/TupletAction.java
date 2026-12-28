@@ -27,6 +27,7 @@ import songscribe.Strings;
 import songscribe.dom.TupletGrade;
 import songscribe.ui.component.MainFrame;
 
+/** The command that gives the selection a tuplet of one {@link TupletGrade}. */
 public final class TupletAction extends SelectionMirroredUIAction {
 
     private final TupletGrade grade;

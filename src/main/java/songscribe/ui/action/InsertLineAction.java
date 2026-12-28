@@ -30,6 +30,7 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.component.LinePlacement;
 import songscribe.ui.component.MainFrame;
 
+/** A command that adds an empty line at one {@link LinePlacement}. */
 public final class InsertLineAction extends UIAction {
 
     private final LinePlacement placement;

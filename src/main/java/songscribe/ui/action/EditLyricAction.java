@@ -31,6 +31,7 @@ import songscribe.ui.component.MainFrame;
 
 import static java.awt.event.KeyEvent.VK_L;
 
+/** The command that opens the lyric editor for the selected element's syllable. */
 public final class EditLyricAction extends UIAction {
 
     private static final AvailabilityRules RULES = AvailabilityRules.DEFAULT

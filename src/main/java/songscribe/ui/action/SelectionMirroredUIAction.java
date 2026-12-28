@@ -50,5 +50,6 @@ public abstract class SelectionMirroredUIAction extends MirroredUIAction {
         setSelected(mirroredState());
     }
 
+    /** Read also while the action is disabled, and while nothing is selected. */
     protected abstract boolean mirroredState();
 }
