@@ -40,7 +40,8 @@ public final class LayoutHitTester {
     }
 
     /**
-     * @return {@code null} when {@code mouseXSs} is on no key
+     * @return {@code null} when {@code mouseXSs} is on no key. The cautionary at the end of a line
+     *     answers the key of the <em>next</em> line, because that is the change it draws.
      */
     public @Nullable KeyEditTarget hitTestKeyEdit(double mouseXSs) {
         var headerLine = hitTestHeaderKeyEdit(mouseXSs);

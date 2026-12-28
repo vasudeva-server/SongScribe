@@ -359,7 +359,12 @@ class ScoreMarkSelectionTest extends E2ETest {
                 "hairpin",
                 SongFixture.HAIRPINS,
                 FIRST_LINE,
-                regions -> regions.hairpinTarget(SongFixture.HAIRPINS.at(Place.FIRST_NOTE)))
+                regions -> regions.hairpinTarget(SongFixture.HAIRPINS.at(Place.FIRST_NOTE))),
+            new SpanMarkCase(
+                "glissando",
+                SongFixture.BEAMS_STEMS_AND_SLIDES,
+                FIRST_LINE,
+                regions -> regions.slideTarget(SongFixture.BEAMS_STEMS_AND_SLIDES.at(Place.GLISSANDO_NOTE)))
         );
     }
 
@@ -403,17 +408,6 @@ class ScoreMarkSelectionTest extends E2ETest {
         assertThat(hitRegions.selectedTarget()).as("the click selects the fall").isEqualTo(fall);
         assertThat(hasSelectionColor(FIRST_LINE, hitRegions.fallBoundsInLine(fallNote)))
             .as("the fall's own box is drawn selected").isTrue();
-    }
-
-    @Test
-    void testAClickOnAGlissandoSelectsItAndDrawsItSelected() {
-        score.loadFixture(SongFixture.BEAMS_STEMS_AND_SLIDES);
-        var glissando = hitRegions.slideTarget(SongFixture.BEAMS_STEMS_AND_SLIDES.at(Place.GLISSANDO_NOTE));
-
-        hitRegions.selectDecoration(FIRST_LINE, glissando);
-
-        assertThat(hitRegions.selectedTarget()).as("the click selects the glissando").isEqualTo(glissando);
-        assertThat(hasSelectionColor(FIRST_LINE)).as("the glissando is drawn selected").isTrue();
     }
 
     @Test

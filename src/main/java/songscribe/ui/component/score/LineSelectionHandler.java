@@ -35,18 +35,15 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.NoteFeedback;
 
-// Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
-
-/**
- * Handles selection, hit-testing, and drag logic for a {@link LineComponent}.
- */
+/** What a press, a rubber band or a click on one line selects. */
 class LineSelectionHandler {
 
     private final LineComponent lineComponent;
 
     /**
      * The rubber band between one press and its release. Each x is where the mouse was, not
-     * clamped to what a drag can reach.
+     * clamped to what a drag can reach. It is in staff spaces, so that a zoom during a drag keeps
+     * the band over the same music.
      */
     private sealed interface BandState {
 
@@ -73,7 +70,7 @@ class LineSelectionHandler {
 
     /**
      * {@code null} when no drag is in progress, or when the line holds nothing that a drag can
-     * select. Kept in staff spaces so a zoom mid-drag re-renders the band over the same music.
+     * select.
      */
     SweepRange.@Nullable Band getSelectionBand() {
         if (!(bandState instanceof BandState.Dragging drag)) {
@@ -175,6 +172,7 @@ class LineSelectionHandler {
      * The score does not play when this is called.
      *
      * @param target {@code null} when the press landed on nothing
+     * @return whether the press selected a lyric
      */
     boolean handleEditModePress(@Nullable HitTarget target) {
         // A layout can change with no song change and put lyric text under the preview, and
@@ -220,6 +218,7 @@ class LineSelectionHandler {
         lineComponent.repaint();
     }
 
+    /** @return whether the click belongs to selection, so that it inserts nothing */
     boolean handleClick(MouseEvent e, Press.Ordinary press) {
         if (!isSelectionActive(e)) {
             return false;
@@ -314,7 +313,6 @@ class LineSelectionHandler {
         return Math.abs(lineComponent.layoutYSs(pointViewPx.y)) <= Staff.STAFF_HALF_SS;
     }
 
-    /** An empty line and a line holding only the song's auto-maintained terminal answer false. */
     private boolean hasSweepableColumns() {
         return sweepRange() != null;
     }

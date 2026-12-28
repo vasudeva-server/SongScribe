@@ -18,11 +18,11 @@ drivers are `HitRegionDriver.java` and `ScoreDriver.java`. `GraceEntryTest.java`
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
+| 8a Suite gate | ⏳ | n/a | — | e2e not run since: `HitRegionDriver.hitPixelsOnEventThread` changed, and `spanMarkCases` of `ScoreMarkSelectionTest` gained the glissando row. |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
@@ -194,7 +194,7 @@ stays in that file for that pass, without the tag of this one.
   lines to repaint in playback (`ScoreView.setPlayingNote`), and must grow with the color rule.
   `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone (`LineRenderer.java:111`); hit tests,
   insertion measuring, overlays and `LyricEditor` read the committed layout (`requireLayoutResult`,
-  `requireHitRegistry`).
+  `LineComponent.hitTest`).
 - (also 25v) Each `ScoreView` builds the `PlaybackController` of its own score (`ui/component/ScoreView.java:179`) and
   gives it out with `playback()` (`:237`). The parts of the view ask `score.playback().isPlaying()`:
   `ScoreViewController` (`:176`, 25v), `PreviewElementManager` (`:434`), `LineComponent` (`:377`, `:578`) and
@@ -235,28 +235,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-- **→ Step 3.** The conversion between a point of the line component in view pixels and a point of the layout has no
-  one owner. `LineSelectionHandler` holds it (`toSs`, `layoutXSs`, `layoutYSs`, `layoutPointSs`,
-  `ui/component/score/LineSelectionHandler.java:102`–`:114`), `PreviewElementManager.placeAt` repeats the Y half by hand
-  (`ui/component/score/PreviewElementManager.java:455`–`:459`), and `LineComponent.toBoundsViewPx`
-  (`ui/component/score/LineComponent.java:699`) is the other direction. `LineComponent` owns the view scale and the
-  middle line that the conversion reads.
-- **→ Step 3.** `LineSelectionHandler.hitTestViewPoint` has its callers in `LineComponent` and `LinePointer` only,
-  and it reads the registry back from `LineComponent`
-  (`requireHitRegistry`). `LineComponent` owns `CommittedLayout`, which holds the registry.
-- **→ Step 3.** `LineComponent` forwards to other owners for one caller each, all in `LineRenderer`:
-  `isPendingCancelElement`, `isPendingConnectElement`, `hasPendingConnect` (`LineComponent.java:734`–`:744`, to
-  `GraceEntry`) and `getSelectionBand` (`:811`, to the selection handler). `getStaffTopYSs` and `getStaffBottomYSs`
-  (`:162`, `:166`) are public with one caller, `LineRenderer.renderSelectionBand`.
-- **→ Step 3.** The field `lc` of `LineSelectionHandler` and `LineRenderer` is an abbreviation that
-  `.claude/rules/java.md` does not allow.
-- **→ Step 4.** The comment `// Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)` stands above the
-  class Javadoc, apart from the import that it is about (`LineComponent.java:77`, `LineSelectionHandler.java:40`). The
-  class Javadocs of `LineSelectionHandler` (`:42`) and `LineRenderer` (`LineRenderer.java:57`) summarize what the
-  class does.
-- **→ Step 5.** `LineComponent.requireHitRegistry` is public with one production caller, in the declaring class
-  (`LineComponent.hitTest`, `LineComponent.java:309`), and one test caller (`src/test/java/songscribe/e2e/HitRegionDriver.java:210`).
 
 ## Domain promises decided
 

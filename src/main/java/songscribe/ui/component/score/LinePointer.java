@@ -102,7 +102,7 @@ final class LinePointer {
     }
 
     /**
-     * Calls {@link #lookUp} when the stored lookup does not answer for the point.
+     * Can post {@link LintMarkWasHoveredNotification}, as {@link #lookUp} does.
      *
      * @return {@code null} when the point is on no mark
      */

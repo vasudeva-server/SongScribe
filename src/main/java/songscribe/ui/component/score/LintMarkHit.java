@@ -29,6 +29,7 @@ import songscribe.lint.LintMark;
 /** A lint mark with the rectangle that it covers in one layout of its line. */
 record LintMarkHit(LintMark mark, Rectangle2D boundsSs) {
 
+    /** @param layoutResult the layout of the line that holds the mark */
     static LintMarkHit of(LintMark mark, LayoutResult layoutResult) {
         return new LintMarkHit(mark, LintMarkGeometry.boundsSs(mark, layoutResult));
     }

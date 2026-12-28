@@ -38,6 +38,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
+import songscribe.layout.HitRegionBuilder;
 import songscribe.layout.SlideLayout;
 import songscribe.ui.component.score.LineComponent;
 
@@ -207,12 +208,12 @@ final class HitRegionDriver {
      * <p>It reads a live line component, so call it on the event thread.
      */
     private List<Point> hitPixelsOnEventThread(LineComponent lineComponent, HitTarget target) {
-        var registry = lineComponent.requireHitRegistry();
+        var registry = HitRegionBuilder.build(lineComponent.requireLayoutResult());
         var pixelsPerSs = ScoreDriver.scoreView().getViewScale().viewPxPerSs();
         var hits = new ArrayList<Point>();
 
         for (var y = 0; y < lineComponent.getHeight(); y++) {
-            // Each pixel is converted to the layout space as LineSelectionHandler converts the point of a
+            // Each pixel is converted to the layout space as LineComponent converts the point of a
             // mouse event.
             var ySs = lineComponent.getMiddleLine().toLayoutYSs(y / pixelsPerSs);
 

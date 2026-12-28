@@ -73,11 +73,7 @@ import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.MiddleLine;
 import songscribe.util.GraphicsState;
 
-// Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
-
-/**
- * Component that renders a single staff line with its musical content.
- */
+/** One staff line of the score, with the mouse gestures on it. */
 public class LineComponent extends ScoreComponent
     implements MouseMotionListener {
 
@@ -158,6 +154,7 @@ public class LineComponent extends ScoreComponent
         return new MiddleLine(requireLayoutResult().paintAboveMidlineSs());
     }
 
+    /** @param playing {@code null} when nothing on this line shows as playing */
     public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
         if (!Objects.equals(this.playing, playing)) {
             this.playing = playing;
@@ -165,6 +162,7 @@ public class LineComponent extends ScoreComponent
         }
     }
 
+    /** @return {@code null} when nothing on this line shows as playing */
     public LineHighlights.@Nullable Playing getPlayingNote() {
         return playing;
     }
@@ -177,10 +175,6 @@ public class LineComponent extends ScoreComponent
 
     public LayoutResult requireLayoutResult() {
         return requireCommittedLayout().result();
-    }
-
-    public HitRegistry requireHitRegistry() {
-        return requireCommittedLayout().hitRegistry();
     }
 
     private CommittedLayout requireCommittedLayout() {
@@ -306,7 +300,7 @@ public class LineComponent extends ScoreComponent
      * @return {@code null} when the point is on nothing clickable
      */
     @Nullable HitTarget hitTest(Point pointViewPx) {
-        return requireHitRegistry().hitTest(layoutPointSs(pointViewPx));
+        return requireCommittedLayout().hitRegistry().hitTest(layoutPointSs(pointViewPx));
     }
 
     @Override
@@ -512,9 +506,9 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * For the two marks that belong to the song: the attribution and the song's tempo. The preview
-     * element takes precedence: both marks can reach into the insertable pitch range, and claiming the
-     * click there would make those staff positions unreachable in EDIT mode.
+     * The preview element takes precedence over the attribution and the song's tempo: both can reach
+     * into the insertable pitch range, and claiming the click there would make those staff positions
+     * unreachable in EDIT mode.
      */
     private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
         if (getScoreView().getPreviewManager().isPreviewClickTarget(this)) {
@@ -539,10 +533,6 @@ public class LineComponent extends ScoreComponent
         return AttachmentDialogController.edit(MainFrame.getInstance(), attachmentHit);
     }
 
-    /**
-     * The cautionary drawn at the line's end edits the <em>next</em> line's key, because that is
-     * the change it renders.
-     */
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
         var target = new LayoutHitTester(requireLayoutResult()).hitTestKeyEdit(layoutXSs(e.getX()));
         var mainFrame = MainFrame.getInstance();
@@ -672,6 +662,10 @@ public class LineComponent extends ScoreComponent
         return lintMarkHit == null ? null : placeLintToolTip(lintMarkHit).locationInViewPx(this);
     }
 
+    /**
+     * @param mark a mark on this line
+     * @return where the tooltip of the mark goes once the mark is scrolled into view
+     */
     LintToolTipPlacement.Placed revealLintMark(LintMark mark) {
         var lintMarkHit = LintMarkHit.of(mark, requireLayoutResult());
         var markBoundsViewPx = toBoundsViewPx(lintMarkHit.boundsSs());

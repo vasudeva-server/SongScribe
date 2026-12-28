@@ -56,11 +56,7 @@ import songscribe.ui.renderer.TupletRenderer;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
-/**
- * Handles all rendering for a single staff line.
- * <p>
- * Reads state from the owning LineComponent but does not mutate it.
- */
+/** The paint of one {@link LineComponent}. */
 class LineRenderer {
 
     private static final DocPx SELECTION_RECT_STROKE_WIDTH = new DocPx(2.0);
@@ -76,6 +72,7 @@ class LineRenderer {
         this.lineComponent = lineComponent;
     }
 
+    /** @param g2 scaled so that one unit is one staff space */
     void render(Graphics2D g2) {
         var invariants = buildInvariants();
 
@@ -248,27 +245,22 @@ class LineRenderer {
             renderAttachmentsOf(line.getElement(i), g2, invariants, new ElementFrame.InLine(i));
         }
 
-        // Tier 2: Trills (rendered separately as they may span multiple notes)
         TrillRenderer.render(invariants, g2);
-
-        // Tier 5: Lyric span connectors (hyphens, extenders) — line-level
         LyricConnectorRenderer.render(invariants, g2);
     }
 
     private static void renderAttachmentsOf(
         StaffElement element, Graphics2D g2, LineInvariants invariants, ElementFrame.InLine frame) {
 
-        // Tier 1: Articulations (near-note)
         if (element instanceof NoteElement note) {
             ArticulationRenderer.render(invariants, frame, note, g2);
         }
 
         AttachmentRenderer.render(invariants, frame, g2);
-
-        // Tier 5: Lyric syllable text, or a missing-lyric mark (below staff)
         LyricTextRenderer.render(invariants, frame, g2);
     }
 
+    /** @param g2 in view pixels, with no staff-space scale */
     void renderSelectionBand(Graphics2D g2) {
         var band = lineComponent.getSelectionHandler().getSelectionBand();
 
