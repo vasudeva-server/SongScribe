@@ -29,9 +29,9 @@ untriaged ones that *Findings claimed* names:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 alone, because its items create and dissolve types. Step 3 gets its own document. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -224,7 +224,7 @@ another pass stays in that file for the other pass.
   `LineComponent.placeLintToolTip` (`ui/component/score/LineComponent.java`). Add no second path to either.
   `LinePointer.lookUp` (`ui/component/score/LinePointer.java`) posts it one time when the pointer enters a mark. A post on
   every move would make `LintCalloutController.lintMarkWasHovered` (`ui/component/score/LintCalloutController.java:90`)
-  dismiss an open callout on each move inside the mark. No test states this; decide whether the notification needs one.
+  dismiss an open callout on each move inside the mark. `LinePointerTest` states this.
 - **→ Pass 25v.** `LineComponent.requireLayoutResult` is the one read of the layout of a line, and it lays the line out when
   it must. Pass 25s deleted the read that answered null for a line that is out of date, because each caller then did
   nothing. Add no partial read back.
@@ -360,16 +360,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 5.** `ScoreView.zoomByWheel` has one caller outside `ScoreInputHandler`,
-  `src/test/java/songscribe/rendering/SongRenderer.java:168`. The method is public for that test alone.
-  (`e2e/ZoomTest` turns the real wheel and does not call it.)
 - **→ Step 8.** `e2e/GraceEntryTest.testPlayIsDisabledWhileTheGraceNoteWaitsForItsHost` is new and has not run.
 - **→ Step 8.** Page Up and Page Down left the key codes of `ScoreInputHandler`, so that the scroll pane takes them.
   Only the sources of FlatLaf show that they reach it, and no e2e test presses them.
-
-- **→ Step 4.** The comment *Replacing a line means selecting it before Cmd+V*, in `LineComponent.handlePress`
-  (`ui/component/score/LineComponent.java:567`), is false: a paste replaces only a `Selection.Range`, and a
-  selected line pastes by placement.
 
 ## Domain promises decided
 

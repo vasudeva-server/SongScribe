@@ -417,7 +417,7 @@ public final class ScoreView extends JComponent {
         return false;
     }
 
-    /** Clears the selection whether or not the score holds focus. */
+    /** Announces a change of selection also when nothing was selected. */
     public void clearSelection() {
         selectionCoordinator.clearSelection();
         selectionChanged();
@@ -471,7 +471,7 @@ public final class ScoreView extends JComponent {
     }
 
     /**
-     * Does nothing unless the selection has a note whose lyric it edits, as
+     * Does nothing while a song plays, or unless the selection has a note whose lyric it edits, as
      * {@link SelectionCoordinator#getSelectedSyllableHolder} states.
      */
     public void editLyricOnSelection() {
@@ -497,7 +497,7 @@ public final class ScoreView extends JComponent {
      * @param preciseWheelRotation its unit and its sign are those of
      *     {@link ViewScale.ZoomPercent#scaledByWheel}
      */
-    public void zoomByWheel(double preciseWheelRotation, Point viewPoint) {
+    void zoomByWheel(double preciseWheelRotation, Point viewPoint) {
         zoomTo(viewScale.getZoomPercent().scaledByWheel(preciseWheelRotation), viewPoint);
     }
 
@@ -596,7 +596,8 @@ public final class ScoreView extends JComponent {
 
     /**
      * The view owns {@code newDocument} from here on. The score shows {@link Script#LATIN}
-     * afterwards, whatever script it showed before.
+     * afterwards, whatever script it showed before. A lyric in an open editor is discarded, and no
+     * drag of notes may be open.
      */
     public void setDocument(SongDocument newDocument) {
         // Both while the previous document is still in place: each action that hears the stop reads

@@ -562,7 +562,6 @@ public class LineComponent extends ScoreComponent
         // left for the click that follows, which places at a tracked point and does nothing
         // anywhere else. Without this guard, a press on the staff lines in the header flips EDIT
         // to SELECT and selects the whole line, while the placement is still pending.
-        // Replacing a line means selecting it before Cmd+V.
         if (getInsertionPointMode().isInProgress()) {
             return new Press.Placement();
         }

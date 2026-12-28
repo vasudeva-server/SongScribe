@@ -22,7 +22,6 @@ package songscribe.rendering;
 
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -165,7 +164,7 @@ class SongRenderer extends UnitTest {
         for (var song : songs) {
             if (view.openFile(song.file())) {
                 render(view, song.name() + "-default", writer);
-                view.zoomByWheel(WHEEL_ROTATION, new Point());
+                view.zoomTo(view.getViewScale().getZoomPercent().scaledByWheel(WHEEL_ROTATION));
                 render(view, song.name() + "-magnified", writer);
             } else {
                 refusedSongs.add(song.name());

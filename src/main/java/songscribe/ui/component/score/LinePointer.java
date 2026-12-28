@@ -67,8 +67,9 @@ final class LinePointer {
     }
 
     /**
-     * Stores what is under the point, and posts {@link LintMarkWasHoveredNotification} when the point
-     * is on a lint mark that the stored lookup was not on.
+     * @effects Posts {@link LintMarkWasHoveredNotification} once when the point is on a lint mark and
+     *     the last lookup was on no mark or on another one, and posts nothing while lookups stay on one
+     *     mark. The first lookup, and the first after {@link #forget}, follow a lookup on no mark.
      */
     PointerMark lookUp(Point pointViewPx) {
         var report = lineComponent.getScoreView().getLintReport();

@@ -173,7 +173,7 @@ public final class ScoreViewController {
         score.clearSelection();
     }
 
-    /** The caller must have a range selected. The score must hold keyboard focus. */
+    /** The caller must have a range selected. */
     public void cut() {
         var range = selectionCoordinator.requireRange();
         var fragment = Fragment.capture(range.line(), range.range());
@@ -234,14 +234,14 @@ public final class ScoreViewController {
         }
     }
 
-    /** The caller must have a range selected. The score must hold keyboard focus. */
+    /** The caller must have a range selected. */
     public void copy() {
         var range = selectionCoordinator.requireRange();
         clipboardManager.setFragment(Fragment.capture(range.line(), range.range()));
         score.clearSelection();
     }
 
-    /** The caller must have a selection. The score must hold keyboard focus. */
+    /** The caller must have a selection. */
     public void delete() {
         switch (selectionCoordinator.requireSelection()) {
             case Selection.Range range -> {
