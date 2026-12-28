@@ -28,6 +28,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.ui.playback.PlaybackController;
@@ -50,11 +51,30 @@ final class PlaybackDriver {
      * reads on the event thread at that moment.
      */
     <T> T readWhilePlaying(ScoreDriver score, ElementLocation noteLocation, String note, Supplier<T> reading) {
+        return poll(
+            () -> isPlayingOnItsLine(score, noteLocation) ? reading.get() : null,
+            "playback never reached " + note);
+    }
+
+    /** Waits until the line shows a note as the one playing, and answers the index of that note. */
+    int firstPlayingNoteIndex(ScoreDriver score, int lineIndex) {
+        return poll(
+            () -> {
+                var playing = score.lineComponentOf(lineIndex).getPlaying();
+                return playing == null ? null : playing.noteIndex();
+            },
+            "playback never showed a note of line " + lineIndex);
+    }
+
+    /**
+     * Reads on the event thread until {@code reading} answers a value. It polls much more often than
+     * AssertJ's {@code Pause}, so that it sees the note that is playing before the next one starts.
+     */
+    private static <T> T poll(Supplier<@Nullable T> reading, String failure) {
         var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAYBACK_TIMEOUT_MS);
 
         while (System.nanoTime() < deadline) {
-            var result = GuiActionRunner.execute(
-                () -> isPlayingOnItsLine(score, noteLocation) ? reading.get() : null);
+            var result = GuiActionRunner.execute(reading::get);
 
             if (result != null) {
                 return result;
@@ -68,7 +88,7 @@ final class PlaybackDriver {
             }
         }
 
-        return fail("playback never reached " + note);
+        return fail(failure);
     }
 
     /** It reads a live line component, so call it on the event thread. */

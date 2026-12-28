@@ -48,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The playback toolbar and what playback does to the rest of the application.
  * <p>
- * The Play button plays the song to its end, also with a note selected, and the song plays on when a
- * preference changes. While the song's repeats are unbalanced, Play with repeats disables the Play
+ * The Play button plays the song to its end, with a note selected it starts at that note, and the
+ * song plays on when a preference changes.While the song's repeats are unbalanced, Play with repeats disables the Play
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
  * playback, and one that it accepts is enabled again. The selection is the same after playback
@@ -93,6 +93,21 @@ class PlaybackTest extends E2ETest {
 
         playback.awaitPlaybackStart();
         playback.awaitPlaybackStop();
+    }
+
+    @Test
+    void testPlayWithANoteSelectedStartsAtThatNote() {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        score.selectNote(selected);
+        // The slowest tempo keeps the first note lit long enough to be the one that is read.
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.PERCENT_50));
+
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+
+        assertThat(playback.firstPlayingNoteIndex(score, selected.lineIndex()))
+            .as("the index of the first note that plays")
+            .isEqualTo(selected.elementIndex());
     }
 
     @Test
@@ -153,7 +168,8 @@ class PlaybackTest extends E2ETest {
             slider.slideTo(AppDriver.readOnEventThread(slider.target()::getMinimum));
             app.robot().waitForIdle();
 
-            assertThat(playback.isPlaying()).as("the song plays on").isTrue();        } finally {
+            assertThat(playback.isPlaying()).as("the song plays on").isTrue();
+        } finally {
             close(dialog);
         }
     }
