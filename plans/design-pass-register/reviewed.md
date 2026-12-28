@@ -10,11 +10,14 @@ reviewed.
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
 - `ui/action`: `AccidentalAction`, `ActionGroup`, `ActionPresentation`, `ActionReflector`, `ArticulationAction`,
-  `AvailabilityRules`, `BarTypeAction`, `BreathMarkAction`, `CycleModeAction`, `DotAction`, `DurationTypeAction`,
-  `DynamicMarkingAction`, `ElementModifierAction`, `ElementTypeAction`, `FermataAction`, `FinalDoubleBarlineAction`,
-  `GraceNoteAction`, `LineRule`, `MirroredUIAction`, `ModeAction`, `NoteEntrySelection`, `NoteOnlyAction`,
-  `PreferenceToggleAction`, `RestModeAction`, `ScoreFocusedEditAction`, `SelectableUIAction`, `SelectionActionApplier`,
-  `SelectionRequirement`, `StickyUIAction`, `ToggleUIAction`, `UIAction`
+  `AvailabilityRules`, `BarTypeAction`, `BreathMarkAction`, `CopyAction`, `CutAction`, `CycleModeAction`, `DeleteAction`,
+  `DeselectAction`, `DotAction`, `DurationTypeAction`, `DynamicMarkingAction`, `EditLyricAction`, `ElementModifierAction`,
+  `ElementTypeAction`, `FermataAction`, `FinalDoubleBarlineAction`, `FirstSecondEndingAction`, `GraceNoteAction`,
+  `HairpinAction`, `InsertLineAction`, `LineRule`, `MirroredUIAction`, `ModeAction`, `NoteEntrySelection`, `NoteOnlyAction`,
+  `PasteAction`, `PreferenceToggleAction`, `RangeEditAction`, `RedoAction`, `RestModeAction`, `ScoreFocusedAction`,
+  `ScoreFocusedEditAction`, `SelectAllElementsAction`, `SelectableUIAction`, `SelectionActionApplier`,
+  `SelectionMirroredUIAction`, `SelectionRequirement`, `StemDirectionAction`, `StickyUIAction`, `ToggleNotationAction`,
+  `ToggleUIAction`, `TrillAction`, `TupletAction`, `UIAction`, `UndoAction`, `UndoRedoAction`
 - `ui`: `Appearance`, `AppearanceManager`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
   `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `ZoomStop`, and

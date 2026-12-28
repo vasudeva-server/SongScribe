@@ -36,6 +36,9 @@ Read `ModificationSession` first.
 - Show a change that undo does not know yet only through `ProvisionalInsertion` or
   `ProvisionalPitchShift`, because each ends in a commit that records the whole change as one undo
   step. Add a cancel to the type, never a second live write in the UI.
+- Name the undo step of an edit of `MusicEditOperations` where the edit opens its bracket, with a
+  value of `OpNames`, and never in the action that calls it, because a key binding or a second
+  caller reaches the same edit without that action.
 - Never give a switch over `Mutation` a `default` arm, because a new record must fail to compile at
   each consumer until that consumer classifies it.
 - Record an `AccidentalRestamp` only for a state that the chain walk decided, and an accidental that

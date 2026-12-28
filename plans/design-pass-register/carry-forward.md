@@ -31,7 +31,7 @@ the reason for it is still in hand.
   lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
   `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
 - **→ Pass 24f, Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction`
-  (`ui/action/Actions.java:359`). `ZoomAction` holds one function that gives the next stop, and exits with an error
+  (`ui/action/Actions.java:344`). `ZoomAction` holds one function that gives the next stop, and exits with an error
   when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
   (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
 - **→ Pass 25p, Pass 25v.** Pass 26f8 added three e2e tests to `e2e/ZoomTest`, which are untriaged:
@@ -88,7 +88,11 @@ the reason for it is still in hand.
 - **→ Pass 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
-  keeps the type. The producers of these rows: `ScoreViewController.java:549`, `:582`, `:621` (25v);
+  keeps the type. Pass 24d made each edit of `ui/MusicEditOperations.java` name its own step from `undo/OpNames`, so
+  `ScoreViewController.editLastInsertion` (`ui/component/ScoreViewController.java:174`) takes no action to borrow a name
+  from. Do not give it one again. `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) remains for an action whose edit
+  names nothing. The producers of these rows: `ScoreViewController.java:527` makes a name from a key, and `:515` and
+  `:553` to `:629` take theirs from `OpNames` (25v);
   `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
   `ScoreView.zoomPercent()` (`ui/component/score/PreviewElementManager.java:109-110`). Keep that observation
@@ -139,7 +143,7 @@ the reason for it is still in hand.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:278-279`,
     `ui/component/score/PreviewElementManager.java:788`, `ui/action/NoteEntrySelection.java:59`, `:61`), and
-    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:425`) is
+    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:329`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
     Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
     footnotes or the row height adjustment, which no plan names yet. `LyricsChange`, `FootnotesChange`
@@ -198,9 +202,16 @@ the reason for it is still in hand.
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:440`) in the entry
   above.
 - **→ Pass 24j, Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
-  `makeTuplet` (`ui/MusicEditOperations.java:304`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
+  `makeTuplet` (`ui/MusicEditOperations.java:313`), and `Actions.TUPLET_ACTIONS` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
-  number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*).
+  number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*). `TupletAction` reads its check mark
+  from that state again on each change of the selection and of the song, through `SelectionMirroredUIAction`. To get the
+  command of one grade, call `Actions.tupletAction` (`ui/action/Actions.java:350`), and do not search the list. Each action
+  asks `tupletMenuState()` for itself, by a decision of pass 24d, because `SelectionCoordinator` caches the answer by range.
+- **→ Pass 25x.** `PopupMenuButton.showOnFace` (`ui/component/PopupMenuButton.java:92`) shows the icon, the enabled state and
+  the command name of an action on the button, and does not make it the action of the button. It leaves the selected state
+  alone, because on this button that state means that its popup is open. `PopupMenuButton` holds no current action: pass 24d
+  deleted the field and its reader, which nothing used.
 - **→ Pass 25v.** `Insertion` (`ui/edit/Insertion.java`) holds the placed
   `StaffElement` and derives the line and the index from it, because a modification rule can delete an element
   beside it when the edit closes. `LastInsertion.songDidChange` (`ui/edit/LastInsertion.java`) keeps a pending
@@ -215,9 +226,9 @@ the reason for it is still in hand.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
     move and announces once at the release, and because `ScoreViewController.editSelection`
-    (`ui/component/ScoreViewController.java:530`) clears the selection in a `whenAccepted` follow-up, which runs
+    (`ui/component/ScoreViewController.java:483`) clears the selection in a `whenAccepted` follow-up, which runs
     before the handlers of `SongDidChangeNotification` invalidate the layouts. It announces with
-    `score.clearSelection()` after the edit (`:534`). No handler that fails on an earlier announcement was
+    `score.clearSelection()` after the edit (`:492`). No handler that fails on an earlier announcement was
     looked for.
   - What a mouse press leaves for the click is one value, `LineSelectionHandler.extensionTarget`, and the
     rubber band is one sealed value, `bandState`. `LineComponent` starts each press with `beginPress`, before
@@ -230,26 +241,25 @@ the reason for it is still in hand.
 - **→ Pass 25r.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:170-171`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:96`), and
   its Javadoc (`:92-95`) needs only "after `ScoreViewController`'s handler", which runs at
-  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:118`, `:282`, `:283`). Pass 14a checked
+  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:118`, `:243`). Pass 14a checked
   `reanchorPreviewElement` and the handler that is now `LastInsertion.songDidChange`: nothing the reanchor
   read was written by a `LOW` handler there. Pass 22 did not repeat the check, and the reanchor now also
   reads `GraceEntry.hostPreviewOn`. These `SongDidChangeNotification` handlers were not traced:
-  `ui/component/TupletPopupButton.java:69` (`LOW`), `ui/action/TrillAction.java:86` (`LOW`),
-  `ui/action/TupletAction.java:107` (`LOW`)
+  `ui/component/TupletPopupButton.java:69` (`LOW`), `ui/action/SelectionMirroredUIAction.java:49` (`LOW`)
   and `ActionReflector.songDidChange` (`ui/action/ActionReflector.java:142`, `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 24j.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The callers: `ui/action/Actions.java:369` (24j), and
+  whether it stays reachable. The callers: `ui/action/Actions.java:373` (24j), and
   `ui/action/ActionReflector.java:64`, which is reviewed.
 - **→ Pass 25r, Pass 25v, Pass 25w, Pass 25x, Pass 25y, Pass 25z.** The bus holds a
   process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/component/score/PreviewElementManager.java:104` (25r),
-  `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:223` (25v),
-  `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:49` (25x),
+  `ui/component/ScoreViewController.java:143` and `ui/component/ScoreView.java:223` (25v),
+  `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:50` (25x),
   `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
 - **→ Pass 26f9.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
@@ -274,8 +284,8 @@ the reason for it is still in hand.
   refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
   store then has no list of keys and cannot write each default.
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
-  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:378`), and
-  `invalidateLyricTextViews` filters the batch in its own loop (`:453`). Pass 14b refused a
+  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:287`), and
+  `invalidateLyricTextViews` filters the batch in its own loop (`:358`). Pass 14b refused a
   method on `MutationBatch` that folds a caller's function over the mutations: its whole
   contract would come from the function, so the batch would own no invariant in it. The
   per-mutation reaches have their owners, `dom/TieReach.reach` and `KeyInheritance.keyMoveReach`.
@@ -469,14 +479,14 @@ the reason for it is still in hand.
 - **→ Pass 25v.** Pass 21 put every rule of what a paste lands in `dom`. `Fragment.preparePasteAt`
   (`dom/Fragment.java:131`) gives a `FragmentPaste.Outcome`, and `FragmentPaste.prepare` (`dom/FragmentPaste.java:181`)
   decides both halves of the breath-mark rule from what the paste replaces. Put no such rule back into
-  `ScoreViewController.preparePaste` (`ui/component/ScoreViewController.java:732`), which keeps only the alerts, the
+  `ScoreViewController.preparePaste` (`ui/component/ScoreViewController.java:682`), which keeps only the alerts, the
   confirm, the fit gate and the question about the starting mark.
 - **→ Pass 25v.** `FragmentPaste.land` and the landing of `ScoreViewController.PastePreparation.Ready`
-  (`ui/component/ScoreViewController.java:702`) run once, on the line as it was. Pass 21 kept this as a contract, with no
+  (`ui/component/ScoreViewController.java:714`) run once, on the line as it was. Pass 21 kept this as a contract, with no
   flag: each caller lands in the edit that follows the preparation. Fresh clones inside `land` are refused, because the
   step that sets the starting mark holds an element that the preparation saw.
-- **→ Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:53`) asks `ScoreView.hasClipboardContent`
-  (`ui/component/ScoreView.java:896`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
+- **→ Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:65`) asks `ScoreView.hasClipboardContent`
+  (`ui/component/ScoreView.java:886`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
 - **→ Pass 26f9.** Each action of the Notation menu states in its own rules that a selected line turns it off, with
   `AvailabilityRules.onSelectedLine(LineRule.DISABLES)` (`ui/action/AvailabilityRules.java:45`). `NotationMenu` sets nothing on an
@@ -518,13 +528,13 @@ the reason for it is still in hand.
   which `EditModeManager.getEntryState()` answers. It holds an immutable `EntryChoices`: the element type, rest mode, the dots, the
   accidental and the articulations. An action that chooses a part of it implements `UIAction.EntryChooser`
   (`ui/action/UIAction.java:181`) and calls `choose()`, which posts `EntryStateDidChangeNotification` (`ui/edit/EntryState.java:62`).
-  `ScoreViewController` (`:150`) rebuilds the preview element from it, and `ActionReflector` (`:80`) the check marks. A check
+  `ScoreViewController` (`:149`) rebuilds the preview element from it, and `ActionReflector` (`:80`) the check marks. A check
   mark only shows the entry state or the selected run: never read one to find what the next click enters. A new
   decoration of a new note goes into `EntryChoices`, and `NoteEntrySelectionTest` takes its cases from the enums.
 - **→ Pass 25y.** `ModeCycleButton` writes no check mark, because each `ModeAction` sets its own. It takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.
-- **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:176`) needs
+- **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:178`) needs
   `EditModeManager.init` to be complete. `ScoreView` calls that in its constructor
   (`ui/component/ScoreView.java:214`), after the overlay of the preview is installed, because
   `InsertionPointMode` adds its marker to the view when it is built.
@@ -655,7 +665,7 @@ the reason for it is still in hand.
   `false` for a fermata and a dynamic, because they have no dialog. A mark dialog is opened on a `StaffElement` alone,
   which must be on a line. There is no type for the pair of a line and its element, because the element answers its line.
 - **→ Pass 24j, Pass 26f9, Pass 26f11.** An action is off when it is built, and the code that builds it calls
-  `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:327`),
+  `updateEnabledState` after the constructor of its class returns: `Actions.initialize` (`ui/action/Actions.java:324`),
   `PlaybackController.initialize` (`ui/playback/PlaybackController.java:138-141`) and one helper of `MenuController`
   (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
@@ -687,7 +697,7 @@ the reason for it is still in hand.
   `PreviewTest.testAPreviewThatGoesAwayUnderAPointerAtRestShowsThePointer` (25r), and the class `MouseSelectionTest` with
   `testAShiftPressedAfterTheMouseButtonDoesNotExtendTheSelection` (25s), whose subject is the promise on
   `LineSelectionHandler.handlePress`. It also changed `PreviewTest.testAPointerAtRestOverThePreviewIsHiddenUntilItMoves` (25r).
-- **→ Pass 25r, Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:404`) is the one change of
+- **→ Pass 25r, Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:390`) is the one change of
   mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
   `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:702`)
   records the mode alone, and the controller is its only caller. Do not make the notification a request again.

@@ -219,8 +219,8 @@ was split belongs to its parts: each part's pass takes the findings about its ty
 
 **A merge joins the numbers; it never drops one.** The *#* cell of a row that holds
 several systems holds each of their numbers, joined with ` + `, as in
-`24d + 24e`. The first number names the pass: `/design-pass 24d`, with its
-record in `plans/design-pass-24d/`. Any number of the cell resolves to the row, in a
+`24f + 24g`. The first number names the pass: `/design-pass 24f`, with its
+record in `plans/design-pass-24f/`. Any number of the cell resolves to the row, in a
 command and in a *Notes* cell, and the pass claims the findings of `carry-forward.md`
 that are tagged with any of them. A split of such a row deals its numbers out to the
 new rows, and suffixes a number only where its own system splits.
@@ -239,9 +239,8 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 24d + 24e | Commands on the selection | `ui/action`: `TrillAction`, `TupletAction`, `HairpinAction`, `FirstSecondEndingAction`, `StemDirectionAction`, `ToggleNotationAction`, `UndoRedoAction`, `UndoAction`, `RedoAction`, `CutAction`, `CopyAction`, `PasteAction`, `DeleteAction`, `SelectAllElementsAction`, `DeselectAction`, `InsertLineAction`, `EditLyricAction` | 🔄 | Actions | *Independent.* Each action extends `UIAction` (24a). `HairpinAction` reads `RangeQueries` (20b), and `TrillAction`, `FirstSecondEndingAction`, `StemDirectionAction` and `ToggleNotationAction` read `MusicEditOperations` (26f1). No action imports `ui/clipboard`. *Up the table:* `LyricEditor` (25p) and `ScoreViewController` (25v). |
 | 24f + 24g + 24h + 24i | Dialog, file and window commands | `ui/action`: `DialogOpenAction`, `SongSettingsOpenAction`, `PreferencesOpenAction`, `AboutOpenAction`, `AnnotationAction`, `BeatChangeAction`, `TempoChangeAction`, `KeyChangeAction`, `NewAction`, `OpenAction`, `OpenRecentAction`, `ClearRecentsAction`, `SaveAction`, `SaveAsAction`, `RevertToSavedAction`, `PrintAction`, `QuitAction`, `CloseWindowAction`, `ZoomAction`, `ZoomStopAction`, `ZoomWindowAction`, `MinimizeWindowAction`, `FocusScoreAction`, `ToggleMessagesAction` | ⏳ | Actions | *Independent.* Each action extends `UIAction` (24a). `KeyChangeAction` implements `InsertionPointMode.Client` (22). The dialog openers read the dialogs that they open (23d, 23e, 23g and 23h). `AboutOpenAction` reads `AboutDialog`, whose row, 23i, no pass takes. `ClearRecentsAction` reads `RecentDocumentsManager` (28a), and `PrintAction` reads `Output` (26f7). *Up the table:* `InsertionPointBanner` (25l). |
-| 24j | Action registry | `ui/action`: `Actions` | ⏳ | Actions | After 24d to 24i: it holds an instance of each of their actions. *Up the table:* `ScoreViewController` (25v). |
+| 24j | Action registry | `ui/action`: `Actions` | ⏳ | Actions | After 24f to 24i: it holds an instance of each of their actions. *Up the table:* `ScoreViewController` (25v). |
 | 26f9 | Menus | `ui/menu`; `ui/platform/mac`: `MacNativeMenuController` | ⏳ | Actions | *Independent.* The menus read `Actions` (24j), `MenuController` reads `RecentDocumentsManager` (28a), and `MacNativeMenuController` reads `ObjC` (26f2) and `DialogVisibilityDidChangeNotification` (23a). `MacNativeMenuController` is here because `MenuController` is its only reader. Above row 25j because `TupletPopupButton` reads `TupletMenuItems`, and above row 25z because `MainFrame` reads `MenuController`. |
 | 25p | Lyric editor | `ui/component`: `LyricEditor` | ⏳ | Score view | *Independent.* It reads `OptionDialogs` (26c) and `FitRefusals` (26e). *Up the table:* `LineComponent` (25s). |
 | 25q | Pitch moves | `ui/component/score`: `NoteDragHandler`, `PitchShifter` | ⏳ | Score view | *Independent.* Both types read `Prefs` (28a). *Up the table:* `PreviewElementManager` (25r), `LineComponent` (25s) and `MidiController` (26f10). |
