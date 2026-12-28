@@ -34,6 +34,7 @@ reviewed.
   `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `LyricEditor`, `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
+  `ScoreInputHandler`, `ScoreKeyBindings`, `ScoreView`, `ScoreViewController`, `ScoreViewRefresh`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
@@ -88,7 +89,8 @@ reviewed.
   `EntryStateDidChangeNotification`, `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
   `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
   `LintMarkWasHoveredNotification`, `MidiAvailabilityDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
-  `MouseInputDidBecomeAvailableNotification`, `PlaybackStateDidChangeNotification`, `PositionedPreviewDidChangeNotification`,
+  `MouseInputDidBecomeAvailableNotification`, `MusicSelectionDidChangeNotification`, `PlaybackStateDidChangeNotification`,
+  `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,

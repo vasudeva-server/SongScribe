@@ -28,7 +28,7 @@ the reason for it is still in hand.
   of the window, and their two actions call them. The user decided that Window > Minimize and Window > Zoom get no e2e
   test, because the system controls them: a test of the two stopped in a deadlock of the macOS window code of Java. Pass
   24f added `SaveFileTest.testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState`.
-- **→ Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction` (`ui/action/Actions.java:281`),
+- **→ Pass 25y.** The action of a zoom stop has one lookup, `Actions.zoomStopAction` (`ui/action/Actions.java:271`),
   which is total: every `ZoomStop` has a command, and a stop with no keyboard shortcut only has no accelerator. `ZoomAction` holds one function that gives the next stop,
   and exits with an error when it is performed at a limit, because it is disabled there. `Toolbar.showAsToolbarButton`
   (`ui/component/toolbar/Toolbar.java:54`) gives a button outside a toolbar its flat look and takes the focus off.
@@ -88,18 +88,18 @@ the reason for it is still in hand.
   **→ Pass 28e** entry on the bus as an object). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
-- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:440`) is `static`,
-  and its one caller is the static `MainFrame.main` (`:284`). It reaches the frame through
-  `getInstance()` at `:455` and `:461`, to call `showOpenDialog()` and
+- **→ Pass 25z.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:448`) is `static`,
+  and its one caller is the static `MainFrame.main` (`:292`). It reaches the frame through
+  `getInstance()` at `:463` and `:469`, to call `showOpenDialog()` and
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
-  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:466`) in the entry
+  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:474`) in the entry
   above.
 - **→ Pass 25x.** The command that makes a tuplet or changes its number is
-  `makeTuplet` (`ui/MusicEditOperations.java:313`), and `Actions.tupletActions` lists its six actions. It is not a
+  `makeTuplet` (`ui/MusicEditOperations.java:346`), and `Actions.tupletActions` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
   number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*). `TupletAction` reads its check mark
   from that state again on each change of the selection and of the song, through `SelectionMirroredUIAction`. To get the
-  command of one grade, call `Actions.tupletAction` (`ui/action/Actions.java:285`), and do not search the list. Each action
+  command of one grade, call `Actions.tupletAction` (`ui/action/Actions.java:275`), and do not search the list. Each action
   asks `tupletMenuState()` for itself, by a decision of pass 24d, because `SelectionCoordinator` caches the answer by range.
 - **→ Pass 25x.** `PopupMenuButton.showOnFace` (`ui/component/PopupMenuButton.java:92`) shows the icon, the enabled state and
   the command name of an action on the button, and does not make it the action of the button. It leaves the selected state
@@ -110,8 +110,8 @@ the reason for it is still in hand.
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers:
-  `ui/component/StatusBar.java:89` (25w), `ui/component/TupletPopupButton.java:55` (25x),
-  `ui/component/ModeCycleButton.java:62` (25y), `ui/component/MainFrame.java:230` (25z).
+  `ui/component/StatusBar.java:89` (25w), `ui/component/TupletPopupButton.java:56` (25x),
+  `ui/component/ModeCycleButton.java:62` (25y), `ui/component/MainFrame.java:225` (25z).
 - **→ Pass 25x, Pass 25z.** The types of these rows that read the
   notifications below are `TupletPopupButton` (25x) and `MainFrame` (25z).
   `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` hold no
@@ -137,7 +137,7 @@ the reason for it is still in hand.
 - **→ Pass 25z, for `MainFrame`.** Except for the files that the command line
   names, no code asks whether a file exists before it opens it. The command line asks, because which file opens
   depends on it: `MainFrame` separates the missing files, `ScoreView.reportMissingFiles`
-  (`ui/component/ScoreView.java:357`) shows one alert for them, and the first file that exists opens. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
+  (`ui/component/ScoreView.java:341`) shows one alert for them, and the first file that exists opens. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
   `OPEN_MOST_RECENT` case of `MainFrame.performStartupAction` (`ui/component/MainFrame.java`) only call
   `MainFrame.openFile`; `SongFileLoader` answers `SongLoadResult.FileNotFound`, `ScoreView.openFile` shows
   the alert, and `MainFrame.openFileAndUpdateRecents` drops the file from the recents. Pass 16e deleted an
@@ -180,11 +180,11 @@ the reason for it is still in hand.
   a shortcut to the menu bar only when no binding of the root pane consumed it, so a command runs once. Keep both the
   binding and the accelerator. `ui/menu/MainMenuBar` is the bar, and `MainFrame` sets it. `HelpMenu` is only on Windows and
   Linux, and nobody saw it. It holds only About: GitHub issue #227 names its other items.
-- **→ Pass 25z.** `MainFrame.installDesktopHandlers` (`ui/component/MainFrame.java:568`) sets the handlers of About and
-  Settings on macOS, and `dimApplicationMenuUnderDialogs` (`:252`) starts `MacNativeMenuController` after the menu bar is
+- **→ Pass 25z.** `MainFrame.installDesktopHandlers` (`ui/component/MainFrame.java:567`) sets the handlers of About and
+  Settings on macOS, and `dimApplicationMenuUnderDialogs` (`:251`) starts `MacNativeMenuController` after the menu bar is
   set. That the discovery needs the bar to be set first is not established. The controller asks the JDK's private
   `ApplicationDelegate` for the two items: a third handler is not dimmed until the controller names its item.
-  `performFromApplicationMenu` (`:599`) refuses the request under a modal window in every case, so keep it. The one count of
+  `performFromApplicationMenu` (`:598`) refuses the request under a modal window in every case, so keep it. The one count of
   modal windows is `ui/VisibleDialogs`, for each `BaseDialog` and each alert of `OptionDialogs`. Do not add a second
   message for the close of an alert.
 - **→ Pass 25x.** `TupletMenuItems.rebuild` takes a `JPopupMenu`, because a `JMenu` keeps its items in one:
@@ -197,15 +197,15 @@ the reason for it is still in hand.
 - **→ Pass 25z.** An action reads `ScoreView.editMode()`, so `Actions` needs a `MainFrame` whose `ScoreView` is
   fully constructed. `ScoreView` builds its `EditModeManager` in its constructor after the overlay of the preview is
   installed, because `InsertionPointMode` adds its marker to the view.
-- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:493`) ignores a change
-  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true (`:526`), so that a refused paste
+- **→ Pass 25z.** Outside macOS, `MainFrame.installBackgroundHandlers` (`ui/component/MainFrame.java:501`) ignores a change
+  between two windows of the app, except while `ActivationGate.isBackgrounded()` is true (`:534`), so that a refused paste
   is not cancelled by its own alert:
   each raise that the gate is told of leads to `MouseInputDidBecomeAvailableNotification`. No test covers it, because macOS takes the other path. It was not tried on
   another system.
 - **→ Pass 25z.** Each event that places the title of the window on macOS 26 has one trigger: `showWindow` places it
   once after the window is visible, and then the listener of FlatLaf's button bounds does so when full screen
   starts or ends (`MainFrame.positionTitleAfterWindowControls`, `ui/component/MainFrame.java:812`). A failed
-  measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:596`) sets no icon on
+  measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:604`) sets no icon on
   macOS, because the JDK would show it in place of the small picture of a minimized window in the Dock; no test covers
   this, and the icon was not tried on Windows or Linux. `e2e/TitleBarTest` is new and untriaged.
 - **→ Pass 25w, Pass 25x, Pass 25y.** `ui/component/AttachedPopup` (`AttachedPopup.java:38`) is the one owner of a menu
@@ -228,7 +228,7 @@ the reason for it is still in hand.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no
   argument (`ui/component/ToolbarToggleButton.java:36`). `BasePopupButton` takes its `ToolTip` in its constructor
   (`ui/component/BasePopupButton.java:48`), so a refresh of the current action cannot replace it.
-- **→ Pass 25z, Pass 30.** The warm-up of the first dialog is private in `MainFrame` (`ui/component/MainFrame.java:352`).
+- **→ Pass 25z, Pass 30.** The warm-up of the first dialog is private in `MainFrame` (`ui/component/MainFrame.java:360`).
   The theme and the fonts of startup are in `SongScribe`: `initMinimalTheme` (`SongScribe.java:208`), which `MainFrame`
   and the e2e `AppDriver` call, and `installEagerFonts` (`:230`). Pass 26f4 refused `AppearanceManager` for them, because
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
@@ -237,7 +237,7 @@ the reason for it is still in hand.
 - **→ Pass 25j.** Pass 26f4 added this e2e test, which is untriaged:
   `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem`.
 - **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:93`, `:149`) and is an
-  object that `MainFrame` builds (`ui/component/MainFrame.java:248`), so its constructor takes the `MessageCenter`.
+  object that `MainFrame` builds (`ui/component/MainFrame.java:246`), so its constructor takes the `MessageCenter`.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
@@ -255,7 +255,7 @@ the reason for it is still in hand.
   pointer.
 - **→ Pass 25j, Pass 25z.** `ui/playback/PlaybackActions` (`:49`) holds the four playback actions in final fields.
   Its constructor builds them and then calls `updateEnabledState` on each, so no action can be read before it is set.
-  `MainFrame` (25z) builds it after the score view and before `initContent()` (`ui/component/MainFrame.java:235-242`), and
+  `MainFrame` (25z) builds it after the score view and before `initContent()` (`ui/component/MainFrame.java:234-237`), and
   gives it out with `playbackActions()` (`:937`), which only the e2e tests call: pass 26f11 kept that method on
   purpose. `PlaybackToolbar` (25j) takes it in its constructor (`ui/component/toolbar/PlaybackToolbar.java:29`). `Actions`
   has the same form. `PreferenceToggleAction` is final: a new toggle of a preference is an
@@ -271,3 +271,25 @@ the reason for it is still in hand.
   pass 19b (seed -3666209204793921821): for 10 seconds after the click no component had the focus, or the glass pane still
   blocked clicks. The cause is not known. The timeout message of `AppDriver.awaitReturn` names the focus owner, the focused
   window, the active window and the state of the glass pane, so read it at the next failure.
+- **→ Pass 25x.** `TupletPopupButton`, `ModifyNoteToolbar` and `MainToolbarPanel` take the `MusicEditOperations` of the
+  score view in their constructors (`ui/component/MainFrame.java:630`), and none takes the `ScoreViewController`. The
+  controller holds only commands, and it has no answer about the selection: ask `MusicEditOperations.tupletMenuState()`.
+- **→ Pass 25j, Pass 25x, Pass 25y, Pass 25z.** `SelectionCoordinator` announces each change of the selection or of the
+  active line itself, once (`ui/selection/SelectionCoordinator.java:167`). A caller that changes the selection calls
+  nothing afterwards. Two explicit calls of `ScoreView.selectionChanged()` are left on purpose, because no change of the
+  selection goes with them: `ScoreView.startDocument` and `ScoreViewController.makeTuplet`. `ScoreView` has no forward to
+  the selection: ask `getSelectionCoordinator()`.
+- **→ Pass 25y, Pass 25z.** `ScoreView.setMode` (`ui/component/ScoreView.java:691`) is the whole change of mode, with the
+  preview and the notification. The edit mode belongs to the view: `ScoreView.editMode()` (`:395`) gives the one
+  `EditModeManager` of that view, which holds its `EntryState` and its `LastInsertion`. Put no static back.
+- **→ Pass 28e.** These process listeners are built by `ScoreView`, directly or through a part of it, so `ScoreView` hands
+  the `MessageCenter` to their constructors: `ScoreViewRefresh` (`ui/component/ScoreView.java:224`), `ActionReflector`
+  (`:176`), `LintCalloutController` (`:199`) and `LastInsertion`, which `EditModeManager` builds
+  (`ui/edit/EditModeManager.java:38`). `ScoreView` also subscribes itself (`:227`).
+- **→ Pass 30.** Only `SongScribe.buildMainWindow` builds a `PreviewFollower` (`SongScribe.java:246`), and `ScoreView` does
+  not. Pass 26b put it there on purpose: a `ScoreView` with no main window, as a headless conversion makes it, must
+  subscribe no preview handler.
+- **→ The work that adds a control for the script shown.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:578`)
+  has no caller, so nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans the control. An open
+  lyric editor keeps the script that it opened on, and `setActiveScript` does not close it. That work must decide what an
+  open editor does when the script changes. `LineInvariants.editedLyricElement()` is `null` while the two scripts differ.
