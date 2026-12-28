@@ -61,9 +61,8 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
  * and a beam, are each enabled by the selection and add their span; one Undo takes it away. The
  * check mark of the Trill and the Triplet menu items follows Undo and Redo of the command on a
  * selection that stays where it is; one row is the trill and one the triplet, because each action
- * refreshes its own check mark. The Undo command names the command that edited the song, and names
- * nothing after a new song replaces it; how each step is named is unit-tested in
- * {@code UndoHistoryTest}.
+ * refreshes its own check mark. The Undo command names the command that edited the song, each
+ * command on a selection by its own name, and names nothing after a new song replaces it.
  */
 class CommandUndoTest extends E2ETest {
 
@@ -376,6 +375,81 @@ class CommandUndoTest extends E2ETest {
 
         assertThat(undoCommandText()).as("in the next song").isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO));
         assertThat(undo.canUndo()).as("the next song has an undo step").isFalse();
+    }
+
+    /**
+     * Commands on a selection, and the name of the step that the last of them leaves.
+     *
+     * @param description names the parameterized case
+     * @param commands    answers the actions in the order of the clicks
+     * @param opKey       the {@link Strings} key of the step's name
+     */
+    private record NamedStepCase(
+        String description, SongFixture fixture, Place from, Place to,
+        Supplier<List<UIAction>> commands, String opKey) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<NamedStepCase> namedStepCases() {
+        var three = SongFixture.THREE_NOTES;
+        var first = Place.FIRST_NOTE;
+        var third = Place.THIRD_NOTE;
+
+        return Stream.of(
+            new NamedStepCase(
+                "a tie", three, first, Place.SECOND_NOTE,
+                () -> List.of(Actions.TOGGLE_TIE_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_TIE),
+            new NamedStepCase(
+                "a beam", SongFixture.TWO_EIGHTH_NOTES, first, Place.SECOND_NOTE,
+                () -> List.of(Actions.TOGGLE_BEAM_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_BEAM),
+            new NamedStepCase(
+                "a first/second ending", SongFixture.NOTE_BETWEEN_REPEATS, first, Place.FIRST_NOTE_AFTER_REPEAT,
+                () -> List.of(Actions.MAKE_ENDING_ACTION), Strings.ACTION_EDIT_OP_MAKE_ENDING),
+            new NamedStepCase(
+                "a trill", three, first, third,
+                () -> List.of(Actions.TRILL_ACTION), Strings.ACTION_EDIT_OP_TOGGLE_TRILL),
+            new NamedStepCase(
+                "a new triplet", three, first, third,
+                () -> List.of(Actions.tupletAction(TupletGrade.TRIPLET)), Strings.ACTION_EDIT_OP_ADD_TRIPLET),
+            new NamedStepCase(
+                "a triplet made a sextuplet", three, first, third,
+                () -> List.of(
+                    Actions.tupletAction(TupletGrade.TRIPLET), Actions.tupletAction(TupletGrade.SEXTUPLET)),
+                Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE),
+            new NamedStepCase(
+                "a flipped stem", three, first, first,
+                () -> List.of(Actions.FLIP_STEM_DIRECTION_ACTION), Strings.ACTION_EDIT_OP_FLIP_STEM),
+            new NamedStepCase(
+                "an automatic stem", three, first, first,
+                () -> List.of(Actions.FLIP_STEM_DIRECTION_ACTION, Actions.AUTO_STEM_DIRECTION_ACTION),
+                Strings.ACTION_EDIT_OP_AUTO_STEM));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("namedStepCases")
+    void testUndoNamesTheCommandOnTheSelection(NamedStepCase stepCase) {
+        var fixture = stepCase.fixture();
+        score.loadFixture(fixture);
+
+        if (stepCase.from() == stepCase.to()) {
+            score.selectNote(fixture.at(stepCase.from()));
+        } else {
+            score.selectRange(fixture.at(stepCase.from()), fixture.at(stepCase.to()));
+        }
+
+        for (var action : stepCase.commands().get()) {
+            // The tuplet items exist only after their menu is filled for the selection.
+            app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+            assertThat(app.isEnabled(action)).as("the selection takes the command %s", action).isTrue();
+            app.clickMenuItem(action);
+        }
+
+        assertThat(undoCommandText()).as("the Undo command")
+            .isEqualTo(UndoDriver.undoLabelOf(stepCase.opKey()));
     }
 
     /** @return null when the call on the event thread answers nothing, which fails the assertion */

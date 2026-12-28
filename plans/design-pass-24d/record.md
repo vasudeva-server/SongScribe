@@ -41,11 +41,11 @@ Tests:
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ✅ | n/a | — | For step 8: `SelectionActionStatesTest.testAFallOnALineWithNoRoomForItShowsAnAlertAndAddsNothing` changed and has not run. |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | No coverage run: the target has no unit test class, and the script measures unit tests. |
-| 7 Review | 🔄 | n/a | — | The review is complete: 10 fixes, no finding declined, no decision of the advisor or the user, and no workaround. Each edit of `MusicEditOperations` names its own undo step; `Actions.tupletAction` finds a tuplet command; `UIAction.showFaceOn` shows an action on a button without its check mark; `UIAction.updateEnabledState` has one list of rules for a selection and one for the next entry. One visible change: when the shown command of the tuplet button changes while its popup is open, the button keeps its pressed look. `MusicEditOperationsTest` has a new test of the fall toggle.<br>For step 8, e2e methods: `SelectionActionStatesTest.testTheFermataIsDisabledInsideANewTripletAndEnabledAgainAfterUndo` and `.testARefusedDotLeavesItsCheckMarkShowingWhatTheSelectedNotesHave` (changed), `CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection` and `ChangeReportTest.testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem` (changed triplet lookup), `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (affected by `showFaceOn`), `SelectionActionStatesTest.testAnAccidentalIsEnabledForANoteSelectedAfterARest` and `PreviewTest.testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview` (affected by `updateEnabledState`). |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | The review is complete: 10 fixes, no finding declined, no decision of the advisor or the user, and no workaround. Each edit of `MusicEditOperations` names its own undo step; `Actions.tupletAction` finds a tuplet command; `UIAction.showFaceOn` shows an action on a button without its check mark; `UIAction.updateEnabledState` has one list of rules for a selection and one for the next entry. One visible change: when the shown command of the tuplet button changes while its popup is open, the button keeps its pressed look. `MusicEditOperationsTest` has a new test of the fall toggle. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
