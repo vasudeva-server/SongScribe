@@ -72,10 +72,7 @@ public final class PlayStopAction extends UIAction {
         preferenceBindings.onNotify(Prefs.property(PrefsKey.PLAY_WITH_REPEATS), this::updateEnabledState);
     }
 
-    /**
-     * Also brings the name, icon and tooltip up to date: those of Stop while a song plays, and
-     * otherwise those of Play, with a tooltip that gives the reason when a lint finding blocks it.
-     */
+    /** Also brings the name, icon and tooltip up to date. */
     @Override
     public boolean updateEnabledState() {
         var isEnabled = super.updateEnabledState();

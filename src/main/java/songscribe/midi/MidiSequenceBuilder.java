@@ -149,8 +149,7 @@ public final class MidiSequenceBuilder {
 
     /**
      * The song from {@code leadInStart} to its end, then the whole song, each as {@link #build}
-     * plays it. A player that loops from {@link LeadInSequence#repeatTick} hears the part before it
-     * once.
+     * plays it.
      *
      * @param leadInStart as the {@code start} of {@link #build}
      */

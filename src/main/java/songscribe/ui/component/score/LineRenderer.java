@@ -102,7 +102,7 @@ class LineRenderer {
 
         var highlights = LineHighlights.builder(line, lineIndex, score.getLintReport(), score)
             .setReplacementTarget(PreviewElementManager.getHoveredElementLocation())
-            .setPlaying(lc.getPlaying())
+            .setPlaying(lc.getPlayingNote())
             .build();
 
         return new LineInvariants(

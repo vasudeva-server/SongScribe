@@ -39,12 +39,12 @@ import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
 
 /** Builds and reads a MIDI {@link Sequence} for a test. */
-final class MidiSequences {
+public final class MidiSequences {
 
     static final MidiProgram PIANO = new MidiProgram(0);
 
     /** Every written note sounds for its full length, at the written tempo, without repeats. */
-    static final PlaybackSettings PLAIN_PLAYBACK = playing(PlayOrder.Repeats.NOT_TAKEN);
+    public static final PlaybackSettings PLAIN_PLAYBACK = playing(PlayOrder.Repeats.NOT_TAKEN);
 
     /** Every written note sounds for its full length, at the written tempo, with repeats taken. */
     static final PlaybackSettings REPEATED_PLAYBACK = playing(PlayOrder.Repeats.TAKEN);
@@ -161,7 +161,7 @@ final class MidiSequences {
     record Expression(long tick, int value) {}
 
     /** A marker of the element that playback reaches. */
-    record Mark(long tick, ElementLocation location) {}
+    public record Mark(long tick, ElementLocation location) {}
 
     /** The note-ons that sound and the pitch bends, which share the bend range in force. */
     private record PitchEvents(List<Strike> strikes, List<Bend> bends) {}
@@ -234,7 +234,7 @@ final class MidiSequences {
         return expressions;
     }
 
-    static List<Mark> marks(Sequence sequence) {
+    public static List<Mark> marks(Sequence sequence) {
         var marks = new ArrayList<Mark>();
 
         for (var event : events(sequence)) {

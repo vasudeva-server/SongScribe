@@ -61,6 +61,7 @@ import songscribe.midi.MidiSequences.NoteSpeed;
 import songscribe.midi.MidiSequences.Strike;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -109,6 +110,10 @@ import static songscribe.midi.PlaybackChannel.NORMAL_EXPRESSION;
  * of an element does not depend on the tempo or the note duration that the playback chooses; and
  * the sequence ends where the last played element's written duration ends.
  *
+ * <p>Lead-in: a lead-in sequence strikes and times the song from the lead-in start, and then the
+ * whole song, each as a build of that part alone does; the repeat tick is the length of the first
+ * part.
+ *
  * <p>Slides: the pitch of a glissando, a fall and a grace note with a glissando, and the state of
  * the channel after them.
  *
@@ -121,6 +126,53 @@ import static songscribe.midi.PlaybackChannel.NORMAL_EXPRESSION;
 class MidiSequenceBuilderTest extends UnitTest {
 
     private static final long QUARTER = BeatUnit.CROTCHET.ticks();
+
+    private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
+
+    private static final Tempo SLOWER_TEMPO = new Tempo(
+        BeatUnit.CROTCHET, new BeatsPerMinute(SLOWER_BPM), new TempoMarking.Metronome(""));
+
+    private static final int C_INDEX_IN_THREE_CROTCHETS = 2;
+
+    @Nested
+    class LeadIn {
+
+        @Test
+        void testEachPartOfALeadInSequencePlaysAsItDoesAlone() throws Exception {
+            var song = song(new SongFactory.LineBuilder[] {
+                lineWithoutAccidentals(line -> {
+                    line.append(note(A_POSITION));
+                    line.append(note(B_POSITION));
+                    line.append(marked(
+                        marked(note(C_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)),
+                        new DynamicAttachment(DynamicType.FORTE)));
+                })
+            }, null);
+            var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
+
+            var built = MidiSequenceBuilder.buildWithLeadIn(song, PLAIN_PLAYBACK, fromC);
+
+            var leadIn = MidiSequenceBuilder.build(song, PLAIN_PLAYBACK, fromC);
+            var wholeSong = playbackOf(song, PLAIN_PLAYBACK);
+            var wholeStrikes = strikes(wholeSong);
+            assertThat(wholeStrikes.getFirst().velocity())
+                .as("a dynamic that carried over from the end would change the first note")
+                .isNotEqualTo(wholeStrikes.getLast().velocity());
+            assertThat(built.repeatTick()).isEqualTo(leadIn.getTickLength());
+            assertThat(strikes(built.sequence()))
+                .extracting(Strike::tick, Strike::pitch, Strike::velocity)
+                .containsExactlyElementsOf(Stream.concat(
+                        strikes(leadIn).stream()
+                            .map(strike -> tuple(strike.tick(), strike.pitch(), strike.velocity())),
+                        wholeStrikes.stream()
+                            .map(strike -> tuple(
+                                built.repeatTick() + strike.tick(), strike.pitch(), strike.velocity())))
+                    .toList());
+            assertThat(noteSpeeds(built.sequence()))
+                .containsExactlyElementsOf(
+                    Stream.concat(noteSpeeds(leadIn).stream(), noteSpeeds(wholeSong).stream()).toList());
+        }
+    }
 
     @Nested
     class Markers {
@@ -158,11 +210,7 @@ class MidiSequenceBuilderTest extends UnitTest {
     @Nested
     class Speeds {
 
-        private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
-
         private static final PlaybackNoteDuration SHORT_NOTES = PlaybackNoteDuration.PERCENT_32;
-
-        private static final int C_INDEX_IN_THREE_CROTCHETS = 2;
 
         private static final int THREE_CROTCHETS = 3;
 
@@ -170,9 +218,6 @@ class MidiSequenceBuilderTest extends UnitTest {
         private static final int NOTES_OF_THE_REPEATED_SECTION = 5;
 
         private static final QuarterNotesPerMinute SONG_SPEED = Tempo.DEFAULT.quarterNotesPerMinute();
-
-        private static final Tempo SLOWER_TEMPO = new Tempo(
-            BeatUnit.CROTCHET, new BeatsPerMinute(SLOWER_BPM), new TempoMarking.Metronome(""));
 
         private static final QuarterNotesPerMinute SLOWER_SPEED = SLOWER_TEMPO.quarterNotesPerMinute();
 
@@ -289,25 +334,6 @@ class MidiSequenceBuilderTest extends UnitTest {
             assertThat(actual).extracting(note -> letterOf(note.pitch())).containsExactly("C");
             assertThat(actual).extracting(NoteSpeed::microsecondsPerQuarter)
                 .containsExactly(microseconds(SLOWER_SPEED, PLAIN_PLAYBACK));
-        }
-
-        @Test
-        void testALeadInPlaysFromItsStartAndThenTheWholeSongFromTheRepeatTick() throws Exception {
-            var song = song(new SongFactory.LineBuilder[] {
-                lineWithoutAccidentals(line -> {
-                    line.append(note(A_POSITION));
-                    line.append(note(B_POSITION));
-                    line.append(note(C_POSITION));
-                })
-            }, null);
-            var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
-
-            var built = MidiSequenceBuilder.buildWithLeadIn(song, PLAIN_PLAYBACK, fromC);
-
-            assertThat(noteSpeeds(built.sequence())).extracting(note -> letterOf(note.pitch()))
-                .containsExactly("C", "A", "B", "C");
-            assertThat(built.repeatTick())
-                .isEqualTo(MidiSequenceBuilder.build(song, PLAIN_PLAYBACK, fromC).getTickLength());
         }
 
         /**

@@ -70,7 +70,7 @@ final class PlaybackDriver {
     int firstPlayingNoteIndex(ScoreDriver score, int lineIndex) {
         return poll(
             () -> {
-                var playing = score.lineComponentOf(lineIndex).getPlaying();
+                var playing = score.lineComponentOf(lineIndex).getPlayingNote();
                 return playing == null ? null : playing.noteIndex();
             },
             "playback never showed a note of line " + lineIndex);
@@ -103,7 +103,7 @@ final class PlaybackDriver {
 
     /** It reads a live line component, so call it on the event thread. */
     private static boolean isPlayingOnItsLine(ScoreDriver score, ElementLocation noteLocation) {
-        var playing = score.lineComponentOf(noteLocation.lineIndex()).getPlaying();
+        var playing = score.lineComponentOf(noteLocation.lineIndex()).getPlayingNote();
 
         return playing != null
             && playing.noteIndex() == noteLocation.elementIndex()

@@ -196,14 +196,14 @@ public class LineComponent extends ScoreComponent
         return new Ss(getMiddleLine().toComponentYSs(Staff.STAFF_HALF_SS));
     }
 
-    public void setPlaying(LineHighlights.@Nullable Playing playing) {
+    public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
         if (!Objects.equals(this.playing, playing)) {
             this.playing = playing;
             repaint();
         }
     }
 
-    public LineHighlights.@Nullable Playing getPlaying() {
+    public LineHighlights.@Nullable Playing getPlayingNote() {
         return playing;
     }
 

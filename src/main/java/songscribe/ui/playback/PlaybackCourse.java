@@ -30,41 +30,58 @@ import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Song;
 import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackSettings;
+import songscribe.ui.playback.SequencePlayer.Script;
 
 /** Where one playback of a song starts, and what it repeats. */
 sealed interface PlaybackCourse {
 
-    /** A sequence and how the sequencer is to pass through it. */
-    record Script(Sequence sequence, SequencePlayer.Passes passes) {
+    enum Loop {
+        ON,
+        OFF
     }
 
     /**
+     * With nothing selected, playback starts at the beginning of the song. With a selection, it starts
+     * at the first selected element. The type of the selected element makes no difference.
+     * <p>
+     * With Loop off, it plays to the end of the song one time.
+     * <p>
+     * With Loop on and nothing selected, or more than one element selected, it repeats from where it
+     * started. With exactly one element selected, it plays to the end of the song one time, and then
+     * repeats the whole song from its beginning.
+     *
      * @param selection the music selection, or {@code null} when nothing is selected
-     * @param loops whether Loop is on
      */
-    static PlaybackCourse of(@Nullable ElementRangeInLine selection, boolean loops) {
-        if (selection == null) {
-            return loops ? new Repeated(ElementLocation.SONG_START) : new Once(ElementLocation.SONG_START);
-        }
+    static PlaybackCourse of(@Nullable ElementRangeInLine selection, Loop loop) {
+        var start = selection == null ? ElementLocation.SONG_START : selection.startLocation();
 
-        var start = selection.startLocation();
-
-        if (!loops) {
+        if (loop == Loop.OFF) {
             return new Once(start);
         }
 
-        return selection.range().size() > 1 ? new Repeated(start) : new LeadInToRepeatedSong(start);
+        var isSingleElement = selection != null && selection.range().size() == 1;
+
+        return isSingleElement ? new LeadInToRepeatedSong(start) : new Repeated(start);
     }
 
-    /** The script of this course through {@code song} as it is now. */
+    /**
+     * The script of this course through {@code song} as it is now. A part that takes no time is not
+     * repeated.
+     */
     Script script(Song song, PlaybackSettings settings) throws InvalidMidiDataException;
+
+    private static Script repeatedFrom(Sequence sequence, long repeatTick) {
+        return repeatTick < sequence.getTickLength()
+            ? new Script.Endless(sequence, repeatTick)
+            : new Script.Once(sequence);
+    }
 
     /** From {@code start} to the end of the song, one time. */
     record Once(ElementLocation start) implements PlaybackCourse {
 
         @Override
         public Script script(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
-            return new Script(MidiSequenceBuilder.build(song, settings, start), SequencePlayer.Passes.ONE);
+            return new Script.Once(MidiSequenceBuilder.build(song, settings, start));
         }
     }
 
@@ -73,8 +90,7 @@ sealed interface PlaybackCourse {
 
         @Override
         public Script script(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
-            return new Script(
-                MidiSequenceBuilder.build(song, settings, start), SequencePlayer.Passes.ENDLESS);
+            return repeatedFrom(MidiSequenceBuilder.build(song, settings, start), 0);
         }
     }
 
@@ -85,7 +101,7 @@ sealed interface PlaybackCourse {
         public Script script(Song song, PlaybackSettings settings) throws InvalidMidiDataException {
             var built = MidiSequenceBuilder.buildWithLeadIn(song, settings, leadInStart);
 
-            return new Script(built.sequence(), new SequencePlayer.Passes.Endless(built.repeatTick()));
+            return repeatedFrom(built.sequence(), built.repeatTick());
         }
     }
 }

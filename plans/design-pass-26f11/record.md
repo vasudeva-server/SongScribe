@@ -29,7 +29,7 @@ No unit test of these types exists. The other files of `ui/playback` belong to c
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | 🔄 | n/a | — | the domain promises are settled and built |
+| 7 Review | 🔄 | n/a | — | Result of the review: 14 findings, all fixed, none declined, no question for the user, no decision of the advisor. A sequence and its repeat are one type, `SequencePlayer.Script`, which cannot repeat a part of no length, so with Loop on, music with no note or rest ends at once. A replaced sequence keeps its position. `PlaybackCourse.of` holds the rule for Loop. No workaround. The new tests in `SequencePlayerTest`, `PlaybackCourseTest` and `MidiSequenceBuilderTest`, and the changed `PlaybackTest`, `PlaybackDriver` and `LyricEditorTest`, have not run |
 | 8a Suite gate | ⏳ | n/a | — | `PlaybackTest.testWithLoopOnPlayFromASingleSelectedNoteThenRepeatsTheSongFromItsBeginning` is new and has not run |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -91,7 +91,7 @@ other passes, that file keeps it for them, without the tag of this pass.
   added, is untriaged.
 - `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
-  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlaying`), and must grow
+  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlayingNote`), and must grow
   with the color rule.
 - Pass 19c added `testTheHyphenThatEntersALineLightsWithTheSyllableOnTheLineAbove` and
   `testTheSyllableStaysLitWhileATiedNoteOnTheNextLinePlaysAndItsFirstNoteDoesNot` to `e2e/LyricEditorTest`, and

@@ -57,29 +57,45 @@ public final class SequencePlayer {
         this.preview = preview;
     }
 
-    /** How often the sequencer goes through a sequence. */
-    public sealed interface Passes {
+    /** A sequence, and how often the sequencer goes through it. */
+    public sealed interface Script {
 
-        Passes ONE = new One();
+        Sequence sequence();
 
-        /** The whole sequence, over and over. */
-        Passes ENDLESS = new Endless(0);
+        /**
+         * @param replacement ends after the repeat tick of this script, when this script has one
+         */
+        Script withSequence(Sequence replacement);
 
-        /** Where the second and each later pass begins. */
-        long repeatTick();
-
-        record One() implements Passes {
+        /** One pass. */
+        record Once(Sequence sequence) implements Script {
 
             @Override
-            public long repeatTick() {
-                return 0;
+            public Script withSequence(Sequence replacement) {
+                return new Once(replacement);
             }
         }
 
         /**
-         * @param repeatTick not after the end of the sequence; what is before it plays one time
+         * Passes without end.
+         *
+         * @param repeatTick not negative, and before the end of the sequence; what is before it plays
+         *     one time, and the rest over and over
          */
-        record Endless(long repeatTick) implements Passes {
+        record Endless(Sequence sequence, long repeatTick) implements Script {
+
+            public Endless {
+                if (repeatTick < 0 || repeatTick >= sequence.getTickLength()) {
+                    throw new IllegalArgumentException(
+                        "Repeat tick " + repeatTick + " is not inside a sequence of "
+                            + sequence.getTickLength() + " ticks");
+                }
+            }
+
+            @Override
+            public Script withSequence(Sequence replacement) {
+                return new Endless(replacement, repeatTick);
+            }
         }
     }
 
@@ -103,12 +119,12 @@ public final class SequencePlayer {
     public final class Run {
 
         private final Use use;
+        private final Script script;
         private LoadListener listener = new LoadListener();
-        private Passes passes;
 
-        private Run(Use use, Passes passes) {
+        private Run(Use use, Script script) {
             this.use = use;
-            this.passes = passes;
+            this.script = script;
         }
 
         /** Does nothing once the run ended. */
@@ -124,26 +140,21 @@ public final class SequencePlayer {
         }
 
         /**
-         * Plays on from the same position in {@code sequence}, or from its end when it is shorter. A
-         * position at or after the {@linkplain Passes#repeatTick repeat tick} keeps its distance
-         * from that tick, and an earlier one does not pass the new repeat tick. The
-         * use is not told that it ended. When the sequencer refuses the sequence, the run is still
-         * current and silent, so the caller must stop it. A run that ended throws
-         * {@link IllegalStateException}.
+         * Plays on from the same position in {@code sequence}. The use is not told that it ended.
+         * When the sequencer refuses the sequence, the run is still current and silent, so the caller
+         * must stop it. A run that ended throws {@link IllegalStateException}.
+         *
+         * @param sequence lasts as many ticks as the one that it replaces, and each tick in it is the
+         *     same place in the music
          */
-        public void replaceSequence(Sequence sequence, Passes passes) throws InvalidMidiDataException {
+        public void replaceSequence(Sequence sequence) throws InvalidMidiDataException {
             if (this != currentRun) {
                 throw new IllegalStateException("A run that ended cannot replace its sequence");
             }
 
             var tickPosition = sequencer.getTickPosition();
-            var oldRepeatTick = this.passes.repeatTick();
-            var newPosition = tickPosition >= oldRepeatTick
-                ? passes.repeatTick() + tickPosition - oldRepeatTick
-                : Math.min(tickPosition, passes.repeatTick());
             sequencer.stop();
-            load(sequence, newPosition, passes);
-            this.passes = passes;
+            load(script.withSequence(sequence), tickPosition);
 
             sequencer.removeMetaEventListener(listener);
             listener = new LoadListener();
@@ -183,10 +194,10 @@ public final class SequencePlayer {
     }
 
     /**
-     * Plays from the beginning of {@code sequence}. When the sequencer refuses the sequence, the run
-     * that was current has ended, and there is no current run.
+     * Plays from the beginning of the sequence of {@code script}. When the sequencer refuses the
+     * sequence, the run that was current has ended, and there is no current run.
      */
-    public Run start(Use use, Sequence sequence, Passes passes) throws InvalidMidiDataException {
+    public Run start(Use use, Script script) throws InvalidMidiDataException {
         var earlierRun = currentRun;
 
         if (earlierRun != null) {
@@ -194,9 +205,9 @@ public final class SequencePlayer {
         }
 
         preview.stop();
-        load(sequence, 0, passes);
+        load(script, 0);
 
-        var run = new Run(use, passes);
+        var run = new Run(use, script);
         currentRun = run;
         sequencer.addMetaEventListener(run.listener);
 
@@ -206,11 +217,18 @@ public final class SequencePlayer {
         return run;
     }
 
-    private void load(Sequence sequence, long tickPosition, Passes passes) throws InvalidMidiDataException {
-        sequencer.setSequence(sequence);
-        sequencer.setTickPosition(Math.min(tickPosition, sequencer.getTickLength()));
-        // The sequencer checks the loop start against the loaded sequence, so this follows setSequence.
-        sequencer.setLoopStartPoint(passes.repeatTick());
-        sequencer.setLoopCount(passes instanceof Passes.Endless ? Sequencer.LOOP_CONTINUOUSLY : 0);
+    private void load(Script script, long tickPosition) throws InvalidMidiDataException {
+        sequencer.setSequence(script.sequence());
+        sequencer.setTickPosition(tickPosition);
+
+        switch (script) {
+            case Script.Once _ -> sequencer.setLoopCount(0);
+            case Script.Endless endless -> {
+                // The sequencer checks the loop start against the loaded sequence, so this follows
+                // setSequence.
+                sequencer.setLoopStartPoint(endless.repeatTick());
+                sequencer.setLoopCount(Sequencer.LOOP_CONTINUOUSLY);
+            }
+        }
     }
 }

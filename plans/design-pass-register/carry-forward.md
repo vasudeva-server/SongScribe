@@ -419,7 +419,7 @@ the reason for it is still in hand.
   compiled again.
 - **→ Pass 25s.** `LineHighlights.Playing(line, noteIndex)` (`ui/renderer/LineHighlights.java:56`) is
   kept across paints, so the index can be stale: keep the `hasIndex` tests (`:66`, `:179`). `Playing.linesReached`
-  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlaying`), and must grow
+  (`:102`) is the one statement of the lines to repaint in playback (`ScoreView.setPlayingNote`), and must grow
   with the color rule. `LineComponent.drawnLayoutResult`, which can be displaced, is for painting alone
   (`LineRenderer.java:115`); hit tests, insertion measuring, overlays and `LyricEditor` read the
   committed layout (`getLayoutResult`, `requireLayoutResult`, `requireHitRegistry`).

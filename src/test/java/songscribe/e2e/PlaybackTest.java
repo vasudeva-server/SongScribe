@@ -33,8 +33,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
@@ -231,67 +229,35 @@ class PlaybackTest extends E2ETest {
             .as("the button shows the play sign again after Stop").isEqualTo(playSign);
     }
 
-    private record RepeatsCase(
-        String description,
-        SongFixture fixture,
-        boolean isPlayEnabled,
-        String shownToolTip,
-        String absentToolTip
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    private static Stream<RepeatsCase> repeatsCases() {
-        var playToolTip = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
-        var blockedToolTip = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
-
-        return Stream.of(
-            new RepeatsCase("balanced repeats", SongFixture.THREE_NOTES, true, playToolTip, blockedToolTip),
-            new RepeatsCase("unbalanced repeats", SongFixture.NOTE_OPEN_REPEAT_REST, false, blockedToolTip, playToolTip));
-    }
-
-    @ParameterizedTest
-    @MethodSource("repeatsCases")
-    void testWithRepeatsOnPlayIsEnabledOnlyForBalancedRepeatsAndItsTooltipSaysWhy(RepeatsCase repeatsCase) {
-        playWithRepeats();
-        score.loadFixture(repeatsCase.fixture());
-
-        assertThat(app.isEnabled(PlaybackDriver.actions().playStop()))
-            .as("whether Play is enabled").isEqualTo(repeatsCase.isPlayEnabled());
-        assertThat(playButtonToolTip()).as("the tooltip of Play")
-            .contains(repeatsCase.shownToolTip())
-            .doesNotContain(repeatsCase.absentToolTip());
-    }
-
     @Test
     void testTogglingPlayWithRepeatsOnASongWithUnbalancedRepeatsDisablesAndEnablesPlay() {
         var playWithRepeats = PlaybackDriver.actions().playWithRepeats();
         GuiActionRunner.execute(() -> playWithRepeats.setSelected(false));
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        var playToolTip = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
+        var blockedToolTip = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
         assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("without repeats").isTrue();
+        assertThat(playButtonToolTip()).as("the tooltip without repeats")
+            .contains(playToolTip)
+            .doesNotContain(blockedToolTip);
 
         app.clickToolbarButton(playWithRepeats);
         assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("with repeats").isFalse();
+        assertThat(playButtonToolTip()).as("the tooltip with repeats")
+            .contains(blockedToolTip)
+            .doesNotContain(playToolTip);
 
         app.clickToolbarButton(playWithRepeats);
         assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("without repeats again").isTrue();
-    }
-
-    /** Unbalanced repeats block only a playback that plays the repeats. */
-    private static void playWithRepeats() {
-        GuiActionRunner.execute(() -> PlaybackDriver.actions().playWithRepeats().setSelected(true));
+        assertThat(playButtonToolTip()).as("the tooltip without repeats again")
+            .contains(playToolTip)
+            .doesNotContain(blockedToolTip);
     }
 
     private String playButtonToolTip() {
         var button = app.requireButtonOf(PlaybackDriver.actions().playStop());
 
-        return String.valueOf(GuiActionRunner.execute(() -> {
-            return button.getToolTipText();
-        }));
+        return AppDriver.readOnEventThread(button::getToolTipText);
     }
 
     @Test

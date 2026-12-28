@@ -22,9 +22,11 @@ package songscribe.ui.playback;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaEventListener;
 import javax.sound.midi.MetaMessage;
+import javax.sound.midi.MidiEvent;
 import javax.sound.midi.Sequence;
 import javax.sound.midi.Sequencer;
 
@@ -32,7 +34,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
@@ -40,8 +42,8 @@ import songscribe.midi.MidiMetaMessageTypes;
 import songscribe.midi.MidiProgram;
 import songscribe.ui.playback.RecordingReceiver.NoteAct;
 import songscribe.ui.playback.RecordingReceiver.NoteEvent;
-import songscribe.ui.playback.SequencePlayer.Passes;
 import songscribe.ui.playback.SequencePlayer.Run;
+import songscribe.ui.playback.SequencePlayer.Script;
 import songscribe.ui.playback.SequencePlayer.Use;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,11 +58,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** One run at a time is current, and its use hears that it ended exactly once. */
+/**
+ * One run at a time is current, and its use hears that it ended exactly once. A script plays one time
+ * or repeats, also after a replacement.
+ */
 class SequencePlayerTest extends UnitTest {
 
     private static final int TICKS_PER_QUARTER = 480;
     private static final long SEQUENCE_TICKS = 4_800;
+    private static final long TICK_INSIDE_SEQUENCE = 960;
     private static final int PREVIEW_PITCH = 60;
     private static final MidiProgram PREVIEW_PROGRAM = new MidiProgram(0);
 
@@ -81,7 +87,6 @@ class SequencePlayerTest extends UnitTest {
     void createPlayer() {
         addedListeners.clear();
         sequencer = mock(Sequencer.class);
-        when(sequencer.getTickLength()).thenReturn(SEQUENCE_TICKS);
         doAnswer(invocation -> addedListeners.add(invocation.getArgument(0)))
             .when(sequencer).addMetaEventListener(any());
         receiver = new RecordingReceiver();
@@ -122,7 +127,7 @@ class SequencePlayerTest extends UnitTest {
     void testAStartStopsThePreview() {
         var events = GuiActionRunner.execute(() -> {
             preview.play(PREVIEW_PITCH, PREVIEW_PROGRAM);
-            player.start(new RecordingUse(), sequence, Passes.ONE);
+            player.start(new RecordingUse(), new Script.Once(sequence));
 
             return receiver.noteEvents();
         });
@@ -167,53 +172,76 @@ class SequencePlayerTest extends UnitTest {
         assertThat(use.endCount).as("ends after a stop").isEqualTo(1);
     }
 
-    @ParameterizedTest(name = "position {0} in a sequence of {1} ticks plays on from {2}")
-    @CsvSource({
-        "960, 4800, 960",
-        "960, 960, 960",
-        "960, 480, 480"
-    })
-    void testAReplacementPlaysOnFromTheSamePositionOrFromTheEndOfAShorterSequence(
-        long position, long newLength, long expectedPosition
-    ) throws InvalidMidiDataException {
+    @Test
+    void testAReplacementPlaysOnFromTheSamePosition() throws InvalidMidiDataException {
         var use = new RecordingUse();
         var run = start(use);
         clearInvocations(sequencer);
-        when(sequencer.getTickPosition()).thenReturn(position);
-        when(sequencer.getTickLength()).thenReturn(newLength);
+        when(sequencer.getTickPosition()).thenReturn(TICK_INSIDE_SEQUENCE);
         var replacement = newSequence();
 
         replace(run, replacement);
 
         var inOrder = inOrder(sequencer);
         inOrder.verify(sequencer).setSequence(replacement);
-        inOrder.verify(sequencer).setTickPosition(expectedPosition);
+        inOrder.verify(sequencer).setTickPosition(TICK_INSIDE_SEQUENCE);
         inOrder.verify(sequencer).start();
         assertThat(use.endCount).as("ends that the replacement reports").isZero();
     }
 
-    @ParameterizedTest(name = "position {0}, repeat tick {1} then {2}: plays on from {3}")
-    @CsvSource({
-        "1500, 960, 480, 1020",
-        "1500, 960, 1440, 1980",
-        "960, 960, 480, 480",
-        "700, 960, 480, 480",
-        "200, 960, 480, 200"
-    })
-    void testAReplacementKeepsThePlaceRelativeToWhereTheRepeatsStart(
-        long position, long oldRepeatTick, long newRepeatTick, long expectedPosition
-    ) {
-        var run = GuiActionRunner.execute(
-            () -> player.start(new RecordingUse(), sequence, new Passes.Endless(oldRepeatTick)));
-        assertThat(run).isNotNull();
+    private record ScriptCase(String description, Script script, int expectedLoopCount) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ScriptCase> scriptCases() {
+        return Stream.of(
+            new ScriptCase("one pass", new Script.Once(newSequence()), 0),
+            new ScriptCase(
+                "endless from the beginning",
+                new Script.Endless(newSequence(), 0),
+                Sequencer.LOOP_CONTINUOUSLY),
+            new ScriptCase(
+                "endless from a later tick",
+                new Script.Endless(newSequence(), TICK_INSIDE_SEQUENCE),
+                Sequencer.LOOP_CONTINUOUSLY));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("scriptCases")
+    void testAScriptPlaysOneTimeOrRepeatsAlsoAfterAReplacement(ScriptCase testCase)
+        throws InvalidMidiDataException {
+        var script = testCase.script();
+
+        var run = start(new RecordingUse(), script);
+
+        verifyLoopSetBetweenSequenceAndStart(script.sequence(), testCase);
+
         clearInvocations(sequencer);
-        when(sequencer.getTickPosition()).thenReturn(position);
+        var replacement = newSequence();
 
-        GuiActionRunner.execute(
-            () -> run.replaceSequence(newSequence(), new Passes.Endless(newRepeatTick)));
+        replace(run, replacement);
 
-        verify(sequencer).setTickPosition(expectedPosition);
-        verify(sequencer).setLoopStartPoint(newRepeatTick);
+        verifyLoopSetBetweenSequenceAndStart(replacement, testCase);
+    }
+
+    private void verifyLoopSetBetweenSequenceAndStart(Sequence loaded, ScriptCase testCase)
+        throws InvalidMidiDataException {
+        var countOrder = inOrder(sequencer);
+        countOrder.verify(sequencer).setSequence(loaded);
+        countOrder.verify(sequencer).setLoopCount(testCase.expectedLoopCount());
+        countOrder.verify(sequencer).start();
+
+        if (testCase.script() instanceof Script.Endless endless) {
+            // A separate order, because the order of the loop start and the loop count is free.
+            var startPointOrder = inOrder(sequencer);
+            startPointOrder.verify(sequencer).setSequence(loaded);
+            startPointOrder.verify(sequencer).setLoopStartPoint(endless.repeatTick());
+            startPointOrder.verify(sequencer).start();
+        }
     }
 
     @Test
@@ -222,7 +250,7 @@ class SequencePlayerTest extends UnitTest {
         stop(run);
 
         assertThatIllegalStateException().isThrownBy(
-            () -> GuiActionRunner.execute(() -> run.replaceSequence(sequence, Passes.ONE)));
+            () -> GuiActionRunner.execute(() -> run.replaceSequence(sequence)));
     }
 
     @Test
@@ -235,7 +263,7 @@ class SequencePlayerTest extends UnitTest {
 
         GuiActionRunner.execute(() ->
             assertThatExceptionOfType(InvalidMidiDataException.class)
-                .isThrownBy(() -> player.start(refused, refusedSequence, Passes.ONE)));
+                .isThrownBy(() -> player.start(refused, new Script.Once(refusedSequence))));
 
         assertThat(earlier.endCount).as("ends of the earlier run").isEqualTo(1);
         assertThat(refused.endCount).as("ends of the refused start").isZero();
@@ -252,7 +280,7 @@ class SequencePlayerTest extends UnitTest {
 
         GuiActionRunner.execute(() ->
             assertThatExceptionOfType(InvalidMidiDataException.class)
-                .isThrownBy(() -> run.replaceSequence(refusedSequence, Passes.ONE)));
+                .isThrownBy(() -> run.replaceSequence(refusedSequence)));
         assertThat(use.endCount).as("ends after the refusal").isZero();
 
         stop(run);
@@ -302,7 +330,11 @@ class SequencePlayerTest extends UnitTest {
     }
 
     private Run start(Use use) {
-        var run = GuiActionRunner.execute(() -> player.start(use, sequence, Passes.ONE));
+        return start(use, new Script.Once(sequence));
+    }
+
+    private Run start(Use use, Script script) {
+        var run = GuiActionRunner.execute(() -> player.start(use, script));
         assertThat(run).isNotNull();
 
         return run;
@@ -313,7 +345,7 @@ class SequencePlayerTest extends UnitTest {
     }
 
     private static void replace(Run run, Sequence replacement) {
-        GuiActionRunner.execute(() -> run.replaceSequence(replacement, Passes.ONE));
+        GuiActionRunner.execute(() -> run.replaceSequence(replacement));
     }
 
     /** Sends an event as the sequencer does, on another thread, and waits until the player handled it. */
@@ -329,9 +361,13 @@ class SequencePlayerTest extends UnitTest {
         return refused;
     }
 
+    /** Lasts {@link #SEQUENCE_TICKS} ticks. */
     private static Sequence newSequence() {
         try {
-            return new Sequence(Sequence.PPQ, TICKS_PER_QUARTER);
+            var created = new Sequence(Sequence.PPQ, TICKS_PER_QUARTER);
+            created.createTrack().add(new MidiEvent(metaMessage(MARKER_TYPE), SEQUENCE_TICKS));
+
+            return created;
         } catch (InvalidMidiDataException e) {
             throw new AssertionError("cannot build a sequence", e);
         }

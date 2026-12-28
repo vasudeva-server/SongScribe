@@ -582,10 +582,12 @@ public final class ScoreView
     /**
      * @param playing the note that plays, or null when no note plays
      */
-    public void setPlaying(LineHighlights.@Nullable Playing playing) {
+    public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
+        var linesReached = playing == null ? null : playing.linesReached();
+
         for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-            var isReached = playing != null && playing.linesReached().contains(linePanel.getLineIndex());
-            linePanel.getLineComponent().setPlaying(isReached ? playing : null);
+            var isReached = linesReached != null && linesReached.contains(linePanel.getLineIndex());
+            linePanel.getLineComponent().setPlayingNote(isReached ? playing : null);
         }
     }
 

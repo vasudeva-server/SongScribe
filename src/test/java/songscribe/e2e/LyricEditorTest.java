@@ -375,8 +375,8 @@ class LyricEditorTest extends E2ETest {
      */
     private void assertBothLinesHighlightWhilePlaying(ElementLocation noteLocation, String note) {
         var highlights = playback.readWhilePlaying(score, noteLocation, note, () -> new LineHighlights.Playing[]{
-            score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlaying(),
-            score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlaying()
+            score.lineComponentOf(ScoreDriver.FIRST_LINE).getPlayingNote(),
+            score.lineComponentOf(ScoreDriver.SECOND_LINE).getPlayingNote()
         });
 
         assertThat(highlights)

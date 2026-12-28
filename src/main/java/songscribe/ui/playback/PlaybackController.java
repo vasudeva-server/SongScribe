@@ -47,9 +47,8 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
- * The playback of the song that a score view shows. A change of the instrument, the tempo, the note
- * duration or Play with repeats reaches the song while it plays. Use it on the event dispatch thread
- * only.
+ * The playback of the song that a score view shows. A change of the instrument, the tempo or the note
+ * duration reaches the song while it plays. Use it on the event dispatch thread only.
  */
 public final class PlaybackController {
 
@@ -103,12 +102,6 @@ public final class PlaybackController {
         }
     }
 
-    /**
-     * Stops the song when one plays, and otherwise plays it from the start of the music selection,
-     * or from its beginning when nothing is selected. With Loop on, the playback repeats from where it
-     * started until it is stopped, except from a selection of a single element: it goes to the end of
-     * the song and then repeats the whole song from its beginning.
-     */
     public void togglePlayStop() {
         if (isPlaying()) {
             stop();
@@ -158,9 +151,10 @@ public final class PlaybackController {
 
         private Playback(SequencePlayer player, @Nullable ElementRangeInLine noteSelection)
             throws InvalidMidiDataException {
-            course = PlaybackCourse.of(noteSelection, Prefs.get(PrefsKey.LOOP_PLAYBACK));
-            var script = buildScript();
-            run = player.start(this, script.sequence(), script.passes());
+            course = PlaybackCourse.of(
+                noteSelection,
+                Prefs.get(PrefsKey.LOOP_PLAYBACK) ? PlaybackCourse.Loop.ON : PlaybackCourse.Loop.OFF);
+            run = player.start(this, buildScript());
 
             // After the sequence is built, which reads the computed value: it reports no change
             // before its first read.
@@ -174,7 +168,7 @@ public final class PlaybackController {
 
             if (location != null) {
                 var line = score.getSong().getLine(location.lineIndex());
-                score.setPlaying(new LineHighlights.Playing(line, location.elementIndex()));
+                score.setPlayingNote(new LineHighlights.Playing(line, location.elementIndex()));
             }
         }
 
@@ -182,21 +176,20 @@ public final class PlaybackController {
         public void useDidEnd() {
             playback = null;
             bindings.dispose();
-            score.setPlaying(null);
+            score.setPlayingNote(null);
             MessageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.STOPPED));
         }
 
         private void applyPrefsDuringPlayback() {
             try {
-                var script = buildScript();
-                run.replaceSequence(script.sequence(), script.passes());
+                run.replaceSequence(buildScript().sequence());
             } catch (InvalidMidiDataException e) {
                 LOG.error("Failed to rebuild sequence during playback", e);
                 stop();
             }
         }
 
-        private PlaybackCourse.Script buildScript() throws InvalidMidiDataException {
+        private SequencePlayer.Script buildScript() throws InvalidMidiDataException {
             return course.script(score.getSong(), CHOSEN_SETTINGS.get());
         }
     }

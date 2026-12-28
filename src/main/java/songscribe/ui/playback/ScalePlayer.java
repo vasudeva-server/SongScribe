@@ -78,7 +78,7 @@ public final class ScalePlayer {
      */
     public static void start(SequencePlayer player) throws InvalidMidiDataException {
         // Stored after the start, because the start ends an earlier scale, which clears the field.
-        scaleRun = player.start(SCALE_USE, buildSequence(), SequencePlayer.Passes.ENDLESS);
+        scaleRun = player.start(SCALE_USE, new SequencePlayer.Script.Endless(buildSequence(), 0));
         PLAYING.set(true);
     }
 
