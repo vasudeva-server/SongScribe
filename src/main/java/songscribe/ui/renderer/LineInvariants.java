@@ -47,7 +47,7 @@ import songscribe.ui.ViewScale;
  */
 public record LineInvariants(
     LineHighlights highlights,
-    double middleLineYSs,
+    MiddleLine middleLine,
     LayoutResult layoutResult,
     LyricFontMetrics lyricFontMetrics,
     ViewScale viewScale,
@@ -76,14 +76,14 @@ public record LineInvariants(
 
     /** The zero of Y is then the middle staff line. The caller restores the transform. */
     void translateToLayoutSpace(Graphics2D g2) {
-        g2.translate(0, middleLineYSs);
+        g2.translate(0, middleLine.ySs());
     }
 
     double layoutYToComponentYSs(double layoutYSs) {
-        return middleLineYSs + layoutYSs;
+        return middleLine.toComponentYSs(layoutYSs);
     }
 
     double staffPositionToComponentYSs(StaffPosition position) {
-        return layoutYToComponentYSs(position.toSs());
+        return middleLine.toComponentYSs(position);
     }
 }

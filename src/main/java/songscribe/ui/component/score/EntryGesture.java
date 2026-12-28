@@ -31,29 +31,11 @@ import songscribe.ui.UIUtils;
  * The clicks at one place that the toolkit counts as one gesture. Once the first click makes an
  * entry, the later ones do nothing, so a double-click never enters twice or opens an editor on what
  * it entered. A first press anywhere else in the application, or the loss of the front by a window,
- * ends the gesture. Each click belongs to the interaction that its press belonged to. Event thread
- * only.
+ * ends the gesture. Event thread only.
  */
 public final class EntryGesture {
 
-    /** The interaction that a press on a line, and so the click that follows it, belongs to. */
-    public enum Owner {
-
-        /** The press places a grace note, or is refused as one. */
-        GRACE_NOTE,
-
-        /** The press is for the host of a grace note that waits for one. */
-        HOST,
-
-        /** The press is for a pending placement. */
-        PLACEMENT,
-
-        ORDINARY
-    }
-
     private static boolean taken = false;
-
-    private static Owner owner = Owner.ORDINARY;
 
     private EntryGesture() {
     }
@@ -82,21 +64,8 @@ public final class EntryGesture {
         }
     }
 
-    /**
-     * The owner stays, because the application can go to the background between a press and its
-     * click.
-     */
     private static void begin() {
         taken = false;
-    }
-
-    /** Call for each press that a line handles, whatever its click count. */
-    static void setOwner(Owner newOwner) {
-        owner = newOwner;
-    }
-
-    static Owner owner() {
-        return owner;
     }
 
     /** Call before the edit, because an alert of the edit handles events while it is open. */
@@ -104,7 +73,7 @@ public final class EntryGesture {
         taken = true;
     }
 
-    static boolean isTaken() {
-        return taken;
+    static boolean swallows(MouseEvent e) {
+        return e.getClickCount() > 1 && taken;
     }
 }

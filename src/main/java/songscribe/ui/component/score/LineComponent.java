@@ -76,6 +76,7 @@ import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
+import songscribe.ui.renderer.MiddleLine;
 import songscribe.util.GraphicsState;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
@@ -110,6 +111,8 @@ public class LineComponent extends ScoreComponent
      * {@code null} when the most recent press hit no element.
      */
     private @Nullable Integer pressHitIndex;
+
+    private PressOwner pressOwner = PressOwner.ORDINARY;
 
     private final LineSelectionHandler selectionHandler = new LineSelectionHandler(this);
 
@@ -177,20 +180,20 @@ public class LineComponent extends ScoreComponent
         return lineIndex;
     }
 
-    public double getMiddleLineYSs() {
+    public MiddleLine getMiddleLine() {
         // The painted extent: the staff must sit where StaffLinesLayout reserved room for it,
         // and that reservation is floored. Using the measured content here would draw the staff
         // above the component's own top on any line whose ink stops at the staff, clipping it and
         // overlapping the line above.
-        return requireLayoutResult().paintAboveMidlineSs();
+        return new MiddleLine(requireLayoutResult().paintAboveMidlineSs());
     }
 
     public Ss getStaffTopYSs() {
-        return new Ss(getMiddleLineYSs() - Staff.STAFF_HALF_SS);
+        return new Ss(getMiddleLine().toComponentYSs(-Staff.STAFF_HALF_SS));
     }
 
     public Ss getStaffBottomYSs() {
-        return new Ss(getMiddleLineYSs() + Staff.STAFF_HALF_SS);
+        return new Ss(getMiddleLine().toComponentYSs(Staff.STAFF_HALF_SS));
     }
 
     public void setPlaying(LineHighlights.@Nullable Playing playing) {
@@ -248,7 +251,7 @@ public class LineComponent extends ScoreComponent
     }
 
     private CommittedLayout performLayout() {
-        var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement());
+        var layoutEngine = new LayoutEngine(getScoreView().getLyricMeasurement());
         var result = layoutEngine.layout(line, enteringLyricMark);
         var committed = CommittedLayout.of(result);
 
@@ -266,7 +269,7 @@ public class LineComponent extends ScoreComponent
      * synchronously would re-enter painting.
      */
     private void warnLineOverflows() {
-        if (!scoreView.getDocument().claimOverflowWarning()) {
+        if (!getScoreView().getDocument().claimOverflowWarning()) {
             return;
         }
 
@@ -425,7 +428,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        switch (EntryGesture.owner()) {
+        switch (pressOwner) {
             case GRACE_NOTE -> {
                 // The press did all the work. The platform can still send a click for it.
             }
@@ -448,11 +451,11 @@ public class LineComponent extends ScoreComponent
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
             // preview over the "?", and nothing below this should insert an element or
             // re-resolve the click to a note.
-            if (UIUtils.isLeftDoubleClick(e) && scoreView.getActiveLyricEditor() == null) {
+            if (UIUtils.isLeftDoubleClick(e) && getScoreView().getActiveLyricEditor() == null) {
                 var element = editableLyricElement(clickHit);
 
                 if (element != null) {
-                    LyricEditor.deselectAndOpenOn(scoreView, line, line.getElementIndex(element));
+                    LyricEditor.deselectAndOpenOn(getScoreView(), line, line.getElementIndex(element));
                 }
             }
 
@@ -527,7 +530,7 @@ public class LineComponent extends ScoreComponent
     }
 
     private boolean editLyricOnDoubleClickedElement(@Nullable HitTarget clickHit) {
-        if (scoreView.getActiveLyricEditor() != null) {
+        if (getScoreView().getActiveLyricEditor() != null) {
             return false;
         }
 
@@ -545,7 +548,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        LyricEditor.deselectAndOpenOn(scoreView, line, targetIndex);
+        LyricEditor.deselectAndOpenOn(getScoreView(), line, targetIndex);
         return true;
     }
 
@@ -628,7 +631,7 @@ public class LineComponent extends ScoreComponent
         // the grace note entry and the placement, because a press during playback is for neither,
         // even when playback stops before its click.
         if (PlaybackController.isPlaying()) {
-            EntryGesture.setOwner(EntryGesture.Owner.ORDINARY);
+            pressOwner = PressOwner.ORDINARY;
             return;
         }
 
@@ -639,7 +642,7 @@ public class LineComponent extends ScoreComponent
         var entryOwner = getGraceEntry().mousePressed(this, e);
 
         if (entryOwner != null) {
-            EntryGesture.setOwner(entryOwner);
+            pressOwner = entryOwner;
             return;
         }
 
@@ -649,11 +652,11 @@ public class LineComponent extends ScoreComponent
         // to SELECT and selects the whole line, while the placement is still pending.
         // Replacing a line means selecting it before Cmd+V.
         if (getInsertionPointMode().isInProgress()) {
-            EntryGesture.setOwner(EntryGesture.Owner.PLACEMENT);
+            pressOwner = PressOwner.PLACEMENT;
             return;
         }
 
-        EntryGesture.setOwner(EntryGesture.Owner.ORDINARY);
+        pressOwner = PressOwner.ORDINARY;
 
         // In EDIT mode, alt+click anywhere and a plain click on the staff lines in the clef/key
         // signature area both switch to SELECT mode, then fall through to normal handling so the
@@ -664,7 +667,7 @@ public class LineComponent extends ScoreComponent
         // the press dispatch, all below.
         var pressHit = selectionHandler.hitTestViewPoint(e.getPoint());
 
-        if (scoreView.getMode() == Mode.EDIT
+        if (getScoreView().getMode() == Mode.EDIT
             && (e.isAltDown() || pressHit instanceof HitTarget.StaffLine)) {
             Actions.SELECT_MODE_ACTION.perform(this);
         }
@@ -673,7 +676,7 @@ public class LineComponent extends ScoreComponent
         // is. The mode is re-checked because an alt+click or a staff-line hit above may have just
         // switched us to SELECT, where the selection handler below handles lyrics along with
         // everything else.
-        if (scoreView.getMode() == Mode.EDIT
+        if (getScoreView().getMode() == Mode.EDIT
             && selectionHandler.handleEditModePress(pressHit)) {
             return;
         }
@@ -681,7 +684,7 @@ public class LineComponent extends ScoreComponent
         // In SELECT mode, a note head press starts a pitch drag. The drag handler reads this same
         // cascade result rather than hit-testing again, so a lyric that outranked an element
         // rectangle reaching into the lyric row can never be mistaken for a note to drag.
-        if (scoreView.getNoteDragHandler().handlePress(this, e, pressHit)) {
+        if (getScoreView().getNoteDragHandler().handlePress(this, e, pressHit)) {
             return;
         }
 
@@ -799,11 +802,11 @@ public class LineComponent extends ScoreComponent
 
     private Rectangle toBoundsViewPx(Rectangle2D boundsSs) {
         var viewScale = getViewScale();
-        var middleLineYSs = getMiddleLineYSs();
+        var middleLine = getMiddleLine();
         var leftXViewPx = viewScale.toViewPx(new Ss(boundsSs.getMinX())).positionPx();
         var rightXViewPx = viewScale.toViewPx(new Ss(boundsSs.getMaxX())).positionPx();
-        var topYViewPx = viewScale.toViewPx(new Ss(boundsSs.getMinY() + middleLineYSs)).positionPx();
-        var bottomYViewPx = viewScale.toViewPx(new Ss(boundsSs.getMaxY() + middleLineYSs)).positionPx();
+        var topYViewPx = viewScale.toViewPx(new Ss(middleLine.toComponentYSs(boundsSs.getMinY()))).positionPx();
+        var bottomYViewPx = viewScale.toViewPx(new Ss(middleLine.toComponentYSs(boundsSs.getMaxY()))).positionPx();
         return new Rectangle(leftXViewPx, topYViewPx, rightXViewPx - leftXViewPx, bottomYViewPx - topYViewPx);
     }
 

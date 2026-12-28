@@ -359,7 +359,7 @@ public final class PreviewElementManager {
         }
     }
 
-    public static void installOverlay(OverlayHost host) {
+    public static void installOverlay(ScoreView host) {
         PreviewCursorHider.discard();
         PreviewOverlayRegistry.install(host);
     }
@@ -500,7 +500,7 @@ public final class PreviewElementManager {
 
         // Distance of the mouse from the middle staff line, the form the pitch grid is
         // addressed in.
-        var mouseOffsetSs = mouseYSs - lc.getMiddleLineYSs();
+        var mouseOffsetSs = lc.getMiddleLine().toLayoutYSs(mouseYSs);
         var resolvedPosition = StaffPosition.atSs(mouseOffsetSs);
 
         if (resolvedPosition == null) {

@@ -23,7 +23,7 @@ import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
-import songscribe.ui.component.InsertionPointOverlay;
+import songscribe.ui.component.InsertionPointBanner;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.edit.EditModeManager;
@@ -60,8 +60,8 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
     }
 
     @Override
-    public InsertionPointOverlay.Text overlayText() {
-        return new InsertionPointOverlay.Text(
+    public InsertionPointBanner.Text bannerText() {
+        return new InsertionPointBanner.Text(
             Strings.get(Strings.INSERTION_MODE_KEY_CHANGE_TITLE),
             Strings.get(Strings.INSERTION_MODE_KEY_CHANGE_HINT));
     }

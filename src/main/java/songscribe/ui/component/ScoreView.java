@@ -92,8 +92,8 @@ import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.LintCalloutController;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.NoteDragHandler;
-import songscribe.ui.component.score.OverlayHost;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.RecordedInkOverlay;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.platform.mac.PinchGesture;
@@ -114,8 +114,7 @@ public final class ScoreView
     extends JComponent
     implements
     InputHandlerCallback,
-    SelectionProvider,
-    OverlayHost {
+    SelectionProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
 
@@ -917,7 +916,6 @@ public final class ScoreView
      * painting over the editor is a defect. The ordering belongs to this container, not to
      * registration order: every overlay sits directly beneath {@link #LYRIC_EDITOR_Z_ORDER}.
      */
-    @Override
     public void addOverlay(JComponent overlay) {
         add(overlay);
 
@@ -929,18 +927,6 @@ public final class ScoreView
         // immediately below it and above everything else.
         var occupiedByEditor = activeLyricEditor != null && activeLyricEditor != overlay;
         setComponentZOrder(overlay, occupiedByEditor ? LYRIC_EDITOR_Z_ORDER + 1 : LYRIC_EDITOR_Z_ORDER);
-    }
-
-    @Override
-    public void removeOverlay(JComponent overlay) {
-        var bounds = overlay.getBounds();
-        remove(overlay);
-        repaint(bounds);
-    }
-
-    @Override
-    public JComponent getHostComponent() {
-        return this;
     }
 
     /**
@@ -955,7 +941,7 @@ public final class ScoreView
     protected void validateTree() {
         super.validateTree();
 
-        forEachLineOverlay(LineOverlayComponent::updateBounds);
+        forEachLineOverlay(LineOverlayComponent.class, LineOverlayComponent::updateBounds);
     }
 
     /**
@@ -964,13 +950,15 @@ public final class ScoreView
      */
     void retargetOverlays() {
         // retarget() ends in showOn(), which recomputes the bounds itself.
-        forEachLineOverlay(LineOverlayComponent::retarget);
+        forEachLineOverlay(RecordedInkOverlay.class, RecordedInkOverlay::retarget);
     }
 
-    private void forEachLineOverlay(Consumer<? super LineOverlayComponent> action) {
+    private <T extends LineOverlayComponent> void forEachLineOverlay(Class<T> type, Consumer<? super T> action) {
         for (var i = 0; i < getComponentCount(); i++) {
-            if (getComponent(i) instanceof LineOverlayComponent overlay) {
-                action.accept(overlay);
+            var component = getComponent(i);
+
+            if (type.isInstance(component)) {
+                action.accept(type.cast(component));
             }
         }
     }

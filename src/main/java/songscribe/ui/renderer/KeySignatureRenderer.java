@@ -64,7 +64,7 @@ public final class KeySignatureRenderer {
 
             if (placement instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
                 BarRenderer.drawSingleBarLine(
-                    g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.middleLineYSs()));
+                    g2, new Point2D.Double(withBarLine.barLineXSs(), invariants.middleLine().ySs()));
             }
 
             drawRun(invariants, placement.run(), placement.accidentalsXSs(), g2);

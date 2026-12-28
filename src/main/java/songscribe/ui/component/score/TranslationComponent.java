@@ -62,11 +62,15 @@ public class TranslationComponent extends ScoreComponent {
             return 0;
         }
 
-        var lyricsFont = toViewFont(getFont());
+        var textLines = textLines(song);
 
         return Math.max(
-            TextMeasurement.widestLineAdvance(headerFont(lyricsFont), headerText(song)),
-            TextMeasurement.widestLineAdvance(lyricsFont, song.getTranslatedLyrics()));
+            TextMeasurement.widestLineAdvance(headerFont(textLines.font()), headerText(song)),
+            textLines.widthViewPx());
+    }
+
+    private TextLines textLines(Song song) {
+        return new TextLines(song.getTranslatedLyrics(), toViewFont(getFont()));
     }
 
     @Override
@@ -77,10 +81,9 @@ public class TranslationComponent extends ScoreComponent {
             return;
         }
 
-        var translation = song.getTranslatedLyrics();
-
         try (var _ = GraphicsState.save(g2)) {
-            var lyricsFont = toViewFont(getFont());
+            var textLines = textLines(song);
+            var lyricsFont = textLines.font();
 
             var headerFont = headerFont(lyricsFont);
             g2.setFont(headerFont);
@@ -96,9 +99,7 @@ public class TranslationComponent extends ScoreComponent {
             yViewPx += headerMetrics.getHeight();
             yViewPx += headerGapViewPx(lyricsFont);
 
-            g2.setFont(lyricsFont);
-
-            drawTextLines(translation, new Point2D.Float(xViewPx, yViewPx), g2);
+            textLines.draw(new Point2D.Float(xViewPx, yViewPx), g2);
         }
     }
 
@@ -110,14 +111,13 @@ public class TranslationComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var translation = song.getTranslatedLyrics();
-
-        var lyricsFont = toViewFont(getFont());
+        var textLines = textLines(song);
+        var lyricsFont = textLines.font();
 
         var headerMetrics = TextMeasurement.fontMetrics(headerFont(lyricsFont));
         var heightViewPx = (float) marginTopViewPx() + headerMetrics.getHeight();
         heightViewPx += headerGapViewPx(lyricsFont);
-        heightViewPx += textLinesHeightViewPx(translation, lyricsFont);
+        heightViewPx += textLines.heightViewPx();
 
         return new Dimension(
             toViewPx(song.getLineWidthSs()).sizePx(),

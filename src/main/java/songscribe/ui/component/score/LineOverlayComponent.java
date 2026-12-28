@@ -20,26 +20,25 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
 import java.awt.Point;
-import java.awt.Toolkit;
-import java.awt.image.BufferedImage;
+import java.util.Objects;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.smufl.BBox;
+import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicUtils;
 
 /**
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
  * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
- * Each overlay is a child of an {@link OverlayHost}, sized to cover the ink it draws.
+ * Each overlay is a child of its {@link ScoreView} from its construction on, sized to cover the ink
+ * it draws.
  *
  * <h2>No mouse listeners</h2>
  * This class registers no mouse or mouse-motion listeners: a listener-free component is never
@@ -55,15 +54,7 @@ public abstract class LineOverlayComponent extends JComponent {
      */
     private static final int INK_PAD_VIEW_PX = 1;
 
-    /** {@code null} when headless, where the toolkit makes no cursor. */
-    private static final @Nullable Cursor HIDDEN_CURSOR = GraphicsEnvironment.isHeadless()
-        ? null
-        : Toolkit.getDefaultToolkit().createCustomCursor(
-            new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB),
-            new Point(),
-            "hidden-cursor");
-
-    private OverlayHost host;
+    private final ScoreView host;
 
     /**
      * Null when it has none.
@@ -71,18 +62,12 @@ public abstract class LineOverlayComponent extends JComponent {
     @Nullable
     private LineComponent targetLine;
 
-    @Nullable
-    private Point lastLineOriginViewPx;
-
-    private double lastViewPxPerSs;
-
     /** Null while the overlay is hidden. */
     @Nullable
-    private PlacedInk lastPlacedInk;
+    private Shown shown;
 
-    private final Point lineOriginInComponentViewPx = new Point();
-
-    private boolean hidesCursor;
+    private record Shown(
+        Point lineOriginViewPx, double viewPxPerSs, PlacedInk ink, Point originInComponentViewPx) {}
 
     /** What an overlay shows on its target line: the size of the ink, and its drawing. */
     protected interface PlacedInk {
@@ -100,17 +85,14 @@ public abstract class LineOverlayComponent extends JComponent {
         void paint(Graphics2D g2);
     }
 
-    protected LineOverlayComponent(OverlayHost host) {
+    protected LineOverlayComponent(ScoreView host) {
         this.host = host;
         setOpaque(false);
 
-        // Swing defaults a fresh component to visible, but an overlay has no target and no
-        // bounds until something sets one — and updateHostCursor() reads isVisible() across the
-        // host's children, so a never-targeted overlay that still claims to be visible would
-        // suppress the system cursor over the whole score on another overlay's behalf. Nothing
-        // paints either way (the bounds are 0x0); this keeps the flag honest rather than relying
-        // on the first validation pass to correct it.
+        // Swing defaults a fresh component to visible, but an overlay has no placement until
+        // updateBounds gives it one.
         setVisible(false);
+        host.addOverlay(this);
     }
 
     /**
@@ -124,28 +106,8 @@ public abstract class LineOverlayComponent extends JComponent {
         return true;
     }
 
-    public final OverlayHost getHost() {
+    public final ScoreView getHost() {
         return host;
-    }
-
-    /**
-     * Under pagination a {@code LinePanel} can be reparented onto another page, so the overlay
-     * must follow the line rather than merely hide.
-     */
-    public final void setHost(OverlayHost newHost) {
-        if (newHost == host) {
-            return;
-        }
-
-        host.removeOverlay(this);
-
-        // Recompute against the host being left before adopting the new one, so the old host
-        // stops suppressing the cursor on this overlay's behalf.
-        updateHostCursor();
-        host = newHost;
-        forgetCachedGeometry();
-        newHost.addOverlay(this);
-        updateBounds();
     }
 
     /** Null when it has none. */
@@ -166,49 +128,26 @@ public abstract class LineOverlayComponent extends JComponent {
     /** Null when there is nothing to show on {@code line}, which hides the overlay. */
     protected abstract @Nullable PlacedInk placedInk(LineComponent line);
 
-    final void setHidesCursor(boolean hides) {
-        if (hides == hidesCursor) {
-            return;
-        }
-
-        hidesCursor = hides;
-
-        // Both cursors are necessary: the host covers the line, but over this overlay's ink the
-        // overlay is the deepest component under the pointer, and Swing takes the cursor from it
-        // even though it has no mouse listener.
-        setCursor(hides ? HIDDEN_CURSOR : null);
-        updateHostCursor();
-    }
-
-    /**
-     * Called after the line components are recreated, so an overlay recovers without waiting for
-     * a mouse-motion event. The default is a no-op.
-     */
-    @SuppressWarnings("NoopMethodInAbstractClass")
-    public void retarget() {
-        // Overridden by overlays whose target is owned by a manager.
-    }
-
     /**
      * Cheap enough for every validation pass. Subclasses whose ink changed must call
      * {@link #showOn} instead.
      */
     public final void updateBounds() {
         var line = targetLine;
-        var hostComponent = host.getHostComponent();
 
         // A line component from a previous layout rebuild is stale — it is no longer in the
-        // host's hierarchy, so its origin there is meaningless. Under pagination this also
-        // catches a line reparented onto a different page than this overlay's host.
-        if (line == null || !SwingUtilities.isDescendingFrom(line, hostComponent)) {
+        // host's hierarchy, so its origin there is meaningless.
+        if (line == null || !SwingUtilities.isDescendingFrom(line, host)) {
             hideOverlay();
             return;
         }
 
-        var lineOriginViewPx = SwingUtilities.convertPoint(line, 0, 0, hostComponent);
+        var lineOriginViewPx = SwingUtilities.convertPoint(line, 0, 0, host);
         var viewPxPerSs = line.getViewScale().viewPxPerSs();
 
-        if (isVisible() && lineOriginViewPx.equals(lastLineOriginViewPx) && viewPxPerSs == lastViewPxPerSs) {
+        if (shown != null
+            && lineOriginViewPx.equals(shown.lineOriginViewPx())
+            && viewPxPerSs == shown.viewPxPerSs()) {
             return;
         }
 
@@ -228,28 +167,18 @@ public abstract class LineOverlayComponent extends JComponent {
         var rightViewPx = (int) Math.ceil(lineOriginViewPx.x + inkSs.rightSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
         var bottomViewPx = (int) Math.ceil(lineOriginViewPx.y + inkSs.bottomSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
 
-        lastLineOriginViewPx = lineOriginViewPx;
-        lastViewPxPerSs = viewPxPerSs;
-        lastPlacedInk = placedInk;
-
         // Derived from the final bounds rather than from the ink origin, so the paint translate
         // carries no rounding error relative to the bounds actually set.
-        lineOriginInComponentViewPx.setLocation(lineOriginViewPx.x - leftViewPx, lineOriginViewPx.y - topViewPx);
+        var originInComponentViewPx = new Point(lineOriginViewPx.x - leftViewPx, lineOriginViewPx.y - topViewPx);
+        shown = new Shown(lineOriginViewPx, viewPxPerSs, placedInk, originInComponentViewPx);
 
         setBounds(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx);
         setVisible(true);
-        updateHostCursor();
     }
 
     @Override
     protected final void paintComponent(Graphics g) {
-        var line = targetLine;
-        var placedInk = lastPlacedInk;
-
-        if (line == null || placedInk == null) {
-            return;
-        }
-
+        var placement = Objects.requireNonNull(shown);
         var g2 = (Graphics2D) g.create();
 
         try {
@@ -258,12 +187,13 @@ public abstract class LineOverlayComponent extends JComponent {
 
             // The ink is in the line's coordinate space; this component's graphics origin is its
             // own top-left, so shift back to where the line's origin falls.
-            g2.translate(lineOriginInComponentViewPx.x, lineOriginInComponentViewPx.y);
+            var originViewPx = placement.originInComponentViewPx();
+            g2.translate(originViewPx.x, originViewPx.y);
 
-            var scale = line.getViewScale().viewPxPerSs();
+            var scale = placement.viewPxPerSs();
             g2.scale(scale, scale);
 
-            placedInk.paint(g2);
+            placement.ink().paint(g2);
         } finally {
             g2.dispose();
         }
@@ -271,50 +201,10 @@ public abstract class LineOverlayComponent extends JComponent {
 
     private void hideOverlay() {
         forgetCachedGeometry();
-
-        // Already hidden means the host cursor already reflects this overlay's absence, and
-        // recomputing it would walk the host's children for nothing. The host's validateTree()
-        // calls updateBounds() on every overlay whenever any one of them moves, so the
-        // inactive ones land here on every pass.
-        if (!isVisible()) {
-            return;
-        }
-
         setVisible(false);
-
-        // After setVisible, never before: the recompute reads this overlay's own visibility.
-        updateHostCursor();
-    }
-
-    /**
-     * The host is the right place: it is the shared ancestor of the line and this overlay.
-     * Derived from the children on every call, because a host is shared by every overlay
-     * attached to it and one must not restore the cursor out from under another that is still
-     * suppressing it. Clears to null, not {@link Cursor#getDefaultCursor()}, which would break
-     * inheritance for everything underneath.
-     */
-    private void updateHostCursor() {
-        var hostComponent = host.getHostComponent();
-        var hideCursor = false;
-
-        // Indexed rather than getComponents(), which returns a defensive copy: this runs on
-        // every overlay show/hide, and the same traversal is used by the host's own bounds
-        // refresh, so both read the hierarchy the same way.
-        for (var i = 0; i < hostComponent.getComponentCount(); i++) {
-            if (hostComponent.getComponent(i) instanceof LineOverlayComponent overlay
-                && overlay.isVisible()
-                && overlay.hidesCursor) {
-                hideCursor = true;
-                break;
-            }
-        }
-
-        hostComponent.setCursor(hideCursor ? HIDDEN_CURSOR : null);
     }
 
     private void forgetCachedGeometry() {
-        lastLineOriginViewPx = null;
-        lastViewPxPerSs = 0;
-        lastPlacedInk = null;
+        shown = null;
     }
 }

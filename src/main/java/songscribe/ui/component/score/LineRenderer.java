@@ -109,7 +109,7 @@ class LineRenderer {
 
         return new LineInvariants(
             highlights,
-            lc.getMiddleLineYSs(),
+            lc.getMiddleLine(),
             lc.drawnLayoutResult(),
             score.getLyricFontMetrics(),
             score.getViewScale(),
@@ -134,14 +134,12 @@ class LineRenderer {
             }
 
             var lineWidthSs = invariants.getSong().getLineWidthSs().value();
-            var middleLineYSs = invariants.middleLineYSs();
+            var middleLine = invariants.middleLine();
             var staffLineThicknessSs = EngravingConstants.STAFF_LINE_THICKNESS_SS;
 
             // Staff has 5 lines, middle line (B) is at index 2.
-            // Lines are at: middleLineYSs - 2, middleLineYSs - 1, middleLineYSs,
-            //               middleLineYSs + 1, middleLineYSs + 2
             for (var i = -2; i <= 2; i++) {
-                var centerYSs = middleLineYSs + i;
+                var centerYSs = middleLine.toComponentYSs(i);
                 var staffLine = new Line2D.Double(0, centerYSs, lineWidthSs, centerYSs);
                 GraphicUtils.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
             }

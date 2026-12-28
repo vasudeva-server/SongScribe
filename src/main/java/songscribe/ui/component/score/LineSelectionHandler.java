@@ -121,7 +121,7 @@ class LineSelectionHandler {
     }
 
     private double layoutYSs(Point pointViewPx) {
-        return toSs(pointViewPx.y) - lc.getMiddleLineYSs();
+        return lc.getMiddleLine().toLayoutYSs(toSs(pointViewPx.y));
     }
 
     private Point2D.Double layoutPointSs(Point pointViewPx) {

@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
-import songscribe.ui.component.InsertionPointOverlay;
+import songscribe.ui.component.InsertionPointBanner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
@@ -80,7 +80,7 @@ class ThemeChangeTest extends E2ETest {
             score.loadFixture(SongFixture.THREE_NOTES);
             score.enterEditMode();
             app.clickMenuItem(Actions.KEY_CHANGE_ACTION);
-            var message = app.showingComponentsOf(InsertionPointOverlay.class).iterator().next();
+            var message = app.showingComponentsOf(InsertionPointBanner.class).iterator().next();
             var before = capture(message);
 
             appearance.switchTo(Appearance.LIGHT);

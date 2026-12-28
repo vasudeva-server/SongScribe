@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.smufl.BBox;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
@@ -52,7 +53,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
     protected record InkSource(double originXSs, Supplier<DisplayList> recorder) {
     }
 
-    protected RecordedInkOverlay(OverlayHost host) {
+    protected RecordedInkOverlay(ScoreView host) {
         super(host);
     }
 
@@ -65,7 +66,10 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
         showOn(line);
     }
 
-    @Override
+    /**
+     * Called after the line components are recreated, so an overlay recovers without waiting for
+     * a mouse-motion event.
+     */
     public void retarget() {
         // The line components were recreated, so both the target and the recorded ink refer to a
         // layout that no longer exists.

@@ -28,7 +28,7 @@ That ordering shrinks the work here rather than adding to it:
   
 - It makes print-time overlay suppression (§6) "skip the overlay children" instead of threading a render-mode flag through paint code.
   
-- Overlays become children of the page containing their target line, so overlay ink can never spill onto the gap or an adjacent page. `LineOverlayComponent` already holds its host as a `JComponent` and supports runtime re-homing for exactly this reason.
+- Overlays become children of the page containing their target line, so overlay ink can never spill onto the gap or an adjacent page. The move of an overlay to another host is to be written: the cursor of the host that the overlay leaves must be computed again before the overlay takes the new host.
   
 
 `plans/overlay-components.md` phase 1 task 1 (`ScoreView` → null layout with an explicit `doLayout()`) is discarded by §4 below; its own plan already records that.

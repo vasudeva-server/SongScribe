@@ -23,14 +23,13 @@ package songscribe.ui.component.score;
 import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutElementMemo;
 import songscribe.layout.PreviewPlacement;
 import songscribe.smufl.BBox;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
@@ -44,17 +43,16 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
     private static final double INSERTION_POINT_THICKNESS_SS = 0.25;
 
     /**
-     * Ranges from 0 to elementCount inclusive; null when nothing is tracked. Meaningless while
-     * {@link #getTargetLine()} is null.
+     * Ranges from 0 to elementCount inclusive. Meaningless while {@link #getTargetLine()} is null.
      */
-    private @Nullable Integer targetIndex = null;
+    private int targetIndex;
 
     /** The element whose place the marker shows. */
     private final StaffElement markedElement = ElementType.CROTCHET.newInstance();
 
     private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
 
-    public InsertionMarkerOverlay(OverlayHost host) {
+    public InsertionMarkerOverlay(ScoreView host) {
         super(host);
     }
 
@@ -68,31 +66,22 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
     }
 
     public void clearTarget() {
-        targetIndex = null;
         showOn(null);
     }
 
     @Override
-    protected @Nullable PlacedInk placedInk(LineComponent line) {
-        if (targetIndex == null) {
-            return null;
-        }
-
-        var layoutResult = line.getLayoutResult();
-
-        if (layoutResult == null) {
-            return null;
-        }
+    protected PlacedInk placedInk(LineComponent line) {
+        var layoutResult = line.requireLayoutResult();
 
         // Center the marker on the head the insertion X was computed for, measured per type rather
         // than with the black-notehead constant.
         var xSs = placement.on(layoutResult, markedElement, PreviewPlacement::new).insertionMarkerXSs(targetIndex)
             + markedElement.getGlyphWidthSs() / 2;
 
-        var middleLineYSs = line.getMiddleLineYSs();
+        var middleLine = line.getMiddleLine();
 
         return new MarkerInk(
-            xSs, middleLineYSs + StaffPosition.MIN.toSs(), middleLineYSs + StaffPosition.MAX.toSs());
+            xSs, middleLine.toComponentYSs(StaffPosition.MIN), middleLine.toComponentYSs(StaffPosition.MAX));
     }
 
     private record MarkerInk(double xSs, double topYSs, double bottomYSs) implements PlacedInk {

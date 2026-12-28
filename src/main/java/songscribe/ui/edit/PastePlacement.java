@@ -24,7 +24,7 @@ import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElementRun;
-import songscribe.ui.component.InsertionPointOverlay;
+import songscribe.ui.component.InsertionPointBanner;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
@@ -49,8 +49,8 @@ public final class PastePlacement implements InsertionPointMode.Client {
     }
 
     @Override
-    public InsertionPointOverlay.Text overlayText() {
-        return new InsertionPointOverlay.Text(
+    public InsertionPointBanner.Text bannerText() {
+        return new InsertionPointBanner.Text(
             Strings.get(Strings.INSERTION_MODE_PASTE_TITLE),
             Strings.get(Strings.INSERTION_MODE_PASTE_HINT));
     }

@@ -402,7 +402,7 @@ final class ScoreDriver {
      * @param x measured from the line's left edge
      */
     private Point screenPointOnLine(LineComponent lineComponent, ViewPx x, StaffPosition staffPosition) {
-        var yViewPx = positionViewPx(lineComponent.getMiddleLineYSs() + staffPosition.toSs());
+        var yViewPx = positionViewPx(lineComponent.getMiddleLine().toComponentYSs(staffPosition));
         var locationOnScreen = lineComponent.getLocationOnScreen();
 
         return new Point(locationOnScreen.x + x.positionPx(), locationOnScreen.y + yViewPx);
@@ -425,7 +425,7 @@ final class ScoreDriver {
             var yViewPx = screenPoint.y - lineComponent.getLocationOnScreen().y;
             var distanceSs = scoreView().getViewScale().toSs(new ViewPx(yViewPx)).value();
 
-            return StaffPosition.atSs(distanceSs - lineComponent.getMiddleLineYSs());
+            return StaffPosition.atSs(lineComponent.getMiddleLine().toLayoutYSs(distanceSs));
         });
         assertThat(staffPosition).as("the point is within the pitch range of line %d", lineIndex).isNotNull();
 
@@ -472,9 +472,9 @@ final class ScoreDriver {
     Rectangle layoutRectInLine(LineComponent lineComponent, Rectangle2D rectSs) {
         // The layout's Y origin is the staff midline; the component's is its top edge.
         var leftViewPx = positionViewPx(rectSs.getMinX());
-        var topViewPx = positionViewPx(rectSs.getMinY() + lineComponent.getMiddleLineYSs());
+        var topViewPx = positionViewPx(lineComponent.getMiddleLine().toComponentYSs(rectSs.getMinY()));
         var rightViewPx = positionViewPx(rectSs.getMaxX());
-        var bottomViewPx = positionViewPx(rectSs.getMaxY() + lineComponent.getMiddleLineYSs());
+        var bottomViewPx = positionViewPx(lineComponent.getMiddleLine().toComponentYSs(rectSs.getMaxY()));
 
         return new Rectangle(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx);
     }

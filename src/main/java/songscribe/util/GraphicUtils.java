@@ -172,7 +172,7 @@ public final class GraphicUtils {
             RenderingHints.VALUE_STROKE_NORMALIZE
         );
 
-        // Always on, matching the score's drawing hints (ScoreComponent.initGraphics)
+        // Always on, matching the score's drawing hints (ScoreComponent.paintComponent)
         // so that layout-time measurement agrees with what is drawn.
         g2.setRenderingHint(
             RenderingHints.KEY_FRACTIONALMETRICS,

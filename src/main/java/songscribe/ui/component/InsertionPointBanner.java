@@ -23,6 +23,9 @@ package songscribe.ui.component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -37,14 +40,14 @@ import com.formdev.flatlaf.FlatClientProperties;
 import songscribe.ui.FlatLafKey;
 
 /**
- * Pill shown over the score while the user is picking an insertion point. Added to
- * {@link MainFrame}'s {@link JLayeredPane} by {@code InsertionPointMode}, never as the glass pane,
- * which {@link ActivationGate} owns exclusively.
+ * Pill shown over the score while the user is picking an insertion point. It goes on
+ * {@link MainFrame}'s {@link JLayeredPane}, never as the glass pane, which {@link ActivationGate}
+ * owns exclusively.
  *
  * <p>Carries no mouse listeners: a listener-free component is never an AWT mouse-event target,
  * so clicks over the pill fall through to the score underneath, as placement requires.
  */
-public final class InsertionPointOverlay extends JComponent {
+public final class InsertionPointBanner extends JComponent {
 
     /**
      * Both strings are already localized — a client hands over the resolved text, not a key.
@@ -56,13 +59,44 @@ public final class InsertionPointOverlay extends JComponent {
     private final ScoreView scoreView;
     private final Pill pill;
 
-    public InsertionPointOverlay(ScoreView scoreView, Text text) {
+    private final ComponentListener boundsListener = new ComponentAdapter() {
+        @Override
+        public void componentResized(ComponentEvent e) {
+            cover((JLayeredPane) e.getComponent());
+        }
+    };
+
+    public InsertionPointBanner(ScoreView scoreView, Text text) {
         this.scoreView = scoreView;
         setOpaque(false);
         setLayout(null);
 
         pill = new Pill(text);
         add(pill);
+    }
+
+    public void raise() {
+        var layeredPane = MainFrame.getInstance().getLayeredPane();
+
+        layeredPane.addComponentListener(boundsListener);
+        cover(layeredPane);
+        layeredPane.add(this, JLayeredPane.PALETTE_LAYER);
+
+        layeredPane.revalidate();
+        layeredPane.repaint();
+    }
+
+    public void drop() {
+        var layeredPane = MainFrame.getInstance().getLayeredPane();
+
+        layeredPane.removeComponentListener(boundsListener);
+        layeredPane.remove(this);
+        layeredPane.revalidate();
+        layeredPane.repaint();
+    }
+
+    private void cover(JLayeredPane layeredPane) {
+        setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
     }
 
     @Override
@@ -90,7 +124,7 @@ public final class InsertionPointOverlay extends JComponent {
             setBorder(BorderFactory.createEmptyBorder(
                 VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX, VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX));
 
-            var foreground = FlatLafKey.INSERTION_POINT_OVERLAY_FOREGROUND.get();
+            var foreground = FlatLafKey.INSERTION_POINT_BANNER_FOREGROUND.get();
 
             var titleLabel = new JLabel(text.title());
             // A style and not setFont, because a theme change applies the style again and drops a font set by hand.
@@ -115,8 +149,8 @@ public final class InsertionPointOverlay extends JComponent {
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                var arcViewPx = FlatLafKey.INSERTION_POINT_OVERLAY_ARC.get();
-                g2.setColor(FlatLafKey.INSERTION_POINT_OVERLAY_BACKGROUND.get());
+                var arcViewPx = FlatLafKey.INSERTION_POINT_BANNER_ARC.get();
+                g2.setColor(FlatLafKey.INSERTION_POINT_BANNER_BACKGROUND.get());
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), arcViewPx, arcViewPx);
             } finally {
                 g2.dispose();

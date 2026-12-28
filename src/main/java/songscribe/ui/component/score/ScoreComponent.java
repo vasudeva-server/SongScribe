@@ -26,13 +26,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Point2D;
 import javax.swing.JComponent;
 
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
-import songscribe.font.TextMeasurement;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
@@ -46,7 +44,7 @@ public abstract class ScoreComponent extends JComponent {
     private final MouseAdapter mouseAdapter = new MouseAdapter() {
         @Override
         public void mouseClicked(MouseEvent e) {
-            if (UIUtils.isLeftButton(e) && !isLaterClickOfTakenGesture(e)) {
+            if (UIUtils.isLeftButton(e) && !EntryGesture.swallows(e)) {
                 clicked(e);
             }
         }
@@ -59,13 +57,9 @@ public abstract class ScoreComponent extends JComponent {
 
             scoreView.takeFocus();
 
-            if (!isLaterClickOfTakenGesture(e)) {
+            if (!EntryGesture.swallows(e)) {
                 pressed(e);
             }
-        }
-
-        private static boolean isLaterClickOfTakenGesture(MouseEvent e) {
-            return e.getClickCount() > 1 && EntryGesture.isTaken();
         }
 
         @Override
@@ -86,7 +80,7 @@ public abstract class ScoreComponent extends JComponent {
         }
     };
 
-    protected final ScoreView scoreView;
+    private final ScoreView scoreView;
 
     protected ScoreComponent(ScoreView scoreView) {
         this.scoreView = scoreView;
@@ -106,45 +100,17 @@ public abstract class ScoreComponent extends JComponent {
         return getViewScale().toViewPx(ss);
     }
 
-    public Song getSong() {
+    protected Song getSong() {
         return scoreView.getSong();
-    }
-
-    /**
-     * The block of lines fills exactly {@link #textLinesHeightViewPx} for the same text and font.
-     *
-     * @param firstBaselineViewPx the start of the first line's baseline
-     * @param g2 the paint-time graphics, with the font to draw in already set
-     */
-    protected static void drawTextLines(String text, Point2D.Float firstBaselineViewPx, Graphics2D g2) {
-        var lineHeightViewPx = TextMeasurement.fontMetrics(g2.getFont()).getHeight();
-        var yViewPx = firstBaselineViewPx.y;
-
-        for (var line : text.split("\n")) {
-            g2.drawString(line, firstBaselineViewPx.x, yViewPx);
-            yViewPx += lineHeightViewPx;
-        }
-    }
-
-    /**
-     * The height that {@link #drawTextLines} fills with {@code text} set in {@code font}.
-     */
-    protected static int textLinesHeightViewPx(String text, Font font) {
-        return TextMeasurement.fontMetrics(font).getHeight() * text.split("\n").length;
     }
 
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
 
-        var g2 = initGraphics(g);
-        render(g2);
-    }
-
-    protected Graphics2D initGraphics(Graphics g) {
         var g2 = (Graphics2D) g;
         GraphicUtils.setRenderingHints(g2);
-        return g2;
+        render(g2);
     }
 
     protected abstract void render(Graphics2D g2);

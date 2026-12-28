@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.DisplayList;
 import songscribe.ui.renderer.SlideRenderer;
@@ -35,7 +36,7 @@ import songscribe.ui.renderer.SlideRenderer;
  */
 public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
 
-    GraceGlissandoPreviewOverlay(OverlayHost host) {
+    GraceGlissandoPreviewOverlay(ScoreView host) {
         super(host);
     }
 

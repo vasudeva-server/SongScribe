@@ -20,25 +20,20 @@
 
 package songscribe.ui.component.score;
 
-import javax.swing.JComponent;
-
 /**
- * A container that hosts {@link LineOverlayComponent}s as free-floating, absolute-bounds
- * children.
- * <p>
- * Overlays refer to their host through this interface, not by concrete type, so no overlay has
- * to change when the host moves from {@code ScoreView} to {@code PageComponent} under {@code
- * specs/184-pagination.md} §4.
- * <p>
- * Implementors must be {@link JComponent}s and must return {@code false} from
- * {@link JComponent#isOptimizedDrawingEnabled()} — see {@code ScoreView.isOptimizedDrawingEnabled}.
+ * The interaction that a press on a line belongs to. The click that follows the press belongs to the
+ * same interaction.
  */
-public interface OverlayHost {
+public enum PressOwner {
 
-    void addOverlay(JComponent overlay);
+    /** The press places a grace note, or is refused as one. */
+    GRACE_NOTE,
 
-    void removeOverlay(JComponent overlay);
+    /** The press is for the host of a grace note that waits for one. */
+    HOST,
 
-    /** Implementors return {@code this}. */
-    JComponent getHostComponent();
+    /** The press is for a pending placement. */
+    PLACEMENT,
+
+    ORDINARY
 }

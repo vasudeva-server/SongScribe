@@ -214,7 +214,7 @@ final class HitRegionDriver {
         for (var y = 0; y < lineComponent.getHeight(); y++) {
             // Each pixel is converted to the layout space as LineSelectionHandler converts the point of a
             // mouse event.
-            var ySs = y / pixelsPerSs - lineComponent.getMiddleLineYSs();
+            var ySs = lineComponent.getMiddleLine().toLayoutYSs(y / pixelsPerSs);
 
             for (var x = 0; x < lineComponent.getWidth(); x++) {
                 var xSs = x / pixelsPerSs;

@@ -55,18 +55,20 @@ public class FootnotesComponent extends ScoreComponent {
         }
 
         try (var _ = GraphicsState.save(g2)) {
-            var font = toViewFont(getFont());
-            g2.setFont(font);
             g2.setColor(ScoreColors.ELEMENT_COLOR);
 
-            var metrics = TextMeasurement.fontMetrics(font);
+            var textLines = textLines(footnotes);
+            var metrics = TextMeasurement.fontMetrics(textLines.font());
 
-            var textWidthViewPx = TextMeasurement.widestLineAdvance(font, footnotes);
-            var xViewPx = calculateRenderXViewPx(textWidthViewPx);
+            var xViewPx = calculateRenderXViewPx(textLines.widthViewPx());
             var yViewPx = (float) (marginTopViewPx() + metrics.getAscent());
 
-            drawTextLines(footnotes, new Point2D.Float(xViewPx, yViewPx), g2);
+            textLines.draw(new Point2D.Float(xViewPx, yViewPx), g2);
         }
+    }
+
+    private TextLines textLines(String footnotes) {
+        return new TextLines(footnotes, toViewFont(getFont()));
     }
 
     private float calculateRenderXViewPx(double textWidthViewPx) {
@@ -89,7 +91,7 @@ public class FootnotesComponent extends ScoreComponent {
             return new Dimension(0, 0);
         }
 
-        var heightViewPx = marginTopViewPx() + textLinesHeightViewPx(footnotes, toViewFont(getFont()));
+        var heightViewPx = marginTopViewPx() + textLines(footnotes).heightViewPx();
 
         return new Dimension(toViewPx(song.getLineWidthSs()).sizePx(), heightViewPx);
     }

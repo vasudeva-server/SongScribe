@@ -24,6 +24,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.ui.component.ScoreView;
+
 /**
  * Owns the hover-preview overlays. Static like the rest of the preview subsystem's state: only
  * one line across all hosts can carry the preview at a time.
@@ -44,13 +46,9 @@ final class PreviewOverlayRegistry {
     /**
      * Exactly one of each exists for the host's lifetime; none is recreated, only retargeted.
      */
-    static void install(OverlayHost host) {
+    static void install(ScoreView host) {
         overlay = new PreviewElementOverlay(host);
         graceGlissandoOverlay = new GraceGlissandoPreviewOverlay(host);
-
-        for (var installed : installed()) {
-            host.addOverlay(installed);
-        }
     }
 
     /**
@@ -91,7 +89,7 @@ final class PreviewOverlayRegistry {
     /** Does nothing before {@link #install}. */
     static void repaintHost() {
         if (overlay != null) {
-            overlay.getHost().getHostComponent().repaint();
+            overlay.getHost().repaint();
         }
     }
 

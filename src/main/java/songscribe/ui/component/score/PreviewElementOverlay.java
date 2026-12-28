@@ -20,11 +20,18 @@
 
 package songscribe.ui.component.score;
 
+import java.awt.Cursor;
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.image.BufferedImage;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
 import songscribe.layout.LayoutElementMemo;
 import songscribe.layout.PreviewPlacement;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
@@ -38,10 +45,50 @@ import songscribe.ui.renderer.StaffElementRenderer;
  */
 public final class PreviewElementOverlay extends RecordedInkOverlay {
 
+    /** {@code null} when headless, where the toolkit makes no cursor. */
+    private static final @Nullable Cursor HIDDEN_CURSOR = GraphicsEnvironment.isHeadless()
+        ? null
+        : Toolkit.getDefaultToolkit().createCustomCursor(
+            new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB),
+            new Point(),
+            "hidden-cursor");
+
     private final LayoutElementMemo<PreviewPlacement> placement = new LayoutElementMemo<>();
 
-    PreviewElementOverlay(OverlayHost host) {
+    private boolean hidesCursor;
+
+    PreviewElementOverlay(ScoreView host) {
         super(host);
+    }
+
+    /**
+     * The constructor of the superclass calls this before the fields of this class are initialized,
+     * so it can read only a field whose start value is the default.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        super.setVisible(visible);
+        updateHostCursor();
+    }
+
+    void setHidesCursor(boolean hides) {
+        if (hides == hidesCursor) {
+            return;
+        }
+
+        hidesCursor = hides;
+
+        // Both cursors are necessary: the host covers the line, but over this overlay's ink the
+        // overlay is the deepest component under the pointer, and Swing takes the cursor from it
+        // even though it has no mouse listener.
+        setCursor(hides ? HIDDEN_CURSOR : null);
+        updateHostCursor();
+    }
+
+    private void updateHostCursor() {
+        // The host is the shared ancestor of the line and this overlay. Clears to null, not the
+        // default cursor, which would break inheritance for everything underneath.
+        getHost().setCursor(isVisible() && hidesCursor ? HIDDEN_CURSOR : null);
     }
 
     @Override

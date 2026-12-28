@@ -21,11 +21,7 @@
 package songscribe.ui.edit;
 
 import java.awt.MouseInfo;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentListener;
 import java.awt.event.MouseEvent;
-import javax.swing.JLayeredPane;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -36,12 +32,13 @@ import songscribe.layout.LayoutHitTester;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.ui.UIUtils;
-import songscribe.ui.component.InsertionPointOverlay;
+import songscribe.ui.component.InsertionPointBanner;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.InsertionMarkerOverlay;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.component.score.PressOwner;
 
 /**
  * The "pick a spot on a line" interaction, independent of what is put there.
@@ -65,7 +62,7 @@ public final class InsertionPointMode {
     public interface Client {
 
         /** Asked once, on entry. */
-        InsertionPointOverlay.Text overlayText();
+        InsertionPointBanner.Text bannerText();
 
         /**
          * Consulted on every mouse move, so it must be cheap and must not mutate anything.
@@ -110,18 +107,14 @@ public final class InsertionPointMode {
 
         private final Client client;
 
-        private final InsertionPointOverlay overlay;
-
-        private final ComponentListener overlayBoundsListener;
+        private final InsertionPointBanner banner;
 
         /** Null means the mouse has not reached a position the client accepts. */
         private @Nullable Target target = null;
 
-        private PendingPlacement(
-            Client client, InsertionPointOverlay overlay, ComponentListener overlayBoundsListener) {
+        private PendingPlacement(Client client, InsertionPointBanner banner) {
             this.client = client;
-            this.overlay = overlay;
-            this.overlayBoundsListener = overlayBoundsListener;
+            this.banner = banner;
         }
     }
 
@@ -137,7 +130,6 @@ public final class InsertionPointMode {
     public InsertionPointMode(ScoreView scoreView) {
         this.scoreView = scoreView;
         insertionMarkerOverlay = new InsertionMarkerOverlay(scoreView);
-        scoreView.addOverlay(insertionMarkerOverlay);
     }
 
     public boolean isInProgress() {
@@ -146,50 +138,14 @@ public final class InsertionPointMode {
 
     /** Call only while no placement is pending. */
     public void enter(Client client) {
-        var placement = preparePlacement(client);
+        var placement = new PendingPlacement(client, new InsertionPointBanner(scoreView, client.bannerText()));
         pending = placement;
         MessageCenter.post(new InsertionPointModeDidChangeNotification());
         syncTargetToMouse(placement);
 
-        // The banner goes up after the target sync: a full-bleed overlay added first would hide
+        // The banner goes up after the target sync: a full-bleed banner added first would hide
         // the score from the lookup in syncTargetToMouse.
-        raiseOverlay(placement);
-    }
-
-    /** The banner of the result is not on the screen yet. */
-    private PendingPlacement preparePlacement(Client client) {
-        var layeredPane = MainFrame.getInstance().getLayeredPane();
-        var overlay = new InsertionPointOverlay(scoreView, client.overlayText());
-
-        var overlayBoundsListener = new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                overlay.setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
-            }
-        };
-
-        return new PendingPlacement(client, overlay, overlayBoundsListener);
-    }
-
-    private void raiseOverlay(PendingPlacement placement) {
-        var layeredPane = MainFrame.getInstance().getLayeredPane();
-        var overlay = placement.overlay;
-
-        layeredPane.addComponentListener(placement.overlayBoundsListener);
-        overlay.setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
-        layeredPane.add(overlay, JLayeredPane.PALETTE_LAYER);
-
-        layeredPane.revalidate();
-        layeredPane.repaint();
-    }
-
-    private void dropOverlay(PendingPlacement placement) {
-        var layeredPane = MainFrame.getInstance().getLayeredPane();
-
-        layeredPane.removeComponentListener(placement.overlayBoundsListener);
-        layeredPane.remove(placement.overlay);
-        layeredPane.revalidate();
-        layeredPane.repaint();
+        placement.banner.raise();
     }
 
     private void syncTargetToMouse(PendingPlacement placement) {
@@ -226,7 +182,7 @@ public final class InsertionPointMode {
         pending = null;
         MessageCenter.post(new InsertionPointModeDidChangeNotification());
         clearTarget(placement);
-        dropOverlay(placement);
+        placement.banner.drop();
 
         // The mode is idle first, so that a client can start a new placement from its callback.
         placement.client.insertionPointModeDidEnd(outcome);
@@ -260,7 +216,7 @@ public final class InsertionPointMode {
     }
 
     /**
-     * For a click whose press belonged to {@link EntryGesture.Owner#PLACEMENT}. Does nothing when no
+     * For a click whose press belonged to {@link PressOwner#PLACEMENT}. Does nothing when no
      * placement is pending.
      */
     public void mouseClicked(LineComponent lineComponent, MouseEvent e) {

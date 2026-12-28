@@ -48,8 +48,8 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.ActionReflector;
 import songscribe.ui.component.score.AcceptedInsertion;
-import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.component.score.PressOwner;
 import songscribe.ui.component.score.PreviewElementManager;
 
 import static songscribe.message.MessageCenter.post;
@@ -266,16 +266,16 @@ public final class GraceEntry {
     }
 
     /** @return the owner of the press and of its click, or null when the press is not for the entry */
-    public EntryGesture.@Nullable Owner mousePressed(LineComponent lineComponent, MouseEvent e) {
+    public @Nullable PressOwner mousePressed(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> pressToPlaceGraceNote(lineComponent, e);
-            case ButtonHeld _ -> EntryGesture.Owner.GRACE_NOTE;
-            case AwaitingHost _, Pairing _ -> EntryGesture.Owner.HOST;
+            case ButtonHeld _ -> PressOwner.GRACE_NOTE;
+            case AwaitingHost _, Pairing _ -> PressOwner.HOST;
         };
     }
 
     /** @return null when the press is not one with the grace note tool at a place that shows its preview */
-    private EntryGesture.@Nullable Owner pressToPlaceGraceNote(LineComponent lineComponent, MouseEvent e) {
+    private @Nullable PressOwner pressToPlaceGraceNote(LineComponent lineComponent, MouseEvent e) {
         if (!(PreviewElementManager.getPreviewElement() instanceof NoteElement previewNote)
             || previewNote.getType() != ElementType.GRACE_QUAVER) {
             return null;
@@ -293,11 +293,11 @@ public final class GraceEntry {
         // The grace note and its host land as a pair that ends in a note, so only the slots
         // inside an existing pair are refused — the same rule the insertion itself applies.
         if (!line.canInsertElementAt(xIndex)) {
-            return EntryGesture.Owner.GRACE_NOTE;
+            return PressOwner.GRACE_NOTE;
         }
 
         enterGraceNote(lineComponent, previewNote, e);
-        return EntryGesture.Owner.GRACE_NOTE;
+        return PressOwner.GRACE_NOTE;
     }
 
     /** @return true when the event is consumed */
@@ -392,7 +392,7 @@ public final class GraceEntry {
     }
 
     /**
-     * For a click whose press {@link #mousePressed} gave to {@link EntryGesture.Owner#HOST}. Does
+     * For a click whose press {@link #mousePressed} gave to {@link PressOwner#HOST}. Does
      * nothing when no grace note waits for its host.
      */
     public void mouseClicked(LineComponent lineComponent, MouseEvent e) {
