@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.component.toolbar;
+package songscribe.ui.component;
 
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -28,9 +28,9 @@ import javax.swing.SwingConstants;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
-public class Toolbar extends JToolBar {
+public final class Toolbar extends JToolBar {
 
-    public static final Dimension BUTTON_DIMENSION = new Dimension(36, 36);
+    static final Dimension BUTTON_DIMENSION = new Dimension(36, 36);
 
     public Toolbar() {
         super(null, SwingConstants.HORIZONTAL);
@@ -39,7 +39,7 @@ public class Toolbar extends JToolBar {
         setMargin(new Insets(0, 0, 0, 0));
     }
 
-    public static void initButton(AbstractButton button, Dimension size) {
+    static void initButton(AbstractButton button, Dimension size) {
         showAsToolbarButton(button);
         button.setMargin(new Insets(0, 0, 0, 0));
         button.setPreferredSize(size);
@@ -51,7 +51,7 @@ public class Toolbar extends JToolBar {
      * A button outside a {@link JToolBar} is then drawn as one inside it: flat, with a background
      * on hover and press only. The button never takes the focus from the score.
      */
-    public static void showAsToolbarButton(AbstractButton button) {
+    static void showAsToolbarButton(AbstractButton button) {
         button.setFocusable(false);
         button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
     }

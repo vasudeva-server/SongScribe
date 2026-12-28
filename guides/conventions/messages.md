@@ -3,8 +3,8 @@
 ## Naming
 
 - Name a state change `*DidChangeNotification`, name any other event for what did, was or will
-  happen (`DocumentDidLoadNotification`, `DocumentWasSavedNotification`,
-  `MenuWillOpenNotification`), and put both in `songscribe.message.notification`.
+  happen (`DocumentDidLoadNotification`, `DocumentWasSavedNotification`), and put both in
+  `songscribe.message.notification`.
 - Give a message final fields and getters only, and pass its data through the constructor.
 - Name a handler for a `*Notification` after the class minus `Notification`
   (`SongDidChangeNotification` becomes `songDidChange`).

@@ -43,7 +43,7 @@ import songscribe.ui.KeyCellRenderer;
 import songscribe.ui.component.BeatUnitCellRenderer;
 import songscribe.ui.component.ListCellLabel.CellColors;
 import songscribe.ui.component.StatusBar;
-import songscribe.ui.component.toolbar.MainToolbarPanel;
+import songscribe.ui.component.MainToolbarPanel;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -74,7 +74,6 @@ import songscribe.report.ReportRow.LintRow;
 import songscribe.report.ReportRows;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
-import songscribe.ui.component.toolbar.Toolbar;
 import songscribe.util.GraphicUtils;
 
 /**

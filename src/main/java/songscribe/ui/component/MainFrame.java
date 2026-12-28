@@ -82,7 +82,6 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
-import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
@@ -91,7 +90,6 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.VisibleDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
 import songscribe.ui.menu.MainMenuBar;
 import songscribe.ui.platform.mac.MacNativeMenuController;
@@ -627,8 +625,7 @@ public class MainFrame extends JFrame {
         contentPane.setLayout(new BorderLayout());
 
 
-        var toolbarPanel = new MainToolbarPanel(
-            scoreView.getMusicEditOperations(), actions, playbackActions);
+        var toolbarPanel = new MainToolbarPanel(actions, playbackActions);
 
 
         if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
@@ -1130,7 +1127,7 @@ public class MainFrame extends JFrame {
      * The app's content covers the native title bar, so macOS never sees the clicks that zoom
      * the window; double-click-to-zoom is reimplemented here.
      */
-    private final class TitlePanel extends JPanel {
+    private final class TitlePanel extends ToolbarSurfacePanel {
         private TitlePanel() {
             super(new BorderLayout());
 
@@ -1144,12 +1141,6 @@ public class MainFrame extends JFrame {
                     }
                 }
             );
-        }
-
-        @Override
-        public void updateUI() {
-            super.updateUI();
-            setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());
         }
     }
 }

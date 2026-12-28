@@ -22,6 +22,9 @@ package songscribe.ui.component;
 
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 import songscribe.Strings;
 import songscribe.ui.ToolTip;
@@ -32,24 +35,83 @@ import songscribe.util.GraphicUtils;
 /**
  * The toolbar button that drops out a panel of the barline actions.
  */
-public class BarlinePopupButton extends PopupToolbarButton {
+public final class BarlinePopupButton extends BasePopupButton {
 
     private static final String ICON = "barlines.svg";
     private static final int ICON_SIZE_VIEW_PX = 30;
 
-    public BarlinePopupButton(Actions actions) {
+    static final int POPUP_GAP_VIEW_PX = 2;
+    private static final String POPUP_BORDER_CORNER_RADIUS_KEY = "Popup.borderCornerRadius";
+    private static final int POPUP_BORDER_CORNER_RADIUS_VIEW_PX = 8;
+
+    static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
+    static final int TOOLBAR_PADDING_Y_VIEW_PX = 8;
+
+    private final JComponent anchor;
+
+    private final Toolbar toolbar;
+
+    /**
+     * @param anchor the popup opens below this component. The entire toolbar panel is passed, so
+     *     the popup never overlaps the toolbars beside the button
+     */
+    public BarlinePopupButton(Actions actions, JComponent anchor) {
+        var hostedActions = barlinesThenFinal(actions);
         super(
+            hostedActions,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))),
-            barlinesThenFinal(actions)
+            () -> hostedActions.stream().anyMatch(SelectableUIAction::isSelected)
         );
+        this.anchor = anchor;
         setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
+
+        toolbar = new Toolbar();
+
+        for (var action : hostedActions) {
+            var button = new ToolbarToggleButton(action);
+            button.addActionListener(_ -> popup().setVisible(false));
+            toolbar.add(button);
+        }
+
+        var popup = popup();
+        popup.putClientProperty(POPUP_BORDER_CORNER_RADIUS_KEY, POPUP_BORDER_CORNER_RADIUS_VIEW_PX);
+        popup.add(toolbar);
+        restylePopupWith(this::updatePopupUI);
     }
 
     private static List<SelectableUIAction> barlinesThenFinal(Actions actions) {
         var barlines = new ArrayList<SelectableUIAction>(actions.barlineActions);
         barlines.add(actions.finalDoubleBarlineAction);
 
-        return barlines;
+        return List.copyOf(barlines);
+    }
+
+    private void updatePopupUI() {
+        var popup = popup();
+        popup.setBackground(toolbar.getBackground());
+
+        // A popup border inset is painted by the popup, not the toolbar, so it shows up as a band
+        // in the menu background around the toolbar. Zeroing it lets the opaque toolbar paint the
+        // whole panel; the rounded corners are native window chrome, so they survive.
+        popup.setBorder(BorderFactory.createEmptyBorder());
+        toolbar.setBorder(
+            BorderFactory.createEmptyBorder(
+                TOOLBAR_PADDING_Y_VIEW_PX,
+                TOOLBAR_PADDING_X_VIEW_PX,
+                TOOLBAR_PADDING_Y_VIEW_PX,
+                TOOLBAR_PADDING_X_VIEW_PX
+            )
+        );
+    }
+
+    @Override
+    protected int popupX() {
+        return (getWidth() - popup().getPreferredSize().width) / 2;
+    }
+
+    @Override
+    protected int popupY() {
+        return SwingUtilities.convertPoint(anchor, 0, anchor.getHeight(), this).y + POPUP_GAP_VIEW_PX;
     }
 }

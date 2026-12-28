@@ -24,16 +24,11 @@ import javax.swing.Action;
 import javax.swing.JToggleButton;
 
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.toolbar.Toolbar;
 
-public class ToolbarToggleButton extends JToggleButton {
+public final class ToolbarToggleButton extends JToggleButton {
 
     public ToolbarToggleButton(UIAction action) {
         super(action);
-        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
-    }
-
-    protected ToolbarToggleButton() {
         Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
     }
 

@@ -349,7 +349,7 @@ public enum ElementType {
 
     /**
      * A grace note omits its value word. Dots are the element's, not the type's, so a caller
-     * that shows a dotted element adds the dot word itself.
+     * that shows a dotted element uses {@link DottableElement#label()}.
      */
     public String label() {
         var kindWord = kind.label();

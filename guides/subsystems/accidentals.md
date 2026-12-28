@@ -11,7 +11,6 @@ Read `AccidentalChain` first.
 - `ProvisionalStamps`
 - `AccidentalGeometry`
 - `AccidentalAction`
-- `AccidentalToolbar`
 - `AccidentalMapping`
 - `LegacyAccidentals`
 

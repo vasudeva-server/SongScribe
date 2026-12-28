@@ -388,6 +388,7 @@ public abstract class UIAction extends AbstractAction {
     /** The call does not make this the action of {@code button}. */
     public void configureButton(AbstractButton button) {
         showFaceOn(button);
+        button.setEnabled(isEnabled());
 
         var selected = (Boolean) getValue(SELECTED_KEY);
 
@@ -399,12 +400,11 @@ public abstract class UIAction extends AbstractAction {
     }
 
     /**
-     * For a button that has a tooltip and a selected state of its own, which stay as they are. The
-     * call does not make this the action of {@code button}.
+     * For a button that has a tooltip, an enabled state and a selected state of its own, which
+     * stay as they are. The call does not make this the action of {@code button}.
      */
     public void showFaceOn(AbstractButton button) {
         showIcon(button);
-        button.setEnabled(isEnabled());
         button.setActionCommand(getActionCommand());
         button.setName(getActionCommand());
     }

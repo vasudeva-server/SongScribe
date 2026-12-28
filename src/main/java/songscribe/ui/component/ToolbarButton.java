@@ -25,15 +25,14 @@ import javax.swing.Action;
 import javax.swing.JButton;
 
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.toolbar.Toolbar;
 
-public class ToolbarButton extends JButton {
+public final class ToolbarButton extends JButton {
 
     public ToolbarButton(UIAction action) {
         this(action, Toolbar.BUTTON_DIMENSION);
     }
 
-    protected ToolbarButton(UIAction action, Dimension size) {
+    ToolbarButton(UIAction action, Dimension size) {
         super(action);
         Toolbar.initButton(this, size);
     }

@@ -544,9 +544,8 @@ class PreviewTest extends E2ETest {
                 assertThat(score.isGhostShowing()).as("the score shows the preview").isTrue();
                 assertThat(score.previewHover()).as("the preview has a place").isNotNull();
                 assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
-                var dotted = Strings.get(Strings.STATUS_BAR_DURATION_DOTTED);
-                var duration = dotted.substring(0, 1).toUpperCase() + dotted.substring(1)
-                    + ' ' + preview.getType().label();
+                var label = AppDriver.readOnEventThread(preview::label);
+                var duration = label.substring(0, 1).toUpperCase() + label.substring(1);
                 assertThat(shownTextsOf(statusBar))
                     .as("the status bar names the dot and the duration, with a capital")
                     .anySatisfy(text -> assertThat(text).endsWith(duration));

@@ -21,21 +21,29 @@
 package songscribe.ui.component;
 
 import java.util.List;
+import javax.swing.JMenuItem;
 
 import songscribe.Strings;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
 import songscribe.util.GraphicUtils;
 
-public class StaffAnnotationPopupButton extends PopupMenuButton {
+public final class StaffAnnotationPopupButton extends BasePopupButton {
+
+    private static final int ICON_SIZE_VIEW_PX = 20;
 
     public StaffAnnotationPopupButton(List<UIAction> staffAnnotationActions) {
         super(
             staffAnnotationActions,
-            null,
             ToolTip.of(new ToolTip.Section(
-                Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS)))
+                Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS))),
+            () -> false
         );
-        setIcon(GraphicUtils.getScaledThemedSVGIcon("plus.svg", 20));
+
+        for (var action : staffAnnotationActions) {
+            popup().add(new JMenuItem(action));
+        }
+
+        setIcon(GraphicUtils.getScaledThemedSVGIcon("plus.svg", ICON_SIZE_VIEW_PX));
     }
 }

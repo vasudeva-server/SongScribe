@@ -35,7 +35,6 @@ import songscribe.Strings;
 import songscribe.dom.BarElement;
 import songscribe.dom.BreathMarkElement;
 import songscribe.dom.DiatonicPitch;
-import songscribe.dom.Dots;
 import songscribe.dom.DottableElement;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
@@ -51,7 +50,7 @@ import songscribe.ui.action.Actions;
  * Status bar pinned at the bottom of the main window. In insert mode, describes the current
  * preview element.
  */
-public final class StatusBar extends JPanel {
+public final class StatusBar extends ToolbarSurfacePanel {
 
     private static final String EMPTY_CONTENT = " ";
 
@@ -59,7 +58,7 @@ public final class StatusBar extends JPanel {
     private final JLabel octaveDurationLabel = new JLabel();
 
     public StatusBar(ScoreView scoreView, Actions actions) {
-        setLayout(new GridBagLayout());
+        super(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
             new ThemeAwareMatteBorder(Set.of(ThemeAwareMatteBorder.Side.TOP), FlatLafKey.TOOLBAR_SEPARATOR_COLOR),
@@ -87,15 +86,6 @@ public final class StatusBar extends JPanel {
         add(new ZoomStatusBarPanel(scoreView, actions), zoomConstraints);
 
         MessageSubscription.addProcessListener(this);
-    }
-
-    @Override
-    public void updateUI() {
-        // The JPanel constructor calls this method before the fields of this class are set,
-        // so read none of them here.
-        super.updateUI();
-
-        setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());
     }
 
     @Handler
@@ -136,16 +126,8 @@ public final class StatusBar extends JPanel {
     }
 
     private static String getDurationText(DottableElement element) {
-        var text = getDotPrefix(element.dots()) + element.getType().label();
+        var text = element.label();
 
         return text.substring(0, 1).toUpperCase() + text.substring(1);
-    }
-
-    private static String getDotPrefix(Dots dots) {
-        return switch (dots) {
-            case NONE -> "";
-            case ONE -> Strings.get(Strings.STATUS_BAR_DURATION_DOTTED) + ' ';
-            case TWO -> Strings.get(Strings.STATUS_BAR_DURATION_DOUBLE_DOTTED) + ' ';
-        };
     }
 }

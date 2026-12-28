@@ -19,6 +19,7 @@
  */
 package songscribe.dom;
 
+import songscribe.Strings;
 import songscribe.error.RuntimeError;
 
 /**
@@ -43,6 +44,17 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
 
     void setDots(Dots dots) {
         this.dots = dots;
+    }
+
+    /** The name in lower case, as {@link ElementType#label()} gives it, after the word for the dots. */
+    public String label() {
+        var typeLabel = getType().label();
+
+        return switch (dots) {
+            case NONE -> typeLabel;
+            case ONE -> Strings.get(Strings.LABEL_ELEMENT_DOTTED) + ' ' + typeLabel;
+            case TWO -> Strings.get(Strings.LABEL_ELEMENT_DOUBLE_DOTTED) + ' ' + typeLabel;
+        };
     }
 
     public NoteValue noteValue() {

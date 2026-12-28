@@ -35,15 +35,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
-import songscribe.ui.ToolTip;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.TupletPopupButton;
-import songscribe.ui.component.toolbar.Toolbar;
+import songscribe.ui.component.Toolbar;
 import songscribe.ui.dialog.AnnotationDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,28 +123,6 @@ class MenuButtonTest extends E2ETest {
                 .as("the background of the barline menu")
                 .isEqualTo(AppDriver.readOnEventThread(() -> new Toolbar().getBackground()));
         });
-    }
-
-    @Test
-    void testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem() {
-        var barlines = ToolTip.of(new ToolTip.Section(
-            Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))).html();
-        var tuplets = ToolTip.of(new ToolTip.Section(
-            Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET))).html();
-        var tupletButton = app.robot().finder().findByType(TupletPopupButton.class);
-
-        assertThat(toolTipOf(barlineButton())).as("the tooltip of the barline button").isEqualTo(barlines);
-        assertThat(toolTipOf(tupletButton)).as("the tooltip of the tuplet button").isEqualTo(tuplets);
-
-        // A selection of notes makes the tuplet button show the first grade that fits them.
-        score.selectRange(
-            SongFixture.THREE_NOTES.at(Place.FIRST_NOTE), SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
-
-        assertThat(toolTipOf(tupletButton)).as("the tooltip after the button shows another grade").isEqualTo(tuplets);
-    }
-
-    private static String toolTipOf(AbstractButton button) {
-        return AppDriver.readOnEventThread(button::getToolTipText);
     }
 
     private void assertClicksOpenAndCloseTheMenuInTurn(AbstractButton button) {

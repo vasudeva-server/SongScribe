@@ -18,22 +18,23 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.component.toolbar;
+package songscribe.ui.component;
 
-import songscribe.ui.MusicEditOperations;
-import songscribe.ui.action.Actions;
-import songscribe.ui.component.ToolbarButton;
-import songscribe.ui.component.TupletPopupButton;
+import java.awt.LayoutManager;
+import javax.swing.JPanel;
 
-public class ModifyNoteToolbar extends Toolbar {
+import songscribe.ui.FlatLafKey;
 
-    public ModifyNoteToolbar(MusicEditOperations operations, Actions actions) {
-        add(new ToolbarButton(actions.glissandoAction));
-        add(new ToolbarButton(actions.fallAction));
-        add(new ToolbarButton(actions.toggleBeamAction));
-        add(new ToolbarButton(actions.toggleTieAction));
-        add(new TupletPopupButton(operations, actions));
-        add(new ToolbarButton(actions.flipStemDirectionAction));
-        add(new ToolbarButton(actions.editLyricAction));
+/** A panel that is part of the toolbar surface of a window, and has its background. */
+public abstract class ToolbarSurfacePanel extends JPanel {
+
+    protected ToolbarSurfacePanel(LayoutManager layout) {
+        super(layout);
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        setBackground(FlatLafKey.TOOLBAR_BACKGROUND.get());
     }
 }

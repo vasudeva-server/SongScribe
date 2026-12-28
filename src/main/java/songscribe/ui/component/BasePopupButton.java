@@ -21,46 +21,53 @@
 package songscribe.ui.component;
 
 import java.awt.Point;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.MenuWillOpenNotification;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
 
 /**
- * A button that when clicked is selected and displays a popup. If the button is clicked while the
- * popup is visible, the popup is hidden. The button is deselected whenever the popup is hidden.
+ * A button that shows a popup when clicked, and hides it when clicked while it is visible. The
+ * button is selected while its popup is open, and otherwise only if the {@code selectedAtRest}
+ * argument of its constructor answers true.
  */
-public class BasePopupButton
-    extends ToolbarToggleButton
-    implements ActionListener, PopupMenuListener {
+public abstract class BasePopupButton extends JToggleButton {
 
     private final AttachedPopup attachedPopup;
 
     private final List<UIAction> actions;
 
-    protected BasePopupButton(List<? extends UIAction> actions, ToolTip toolTip) {
+    private final BooleanSupplier selectedAtRest;
+
+    /**
+     * @param selectedAtRest whether the button is selected while its popup is closed. It must be a
+     *     pure recomputation from the actions
+     */
+    protected BasePopupButton(
+        List<? extends UIAction> actions, ToolTip toolTip, BooleanSupplier selectedAtRest
+    ) {
         this.actions = List.copyOf(actions);
+        this.selectedAtRest = selectedAtRest;
+        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
         setToolTipText(toolTip.html());
         attachedPopup = new AttachedPopup(this, () -> new Point(popupX(), popupY()));
-        addActionListener(this);
-        popup().addPopupMenuListener(this);
+        addActionListener(_ -> handleClick());
+        popup().addPopupMenuListener(new OpeningListener());
 
         // AbstractAction fires an "enabled" property change on every change, so this catches
         // every reason an action can go dead, not just a selection change. The property name is
         // deliberately not filtered: the derivation is a pure recomputation, so a stray extra
         // call is harmless.
         for (var action : this.actions) {
-            action.addPropertyChangeListener(event -> refreshFromActions());
+            action.addPropertyChangeListener(_ -> refreshFromActions());
         }
 
-        setEnabledFromActions();
+        refreshFromActions();
     }
 
     protected final JPopupMenu popup() {
@@ -80,48 +87,39 @@ public class BasePopupButton
         return getHeight();
     }
 
-    /** Can run more than once for one closing, so an override must be a pure recomputation. */
-    protected void popupDidClose() {
-        setSelected(false);
+    /** Runs before each opening of the popup. */
+    protected void popupWillOpen() {
     }
 
-    /**
-     * Private so the constructor can call it: an overridable method would run against a subclass
-     * whose fields are not yet assigned.
-     */
-    private void setEnabledFromActions() {
+    private void refreshFromActions() {
         setEnabled(actions.stream().anyMatch(UIAction::isEnabled));
+        refreshSelected(popup().isVisible());
     }
 
-    /**
-     * Subclasses override this to derive further state, calling {@code super} first. It must stay
-     * a pure recomputation: a single selection change fires a burst of property events.
-     */
-    protected void refreshFromActions() {
-        setEnabledFromActions();
+    private void refreshSelected(boolean isOpen) {
+        setSelected(isOpen || selectedAtRest.getAsBoolean());
     }
 
-    @Override
-    public void actionPerformed(ActionEvent e) {
+    private void handleClick() {
         attachedPopup.click();
+        refreshSelected(popup().isVisible());
+    }
 
-        if (!popup().isVisible()) {
-            // The click has just toggled the selected state of this button.
-            popupDidClose();
+    private final class OpeningListener implements PopupMenuListener {
+
+        @Override
+        public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+            popupWillOpen();
         }
-    }
 
-    @Override
-    public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
-        MessageCenter.post(new MenuWillOpenNotification(popup()));
-    }
+        @Override
+        public void popupMenuCanceled(PopupMenuEvent e) {
+        }
 
-    @Override
-    public void popupMenuCanceled(PopupMenuEvent e) {
-    }
-
-    @Override
-    public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-        popupDidClose();
+        @Override
+        public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+            // The popup still reports itself visible here.
+            refreshSelected(false);
+        }
     }
 }

@@ -35,8 +35,6 @@ import songscribe.binding.Bindings;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.UIAction;
-import songscribe.ui.component.toolbar.Toolbar;
 
 /** Status-bar cluster of zoom controls. */
 public final class ZoomStatusBarPanel extends JPanel {
@@ -71,7 +69,7 @@ public final class ZoomStatusBarPanel extends JPanel {
         super(new FlowLayout(FlowLayout.LEADING, CONTROL_GAP_VIEW_PX, 0));
         setOpaque(false);
 
-        add(new ZoomButton(actions.zoomOutAction));
+        add(new ToolbarButton(actions.zoomOutAction, BUTTON_DIMENSION));
 
         zoomSlider.setFocusable(false);
         zoomSlider.setOpaque(false);
@@ -80,7 +78,7 @@ public final class ZoomStatusBarPanel extends JPanel {
         );
         add(zoomSlider);
 
-        add(new ZoomButton(actions.zoomInAction));
+        add(new ToolbarButton(actions.zoomInAction, BUTTON_DIMENSION));
 
         buildPercentMenu(actions);
         percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
@@ -123,12 +121,5 @@ public final class ZoomStatusBarPanel extends JPanel {
 
     private static String percentLabel(ZoomPercent percent) {
         return Strings.get(Strings.STATUS_ZOOM_PERCENT, percent.value());
-    }
-
-    private static final class ZoomButton extends ToolbarButton {
-
-        ZoomButton(UIAction action) {
-            super(action, BUTTON_DIMENSION);
-        }
     }
 }

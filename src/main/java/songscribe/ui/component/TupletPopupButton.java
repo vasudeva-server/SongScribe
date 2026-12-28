@@ -21,78 +21,31 @@
 package songscribe.ui.component;
 
 import java.util.List;
-import javax.swing.event.PopupMenuEvent;
-
-import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.DocumentDidLoadNotification;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.MusicEditOperations;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.TupletAction;
 import songscribe.ui.menu.TupletMenuItems;
 
-public class TupletPopupButton extends PopupMenuButton {
-
-    private final MusicEditOperations operations;
+public final class TupletPopupButton extends BasePopupButton {
 
     private final List<TupletAction> tupletActions;
 
-    public TupletPopupButton(MusicEditOperations operations, Actions actions) {
+    public TupletPopupButton(Actions actions) {
         super(
             actions.tupletActions,
-            actions.tupletAction(TupletGrade.TRIPLET),
-            ItemStyle.RADIO,
             ToolTip.of(new ToolTip.Section(
-                Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET)))
+                Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET))),
+            () -> false
         );
-        this.operations = operations;
         tupletActions = actions.tupletActions;
-        MessageSubscription.addProcessListener(this);
+        actions.tupletAction(TupletGrade.TRIPLET).showFaceOn(this);
     }
 
     @Override
-    public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+    protected void popupWillOpen() {
         TupletMenuItems.rebuild(popup(), tupletActions);
-        super.popupMenuWillBecomeVisible(e);
-    }
-
-    @Handler
-    public void musicSelectionDidChange(MusicSelectionDidChangeNotification message) {
-        updateDefaultAction();
-    }
-
-    /**
-     * Which grades are valid depends on the notes and the beat, so an edit that changes neither
-     * the selection nor the caret can still change the answer; otherwise clicking a stale grade
-     * would fail the validator's own precondition.
-     */
-    @Handler
-    public void songDidChange(SongDidChangeNotification message) {
-        updateDefaultAction();
-    }
-
-    @Handler
-    public void documentDidLoad(DocumentDidLoadNotification message) {
-        updateDefaultAction();
-    }
-
-    /**
-     * When no grade applies the previous default is kept: the whole button is disabled.
-     */
-    private void updateDefaultAction() {
-        var menuState = operations.tupletMenuState();
-
-        for (var action : tupletActions) {
-            if (menuState.validGrades().contains(action.getGrade())) {
-                showOnFace(action);
-                return;
-            }
-        }
     }
 }

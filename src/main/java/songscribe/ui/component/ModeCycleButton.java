@@ -20,20 +20,21 @@
 
 package songscribe.ui.component;
 
-import javax.swing.DefaultButtonModel;
+import javax.swing.JButton;
 
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
+import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.CycleModeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.ModeActions;
 
 /** A button that cycles between Edit Mode and Select Mode on each click. */
-public class ModeCycleButton extends ToolbarToggleButton {
+public final class ModeCycleButton extends JButton {
 
     private final CycleModeAction cycleModeAction;
     private final ModeActions modeActions;
@@ -42,22 +43,16 @@ public class ModeCycleButton extends ToolbarToggleButton {
         cycleModeAction = actions.cycleModeAction;
         modeActions = actions.modeActions;
         var selectModeAction = modeActions.of(Mode.SELECT);
-        setName(ComponentNames.MODE_CYCLE_BUTTON);
-
-        // Replace the ToggleButtonModel with a plain DefaultButtonModel so the
-        // button has no sticky "selected" state. The selected state would latch
-        // on press and leave a persistent highlight when the mouse is released
-        // outside the button, because ToggleButtonModel toggles selection on
-        // every armed release.
-        setModel(new DefaultButtonModel());
+        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
 
         updateButton(cycleModeAction.getCurrentAction());
 
-        addActionListener(e -> cycleModeAction.perform(this));
+        addActionListener(_ -> cycleModeAction.perform(this));
 
         // Not cycleModeAction, which is disabled while the user edits text: this button stays
         // enabled then.
-        selectModeAction.addPropertyChangeListener(_ -> setEnabled(selectModeAction.isEnabled()));
+        updateEnabled(selectModeAction);
+        selectModeAction.addPropertyChangeListener(_ -> updateEnabled(selectModeAction));
 
         MessageSubscription.addProcessListener(this);
     }
@@ -67,8 +62,12 @@ public class ModeCycleButton extends ToolbarToggleButton {
         updateButton(modeActions.of(message.getMode()));
     }
 
+    private void updateEnabled(ModeAction selectModeAction) {
+        setEnabled(selectModeAction.isEnabled());
+    }
+
     private void updateButton(ModeAction action) {
-        action.configureButton(this);
-        setSelected(false);
+        action.showFaceOn(this);
+        ToolTip.describe(this, action);
     }
 }
