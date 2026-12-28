@@ -26,7 +26,7 @@ reviewed.
 - `ui/component`: `ActivationGate`, `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
   `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
-  `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportStatus`, `Rows`,
+  `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
   `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
 - `ui/playback`: `NoteFeedback`, `NotePreview`, `SequencePlayer`
@@ -40,8 +40,8 @@ reviewed.
   `SongTempoController`, `StandardDialog`, `StandardTitledBorder`,
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
-- `ui/component/score`: `BalancedWrap`, `EntryGesture`, `InsertionMarkerOverlay`, `LineOverlayComponent`, `PressOwner`,
-  `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
+- `ui/component/score`: `BalancedWrap`, `EntryGesture`, `InsertionMarkerOverlay`, `LineOverlayComponent`, `LintCallout`,
+  `LintCalloutController`, `LintToolTipPlacement`, `PressOwner`, `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
@@ -75,7 +75,8 @@ reviewed.
   `CommandAvailabilityDidChangeNotification`, `DialogVisibilityDidChangeNotification`, `DocumentDidLoadNotification`,
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `EntryStateDidChangeNotification`, `GraceEntryDidChangeNotification`, `InsertionPointModeDidChangeNotification`,
-  `LintInputsDidChangeNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `LintCalloutWasDismissedNotification`, `LintInputsDidChangeNotification`, `LintMarkSelectionDidChangeNotification`,
+  `LintMarkWasHoveredNotification`, `ModeDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `MouseInputDidBecomeAvailableNotification`, `PositionedPreviewDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `TextEditingDidChangeNotification`,
   `UndoStateDidChangeNotification`, `ZoomWillChangeNotification`

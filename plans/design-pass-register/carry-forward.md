@@ -480,6 +480,12 @@ the reason for it is still in hand.
   `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
 - **→ Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
   the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
+- **→ Pass 25s, Pass 25v.** `LintMarkWasHoveredNotification`, which `LineComponent.lookUpPointer` posts, stays an event
+  on the bus. Pass 25n refused a direct call from `LineComponent` to `LintCalloutController`: `ScoreView` makes that
+  controller in its constructor and does not hold it, and the hover is no request to one receiver. The hover tooltip and
+  the callout (the tooltip that a selected lint row shows) get no common type, because Swing's `ToolTipManager` owns the
+  popup of the first and `LintCallout` that of the second. Both take their place and text from
+  `LineComponent.placeLintToolTip` (`ui/component/score/LineComponent.java`). Add no second path to either.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
   `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
 - **→ Pass 25r, Pass 25s.** Pass 18m added
