@@ -35,7 +35,7 @@ Tests: no test class is named for a type of the target. A unit test of the targe
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | The review is complete. The three lyric blocks are one component, `LyricBlocksComponent`; each text block reads its font from the song; `MainPanel` has the operations on the lines, and `getStaffPanel` is gone. The preview is placed again after a load. Tests: the new title, the bounds of lines at each zoom stop, the preview after a load, and the limits of the spacing. Advisor: one lyric component, because nothing needs three; a line repaints when the lyric mark that enters it changes; the pixel cut of `StaffLinesLayout` is not a duplicate of `StaffSpacing` (declined); no accessor for the midline (declined). |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

@@ -252,7 +252,7 @@ class ClickGestureTest extends E2ETest {
 
     /** Answers 0 when the first line gets no press. */
     private int clickCountOfLastPressOnLineDuring(Runnable clicks) {
-        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(FIRST_LINE));
+        var lineComponent = score.lineComponentOf(FIRST_LINE);
         var clickCount = new AtomicInteger();
         var listener = new MouseAdapter() {
             @Override

@@ -93,7 +93,6 @@ import songscribe.ui.component.score.LintCalloutController;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.NoteDragHandler;
 import songscribe.ui.component.score.PreviewElementManager;
-import songscribe.ui.component.score.RecordedInkOverlay;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.platform.mac.PinchGesture;
@@ -256,7 +255,7 @@ public final class ScoreView
 
     /** The line must be one the score draws. */
     public LineComponent requireLineComponent(Line line) {
-        var lineComponent = mainPanel.getStaffPanel().findLineComponent(line);
+        var lineComponent = mainPanel.findLineComponent(line);
 
         if (lineComponent == null) {
             throw RuntimeError.exit("no line component for line " + line.index());
@@ -447,7 +446,7 @@ public final class ScoreView
      * be cleared.
      */
     public void repaintLine(Line line) {
-        var lineComponent = mainPanel.getStaffPanel().findLineComponent(line);
+        var lineComponent = mainPanel.findLineComponent(line);
 
         if (lineComponent != null) {
             lineComponent.repaint();
@@ -576,7 +575,7 @@ public final class ScoreView
      * @param playing the note that plays, or null when no note plays
      */
     public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
-        mainPanel.getStaffPanel().setPlayingNote(playing);
+        mainPanel.setPlayingNote(playing);
     }
 
     /**
@@ -592,7 +591,7 @@ public final class ScoreView
 
         // Before the post: a handler can read a missing-lyric placeholder, and a lint mark does
         // not say which script it belongs to, so a layout of the old script must not survive it.
-        mainPanel.getStaffPanel().invalidateLines();
+        mainPanel.invalidateLineLayouts();
 
         MessageCenter.post(new ActiveScriptDidChangeNotification());
     }
@@ -672,7 +671,6 @@ public final class ScoreView
         // Before anything below lays the score out, so that no line of the previous song is
         // measured.
         mainPanel.songDidChange();
-        retargetOverlays();
 
         zoomTo(ViewScale.ZoomPercent.NATURAL);
         relayoutPage();
@@ -986,24 +984,9 @@ public final class ScoreView
     protected void validateTree() {
         super.validateTree();
 
-        forEachLineOverlay(LineOverlayComponent.class, LineOverlayComponent::followTargetLine);
-    }
-
-    /**
-     * A rebuilt layout discards the {@link LineComponent}s the overlays target, and managers
-     * retarget on mouse motion only; without this the preview hides until the pointer moves.
-     */
-    void retargetOverlays() {
-        // retarget() ends in showOn(), which recomputes the bounds itself.
-        forEachLineOverlay(RecordedInkOverlay.class, RecordedInkOverlay::retarget);
-    }
-
-    private <T extends LineOverlayComponent> void forEachLineOverlay(Class<T> type, Consumer<? super T> action) {
         for (var i = 0; i < getComponentCount(); i++) {
-            var component = getComponent(i);
-
-            if (type.isInstance(component)) {
-                action.accept(type.cast(component));
+            if (getComponent(i) instanceof LineOverlayComponent overlay) {
+                overlay.followTargetLine();
             }
         }
     }

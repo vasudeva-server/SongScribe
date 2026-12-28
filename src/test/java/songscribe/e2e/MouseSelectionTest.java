@@ -84,7 +84,7 @@ class MouseSelectionTest extends E2ETest {
         score.loadFixture(fixture);
         score.enterSelectMode();
         var press = score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
-        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(ScoreDriver.FIRST_LINE));
+        var lineComponent = score.lineComponentOf(ScoreDriver.FIRST_LINE);
         var bandEdge = AppDriver.readOnEventThread(() -> {
             var pressInLine = new Point(press);
             SwingUtilities.convertPointFromScreen(pressInLine, lineComponent);

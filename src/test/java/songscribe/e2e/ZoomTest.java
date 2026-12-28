@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.layout.StaffSpacing;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
@@ -50,6 +51,7 @@ import songscribe.ui.component.LyricEditor;
 import songscribe.ui.component.ZoomStatusBarPanel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * The zoom of the score: the controls that change it, what they show, the wheel gesture, and a zoom
@@ -62,6 +64,9 @@ class ZoomTest extends E2ETest {
 
     /** Enough notches to take the zoom from {@link #STOP_BELOW_THE_HIGHEST} to the highest. */
     private static final int ROTATION_IN_TO_THE_HIGHEST = -20;
+
+    /** How far two staff-space positions can be apart through floating-point arithmetic alone. */
+    private static final double TOLERANCE_SS = 1e-9;
 
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
@@ -225,6 +230,54 @@ class ZoomTest extends E2ETest {
         } finally {
             score.cancelPendingPlacement();
         }
+    }
+
+    @Test
+    void testTheBoundsOfTwoLinesNeverOverlapAtAnyZoomStop() {
+        score.loadFixture(SongFixture.THREE_EMPTY_LINES);
+        var lineCount = AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getSong().getLines().size());
+        var spacing = StaffSpacing.of(IntStream.range(0, lineCount).mapToObj(score::layoutResultOf).toList());
+
+        // With a gap between the paint extents of two lines, their bounds could not overlap anyway.
+        for (var i = 1; i < lineCount; i++) {
+            assertThat(spacing.lineTop(i).value()).as("the top of line %d is the bottom of the line before it", i)
+                .isCloseTo(
+                    spacing.lineTop(i - 1).value() + spacing.lineHeight(i - 1).value(),
+                    within(TOLERANCE_SS));
+        }
+
+        var isCutNeededAtAnyStop = false;
+
+        for (var stop : ZoomStop.values()) {
+            openPercentMenu();
+            app.click(menuItemOf(stop.getPercent()));
+            assertThat(zoomOfTheScore()).as("the percent menu zooms").isEqualTo(stop.getPercent());
+
+            for (var i = 1; i < lineCount; i++) {
+                var upper = score.lineBoundsInView(i - 1);
+                var lower = score.lineBoundsInView(i);
+                assertThat(upper.y + upper.height)
+                    .as("the bottom of line %d is not below the top of line %d at %s", i - 1, i, stop)
+                    .isLessThanOrEqualTo(lower.y);
+                isCutNeededAtAnyStop |= isRoundedLineIntoTheNext(spacing, i - 1);
+            }
+        }
+
+        assertThat(isCutNeededAtAnyStop).as("at some stop, the rounding puts a line into the next one").isTrue();
+    }
+
+    /**
+     * Whether, at the zoom of the score, the height of the line rounded up to a whole pixel is more
+     * than the distance from its top to the top of the next line.
+     */
+    private boolean isRoundedLineIntoTheNext(StaffSpacing spacing, int lineIndex) {
+        return AppDriver.readOnEventThread(() -> {
+            var viewScale = ScoreDriver.scoreView().getViewScale();
+            var distance = viewScale.toViewPx(spacing.lineTop(lineIndex + 1)).positionPx()
+                - viewScale.toViewPx(spacing.lineTop(lineIndex)).positionPx();
+
+            return viewScale.toViewPx(spacing.lineHeight(lineIndex)).sizePx() > distance;
+        });
     }
 
     private void assertEveryControlShows(ZoomPercent percent) {

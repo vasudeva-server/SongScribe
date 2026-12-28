@@ -265,9 +265,8 @@ public final class ScoreViewController {
         var batch = message.getBatch();
         var changesFonts = batch.hasMutationOf(FontChange.class);
 
-        // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
         if (changesFonts) {
-            mainPanel.applySongFonts();
+            mainPanel.fontsDidChange();
         }
 
         // Three mutually exclusive cases for the staff, checked widest first: a line insert or
@@ -281,14 +280,13 @@ public final class ScoreViewController {
         // recreates every LineComponent, layout and all — while the reverse is not true, and a batch
         // that changes fonts and inserts a line carries both.
         if (batch.hasMutationOf(LineInsertion.class) || batch.hasMutationOf(LineDeletion.class)) {
-            // StaffPanel.rebuildLayout() is the only add/remove primitive for LineComponents;
+            // rebuildLineComponents() is the only add/remove primitive for LineComponents;
             // per-line invalidation cannot add a component for an inserted line or remove one
             // for a deleted line. Coarse (recreates every LineComponent) but correct for both
             // forward edits and undo/redo replay, which funnel through this same handler.
-            mainPanel.getStaffPanel().rebuildLayout();
-            score.retargetOverlays();
+            mainPanel.rebuildLineComponents();
         } else if (changesFonts || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
-            mainPanel.getStaffPanel().invalidateLines();
+            mainPanel.invalidateLineLayouts();
         } else {
             var touched = batch.linesTouched();
 
@@ -303,7 +301,7 @@ public final class ScoreViewController {
                     reach.addAll(keyInheritance.keyMoveReach(mutation));
                 }
 
-                mainPanel.getStaffPanel().invalidateLines(reach);
+                mainPanel.invalidateLineLayouts(reach);
             }
         }
 
@@ -329,6 +327,9 @@ public final class ScoreViewController {
                 case SongMetadataChange _ -> {
                     firstLineAffected = true;
                     mainPanel.titlesDidChange();
+
+                    // The metadata says whether the translation is official, which its header states.
+                    mainPanel.lyricsDidChange();
                 }
 
                 case TempoChange _ -> firstLineAffected = true;
@@ -345,15 +346,13 @@ public final class ScoreViewController {
         }
 
         if (firstLineAffected) {
-            mainPanel.getStaffPanel().invalidateFirstLine();
+            mainPanel.invalidateFirstLineLayout();
         }
     }
 
     private static void invalidateLyricTextViews(SongDidChangeNotification message, MainPanel mainPanel) {
-        for (var mutation : message.getBatch().mutations()) {
-            if (mutation instanceof LyricsChange lyricsChange) {
-                mainPanel.lyricsDidChange(lyricsChange.field());
-            }
+        if (message.getBatch().hasMutationOf(LyricsChange.class)) {
+            mainPanel.lyricsDidChange();
         }
     }
 
@@ -362,7 +361,7 @@ public final class ScoreViewController {
         // The message does not name the lines that the edit touched. Their layouts can hold an
         // attachment that the reversal replaced with a copy, or a grace note that the reversal took
         // off the line.
-        score.getMainPanel().getStaffPanel().invalidateLines();
+        score.getMainPanel().invalidateLineLayouts();
 
         // A modal alert runs the event loop, and the code that made the edit has not yet put its own
         // state back, so the alert must not open until that code finishes.

@@ -445,10 +445,11 @@ the reason for it is still in hand.
   value, `Shown`, which is null while the overlay is hidden, and tells a subclass of a change between hidden and shown
   through `visibilityDidChange()`. Do not override `setVisible`: the constructor calls it before the fields of the subclass
   exist. `ScoreView.addOverlay` always puts the component that is added last on top.
-- **→ Pass 25v.** `retarget()` is on `RecordedInkOverlay` alone, with no default on `LineOverlayComponent`, because
-  only those overlays take their line from the preview. `ScoreView.retargetOverlays` calls it after the line components are
-  made again. `PreviewElementOverlay` alone holds the hidden cursor and sets the cursor of the score view: put no cursor code
-  into the base class. `HIDDEN_CURSOR` stays `@Nullable`, because a headless toolkit makes no cursor.
+- **→ Pass 25v.** Nothing retargets an overlay after the line components are made again:
+  `LineOverlayComponent.followTargetLine` hides an overlay whose line component left the score view, and
+  `PreviewFollower` places the preview again after a song change and after a load. `PreviewElementOverlay` alone holds the
+  hidden cursor and sets the cursor of the score view: put no cursor code into the base class. `HIDDEN_CURSOR` stays
+  `@Nullable`, because a headless toolkit makes no cursor.
 - **→ Pass 25v.** `ScoreViewController.setMode` (`ui/component/ScoreViewController.java:407`) is the one change of
   mode. It writes the mode, clears the selection and rebuilds the preview element in edit mode, and then posts
   `ModeDidChangeNotification`, so that every handler reads the new mode. `ScoreView.setMode` (`ui/component/ScoreView.java:734`)

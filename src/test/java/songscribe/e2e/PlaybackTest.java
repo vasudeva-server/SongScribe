@@ -175,8 +175,7 @@ class PlaybackTest extends E2ETest {
         var markBox = hitRegions.boundsInLine(note.lineIndex(), fermata);
         var selectionColor = AppDriver.readOnEventThread(ScoreColors::getSelectionColor);
         var playingColor = AppDriver.readOnEventThread(ScoreColors::getPlayingNoteColor);
-        var selected = PixelCapture.capture(
-            AppDriver.readOnEventThread(() -> score.lineComponentOf(note.lineIndex())));
+        var selected = PixelCapture.capture(score.lineComponentOf(note.lineIndex()));
         assertThat(PixelCapture.containsColor(selected, markBox, selectionColor))
             .as("the fermata is drawn selected before playback").isTrue();
         // Without a loop the note can stop sounding before the line is read.

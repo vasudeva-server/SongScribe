@@ -235,9 +235,9 @@ public final class PreviewElementManager {
     }
 
     /**
-     * Call after a change of a line that posts no
-     * {@link songscribe.message.notification.SongDidChangeNotification}. The layout of the line
-     * must already be invalidated.
+     * Call after a load, and after a change of a line that posts no
+     * {@link songscribe.message.notification.SongDidChangeNotification}. The layout of each changed
+     * line must already be invalidated.
      */
     public void reanchorPreviewElement() {
         // The slot of the hover names indices of the line as it was, which can be past its end now,
@@ -279,7 +279,7 @@ public final class PreviewElementManager {
         }
 
         // Not from currentMouseLine, which is the state this method recovers from.
-        for (var lineComponent : scoreView.getMainPanel().getStaffPanel().getLineComponents()) {
+        for (var lineComponent : scoreView.getMainPanel().getLineComponents()) {
             if (pointOnLine(pointerInViewPx, lineComponent) != null) {
                 return lineComponent;
             }
@@ -380,11 +380,10 @@ public final class PreviewElementManager {
             return null;
         }
 
-        var lineComponent = placed.hover().line();
+        var line = placed.hover().line().getLine();
 
-        return switch (PreviewEffect.of(lineComponent.getLine(), onElement, placed.element())) {
-            case REPLACES, REPLACES_FINAL_BAR ->
-                new ElementLocation(lineComponent.getLineIndex(), onElement.elementIndex());
+        return switch (PreviewEffect.of(line, onElement, placed.element())) {
+            case REPLACES, REPLACES_FINAL_BAR -> new ElementLocation(line.index(), onElement.elementIndex());
             case BLOCKED_ON_FINAL_BAR, NO_INSERTION, REFUSED, INSERTS -> null;
         };
     }

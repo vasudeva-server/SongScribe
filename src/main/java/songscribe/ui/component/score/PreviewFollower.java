@@ -30,6 +30,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
+import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
@@ -49,9 +50,9 @@ public final class PreviewFollower {
 
     /**
      * A handler of a song change at this priority runs after that of {@code ScoreViewController},
-     * so the preview is placed on the new layout, and after
-     * {@code LintCalloutController.lintInputsDidChange}, which hides the callout: while a callout is
-     * under the pointer, the score view answers no mouse position.
+     * so the preview is placed on the new layout. A handler of a song change or of a load runs after
+     * {@code LintCalloutController}, which hides the callout: while a callout is under the pointer,
+     * the score view answers no mouse position.
      */
     private static final int AFTER_LAYOUT_AND_CALLOUT_PRIORITY = HandlerPriority.BELOW_LOW;
 
@@ -129,6 +130,11 @@ public final class PreviewFollower {
 
     @Handler(priority = AFTER_LAYOUT_AND_CALLOUT_PRIORITY)
     public void songDidChange(SongDidChangeNotification message) {
+        previewManager.reanchorPreviewElement();
+    }
+
+    @Handler(priority = AFTER_LAYOUT_AND_CALLOUT_PRIORITY)
+    public void documentDidLoad(DocumentDidLoadNotification message) {
         previewManager.reanchorPreviewElement();
     }
 

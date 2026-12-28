@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -66,6 +67,10 @@ class StaffSpacingTest extends UnitTest {
             song("content below the last line", MIDDLE, MIDDLE, LOW));
     }
 
+    private static Stream<SongCase> songsWithPairs() {
+        return songs().filter(songCase -> songCase.staffPositionOfEachLine().size() > 1);
+    }
+
     private static SongCase song(String description, Integer... staffPositions) {
         return new SongCase(description, Arrays.asList(staffPositions));
     }
@@ -84,26 +89,70 @@ class StaffSpacingTest extends UnitTest {
         return spacing.lineTop(lineIndex).value() + layouts.get(lineIndex).paintAboveMidlineSs();
     }
 
+    /** How much farther apart than each limit requires two adjacent lines are; 0 where the limit is met exactly. */
+    private record Slack(double contentGapSs, double paintExtentsSs) {
+
+        boolean meetsContentGap() {
+            return Math.abs(contentGapSs) <= TOLERANCE_SS;
+        }
+
+        boolean meetsPaintExtents() {
+            return Math.abs(paintExtentsSs) <= TOLERANCE_SS;
+        }
+    }
+
+    private static List<Slack> slackOfEachPair(StaffSpacing spacing, List<LayoutResult> layouts) {
+        return IntStream.range(1, layouts.size())
+            .mapToObj(i -> {
+                var upperContentBottom =
+                    midlineYSs(spacing, layouts, i - 1) + layouts.get(i - 1).belowMidlineSs();
+                var lowerContentTop = midlineYSs(spacing, layouts, i) - layouts.get(i).aboveMidlineSs();
+                var upperPaintBottom = spacing.lineTop(i - 1).value() + spacing.lineHeight(i - 1).value();
+
+                return new Slack(
+                    lowerContentTop - upperContentBottom - StaffSpacing.INTER_LINE_GAP_SS,
+                    spacing.lineTop(i).value() - upperPaintBottom);
+            })
+            .toList();
+    }
+
     @ParameterizedTest(name = "{0}")
-    @MethodSource("songs")
+    @MethodSource("songsWithPairs")
     void testMidlinesAreTheSmallestUniformDistanceThatKeepsEveryPairClear(SongCase songCase) {
         var layouts = layOutLines(songCase);
         var spacing = StaffSpacing.of(layouts);
-        var requiredSs = IntStream.range(0, layouts.size() - 1)
-            .mapToDouble(i -> {
-                var upper = layouts.get(i);
-                var lower = layouts.get(i + 1);
-
-                return Math.max(
-                    upper.belowMidlineSs() + StaffSpacing.INTER_LINE_GAP_SS + lower.aboveMidlineSs(),
-                    upper.paintBelowMidlineSs() + lower.paintAboveMidlineSs());
-            })
-            .max();
+        var firstDistanceSs = midlineYSs(spacing, layouts, 1) - midlineYSs(spacing, layouts, 0);
 
         for (var i = 1; i < layouts.size(); i++) {
             assertThat(midlineYSs(spacing, layouts, i) - midlineYSs(spacing, layouts, i - 1))
-                .isCloseTo(requiredSs.orElseThrow(), within(TOLERANCE_SS));
+                .isCloseTo(firstDistanceSs, within(TOLERANCE_SS));
         }
+
+        var slacks = slackOfEachPair(spacing, layouts);
+
+        assertThat(slacks).allSatisfy(slack -> {
+            assertThat(slack.contentGapSs()).isGreaterThanOrEqualTo(-TOLERANCE_SS);
+            assertThat(slack.paintExtentsSs()).isGreaterThanOrEqualTo(-TOLERANCE_SS);
+        });
+        assertThat(slacks).anyMatch(slack -> slack.meetsContentGap() || slack.meetsPaintExtents());
+    }
+
+    @Test
+    void testSongsIncludeOneHeldByTheContentGapAndOneHeldByThePaintExtents() {
+        var slacksOfEachSong = songsWithPairs()
+            .map(songCase -> {
+                var layouts = layOutLines(songCase);
+
+                return slackOfEachPair(StaffSpacing.of(layouts), layouts);
+            })
+            .toList();
+
+        assertThat(slacksOfEachSong).anyMatch(slacks ->
+            slacks.stream().anyMatch(Slack::meetsContentGap)
+                && slacks.stream().noneMatch(Slack::meetsPaintExtents));
+        assertThat(slacksOfEachSong).anyMatch(slacks ->
+            slacks.stream().anyMatch(Slack::meetsPaintExtents)
+                && slacks.stream().noneMatch(Slack::meetsContentGap));
     }
 
     @ParameterizedTest(name = "{0}")

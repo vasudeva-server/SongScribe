@@ -471,7 +471,7 @@ class ScoreMarkSelectionTest extends E2ETest {
     }
 
     private boolean hasSelectionColor(int lineIndex) {
-        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
+        var lineComponent = score.lineComponentOf(lineIndex);
         var image = capture(lineComponent);
 
         return containsColor(
@@ -479,7 +479,7 @@ class ScoreMarkSelectionTest extends E2ETest {
     }
 
     private boolean hasSelectionColor(int lineIndex, Rectangle boundsInLine) {
-        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex));
+        var lineComponent = score.lineComponentOf(lineIndex);
 
         return containsColor(capture(lineComponent), boundsInLine, ScoreColors.getSelectionColor());
     }

@@ -567,7 +567,7 @@ class MessagesPanelTest extends E2ETest {
     private LineComponent repeatLine() {
         var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
 
-        return AppDriver.readOnEventThread(() -> score.lineComponentOf(repeat.lineIndex()));
+        return score.lineComponentOf(repeat.lineIndex());
     }
 
     private Rectangle barBounds() {

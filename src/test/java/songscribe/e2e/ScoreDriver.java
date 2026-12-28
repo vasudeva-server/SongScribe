@@ -20,12 +20,14 @@
 
 package songscribe.e2e;
 
+import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -65,6 +67,7 @@ import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
@@ -85,7 +88,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * positions of its lines and elements on the screen.
  * <p>
  * Call a method that answers a live window component or song object on the event thread, as
- * {@link AppDriver} states. Every other method moves to that thread itself, except
+ * {@link AppDriver} states. {@link #lineComponents}, {@link #lineComponentOf} and
+ * {@link #titleComponent} can be called on any thread, but read the state of the component that
+ * they answer on the event thread. Every other method moves to that thread itself, except
  * {@link #barlineAction} and {@link #repeatAction}.
  */
 final class ScoreDriver {
@@ -207,23 +212,49 @@ final class ScoreDriver {
         });
     }
 
-    /** The block above the score that shows the text of {@code kind}. Call on the event thread. */
+    /** The block above the score that shows the text of {@code kind}. */
     static TitleComponent titleComponent(TitleKind kind) {
-        var titles = Arrays.stream(scoreView().getMainPanel().getComponents())
-            .filter(TitleComponent.class::isInstance)
-            .map(TitleComponent.class::cast)
-            .toList();
+        return AppDriver.readOnEventThread(() -> {
+            var name = ComponentNames.title(kind);
+            var titles = Arrays.stream(scoreView().getMainPanel().getComponents())
+                .filter(component -> name.equals(component.getName()))
+                .toList();
+            assertThat(titles).as("the blocks named " + name).hasSize(1);
 
-        return switch (kind) {
-            case TITLE -> titles.getFirst();
-            case SUBTITLE -> titles.getLast();
-        };
+            return (TitleComponent) titles.getFirst();
+        });
+    }
+
+    /** Every staff line that the score view draws, from the top. */
+    static List<LineComponent> lineComponents() {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponents = new ArrayList<LineComponent>();
+            collectLineComponents(scoreView(), lineComponents);
+
+            return lineComponents;
+        });
+    }
+
+    private static void collectLineComponents(Container container, List<LineComponent> lineComponents) {
+        for (var component : container.getComponents()) {
+            if (component instanceof LineComponent lineComponent) {
+                lineComponents.add(lineComponent);
+            } else if (component instanceof Container child) {
+                collectLineComponents(child, lineComponents);
+            }
+        }
     }
 
     LineComponent lineComponentOf(int lineIndex) {
-        var scoreView = scoreView();
+        return AppDriver.readOnEventThread(() -> {
+            var line = song().getLine(lineIndex);
+            var matching = lineComponents().stream()
+                .filter(lineComponent -> lineComponent.getLine() == line)
+                .toList();
+            assertThat(matching).as("the components of line %d", lineIndex).hasSize(1);
 
-        return scoreView.requireLineComponent(scoreView.getSong().getLine(lineIndex));
+            return matching.getFirst();
+        });
     }
 
     LayoutResult layoutResultOf(int lineIndex) {
@@ -678,8 +709,7 @@ final class ScoreDriver {
     private boolean canPlaceHost() {
         var graceEntry = EditModeManager.getGraceEntry();
 
-        return song().getLines().stream()
-            .map(scoreView()::requireLineComponent)
+        return lineComponents().stream()
             .anyMatch(lineComponent -> graceEntry.hostPreviewOn(lineComponent) != null);
     }
 

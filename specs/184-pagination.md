@@ -38,9 +38,9 @@ That ordering shrinks the work here rather than adding to it:
 ### Layout and rendering
 - `ScoreView` (inside `JScrollPane` → `ScorePanel`) is a single white `JComponent` sized to one page width whose height grows without bound: `getPreferredSize()` derives `max(pageHeightPx, contentHeight + margins)` on every ask, from `MainPanel`'s preferred height. Margins are an `EmptyBorder` set in `layoutPage`.
   
-- `MainPanel` (`BoxLayout.Y_AXIS`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `TextPanel` → `FootnotesComponent`. `MainPanel`'s preferred height is the sum of its children's heights, as its `BoxLayout` computes it. No page-break concept exists anywhere.
+- `MainPanel` (`BoxLayout.Y_AXIS`) stacks `TitleComponent` (title) → `TitleComponent` (subtitle) → `ScoreMarginStrut` (`SCORE_MARGIN_TOP_SS = 1.5`) → `StaffPanel` → `LyricBlocksComponent` → `FootnotesComponent`. `MainPanel`'s preferred height is the sum of its children's heights, as its `BoxLayout` computes it. No page-break concept exists anywhere.
   
-- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LineComponent> lineComponents`. `rebuildLayout()` does `removeAll()` + `lineComponents.clear()` and constructs a fresh `LineComponent` per line — there is no incremental add/remove.
+- `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LineComponent> lineComponents`. `rebuildLineComponents()` does `removeAll()` + `lineComponents.clear()` and constructs a fresh `LineComponent` per line — there is no incremental add/remove.
   
 - `StaffPanel.layOutLines()` measures lines **sequentially, threading** the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) **across them** for a melisma or a word that continues across a line break. Line heights are therefore order-dependent, not independent.
   
@@ -88,7 +88,7 @@ record Block(double heightPx, Kind kind) { }
 
 enum Kind {
     PAGE_ONE_ONLY,       // title + subtitle
-    NORMAL,              // strut, each LineComponent, TextPanel
+    NORMAL,              // strut, each LineComponent, LyricBlocksComponent
     PINNED_LAST_PAGE     // footnotes, copyright
 }
 ```
@@ -107,7 +107,7 @@ Callers map indices back to components. No Swing type crosses this boundary — 
    0     PAGE_ONE_ONLY     the title and subtitle TitleComponents (one block)
    1     NORMAL            ScoreMarginStrut (SCORE_MARGIN_TOP_SS)
    2..n  NORMAL            one per LineComponent — never split
-   n+1   NORMAL            TextPanel (under-lyrics/Bangla/translation), atomic
+   n+1   NORMAL            LyricBlocksComponent (under-lyrics/Bangla/translation), atomic
    n+2   PINNED_LAST_PAGE  FootnotesComponent
    n+3   PINNED_LAST_PAGE  CopyrightComponent
 ```
@@ -185,7 +185,7 @@ One component keeps the ordered `LineComponent` list and runs the full-song meas
             ├ ScoreMarginStrut            ├ PageComponent 2 (white)
             ├ StaffPanel                  │   └ …
             │  └ LineComponent×N          ├ ── gap ──
-            ├ TextPanel                   └ PageComponent 3 (white)
+            ├ LyricBlocksComponent        └ PageComponent 3 (white)
             └ FootnotesComponent              └ …, CopyrightComponent
 ```
 
@@ -199,7 +199,7 @@ One component keeps the ordered `LineComponent` list and runs the full-song meas
   
 - **Rebuild and repaginate are distinct operations.**
   
-  - **Rebuild** — the song's structure changed. The measurement owner recreates the ordered `LineComponent` list, as `StaffPanel.rebuildLayout()` does today.
+  - **Rebuild** — the song's structure changed. The measurement owner recreates the ordered `LineComponent` list, as `StaffPanel.rebuildLineComponents()` does today.
     
   - **Repaginate** — the page assignment of _existing_ `LineComponent` instances changed. Repagination **reparents**; it never constructs a component.
     

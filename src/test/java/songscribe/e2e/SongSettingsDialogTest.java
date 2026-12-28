@@ -23,7 +23,6 @@ package songscribe.e2e;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.InputEvent;
@@ -506,9 +505,8 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
-    void testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabsAndTheScoreShowsTheTitle() {
+    void testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabs() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
-        var scoreTitle = PixelCapture.capture(titleComponent());
         var dialog = dialogs.openSongSettings();
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TYPED_TITLE);
@@ -532,6 +530,17 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.PLACE_RULE.cleanEachLine(TYPED_PLACE));
         assertThat(metadata.attribution().music().credit().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
             LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
+    }
+
+    @Test
+    void testTheScoreShowsANewTitleAfterOk() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var scoreTitle = PixelCapture.capture(titleComponent());
+        var dialog = dialogs.openSongSettings();
+
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TYPED_TITLE);
+        dialogs.pressOk(dialog);
+
         assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))
             .as("the score shows the committed title")
             .isFalse();
@@ -714,30 +723,21 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(app.isEnabled(AppDriver.actions().preferencesAction)).as("Settings after the dialog closed").isTrue();
     }
 
-    private enum TitleBlockPart {
-        TITLE(TitleKind.TITLE, SongSettingsDialog.TITLE_FIELD),
-        SUBTITLE(TitleKind.SUBTITLE, SongSettingsDialog.SUBTITLE_FIELD);
-
-        private final TitleKind kind;
-        private final String fieldName;
-
-        TitleBlockPart(TitleKind kind, String fieldName) {
-            this.kind = kind;
-            this.fieldName = fieldName;
-        }
-    }
-
     @ParameterizedTest(name = "{0}")
-    @EnumSource(TitleBlockPart.class)
-    void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField(TitleBlockPart part) {
+    @EnumSource(TitleKind.class)
+    void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField(TitleKind kind) {
+        var fieldName = switch (kind) {
+            case TITLE -> SongSettingsDialog.TITLE_FIELD;
+            case SUBTITLE -> SongSettingsDialog.SUBTITLE_FIELD;
+        };
         score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
         score.enterSelectMode();
 
-        app.doubleClickAt(score.titleScreenPoint(part.kind));
+        app.doubleClickAt(score.titleScreenPoint(kind));
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
 
         dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
-        awaitFocusOn(part.fieldName);
+        awaitFocusOn(fieldName);
 
         dialogs.pressCancel(dialog);
     }
@@ -747,27 +747,32 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var cleanTitle = undo.cleanTitle();
         undo.assertUnmodified(cleanTitle, "the loaded fixture");
-        var fixtureFont = titleComponentFont();
-        assertThat(fixtureFont).as("the fixture has a title font of its own")
-            .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
+        requireTitleFontOtherThanTheDefault();
         var fixtureTitle = PixelCapture.capture(titleComponent());
 
         var dialog = dialogs.openSongSettings();
-        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TYPED_TITLE);
         chooseSmallestTitleFont(dialog);
         dialogs.pressOk(dialog);
 
-        assertThat(titleComponentFont()).as("OK puts the chosen font in the score").isNotEqualTo(fixtureFont);
-        var chosenFont = titleComponentFont();
+        var smallestTitle = PixelCapture.capture(titleComponent());
+        assertThat(smallestTitle.getHeight())
+            .as("the height of the title in the score after OK with the smallest font")
+            .isLessThan(fixtureTitle.getHeight());
 
         undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
-        assertThat(titleComponentFont()).as("the same Undo restores the font in the score").isEqualTo(fixtureFont);
         assertThat(PixelCapture.samePixels(fixtureTitle, PixelCapture.capture(titleComponent())))
-            .as("the score draws the title as it did before the edit")
+            .as("after the same Undo, the score draws the title as it did before the edit")
             .isTrue();
 
         undo.redo();
-        assertThat(titleComponentFont()).as("Redo puts the chosen font in the score again").isEqualTo(chosenFont);
+        assertThat(PixelCapture.samePixels(smallestTitle, PixelCapture.capture(titleComponent())))
+            .as("after Redo, the score draws the title as it did after OK")
+            .isTrue();
+    }
+
+    private void requireTitleFontOtherThanTheDefault() {
+        assertThat(fonts().getFont(FontKey.TITLE)).as("the fixture has a title font of its own")
+            .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
     }
 
     /** A font setting row: the tab that shows it, its description label, its Reset button and its role. */
@@ -837,14 +842,18 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testFileNewShowsTheDefaultTitleFont() {
+        score.newSong();
+        var newSongTitle = PixelCapture.capture(titleComponent());
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
-        assertThat(titleComponentFont()).as("the fixture has a title font of its own")
-            .isNotEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
+        requireTitleFontOtherThanTheDefault();
 
         app.clickMenuItem("File > New", item -> item.getAction() instanceof NewAction);
 
-        assertThat(titleComponentFont()).as("a new song has the default title font")
+        assertThat(fonts().getFont(FontKey.TITLE)).as("a new song has the default title font")
             .isEqualTo(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
+        assertThat(PixelCapture.samePixels(newSongTitle, PixelCapture.capture(titleComponent())))
+            .as("the score draws the title as in a new song that follows no fixture")
+            .isTrue();
     }
 
     @Test
@@ -1107,12 +1116,6 @@ class SongSettingsDialogTest extends E2ETest {
         return family.toLowerCase(Locale.ENGLISH).contains(text.toLowerCase(Locale.ENGLISH));
     }
 
-    private Font titleComponentFont() {
-        var titleComponent = titleComponent();
-
-        return AppDriver.readOnEventThread(titleComponent::getFont);
-    }
-
     private void requireDaysFollowTheMonth(DialogFixture dialog) {
         var month = dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO);
         var day = dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO);
@@ -1213,6 +1216,6 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private Component titleComponent() {
-        return AppDriver.readOnEventThread(() -> ScoreDriver.titleComponent(TitleKind.TITLE));
+        return ScoreDriver.titleComponent(TitleKind.TITLE);
     }
 }

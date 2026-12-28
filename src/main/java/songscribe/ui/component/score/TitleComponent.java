@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 
+import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -42,6 +43,7 @@ public final class TitleComponent extends ScoreComponent {
         super(scoreView);
         this.kind = kind;
         titleText = new TitleText(kind);
+        setName(ComponentNames.title(kind));
     }
 
     @Override
@@ -51,7 +53,9 @@ public final class TitleComponent extends ScoreComponent {
 
     private TitleText.Block block() {
         var song = getSong();
-        return new TitleText.Block(kind.songText(song), song.getLineWidthSs(), getFont(), getViewScale());
+        var font = song.getFonts().getFont(kind.fontKey());
+
+        return new TitleText.Block(kind.songText(song), song.getLineWidthSs(), font, getViewScale());
     }
 
     @Override

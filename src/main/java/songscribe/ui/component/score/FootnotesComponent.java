@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ss;
+import songscribe.font.FontKey;
 import songscribe.ui.component.ScoreView;
 
 /** The song's footnotes, at the foot of the score. */
@@ -39,7 +40,7 @@ final class FootnotesComponent extends TextBlockComponent {
     @Nullable TextBlockContent content() {
         var footnotes = getSong().getFootnotes();
 
-        return footnotes.isEmpty() ? null : new TextLines(footnotes, toViewFont(getFont()));
+        return footnotes.isEmpty() ? null : new TextLines(footnotes, viewFont(FontKey.FOOTNOTE));
     }
 
     @Override

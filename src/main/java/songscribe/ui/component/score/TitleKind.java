@@ -27,6 +27,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.ViewScale;
 import songscribe.ui.dialog.SongSettingsDialog;
@@ -40,6 +41,7 @@ public enum TitleKind {
     /** Wraps to at most {@value SongTitle#MAX_LINES} lines. */
     TITLE(
         SongTitle.LINE_BUDGET,
+        FontKey.TITLE,
         song -> song.getMetadata().numberedTitle(),
         SongSettingsDialog.Section.TITLE
     ),
@@ -50,20 +52,33 @@ public enum TitleKind {
      */
     SUBTITLE(
         SongSubtitle.LINE_BUDGET,
+        FontKey.SUBTITLE,
         song -> song.getMetadata().subtitle().text(),
         SongSettingsDialog.Section.SUBTITLE
     );
 
     private final LineBudget lineBudget;
 
+    private final FontKey fontKey;
+
     private final Function<Song, String> songText;
 
     private final SongSettingsDialog.Section editorSection;
 
-    TitleKind(LineBudget lineBudget, Function<Song, String> songText, SongSettingsDialog.Section editorSection) {
+    TitleKind(
+        LineBudget lineBudget,
+        FontKey fontKey,
+        Function<Song, String> songText,
+        SongSettingsDialog.Section editorSection
+    ) {
         this.lineBudget = lineBudget;
+        this.fontKey = fontKey;
         this.songText = songText;
         this.editorSection = editorSection;
+    }
+
+    FontKey fontKey() {
+        return fontKey;
     }
 
     int maxRenderedLines() {

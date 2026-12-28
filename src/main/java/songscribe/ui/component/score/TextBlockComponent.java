@@ -21,38 +21,38 @@
 package songscribe.ui.component.score;
 
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ViewPx;
+import songscribe.font.FontKey;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.util.GraphicsState;
 
-/**
- * A text block below the staves. With no content it has no size and draws nothing. With content it
- * is as wide as the line width and as high as its top margin plus the content.
- */
+/** A text block below the staves. */
 abstract class TextBlockComponent extends ScoreComponent {
 
     TextBlockComponent(ScoreView scoreView) {
         super(scoreView);
     }
 
-    /** @return {@code null} when the song has no text for this block */
+    /** @return {@code null} when the song has no text for this block, which then takes no space */
     abstract @Nullable TextBlockContent content();
 
     abstract int marginTopViewPx();
 
     /** @return the width that the block centers in the line, which positions its left edge */
-    abstract double centeredWidthViewPx(double contentWidthViewPx);
+    double centeredWidthViewPx(double contentWidthViewPx) {
+        return contentWidthViewPx;
+    }
 
-    final double getTextWidthViewPx() {
-        var content = content();
-
-        return content == null ? 0 : content.widthViewPx();
+    /** The song's font for {@code fontKey}, at the zoom of the view. */
+    final Font viewFont(FontKey fontKey) {
+        return toViewFont(getSong().getFonts().getFont(fontKey));
     }
 
     @Override

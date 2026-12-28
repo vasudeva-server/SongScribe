@@ -24,20 +24,28 @@ import java.util.function.Function;
 
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
+import songscribe.font.FontKey;
 
-/** The two lyric text blocks below the staves. */
+/** The two lyric text blocks below the staves, in their order from the top. */
 enum LyricsKind {
 
-    UNDER(Song::getUnderLyrics),
+    UNDER(FontKey.LYRICS, Song::getUnderLyrics),
 
-    BANGLA(Song::getBanglaLyrics);
+    BANGLA(FontKey.BANGLA, Song::getBanglaLyrics);
 
     private static final Ss BANGLA_TOP_MARGIN_SS = new Ss(2.0);
 
+    private final FontKey fontKey;
+
     private final Function<Song, String> songText;
 
-    LyricsKind(Function<Song, String> songText) {
+    LyricsKind(FontKey fontKey, Function<Song, String> songText) {
+        this.fontKey = fontKey;
         this.songText = songText;
+    }
+
+    FontKey fontKey() {
+        return fontKey;
     }
 
     /**

@@ -85,7 +85,8 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * the mouse does not move after the click that makes the change. After a zoom from the keyboard, it
  * stands where the pointer is on the zoomed staff. After a dialog or the About window closes, it
  * stands where the pointer is, although the score heard nothing of the pointer while the window was
- * up. It also stands there when the application comes back from another one with no click.
+ * up. It also stands there when the application comes back from another one with no click, and after a
+ * new document opens under a pointer at rest.
  * The pointer that is hidden at rest over the preview shows again when select mode takes the preview away.
  * After a zoom from the keyboard puts another line under the pointer, the preview still shows when the
  * mouse then moves by one pixel. While Alt is held, no preview shows, also after a change of the song,
@@ -578,7 +579,7 @@ class PreviewTest extends E2ETest {
             dialogs.pressButtonByKeyboard(prompt, Strings.BUTTON_UPDATE);
 
             assertOneElementEntered(FIRST_LINE, elementsBefore);
-            assertPreviewHasPlaceAfterClose(pointer);
+            assertPreviewHasPlace(pointer);
             var positionAfterPaste = score.staffPositionAt(FIRST_LINE, pointer);
             assertThat(positionAfterPaste)
                 .as("the paste moves the staff under the pointer")
@@ -607,10 +608,26 @@ class PreviewTest extends E2ETest {
         app.pause();
 
         assertThat(dialogs.isShowing(dialog)).as("the dialog closes").isFalse();
-        assertPreviewHasPlaceAfterClose(pointer);
+        assertPreviewHasPlace(pointer);
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview stands where the pointer is now")
             .isEqualTo(THIRD_STEP);
+    }
+
+    @Test
+    void testThePreviewStandsUnderThePointerAfterANewDocumentOpens() {
+        score.newSong();
+        var pointer = score.insertionPoint(FIRST_LINE, FIRST_STEP);
+        hoverAt(FIRST_STEP);
+
+        score.newSong();
+
+        assertPreviewHasPlace(pointer);
+        var hover = requirePreviewHover();
+        assertThat(hover.line())
+            .as("the preview is on the first line of the new song")
+            .isSameAs(score.lineComponentOf(FIRST_LINE));
+        assertThat(hover.staffPosition()).as("the preview stands where the pointer is").isEqualTo(FIRST_STEP);
     }
 
     @Test
@@ -768,7 +785,7 @@ class PreviewTest extends E2ETest {
      * {@code pointerOnScreen} and a mouse position in the score view, the app asked for that
      * position too early. With the pointer elsewhere, the real mouse moved it.
      */
-    private void assertPreviewHasPlaceAfterClose(Point pointerOnScreen) {
+    private void assertPreviewHasPlace(Point pointerOnScreen) {
         var read = AppDriver.readOnEventThread(() -> {
             var hover = ScoreDriver.previewManager().hover();
             var pointerInfo = MouseInfo.getPointerInfo();

@@ -21,54 +21,64 @@
 package songscribe.ui.component.score;
 
 import java.awt.Font;
-import java.util.function.DoubleSupplier;
+import java.util.ArrayList;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
+import songscribe.font.FontKey;
 import songscribe.ui.component.ScoreView;
 
-/** The translation of the lyrics below the staves, under a header. */
-final class TranslationComponent extends TextBlockComponent {
+/** The lyrics below the staves and their translation, which share one left edge. */
+final class LyricBlocksComponent extends TextBlockComponent {
 
     private static final Ss TRANSLATION_TOP_MARGIN_SS = new Ss(2.0);
 
-    private final DoubleSupplier sharedWidthViewPx;
-
-    TranslationComponent(ScoreView scoreView, DoubleSupplier sharedWidthViewPx) {
+    LyricBlocksComponent(ScoreView scoreView) {
         super(scoreView);
-        this.sharedWidthViewPx = sharedWidthViewPx;
     }
 
     @Override
     @Nullable TextBlockContent content() {
         var song = getSong();
+        var entries = new ArrayList<TextBlockStack.Entry>();
 
-        if (!song.hasTranslation()) {
-            return null;
+        for (var kind : LyricsKind.values()) {
+            var lyrics = kind.songText(song);
+
+            if (!lyrics.isEmpty()) {
+                entries.add(entry(kind.topMargin(), new TextLines(lyrics, viewFont(kind.fontKey()))));
+            }
         }
 
-        var lyricsFont = toViewFont(getFont());
-        var headerFont = lyricsFont.deriveFont(Font.BOLD, lyricsFont.getSize2D());
+        if (song.hasTranslation()) {
+            entries.add(entry(TRANSLATION_TOP_MARGIN_SS, translation(song)));
+        }
 
-        return new HeadedTextLines(
-            new TextLines(headerText(song), headerFont),
-            new TextLines(song.getTranslatedLyrics(), lyricsFont));
+        return entries.isEmpty() ? null : new TextBlockStack(entries);
     }
 
     @Override
     int marginTopViewPx() {
-        return toViewPx(TRANSLATION_TOP_MARGIN_SS).positionPx();
+        return 0;
     }
 
-    @Override
-    double centeredWidthViewPx(double contentWidthViewPx) {
-        return sharedWidthViewPx.getAsDouble();
+    private TextBlockStack.Entry entry(Ss topMargin, TextBlockContent content) {
+        return new TextBlockStack.Entry(toViewPx(topMargin).positionPx(), content);
     }
 
-    private static String headerText(Song song) {
+    private HeadedTextLines translation(Song song) {
+        var lyricsFont = viewFont(FontKey.LYRICS);
+        var headerFont = lyricsFont.deriveFont(Font.BOLD, lyricsFont.getSize2D());
+
+        return new HeadedTextLines(
+            new TextLines(translationHeader(song), headerFont),
+            new TextLines(song.getTranslatedLyrics(), lyricsFont));
+    }
+
+    private static String translationHeader(Song song) {
         return Strings.get(song.getMetadata().attribution().unofficialTranslation()
             ? Strings.TRANSLATION_HEADER_UNOFFICIAL
             : Strings.TRANSLATION_HEADER_OFFICIAL);

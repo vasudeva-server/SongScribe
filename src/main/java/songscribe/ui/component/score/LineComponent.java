@@ -81,8 +81,6 @@ public class LineComponent extends ScoreComponent
 
     private final Line line;
 
-    private final int lineIndex;
-
     /** {@code null} if none is playing. */
     private LineHighlights.@Nullable Playing playing;
 
@@ -115,11 +113,10 @@ public class LineComponent extends ScoreComponent
     /** {@code null} before the first preview that displaces this line. */
     private @Nullable DisplacedLayout displacedLayout = null;
 
-    LineComponent(ScoreView scoreView, Line line, int lineIndex) {
+    LineComponent(ScoreView scoreView, Line line) {
         super(scoreView);
         this.line = line;
-        this.lineIndex = lineIndex;
-        setName(ComponentNames.line(lineIndex));
+        setName(ComponentNames.line(line.index()));
 
         addMouseMotionListener(this);
 
@@ -136,10 +133,6 @@ public class LineComponent extends ScoreComponent
     @Override
     public Song getSong() {
         return line.getSong();
-    }
-
-    public int getLineIndex() {
-        return lineIndex;
     }
 
     public MiddleLine getMiddleLine() {
@@ -186,6 +179,10 @@ public class LineComponent extends ScoreComponent
         if (this.enteringLyricMark != enteringLyricMark) {
             this.enteringLyricMark = enteringLyricMark;
             committedLayout = null;
+
+            // Do not change this to invalidateLayout() or add revalidate(): this runs inside the
+            // layout pass, which reads the new layout of this line in the same loop.
+            repaint();
         }
     }
 

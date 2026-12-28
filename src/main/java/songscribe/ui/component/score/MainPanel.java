@@ -21,15 +21,19 @@
 package songscribe.ui.component.score;
 
 import java.awt.Dimension;
+import java.util.List;
+import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
+import org.jspecify.annotations.Nullable;
+
+import songscribe.dom.Line;
 import songscribe.dom.Ss;
-import songscribe.font.FontKey;
-import songscribe.message.mutation.LyricsField;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.LineHighlights;
 
 /** The content of a score, from the title to the footnotes. */
 public class MainPanel extends JPanel {
@@ -42,7 +46,7 @@ public class MainPanel extends JPanel {
 
     private final StaffPanel staffPanel;
 
-    private final TextPanel textPanel;
+    private final LyricBlocksComponent lyricBlocksComponent;
 
     private final FootnotesComponent footnotesComponent;
 
@@ -66,8 +70,8 @@ public class MainPanel extends JPanel {
         staffPanel = new StaffPanel(scoreView);
         staffPanel.setAlignmentX(CENTER_ALIGNMENT);
 
-        textPanel = new TextPanel(scoreView);
-        textPanel.setAlignmentX(CENTER_ALIGNMENT);
+        lyricBlocksComponent = new LyricBlocksComponent(scoreView);
+        lyricBlocksComponent.setAlignmentX(CENTER_ALIGNMENT);
 
         footnotesComponent = new FootnotesComponent(scoreView);
         footnotesComponent.setAlignmentX(CENTER_ALIGNMENT);
@@ -79,7 +83,7 @@ public class MainPanel extends JPanel {
 
         add(scoreMarginTop);
         add(staffPanel);
-        add(textPanel);
+        add(lyricBlocksComponent);
         add(footnotesComponent);
     }
 
@@ -111,26 +115,20 @@ public class MainPanel extends JPanel {
 
     /** Call after the score view installs a new song. */
     public void songDidChange() {
-        // Ahead of the rebuild, so that no text is measured in the previous song's fonts.
-        applySongFonts();
-        staffPanel.rebuildLayout();
-        textPanel.songDidChange();
+        staffPanel.rebuildLineComponents();
         titleComponent.invalidate();
         subtitleComponent.invalidate();
+        lyricBlocksComponent.invalidate();
         footnotesComponent.invalidate();
         revalidate();
         repaint();
     }
 
-    /** Call after the song changes its fonts. */
-    public void applySongFonts() {
-        var fonts = scoreView.getSong().getFonts();
-
-        titleComponent.setFont(fonts.getFont(FontKey.TITLE));
-        subtitleComponent.setFont(fonts.getFont(FontKey.SUBTITLE));
-        textPanel.applySongFonts(fonts);
-        footnotesComponent.setFont(fonts.getFont(FontKey.FOOTNOTE));
-        revalidate();
+    /** The staff lines are not included: call {@link #invalidateLineLayouts()} for them. */
+    public void fontsDidChange() {
+        titlesDidChange();
+        lyricsDidChange();
+        footnotesDidChange();
     }
 
     public void titlesDidChange() {
@@ -142,11 +140,42 @@ public class MainPanel extends JPanel {
         footnotesComponent.contentDidChange();
     }
 
-    public void lyricsDidChange(LyricsField field) {
-        textPanel.lyricsDidChange(field);
+    public void lyricsDidChange() {
+        lyricBlocksComponent.contentDidChange();
     }
 
-    public StaffPanel getStaffPanel() {
-        return staffPanel;
+    /** Call after the song gains or loses a line. */
+    public void rebuildLineComponents() {
+        staffPanel.rebuildLineComponents();
+    }
+
+    public void invalidateLineLayouts() {
+        staffPanel.invalidateLineLayouts();
+    }
+
+    public void invalidateLineLayouts(Set<Line> lines) {
+        staffPanel.invalidateLineLayouts(lines);
+    }
+
+    public void invalidateFirstLineLayout() {
+        staffPanel.invalidateFirstLineLayout();
+    }
+
+    /**
+     * @param playing the note that plays, or null when no note plays
+     */
+    public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
+        staffPanel.setPlayingNote(playing);
+    }
+
+    /**
+     * @return null when no component was built for the line, as for a line that left the song
+     */
+    public @Nullable LineComponent findLineComponent(Line line) {
+        return staffPanel.findLineComponent(line);
+    }
+
+    List<LineComponent> getLineComponents() {
+        return staffPanel.getLineComponents();
     }
 }

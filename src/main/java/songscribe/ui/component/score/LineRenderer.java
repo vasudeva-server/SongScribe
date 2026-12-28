@@ -93,13 +93,11 @@ class LineRenderer {
 
     LineInvariants buildInvariants() {
         var line = lineComponent.getLine();
-        var lineIndex = lineComponent.getLineIndex();
-
         var score = lineComponent.getScoreView();
         var activeEditor = score.getActiveLyricEditor();
         var editedLyric = activeEditor == null ? null : activeEditor.editedLyric();
 
-        var highlights = LineHighlights.builder(line, lineIndex, score.getLintReport(), score)
+        var highlights = LineHighlights.builder(line, line.index(), score.getLintReport(), score)
             .setReplacementTarget(score.getPreviewManager().replacementTargetLocation())
             .setPlaying(lineComponent.getPlayingNote())
             .build();

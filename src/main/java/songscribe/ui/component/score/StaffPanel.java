@@ -37,9 +37,9 @@ import songscribe.ui.renderer.LineHighlights;
 
 /**
  * The staff lines of a song. It holds one line component for each line that the song had at
- * construction or at the last {@link #rebuildLayout}, in song order, and never none.
+ * construction or at the last {@link #rebuildLineComponents}, in song order, and never none.
  */
-public final class StaffPanel extends JPanel {
+final class StaffPanel extends JPanel {
 
     private final List<LineComponent> lineComponents = new ArrayList<>();
 
@@ -49,7 +49,7 @@ public final class StaffPanel extends JPanel {
         this.scoreView = scoreView;
         setLayout(new StaffLinesLayout(this));
         setOpaque(false);
-        rebuildLayout();
+        rebuildLineComponents();
     }
 
     ViewScale viewScale() {
@@ -57,15 +57,12 @@ public final class StaffPanel extends JPanel {
     }
 
     /** Call after the score view installs a new song, and after its song gains or loses a line. */
-    public void rebuildLayout() {
+    void rebuildLineComponents() {
         removeAll();
         lineComponents.clear();
 
-        var song = scoreView.getSong();
-        var lineCount = song.lineCount();
-
-        for (var i = 0; i < lineCount; i++) {
-            var lineComponent = new LineComponent(scoreView, song.getLine(i), i);
+        for (var line : scoreView.getSong().getLines()) {
+            var lineComponent = new LineComponent(scoreView, line);
             lineComponents.add(lineComponent);
 
             add(lineComponent);
@@ -79,11 +76,8 @@ public final class StaffPanel extends JPanel {
         return Collections.unmodifiableList(lineComponents);
     }
 
-    /**
-     * @return null when the last {@link #rebuildLayout}, or the construction, built no component for
-     *         the line, as for a line inserted since
-     */
-    public @Nullable LineComponent findLineComponent(Line line) {
+    /** @return as {@link MainPanel#findLineComponent} */
+    @Nullable LineComponent findLineComponent(Line line) {
         for (var lineComponent : lineComponents) {
             if (lineComponent.getLine() == line) {
                 return lineComponent;
@@ -93,13 +87,13 @@ public final class StaffPanel extends JPanel {
         return null;
     }
 
-    public void invalidateLines() {
+    void invalidateLineLayouts() {
         for (var lineComponent : lineComponents) {
             lineComponent.invalidateLayout();
         }
     }
 
-    public void invalidateLines(Set<Line> lines) {
+    void invalidateLineLayouts(Set<Line> lines) {
         var invalidated = 0;
 
         for (var lineComponent : lineComponents) {
@@ -116,18 +110,16 @@ public final class StaffPanel extends JPanel {
         }
     }
 
-    public void invalidateFirstLine() {
+    void invalidateFirstLineLayout() {
         lineComponents.getFirst().invalidateLayout();
     }
 
-    /**
-     * @param playing the note that plays, or null when no note plays
-     */
-    public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
+    /** @param playing as {@link MainPanel#setPlayingNote} takes it */
+    void setPlayingNote(LineHighlights.@Nullable Playing playing) {
         var linesReached = playing == null ? null : playing.linesReached();
 
         for (var lineComponent : lineComponents) {
-            var isReached = linesReached != null && linesReached.contains(lineComponent.getLineIndex());
+            var isReached = linesReached != null && linesReached.contains(lineComponent.getLine().index());
             lineComponent.setPlayingNote(isReached ? playing : null);
         }
     }

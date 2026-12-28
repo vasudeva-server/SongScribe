@@ -90,9 +90,9 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * and menu commands.
  * <p>
  * Call a method of any driver that answers a live window component or song object, such as
- * {@code ScoreDriver.song()}, on the event thread, because the test can otherwise read a
- * half-changed song. Every other method moves to that thread itself, except {@link #actions()} and
- * the methods that answer one of its commands.
+ * {@code ScoreDriver.song()}, on the event thread, unless the driver says otherwise, because the
+ * test can otherwise read a half-changed song. Every other method moves to that thread itself,
+ * except {@link #actions()} and the methods that answer one of its commands.
  * <p>
  * The main window is built once for the process, and MIDI is open from then on. Each driver holds
  * the robot's screen lock until {@link #cleanUp}, and the next driver cannot be created before

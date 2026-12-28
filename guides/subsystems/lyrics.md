@@ -41,7 +41,7 @@ Read `LyricChain` first.
 - `LyricBoxMetrics`
 - `LyricTextRenderer`
 - `LyricConnectorRenderer`
-- `LyricsComponent`
+- `LyricBlocksComponent`
 - `LyricBuilder`
 - `SyllabicMapping`
 - `LyricNumbers`

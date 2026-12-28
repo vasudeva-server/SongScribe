@@ -181,7 +181,7 @@ class GraceEntryTest extends E2ETest {
     }
 
     private boolean hasPreviewColorBetween(Rectangle left, Rectangle right) {
-        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(FIRST_LINE));
+        var lineComponent = score.lineComponentOf(FIRST_LINE);
         var image = capture(lineComponent);
         var between = new Rectangle(left.x + left.width, 0, right.x - left.x - left.width, image.getHeight());
 
@@ -853,7 +853,7 @@ class GraceEntryTest extends E2ETest {
         var shiftViewPx = AppDriver.readOnEventThread(() ->
             Objects.requireNonNull(EditModeManager.getGraceEntry().hostPreviewOn(score.lineComponentOf(lineIndex)))
                 .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
-        var image = PixelCapture.capture(AppDriver.readOnEventThread(() -> score.lineComponentOf(lineIndex)));
+        var image = PixelCapture.capture(score.lineComponentOf(lineIndex));
         var inkTop = PixelCapture.inkBounds(image).y;
         // The ending is the highest mark of the line, so the top rows hold its bracket alone.
         var bracket = PixelCapture.inkBounds(image.getSubimage(0, inkTop, image.getWidth(), BRACKET_STROKE_VIEW_PX));
