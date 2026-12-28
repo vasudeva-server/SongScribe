@@ -18,9 +18,9 @@ Test files that read these types: `src/test/java/songscribe/ui/playback/Sequence
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
+| 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -56,10 +56,9 @@ delete every note that no later step acts on. A finding for a later step goes in
 Items taken at step 0 from `plans/design-pass-register/carry-forward.md`, and what
 each turned out to be. Deleted from that file when claimed.
 
-- No test covers that a change of the volume preference reaches the synthesizer.
-  `MidiController.applyVolumeFromPrefs` (`ui/playback/MidiController.java:387`) does nothing without an open
-  receiver, and the observer that calls it registers only when the main window starts. `chosenProgram` (`:188`)
-  reads the store, and `programFor` (`:200`) takes the `MidiProgram` that the key decoded.
+- No test covers that a change of the volume preference reaches the synthesizer. There is no automated
+  test, because reading the synthesizer's volume needs a production member. Check 17 of
+  `src/test/manual/songscribe/ui/dialog/Preferences.md` covers the change.
 - `prefs/PrefsKey` imports each value type from the package that owns it, so
   `Appearance` stays in `ui` and `PlaybackVolume` in `ui/playback`. A move of the types into `prefs` was
   refused, because `MidiProgram` cannot move with them, and so was a key declared beside its type, because the
@@ -71,36 +70,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
-
-Line numbers are those of the tree before step 2 is built. Step 2 moved `sendToEveryChannel`,
-`initChannels`, the volume conversion (`setVolume`), the program selection (`selectProgram`) and
-the device close into `ui/playback/MidiDevices`, each with its `InvalidMidiDataException` catch.
-
-- **→ Step 3.** `MidiController.sendToEveryChannel` (`ui/playback/MidiController.java:364-373`) builds a
-  Control Change by hand for each of 16 channels, and `PlaybackChannel.controlChange`
-  (`midi/PlaybackChannel.java:44`) builds the same message for the one channel. `ide_search_text` for
-  `new ShortMessage(` in `src/main/java` gives six places, and every one but `MidiController.java:369` names
-  `PlaybackChannel.NUMBER`, so no note sounds on the other 15 channels.
-- **→ Step 3.** The value of a controller is a bare `int` from 0 to 127 (`MidiController.java:364-366`,
-  `PlaybackChannel.controlChange`), and 127 is a constant in three places: `MidiController.MIDI_DATA_MAX`,
-  `Velocity.MAX` and `MidiProgram.MAX_NUMBER`. The conversion of a `PlaybackVolume` into that value is in
-  `MidiController.applyVolumeFromPrefs` (`:392`), and it is a function of the volume alone.
-  `PlaybackVolume.fraction()` has one other reader, `NotePreview.PREVIEW_VOLUME_FRACTION`
-  (`ui/playback/NotePreview.java:43`), which makes a velocity from a step of the volume and holds it as an
-  `int`, where `ScalePlayer` holds a `Velocity`.
-- **→ Step 3.** `MidiController.programFor` (`:199-205`) is a function of the `InstrumentState`, the chosen
-  program and the default of the preference, and `InstrumentState.Loaded.has` exists only for it.
-- **→ Step 3.** `PlaybackVolume.label` (`ui/playback/PlaybackVolume.java:62-64`) and
-  `PlaybackNoteDuration.label` have the same body, which reads the text of a label key that can be null.
-- **→ Step 3.** Guards and catches met in step 2, each with what was looked up. `closeMidi` tests `closed`
-  (`:424`), and its one reference is the task that `openMidiAsync` registers (`:234`); `closed` is written
-  and read on different threads and is not volatile. `InstrumentState.Loaded` throws for an empty list, and
-  the `catch (Exception)` of `openMidi` (`:155`) turns that into the warning of a failed open.
-  `initChannels`, `applyVolumeFromPrefs` and `setPlaybackInstrument` each catch `InvalidMidiDataException`
-  for messages that they build from constants, a `PlaybackVolume` or a `MidiProgram`.
-- **→ Step 5.** Two promises have no test: `NotePreview`, a new preview ends the earlier one; and the
-  Instruments tab, only a left click on the stored instrument previews it. Settle how each is tested without a
-  production member that exists for the test.
 
 ## Domain promises decided
 

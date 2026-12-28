@@ -43,8 +43,8 @@ import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackChannel;
 
 /**
- * The open MIDI devices: a synthesizer that holds the soundbank, its receiver, and a sequencer that
- * plays through that receiver.
+ * The open MIDI devices. What is sent to them and what their sequencer plays both sound on the
+ * soundbank that they were opened with.
  */
 final class MidiDevices {
 
@@ -77,7 +77,10 @@ final class MidiDevices {
         this.loaded = loaded;
     }
 
-    /** Leaves no device open when it throws. */
+    /**
+     * Leaves no device open when it throws. No volume is set on the devices that it returns, so set
+     * one before anything sounds.
+     */
     static MidiDevices open(Soundbank soundbank) throws MidiUnavailableException {
         Synthesizer openedSynthesizer = null;
         Receiver openedReceiver = null;
@@ -111,9 +114,10 @@ final class MidiDevices {
     }
 
     /**
-     * Sets every controller of the {@link PlaybackChannel} to its start value, and its volume to
-     * {@code volume}. The sequencer resets all controllers each time it stops, so call this before
-     * each playback.
+     * Call this before each playback, because the sequencer resets all controllers each time it
+     * stops. It cuts off every note that sounds, and puts the {@link PlaybackChannel} back to its
+     * start values, the instrument included, with {@code volume} as its volume. Select the instrument
+     * after it, or play a sequence that selects one.
      */
     void prepareForPlayback(PlaybackVolume volume) {
         resetChannel();

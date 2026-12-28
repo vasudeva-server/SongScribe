@@ -49,6 +49,11 @@ import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.StartupError;
 
+/**
+ * The synthesizer and the sequencer of the application. They open once in a process, on a thread of
+ * their own, and close when the JVM shuts down. Until they are open, and for good when they cannot
+ * open, nothing can sound.
+ */
 @SuppressWarnings("StaticNonFinalField")
 public final class MidiController {
 
@@ -116,7 +121,10 @@ public final class MidiController {
 
     private static final String SOUNDFONT_RESOURCE = "/soundfonts/FluidR3_GM.sf2";
 
-    /** @return {@code null} until MIDI opens, and for good when it cannot open */
+    /**
+     * @return {@code null} until MIDI opens, and for good when it cannot open. Once it is not null it
+     *     stays the same object, and it is not null when {@link #isAvailable} is true.
+     */
     static @Nullable MidiDevices devices() {
         return devices;
     }
@@ -160,16 +168,17 @@ public final class MidiController {
     }
 
     /**
-     * The instrument in the preferences. Call it on the EDT.
+     * Call it on the EDT.
+     *
+     * @return the instrument of {@link PrefsKey#INSTRUMENT}, or the default of the preference when
+     *     the loaded instruments do not include it
      */
     public static MidiProgram chosenProgram() {
         return instruments.get().programFor(Prefs.get(PrefsKey.INSTRUMENT));
     }
 
-    /**
-     * MIDI opens on its own thread, and the binding framework is EDT-only.
-     */
     private static void publishInstruments(InstrumentState state) {
+        // MIDI opens on its own thread, and the binding framework is EDT-only.
         SwingUtilities.invokeLater(() -> {
             instruments.set(state);
 
@@ -186,8 +195,11 @@ public final class MidiController {
     }
 
     /**
+     * Call it once in a process.
+     *
      * @param reportError told when the sound cannot open, on the thread that opens it
-     * @return a latch that reaches zero when initialization is complete, in success or failure
+     * @return a latch that reaches zero when initialization is complete, in success or failure. An
+     *     EDT task that is queued after that sees the outcome.
      */
     public static CountDownLatch openMidiAsync(Consumer<? super StartupError> reportError) {
         var ready = new CountDownLatch(1);

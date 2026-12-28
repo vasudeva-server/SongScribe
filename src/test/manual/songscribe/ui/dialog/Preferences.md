@@ -27,3 +27,4 @@ Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `P
 13. Clicking an instrument that is already selected while no scale is playing previews it again, also after the arrow keys selected it, and also with Command held.
 14. Selecting a different instrument while the scale is playing starts the scale again at its first note.
 20. Selecting instruments faster than a preview lasts sounds one preview at a time, and the last instrument selected still sounds for its full length.
+21. A right click or a middle click on the instrument that is already selected plays nothing.

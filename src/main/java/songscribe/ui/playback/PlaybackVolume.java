@@ -26,13 +26,9 @@ import songscribe.Strings;
 import songscribe.midi.ControlChange;
 import songscribe.prefs.KeyedLabelStep;
 import songscribe.prefs.PercentStep;
-import songscribe.prefs.SliderStep;
 
 /**
  * The volume playback runs at, as one of the five steps the user can choose.
- *
- * <p><b>The steps are not evenly spaced</b>, which is why a slider over them is built on
- * their {@linkplain #ordinal positions} rather than on their percentages; see {@link SliderStep}.
  *
  * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
@@ -57,6 +53,10 @@ public enum PlaybackVolume implements PercentStep, KeyedLabelStep {
         return percent;
     }
 
+    /**
+     * @return the value for {@link ControlChange#VOLUME}, in proportion to the percentage, where
+     *     {@link #PERCENT_100} is {@value ControlChange#MAX_VALUE}
+     */
     public int controllerValue() {
         return (int) Math.round((double) percent / PERCENT_100.percent * ControlChange.MAX_VALUE);
     }
