@@ -19,20 +19,20 @@
  */
 package songscribe.ui.menu;
 
-import javax.swing.JMenu;
-import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JMenuBar;
 
-import songscribe.Strings;
-import songscribe.ui.action.ActionGroup;
-import songscribe.ui.action.ElementTypeAction;
+import songscribe.ui.action.Actions;
+import songscribe.ui.component.MainFrame;
 
-public class DurationMenu extends JMenu {
+/**
+ * The menu bar of the main window. Create it once: nothing releases what it creates.
+ */
+public final class MainMenuBar extends JMenuBar {
 
-    public DurationMenu(ActionGroup<ElementTypeAction> durationActionGroup) {
-        super(Strings.get(Strings.MENU_NOTATION_DURATION));
-
-        for (var action : durationActionGroup.getActions()) {
-            add(new JRadioButtonMenuItem(action));
-        }
+    public MainMenuBar(MainFrame mainFrame, Actions actions) {
+        add(new FileMenu(mainFrame, actions));
+        add(new EditMenu(actions));
+        add(new NotationMenu(actions));
+        add(new WindowMenu(actions));
     }
 }

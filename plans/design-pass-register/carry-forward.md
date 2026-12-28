@@ -28,14 +28,6 @@ the reason for it is still in hand.
   layout alone places the overlays on a zoom (`validateTree`), and `fitLyricEditorToZoom` (`:835`) moves the
   lyric editor. `ScoreInputHandler.mouseWheelMoved` keeps its own form of the test that
   `UIUtils.isMenuShortcutKeyDown` (`ui/UIUtils.java:122`) holds, because the user said not to change that code.
-- **→ Pass 26f9.** `Actions` builds the File menu commands and the three Insert Line commands.
-  `MenuController` builds only Quit (outside macOS) and Open Recent, and calls `updateEnabledState` on each itself. The
-  menu is the only reader of the Quit command, so do not put it into `Actions`. The Close command is a second factory of
-  `QuitAction`, because the close of the main window is a quit.
-- **→ Pass 26f9.** `MenuController.buildLabels` gives the text of each Open Recent entry, and `MenuControllerTest` covers it.
-  Its precondition is absolute paths with no path twice, because the search for labels that differ has no upper limit.
-  `RecentDocumentsManager.add` meets it. A list of recent files that a person edits by hand in the preferences file can
-  hold a path twice.
 - **→ Pass 25z.** `MainFrame.save` works during playback on purpose, although `SaveAction` is off then: the question about
   unsaved changes calls it before a quit, a new song or another file. Add no playback check to it. The rule of the command
   is `SaveAction.SAVE_RULES`, which `SaveAsAction` also reads. `MainFrame.minimize` and `MainFrame.toggleZoom` own the state
@@ -155,7 +147,7 @@ the reason for it is still in hand.
   `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
   `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:466`) in the entry
   above.
-- **→ Pass 25x, Pass 26f9.** The command that makes a tuplet or changes its number is
+- **→ Pass 25x.** The command that makes a tuplet or changes its number is
   `makeTuplet` (`ui/MusicEditOperations.java:313`), and `Actions.tupletActions` lists its six actions. It is not a
   toggle: the number that is already there does nothing. What the menu shows is a `TupletMenuState`, which checks a
   number only when the selection is exactly that tuplet (*Settled promises*, *Tuplets*). `TupletAction` reads its check mark
@@ -199,17 +191,9 @@ the reason for it is still in hand.
   `ui/component/ScoreViewController.java:141` and `ui/component/ScoreView.java:232` (25v),
   `ui/component/StatusBar.java:89` (25w), `ui/component/TupletPopupButton.java:55` (25x),
   `ui/component/ModeCycleButton.java:62` (25y), `ui/component/MainFrame.java:230` (25z).
-- **→ Pass 26f9.** The bus holds a process listener strongly, and a subscription made with
-  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
-  A pass that judges its caller decides only whether the listener has an owner, not whether it stays
-  reachable. The caller: `ui/platform/mac/MacNativeMenuController.java:61`.
-- **→ Pass 26f9, Pass 25v.** Pass 28a made the property of a preference the only report of its
-  change, so no notification on the bus names a preference. `MenuController` follows
-  `RecentDocumentsManager.recents()` (`ui/menu/MenuController.java:77`) and `ScoreViewController` follows
-  `PAGE_SIZE` (`ui/component/ScoreViewController.java:143`), each through a process `Bindings` of its
-  own.
-- **→ Pass 26f9.** An e2e test that pass 28a added is untriaged:
-  `OpenFileTest.testAnOpenedFileIsListedInOpenRecentAndOpensAgainFromThere`.
+- **→ Pass 25v.** Pass 28a made the property of a preference the only report of its
+  change, so no notification on the bus names a preference. `ScoreViewController` follows
+  `PAGE_SIZE` (`ui/component/ScoreViewController.java:143`) through a process `Bindings` of its own.
 - **→ Pass 25v.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
   own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:304`), and
   `invalidateLyricTextViews` filters the batch in its own loop (`:375`). Pass 14b refused a
@@ -276,9 +260,6 @@ the reason for it is still in hand.
   `ui/component/score/GraceGlissandoPreviewOverlay.java:61`; the preview note, for which
   `ElementFrame.Preview.beaming` answers `UNBEAMED`), so a pair would have to accept any `Beaming` for any note,
   and a wrong pairing would still compile.
-- **→ Pass 26f9.** These e2e tests of pass 23a are untriaged:
-  the five methods of `OpenFileTest`
-  whose names start with `testASongRequested` or `testTwoSongsRequested` (26f9).
 - **→ Pass 25z.** `ui/component/OpenRequests`, which `MainFrame` builds, holds each file that the system asks the app to
   open until the main window shows and no modal window or native file dialog is up. It opens them at
   `WINDOW_CLOSED`, and not from a handler of `DialogVisibilityDidChangeNotification`, because that handler runs inside the
@@ -342,10 +323,6 @@ the reason for it is still in hand.
 - **→ Pass 25v.** `PasteAction` (`ui/action/PasteAction.java:65`) asks `ScoreView.hasClipboardContent`
   (`ui/component/ScoreView.java:923`), a yes or no. An empty clipboard has one form, a clipboard with no fragment, and
   `ClipboardManager.requireFragment` throws on it. No `Fragment` is empty.
-- **→ Pass 26f9.** Each action of the Notation menu states in its own rules that a selected line turns it off, with
-  `AvailabilityRules.onSelectedLine(LineRule.DISABLES)` (`ui/action/AvailabilityRules.java:45`). `NotationMenu` sets nothing on an
-  action, by a decision of pass 24a, because the rule then does not depend on whether the menu was built. An action that a
-  later change adds to the menu must state the rule itself.
 - **→ Pass 25v.** Pass 26e added `testADurationChosenForASelectedNoteReplacesItAndOneUndoBringsItBack` to
   `e2e/CommandUndoTest`. It is untriaged.
 - **→ Pass 25v.** `LineInvariants.editedLyricElement()` (`ui/renderer/LineInvariants.java`) is the one answer to which
@@ -377,18 +354,18 @@ the reason for it is still in hand.
   (`ui/component/ModeCycleButton.java:60`), and computes none. Do not make it follow `cycleModeAction`, which is off
   while the user edits text, because M is a letter.
 - **→ Pass 25v, Pass 25z.** `MainFrame` builds `Actions` after the `ScoreView`, because an action reads the score view
-  in its constructor, and hands it on through constructors, except to `MenuController`, which reads it from the frame. A
+  in its constructor, and hands it on through constructors. A
   reader that needs one command takes that command, and not `Actions`. The score view cannot take it through a constructor, so `ScoreComponent.openSongSettingsAt` is the one route
   from the score to a command, through `MainFrame.getInstance().getActions()`. That call fails while the constructor of
   `MainFrame` runs. The constructor of `Actions` gives `ActionReflector` its list, because `ScoreView` builds the
   reflector first.
 - **→ Pass 25v.** `ScoreView.startDocument` puts the view into edit mode and resets the entry choices before it posts
   `DocumentDidLoadNotification`. Do not move this into a handler of that notification: the other handlers must run after it.
-- **→ Pass 26f9, Pass 25z.** The menu bar is in the main window on every system, by a decision of the user. On Windows and
+- **→ Pass 25z.** The menu bar is in the main window on every system, by a decision of the user. On Windows and
   Linux nobody saw the menus, and no test covers them, because the suite runs on macOS. `KeyboardManager` of the JDK gives
   a shortcut to the menu bar only when no binding of the root pane consumed it, so a command runs once. Keep both the
   binding and the accelerator.
-- **→ Pass 25x, Pass 26f9.** `SelectionMirroredUIAction` sets its check mark again after each click, because Swing clears
+- **→ Pass 25x.** `SelectionMirroredUIAction` sets its check mark again after each click, because Swing clears
   the mark of a checked item before the command runs. `TupletMenuItems.rebuild` lists a command that is enabled or
   checked, and asks nothing else. `CommandUndoTest.testAClickOnTheCheckedTripletItemKeepsItsCheckMarkAndAddsNoUndoStep`
   tests the menu. No test clicks the checked number in the popup of the toolbar.
@@ -404,22 +381,13 @@ the reason for it is still in hand.
 - **→ Pass 25v.** Pass 22 added these e2e tests, which are untriaged: in `PasteTest`,
   `testAReleaseAfterEscapeCancelsAPasteEntersNothingInEditMode` and
   `testTheModeButtonIsDisabledWhileAPasteWaitsForItsPlace` (25v).
-- **→ Pass 26f9.** Every message to an AppKit object goes through `ObjC.onMainThread`
-  (`ui/platform/mac/ObjC.java:496`), because the event thread is not the main thread of macOS.
-  `MacNativeMenuController` reads the titles of the actions on its own thread, and discovers and changes the
-  native items on the main thread (`ui/platform/mac/MacNativeMenuController.java:68`, `:79`). `onMainThread`
-  waits for its work, through a list of run loop modes that holds `AWTRunLoopMode`: without that mode, the call and
-  `LWCToolkit.invokeAndWait` block each other. Pass 26f2 refused a form that queues work and does not wait,
-  because the title of the window would show in the wrong place at every start, and an exception would need its own path.
-  The rule that a type of the package is for macOS only is stated once, in `package-info.java`.
 - **→ Pass 25z.** Each event that places the title of the window on macOS 26 has one trigger: `showWindow` places it
   once after the window is visible, and then the listener of FlatLaf's button bounds does so when full screen
   starts or ends (`MainFrame.positionTitleAfterWindowControls`, `ui/component/MainFrame.java:812`). A failed
   measurement throws. Do not add a second trigger or a silent return. `MainFrame.setAppIcon` (`:596`) sets no icon on
   macOS, because the JDK would show it in place of the small picture of a minimized window in the Dock; no test covers
   this, and the icon was not tried on Windows or Linux. `e2e/TitleBarTest` is new and untriaged.
-- **→ Pass 26f9, Pass 25v.** Pass 26f2 added these e2e tests, which are untriaged:
-  `AboutDialogTest.testTheAboutItemIsDisabledWhileADialogIsOpen` (26f9), and
+- **→ Pass 25v.** Pass 26f2 added this e2e test, which is untriaged:
   `OpenFileTest.testAFileThatNoLongerExistsShowsTheFileNotFoundAlertAndTheOpenSongStays` (25v).
 - **→ Pass 25w, Pass 25x, Pass 25y.** `ui/component/AttachedPopup` (`AttachedPopup.java:38`) is the one owner of a menu
   that a button opens. It is not a button: `BasePopupButton` (`:44`) and `ZoomStatusBarPanel` (`:52`) each hold one,
@@ -454,9 +422,8 @@ the reason for it is still in hand.
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
 - **→ Pass 28e.** `Utils.getPlatformKeyString` (`util/Utils.java:106`) casts only the key codes that equal their character,
   and answers `KeyEvent.getKeyText` for any other code that it does not list. The tests are in `ui/ToolTipTest`.
-- **→ Pass 25j, Pass 26f9.** Pass 26f4 added these e2e tests, which are untriaged:
-  `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem` (25j), and
-  `AboutDialogTest.testSelectingAboutInTheApplicationMenuShowsTheAboutDialog` (26f9).
+- **→ Pass 25j.** Pass 26f4 added this e2e test, which is untriaged:
+  `MenuButtonTest.testAMenuButtonKeepsItsOwnToolTipWhenItShowsAnotherItem`.
 - **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:93`, `:149`) and is an
   object that `MainFrame` builds (`ui/component/MainFrame.java:248`), so its constructor takes the `MessageCenter`.
 - **→ Pass 25v.** Pass 25g added the e2e test
@@ -465,11 +432,6 @@ the reason for it is still in hand.
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
   not run it.
-- **→ Pass 26f9.** An action is off when it is built, and the code that builds it calls
-  `updateEnabledState` after the constructor of its class returns: `register` of `Actions`, which its constructor calls (`ui/action/Actions.java:275`),
-  the constructor of `PlaybackActions` (`ui/playback/PlaybackActions.java:77-80`), and `MenuController` for Quit and each
-  Open Recent command (`ui/menu/MenuController.java:132`, `:155`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
-  before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
 - **→ Pass 25v.** Pass 25k settled the overlays above the score. `ScoreView` is their only host: the interface
   `OverlayHost` and the move of an overlay to another host are deleted, because nothing used them, and
   `specs/184-pagination.md` says what the pages must write. The constructor of `LineOverlayComponent`

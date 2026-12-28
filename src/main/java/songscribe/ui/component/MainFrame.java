@@ -94,7 +94,8 @@ import songscribe.ui.component.toolbar.MainToolbarPanel;
 import songscribe.ui.dialog.PlatformFileDialog;
 import songscribe.ui.dialog.VisibleDialogs;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.menu.MenuController;
+import songscribe.ui.menu.MainMenuBar;
+import songscribe.ui.platform.mac.MacNativeMenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackActions;
@@ -243,11 +244,24 @@ public class MainFrame extends JFrame {
         updateTitle();
 
         installDesktopHandlers();
-        MenuController.init(this);
+        // Desktop.setDefaultMenuBar is broken on macOS. There, apple.laf.useScreenMenuBar
+        // (set in SongScribe.main) puts the menu bar of the window at the top of the screen.
+        setJMenuBar(new MainMenuBar(this, actions));
+        dimApplicationMenuUnderDialogs();
         installFocusTracking();
         activationGate = new ActivationGate();
         installBackgroundHandlers();
         setFrameSize();
+    }
+
+    private static void dimApplicationMenuUnderDialogs() {
+        if (SystemInfo.isMacOS) {
+            try {
+                MacNativeMenuController.install();
+            } catch (Throwable e) {
+                throw RuntimeError.exit("MacNativeMenuController not available", e);
+            }
+        }
     }
 
     public static void main(String[] args) {
@@ -277,7 +291,7 @@ public class MainFrame extends JFrame {
             // show it — reveal() will show it after the gate fires on the EDT.
             var instance = SongScribe.buildMainWindow();
 
-            var recents = RecentDocumentsManager.getRecents();
+            var recents = RecentDocumentsManager.getRecents().paths();
             var mostRecentPath = recents.isEmpty() ? null : recents.getFirst();
 
             if (args.length == 0) {

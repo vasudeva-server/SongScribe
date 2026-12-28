@@ -28,7 +28,6 @@ import java.util.List;
 import songscribe.dom.TupletGrade;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EditModeManager;
 
@@ -125,8 +124,6 @@ public final class Actions {
     public final ToggleMessagesAction toggleMessagesAction;
 
     private final List<UIAction> registeredActions = new ArrayList<>();
-
-    private final List<AppMenuAction> appMenuActions;
 
     /**
      * Called once per process. Requires {@code mainFrame} to hold its score view, and
@@ -264,11 +261,6 @@ public final class Actions {
         focusScoreAction = register(FocusScoreAction.createAction(mainFrame));
         toggleMessagesAction = register(ToggleMessagesAction.createAction(mainFrame));
 
-        appMenuActions = registeredActions.stream()
-            .filter(AppMenuAction.class::isInstance)
-            .map(AppMenuAction.class::cast)
-            .toList();
-
         mainFrame.getScoreView().getActionReflector().setActions(Collections.unmodifiableList(registeredActions));
     }
 
@@ -284,9 +276,5 @@ public final class Actions {
 
     public TupletAction tupletAction(TupletGrade grade) {
         return tupletActions.get(grade.ordinal());
-    }
-
-    public List<AppMenuAction> getAppMenuActions() {
-        return appMenuActions;
     }
 }

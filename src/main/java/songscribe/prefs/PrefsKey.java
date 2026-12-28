@@ -81,11 +81,11 @@ public final class PrefsKey<T> {
     public static final PrefsKey<PlaybackVolume> PLAYBACK_VOLUME =
         choice("playbackVolume", PlaybackVolume.PERCENT_100);
     /**
-     * A stored text that is no path is left out. A list with an item that is not text, a number or
-     * a yes/no value reads as the default.
+     * A stored text that is no path is left out, as is a path that {@link RecentDocuments} does not
+     * keep. A list with an item that is not text, a number or a yes/no value reads as the default.
      */
-    static final PrefsKey<List<Path>> RECENT_FILES =
-        register("recentFiles", new PathListKind(), List.of());
+    static final PrefsKey<RecentDocuments> RECENT_FILES =
+        register("recentFiles", new RecentDocumentsKind(), new RecentDocuments(List.of()));
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 
@@ -264,10 +264,10 @@ public final class PrefsKey<T> {
         }
     }
 
-    private record PathListKind() implements ValueKind<List<Path>> {
+    private record RecentDocumentsKind() implements ValueKind<RecentDocuments> {
 
         @Override
-        public @Nullable List<Path> decode(JsonElement element) {
+        public @Nullable RecentDocuments decode(JsonElement element) {
             if (!element.isJsonArray()) {
                 return null;
             }
@@ -286,13 +286,13 @@ public final class PrefsKey<T> {
                 }
             }
 
-            return List.copyOf(paths);
+            return new RecentDocuments(paths);
         }
 
         @Override
-        public JsonElement encode(List<Path> value) {
+        public JsonElement encode(RecentDocuments value) {
             var array = new JsonArray();
-            value.forEach(path -> array.add(path.toString()));
+            value.paths().forEach(path -> array.add(path.toString()));
 
             return array;
         }

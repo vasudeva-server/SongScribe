@@ -92,7 +92,7 @@ New `PageSetupDialog extends StandardDialog`, category `EXCLUSIVE` (precedent: `
 
 Follow `StandardDialog`'s lifecycle contract: OK runs `verifyFocusedField()` → `isValidData()` → `setData()` → `repaintScore()`. Set `cancelButton.setVerifyInputWhenFocusTarget(false)` so an invalid margin field cannot block Cancel, mirroring `SongSettingsDialog` line 120.
 
-**Menu/action**: `Actions.PAGE_SETUP_ACTION` — a `DialogOpenAction<>` opening `PageSetupDialog`, accelerator ⇧⌘P, flags `DISABLE_WHEN_PLAYING` + `OPENS_DIALOG`, inserted in `MenuController.initFileMenu()` directly above `Actions.PRINT_ACTION` (macOS convention).
+**Menu/action**: `Actions.PAGE_SETUP_ACTION` — a `DialogOpenAction<>` opening `PageSetupDialog`, accelerator ⇧⌘P, flags `DISABLE_WHEN_PLAYING` + `OPENS_DIALOG`, inserted in the `FileMenu` constructor directly above `actions.printAction` (macOS convention).
 
 ### 5. MusicXML persistence
 
@@ -167,7 +167,7 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 | `dom/Song.java` | **Modified** — page-setup fields, derived line width, mutation plumbing |
 | `layout/PageModel.java` | **Modified** — sourced from Song page setup; centered-equivalent margins |
 | `ui/dialog/PageSetupDialog.java` | **New** — macOS-style page setup (StandardDialog, EXCLUSIVE) |
-| `ui/action/Actions.java`, `ui/menu/MenuController.java` | **Modified** — `PAGE_SETUP_ACTION` in File menu |
+| `ui/action/Actions.java`, `ui/menu/FileMenu.java` | **Modified** — `PAGE_SETUP_ACTION` in File menu |
 | `ui/component/MainFrame.java` | **Modified** — mirrored parity branch in `print` |
 | `message/mutation/LayoutField.java` | **Modified** — seven new fields |
 | `dom/MutationReplayer.java` | **Modified** — `applyLayoutField` cases for the seven new fields |

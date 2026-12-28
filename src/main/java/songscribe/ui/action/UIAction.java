@@ -192,15 +192,6 @@ public abstract class UIAction extends AbstractAction {
         }
     }
 
-    /** An action that also answers an item of the application menu that the platform provides. */
-    @FunctionalInterface
-    public interface AppMenuAction {
-        /**
-         * A title prefix, matched with {@code startsWith}: "About" matches "About SongScribe".
-         */
-        String getNativeMenuTitle();
-    }
-
     /**
      * Whether an application to a selection gives the elements what the action stands for, or
      * takes it away.

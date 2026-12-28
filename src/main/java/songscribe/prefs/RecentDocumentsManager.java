@@ -21,7 +21,6 @@ package songscribe.prefs;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.binding.ObservableValue;
@@ -34,38 +33,26 @@ import songscribe.binding.StoredProperty;
  */
 public final class RecentDocumentsManager {
 
-    /** The largest number of documents that the list of recent documents holds. */
-    public static final int MAX_SIZE = 10;
-
-    private static final StoredProperty<List<Path>> RECENT_FILES = Prefs.property(PrefsKey.RECENT_FILES);
+    private static final StoredProperty<RecentDocuments> RECENT_FILES = Prefs.property(PrefsKey.RECENT_FILES);
 
     private RecentDocumentsManager() {}
 
-    public static ObservableValue<List<Path>> recents() {
+    public static ObservableValue<RecentDocuments> recents() {
         return RECENT_FILES;
     }
 
-    public static List<Path> getRecents() {
+    public static RecentDocuments getRecents() {
         return RECENT_FILES.get();
     }
 
     /**
      * @effects {@code document} is first in the list, as an absolute and normalized path, and the
      *          list holds that path once
-     * @effects the list holds at most {@value #MAX_SIZE} documents: the oldest are dropped
+     * @effects the list holds at most {@value RecentDocuments#MAX_SIZE} documents: the oldest are
+     *          dropped
      */
     public static void add(Path document) {
-        var normalized = absoluteNormalized(document);
-        var paths = new ArrayList<>(getRecents());
-
-        paths.remove(normalized);
-        paths.addFirst(normalized);
-
-        while (paths.size() > MAX_SIZE) {
-            paths.removeLast();
-        }
-
-        RECENT_FILES.set(paths);
+        RECENT_FILES.set(getRecents().withNewest(document));
     }
 
     /**
@@ -73,25 +60,19 @@ public final class RecentDocumentsManager {
      *          the other documents keep their order
      */
     public static void remove(Path document) {
-        var paths = new ArrayList<>(getRecents());
-        paths.remove(absoluteNormalized(document));
-        RECENT_FILES.set(paths);
+        RECENT_FILES.set(getRecents().without(document));
     }
 
     public static void clear() {
-        RECENT_FILES.set(List.of());
+        RECENT_FILES.set(new RecentDocuments(List.of()));
     }
 
     public static void forgetMissingFiles() {
-        var paths = getRecents();
+        var paths = getRecents().paths();
         var existing = paths.stream().filter(Files::exists).toList();
 
         if (existing.size() < paths.size()) {
-            RECENT_FILES.set(existing);
+            RECENT_FILES.set(new RecentDocuments(existing));
         }
-    }
-
-    private static Path absoluteNormalized(Path document) {
-        return document.toAbsolutePath().normalize();
     }
 }

@@ -277,7 +277,8 @@ class PrefsStoreTest extends UnitTest {
             new KeptCase<>("whole number", PrefsKey.MESSAGES_PANEL_WIDTH, FIRST_WIDTH),
             new KeptCase<>("constant", PrefsKey.APPEARANCE, Appearance.DARK),
             new KeptCase<>("instrument", PrefsKey.INSTRUMENT, SECOND_INSTRUMENT),
-            new KeptCase<>("paths", PrefsKey.RECENT_FILES, List.of(Path.of("first"), Path.of("second"))),
+            new KeptCase<>("paths", PrefsKey.RECENT_FILES,
+                new RecentDocuments(List.of(Path.of("first"), Path.of("second")))),
             new KeptCase<>("dialog geometries with and without a size", PrefsKey.DIALOG_GEOMETRY, Map.of(
                 "Resizable", new DialogGeometry(
                     new Point(FIRST_WIDTH, SECOND_WIDTH), new Dimension(SECOND_WIDTH, FIRST_WIDTH)),
@@ -334,7 +335,8 @@ class PrefsStoreTest extends UnitTest {
         var store = storeHolding(
             PrefsKey.RECENT_FILES, JsonParser.parseString("[\"first\", \"\\u0000\", \"second\"]"));
 
-        assertThat(store.get(PrefsKey.RECENT_FILES)).containsExactly(Path.of("first"), Path.of("second"));
+        assertThat(store.get(PrefsKey.RECENT_FILES).paths())
+            .containsExactly(Path.of("first").toAbsolutePath(), Path.of("second").toAbsolutePath());
     }
 
     @Test

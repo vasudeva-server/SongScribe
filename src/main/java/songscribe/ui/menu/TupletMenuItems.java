@@ -19,10 +19,7 @@
  */
 package songscribe.ui.menu;
 
-import java.awt.Container;
 import java.util.List;
-import javax.swing.JMenu;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 
@@ -41,9 +38,8 @@ public final class TupletMenuItems {
     private TupletMenuItems() {
     }
 
-    /** @param container a {@link JMenu} or a {@link JPopupMenu} */
-    public static void rebuild(Container container, List<TupletAction> tupletActions) {
-        container.removeAll();
+    public static void rebuild(JPopupMenu popup, List<TupletAction> tupletActions) {
+        popup.removeAll();
 
         var addedGrade = false;
 
@@ -52,19 +48,17 @@ public final class TupletMenuItems {
         // unchecked.
         for (var action : tupletActions) {
             if (action.isEnabled() || action.isSelected()) {
-                container.add(new JRadioButtonMenuItem(action));
+                popup.add(new JRadioButtonMenuItem(action));
                 addedGrade = true;
             }
         }
 
         if (!addedGrade) {
-            addNoneItem(container);
+            addNoneItem(popup);
         }
     }
 
-    static void addNoneItem(Container container) {
-        var noneItem = new JMenuItem(Strings.get(Strings.MENU_NOTATION_TUPLET_NONE));
-        noneItem.setEnabled(false);
-        container.add(noneItem);
+    static void addNoneItem(JPopupMenu popup) {
+        popup.add(new PlaceholderMenuItem(Strings.get(Strings.MENU_NOTATION_TUPLET_NONE)));
     }
 }

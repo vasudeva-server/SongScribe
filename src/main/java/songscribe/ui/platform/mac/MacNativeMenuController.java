@@ -31,8 +31,6 @@ import org.slf4j.LoggerFactory;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
-import songscribe.ui.action.Actions;
-import songscribe.ui.action.UIAction.AppMenuAction;
 
 /**
  * Disables native macOS application menu items while a blocking dialog is
@@ -50,14 +48,19 @@ public class MacNativeMenuController {
     // The application menu is always the first item of the main menu bar.
     private static final long APP_MENU_INDEX = 0;
 
+    // Private names of the JDK's ApplicationDelegate, found in libawt_lwawt.dylib.
+    private static final String DELEGATE_CLASS = "ApplicationDelegate";
+    private static final List<String> DELEGATE_ITEM_PROPERTIES = List.of("fAboutMenu", "fPreferencesMenu");
+
     private final List<MemorySegment> managedItems;
 
-    public MacNativeMenuController(Actions actions) {
-        var titlePrefixes = actions.getAppMenuActions()
-            .stream()
-            .map(AppMenuAction::getNativeMenuTitle)
-            .toList();
-        managedItems = discoverNativeItems(titlePrefixes);
+    /** Call it once: nothing releases what it creates. */
+    public static void install() {
+        new MacNativeMenuController();
+    }
+
+    private MacNativeMenuController() {
+        managedItems = ObjC.onMainThread(MacNativeMenuController::collectManagedItems);
         MessageSubscription.addProcessListener(this);
     }
 
@@ -74,53 +77,28 @@ public class MacNativeMenuController {
         });
     }
 
-    private static List<MemorySegment> discoverNativeItems(List<String> titlePrefixes) {
-        try {
-            return ObjC.onMainThread(() -> collectManagedItems(titlePrefixes));
-        } catch (Throwable e) {
-            LOG.warn("Failed to discover native app menu items", e);
-            return List.of();
-        }
-    }
-
-    private static List<MemorySegment> collectManagedItems(List<String> titlePrefixes) {
-        var items = new ArrayList<MemorySegment>();
-
+    private static List<MemorySegment> collectManagedItems() {
         var app = ObjC.msgSend(ObjC.objcClass("NSApplication"), ObjC.selector("sharedApplication"));
         var mainMenu = ObjC.msgSend(app, ObjC.selector("mainMenu"));
         var appMenuItem = ObjC.msgSend(mainMenu, ObjC.selector("itemAtIndex:"), APP_MENU_INDEX);
-
-        if (!ObjC.msgSendBoolean(appMenuItem, ObjC.selector("hasSubmenu"))) {
-            LOG.warn("macOS app menu has no submenu — no native items will be managed");
-            return items;
-        }
-
         var appMenu = ObjC.msgSend(appMenuItem, ObjC.selector("submenu"));
         ObjC.msgSendVoid(appMenu, ObjC.selector("setAutoenablesItems:"), false);
-        var itemCount = ObjC.msgSendLong(appMenu, ObjC.selector("numberOfItems"));
 
-        var itemAtIndex = ObjC.selector("itemAtIndex:");
-        var titleSelector = ObjC.selector("title");
+        // The items come from the delegate, not from the menu: the JDK takes the Settings item
+        // out of the menu while it is disabled.
+        var delegate = ObjC.msgSend(ObjC.objcClass(DELEGATE_CLASS), ObjC.selector("sharedDelegate"));
+        var items = new ArrayList<MemorySegment>();
 
-        for (var titlePrefix : titlePrefixes) {
-            var matched = false;
+        for (var property : DELEGATE_ITEM_PROPERTIES) {
+            var item = ObjC.msgSend(delegate, ObjC.selector(property));
 
-            for (var i = 0L; i < itemCount; i++) {
-                var item = ObjC.msgSend(appMenu, itemAtIndex, i);
-                var title = ObjC.nsStringToJava(ObjC.msgSend(item, titleSelector));
-
-                if (title != null && title.startsWith(titlePrefix)) {
-                    // Retain so the pointer outlives this autorelease pool and stays
-                    // valid across runloop ticks; -retain returns the same id. Nothing
-                    // releases the item: the system reclaims it when the process ends.
-                    items.add(ObjC.msgSend(item, ObjC.selector("retain")));
-                    matched = true;
-                    break;
-                }
-            }
-
-            if (!matched) {
-                LOG.warn("No native menu item matched prefix '{}' — it will not be managed", titlePrefix);
+            if (item.address() == 0) {
+                LOG.warn("The application delegate has no '{}' item — it will not be managed", property);
+            } else {
+                // Retain so the pointer outlives this autorelease pool and stays valid across
+                // runloop ticks; -retain returns the same id. Nothing releases the item: the
+                // system reclaims it when the process ends.
+                items.add(ObjC.msgSend(item, ObjC.selector("retain")));
             }
         }
 

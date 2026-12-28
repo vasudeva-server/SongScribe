@@ -46,7 +46,7 @@ class RecentDocumentsManagerTest extends UnitTest {
 
     @BeforeEach
     void emptyTheList() {
-        before = RecentDocumentsManager.getRecents();
+        before = RecentDocumentsManager.getRecents().paths();
         RecentDocumentsManager.clear();
     }
 
@@ -63,19 +63,19 @@ class RecentDocumentsManagerTest extends UnitTest {
 
         RecentDocumentsManager.add(FIRST_BY_ANOTHER_ROUTE);
 
-        assertThat(RecentDocumentsManager.getRecents()).containsExactly(FIRST, SECOND);
+        assertThat(RecentDocumentsManager.getRecents().paths()).containsExactly(FIRST, SECOND);
     }
 
     @Test
     void testTheOldestDocumentIsDroppedPastTheLimit() {
-        var documents = IntStream.rangeClosed(0, RecentDocumentsManager.MAX_SIZE)
+        var documents = IntStream.rangeClosed(0, RecentDocuments.MAX_SIZE)
             .mapToObj(number -> Path.of("song" + number).toAbsolutePath())
             .toList();
 
         documents.forEach(RecentDocumentsManager::add);
 
-        assertThat(RecentDocumentsManager.getRecents())
-            .containsExactlyElementsOf(documents.reversed().subList(0, RecentDocumentsManager.MAX_SIZE));
+        assertThat(RecentDocumentsManager.getRecents().paths())
+            .containsExactlyElementsOf(documents.reversed().subList(0, RecentDocuments.MAX_SIZE));
     }
 
     @Test
@@ -86,6 +86,6 @@ class RecentDocumentsManagerTest extends UnitTest {
 
         RecentDocumentsManager.remove(FIRST_BY_ANOTHER_ROUTE);
 
-        assertThat(RecentDocumentsManager.getRecents()).containsExactly(SECOND, THIRD);
+        assertThat(RecentDocumentsManager.getRecents().paths()).containsExactly(SECOND, THIRD);
     }
 }

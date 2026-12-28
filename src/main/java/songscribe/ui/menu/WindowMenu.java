@@ -19,26 +19,23 @@
  */
 package songscribe.ui.menu;
 
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
-import javax.swing.JRadioButtonMenuItem;
 
 import songscribe.Strings;
 import songscribe.ui.action.Actions;
 
-/**
- * The barline palette. The final double barline trails the drawable barlines because it acts on
- * the song's auto-maintained terminal alone.
- */
-public class BarlineMenu extends JMenu {
+/** The Window menu. */
+final class WindowMenu extends JMenu {
 
-    public BarlineMenu(Actions actions) {
-        super(Strings.get(Strings.MENU_NOTATION_BARLINES));
+    WindowMenu(Actions actions) {
+        super(Strings.get(Strings.MENU_WINDOW));
 
-        for (var action : actions.barlineActions) {
-            add(new JRadioButtonMenuItem(action));
-        }
-
+        add(actions.minimizeWindowAction);
+        add(actions.zoomWindowAction);
         addSeparator();
-        add(new JRadioButtonMenuItem(actions.finalDoubleBarlineAction));
+        add(new JCheckBoxMenuItem(actions.toggleMessagesAction));
+        addSeparator();
+        add(new JCheckBoxMenuItem(actions.focusScoreAction));
     }
 }

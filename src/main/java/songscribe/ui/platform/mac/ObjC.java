@@ -83,8 +83,6 @@ final class ObjC {
 
     private static final MethodHandle MSG_SEND_BOOL_ARG;
 
-    private static final MethodHandle MSG_SEND_RET_BOOL;
-
     private static final MethodHandle MSG_SEND_RET_LONG;
 
     private static final MethodHandle MSG_SEND_RET_RECT;
@@ -126,8 +124,6 @@ final class ObjC {
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
         MSG_SEND_BOOL_ARG = downcall("objc_msgSend",
             FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
-        MSG_SEND_RET_BOOL = downcall("objc_msgSend",
-            FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         MSG_SEND_RET_LONG = downcall("objc_msgSend",
             FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         AUTORELEASE_POOL_PUSH = downcall("objc_autoreleasePoolPush",
@@ -392,14 +388,6 @@ final class ObjC {
             MSG_SEND_BOOL_ARG.invoke(receiver, selector.address, (byte) (flag ? 1 : 0));
         } catch (Throwable t) {
             throw asRuntime("objc_msgSend(id, SEL, BOOL)", t);
-        }
-    }
-
-    static boolean msgSendBoolean(MemorySegment receiver, Selector selector) {
-        try {
-            return (byte) MSG_SEND_RET_BOOL.invoke(receiver, selector.address) != 0;
-        } catch (Throwable t) {
-            throw asRuntime("objc_msgSend(id, SEL) -> BOOL", t);
         }
     }
 

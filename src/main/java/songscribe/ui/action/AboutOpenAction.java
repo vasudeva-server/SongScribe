@@ -29,9 +29,7 @@ import songscribe.ui.dialog.AboutDialog;
 /**
  * Opens the About window.
  */
-public final class AboutOpenAction extends UIAction implements UIAction.AppMenuAction {
-
-    private static final String NATIVE_MENU_TITLE = "About";
+public final class AboutOpenAction extends UIAction {
 
     public static AboutOpenAction createAction(MainFrame mainFrame) {
         return new AboutOpenAction(mainFrame);
@@ -44,11 +42,6 @@ public final class AboutOpenAction extends UIAction implements UIAction.AppMenuA
             ActionPresentation.named(Strings.get(Strings.ACTION_ABOUT)).withCommand("about"),
             AvailabilityRules.DEFAULT.and(Flag.OPENS_DIALOG, Flag.ENABLED_DURING_GRACE_ENTRY)
         );
-    }
-
-    @Override
-    public String getNativeMenuTitle() {
-        return NATIVE_MENU_TITLE;
     }
 
     @Override

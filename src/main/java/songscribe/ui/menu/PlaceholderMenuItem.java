@@ -19,19 +19,13 @@
  */
 package songscribe.ui.menu;
 
-import javax.swing.JMenu;
-import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JMenuItem;
 
-import songscribe.Strings;
-import songscribe.ui.action.AccidentalAction;
-import songscribe.ui.action.ActionGroup;
+/** The disabled item that says why a menu has nothing to choose. */
+final class PlaceholderMenuItem extends JMenuItem {
 
-public class AccidentalMenu extends JMenu {
-
-    public AccidentalMenu(ActionGroup<AccidentalAction> accidentalActionGroup) {
-        super(Strings.get(Strings.MENU_NOTATION_ACCIDENTAL));
-        for (var action : accidentalActionGroup.getActions()) {
-            add(new JRadioButtonMenuItem(action));
-        }
+    PlaceholderMenuItem(String text) {
+        super(text);
+        setEnabled(false);
     }
 }

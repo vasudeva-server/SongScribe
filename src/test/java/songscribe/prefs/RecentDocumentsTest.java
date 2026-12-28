@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.menu;
+package songscribe.prefs;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -31,7 +31,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class MenuControllerTest extends UnitTest {
+class RecentDocumentsTest extends UnitTest {
 
     private static final Path HOME = Path.of(System.getProperty("user.home"));
 
@@ -82,6 +82,6 @@ class MenuControllerTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("labelCases")
     void testLabelsHaveTheFewestFolderNamesThatMakeThemDiffer(LabelCase testCase) {
-        assertThat(MenuController.buildLabels(testCase.paths())).isEqualTo(testCase.expectedLabels());
+        assertThat(new RecentDocuments(testCase.paths()).labels()).isEqualTo(testCase.expectedLabels());
     }
 }

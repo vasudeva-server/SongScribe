@@ -27,11 +27,7 @@ import songscribe.ui.dialog.PreferencesDialog;
 /**
  * Opens the Settings dialog.
  */
-public final class PreferencesOpenAction
-    extends DialogOpenAction<PreferencesDialog>
-    implements UIAction.AppMenuAction {
-
-    private static final String NATIVE_MENU_TITLE = "Settings";
+public final class PreferencesOpenAction extends DialogOpenAction<PreferencesDialog> {
 
     public static PreferencesOpenAction createAction(MainFrame mainFrame) {
         return new PreferencesOpenAction(mainFrame);
@@ -46,10 +42,5 @@ public final class PreferencesOpenAction
             PreferencesDialog::new,
             AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
         );
-    }
-
-    @Override
-    public String getNativeMenuTitle() {
-        return NATIVE_MENU_TITLE;
     }
 }

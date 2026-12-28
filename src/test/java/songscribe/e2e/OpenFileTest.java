@@ -231,7 +231,7 @@ class OpenFileTest extends E2ETest {
 
         try {
             assertThat(app.currentFile()).as("the song of the last request stays").isEqualTo(secondFile);
-            assertThat(AppDriver.readOnEventThread(RecentDocumentsManager::getRecents))
+            assertThat(AppDriver.readOnEventThread(() -> RecentDocumentsManager.getRecents().paths()))
                 .as("both files open, in the order of the requests")
                 .startsWith(absoluteNormalizedPath(secondFile), absoluteNormalizedPath(firstFile));
         } finally {
