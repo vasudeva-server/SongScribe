@@ -15,7 +15,7 @@ Run by `/design-pass 23j` — register row `23j`, *File chooser*.
 | 4 Contracts | ✅ | n/a | — | `PlatformFileDialog.showSaveDialog` promises that the user agreed to replace a file at the path that it returns; its approve callback keeps that for a name that the app completes (*Findings raised*, last item). FlatLaf 3.7.1 calls the callback on the thread that runs a native window, and on the event thread for its Swing chooser. Read from FlatLaf, not run. |
 | 5 Tests and test-only surface | ✅ | n/a | — | No test class, and no promise that needs one: the replace promise is one check inside a native window, none of the three kinds of the testing floor. No test-only surface. |
 | 6 Coverage and mutation | ✅ | n/a | — | No test class, and no promise that needs one. |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | 🔄 | n/a | — | The review is complete. Two findings, both fixed: `guides/subsystems/song-files.md` lists `PlatformFileDialog` and `FileDialogStateStore`, and `PrefsStoreTest` covers `PrefsKey.FILE_DIALOG_STATE` with a row and a test, which nobody ran yet. No decision of the advisor, no declined finding, no workaround. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

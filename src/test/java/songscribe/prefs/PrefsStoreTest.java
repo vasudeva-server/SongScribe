@@ -281,7 +281,8 @@ class PrefsStoreTest extends UnitTest {
             new KeptCase<>("dialog geometries with and without a size", PrefsKey.DIALOG_GEOMETRY, Map.of(
                 "Resizable", new DialogGeometry(
                     new Point(FIRST_WIDTH, SECOND_WIDTH), new Dimension(SECOND_WIDTH, FIRST_WIDTH)),
-                "Fixed", new DialogGeometry(new Point(SECOND_WIDTH, FIRST_WIDTH), null)))
+                "Fixed", new DialogGeometry(new Point(SECOND_WIDTH, FIRST_WIDTH), null))),
+            new KeptCase<>("text by name", PrefsKey.FILE_DIALOG_STATE, Map.of("open", "first", "save", "second"))
         );
     }
 
@@ -318,6 +319,14 @@ class PrefsStoreTest extends UnitTest {
 
         assertThat(store.get(PrefsKey.DIALOG_GEOMETRY))
             .containsExactly(Map.entry("oneSize", new DialogGeometry(new Point(1, 1), null)));
+    }
+
+    @Test
+    void testAFileDialogStateEntryWhoseValueIsNotTextIsLeftOut() throws IOException {
+        var store = storeHolding(PrefsKey.FILE_DIALOG_STATE, JsonParser.parseString(
+            "{\"text\": \"kept\", \"number\": 1, \"yesNo\": true, \"object\": {}, \"list\": [], \"nothing\": null}"));
+
+        assertThat(store.get(PrefsKey.FILE_DIALOG_STATE)).containsExactly(Map.entry("text", "kept"));
     }
 
     @Test

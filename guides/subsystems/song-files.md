@@ -9,6 +9,8 @@ Read `SongFileLoader` first.
 - `SongFileWriter`
 - `SongFormat`
 - `OpenRequests`
+- `PlatformFileDialog`
+- `FileDialogStateStore`
 
 ## Rules
 
