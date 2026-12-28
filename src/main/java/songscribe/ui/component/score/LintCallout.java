@@ -20,12 +20,14 @@
 
 package songscribe.ui.component.score;
 
+import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowFocusListener;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
+import javax.swing.SwingUtilities;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.lint.LintMark;
 import songscribe.ui.component.ScoreView;
@@ -36,39 +38,42 @@ import songscribe.ui.component.ScoreView;
  */
 final class LintCallout {
 
-    private final ScoreView scoreView;
+    private final Popup popup;
+    private final Window window;
+    private final WindowFocusListener focusListener;
 
-    /** {@code null} while none shows. */
-    private @Nullable Popup popup = null;
-
-    LintCallout(ScoreView scoreView) {
-        this.scoreView = scoreView;
+    private LintCallout(Popup popup, Window window, WindowFocusListener focusListener) {
+        this.popup = popup;
+        this.window = window;
+        this.focusListener = focusListener;
     }
 
-    void show(LintMark mark) {
-        hide();
+    static LintCallout show(ScoreView scoreView, LintMark mark, Runnable onWindowLostFocus) {
+        var window = SwingUtilities.getWindowAncestor(scoreView);
+
+        if (window == null) {
+            throw RuntimeError.exit("score view is in no window");
+        }
 
         var lineComponent = scoreView.requireLineComponent(mark.element().requireParentLine());
         var placed = lineComponent.revealLintMark(mark);
         var location = placed.locationOnScreenViewPx();
-        var shown = PopupFactory.getSharedInstance().getPopup(lineComponent, placed.toolTip(), location.x, location.y);
+        var popup = PopupFactory.getSharedInstance().getPopup(lineComponent, placed.toolTip(), location.x, location.y);
+        popup.show();
 
-        shown.show();
-        popup = shown;
+        var focusListener = new WindowAdapter() {
+            @Override
+            public void windowLostFocus(WindowEvent e) {
+                onWindowLostFocus.run();
+            }
+        };
+        window.addWindowFocusListener(focusListener);
+
+        return new LintCallout(popup, window, focusListener);
     }
 
     void hide() {
-        var shown = popup;
-
-        if (shown == null) {
-            return;
-        }
-
-        popup = null;
-        shown.hide();
-    }
-
-    boolean isShowing() {
-        return popup != null;
+        window.removeWindowFocusListener(focusListener);
+        popup.hide();
     }
 }

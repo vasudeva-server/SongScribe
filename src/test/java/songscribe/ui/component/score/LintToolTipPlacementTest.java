@@ -34,7 +34,7 @@ import songscribe.ui.UsableArea;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Where {@link LintToolTipPlacement#arrange} puts a tooltip: below the item when it fits, above
+ * Where {@link LintToolTipPlacement.Request#arrange} puts a tooltip: below the item when it fits, above
  * when it does not, its left side on the item's left edge, pushed onto the usable screen.
  */
 class LintToolTipPlacementTest extends UnitTest {
@@ -117,8 +117,8 @@ class LintToolTipPlacementTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("placementCases")
     void testTheToolTipIsPlacedByTheRule(PlacementCase testCase) {
-        var location = LintToolTipPlacement.arrange(
-            new LintToolTipPlacement.Request(testCase.item(), testCase.toolTipSize(), testCase.usableScreen()));
+        var location = new LintToolTipPlacement.Request(testCase.item(), testCase.toolTipSize(), testCase.usableScreen())
+            .arrange();
 
         assertThat(location).isEqualTo(testCase.expectedLocation());
     }

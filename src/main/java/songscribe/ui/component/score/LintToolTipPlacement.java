@@ -65,7 +65,30 @@ final class LintToolTipPlacement {
      * @param toolTipSizeViewPx  the tooltip's size
      * @param usableScreen       the usable area of the item's screen, which must be non-empty
      */
-    record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, UsableArea usableScreen) { }
+    record Request(Rectangle itemOnScreenViewPx, Dimension toolTipSizeViewPx, UsableArea usableScreen) {
+
+        /**
+         * Places a tooltip at an item by the rule in the class comment.
+         *
+         * @return the tooltip's top-left corner, in screen coordinates
+         * @invariant the tooltip goes below the item exactly when its bottom, placed there, is at or
+         *            above the usable screen's bottom; a tooltip that fits exactly goes below
+         * @invariant below the item, the tooltip's top is the item's bottom; above it, the tooltip's
+         *            bottom is the item's top; in both, the tooltip's left side is the item's left
+         *            side; all before the move onto the usable screen
+         * @invariant the result is the location of the tooltip's rectangle, placed below or above
+         *            the item, after {@link UsableArea#clamp}
+         */
+        Point arrange() {
+            var usableViewPx = usableScreen.area();
+            var itemBottomYViewPx = itemOnScreenViewPx.y + itemOnScreenViewPx.height;
+            var fitsBelow = itemBottomYViewPx + toolTipSizeViewPx.height <= usableViewPx.y + usableViewPx.height;
+            var yViewPx = fitsBelow ? itemBottomYViewPx : itemOnScreenViewPx.y - toolTipSizeViewPx.height;
+            var toolTipViewPx = new Rectangle(new Point(itemOnScreenViewPx.x, yViewPx), toolTipSizeViewPx);
+
+            return usableScreen.clamp(toolTipViewPx).getLocation();
+        }
+    }
 
     static Placed place(Rectangle itemBoundsViewPx, JComponent component, String text) {
         var itemOriginViewPx = itemBoundsViewPx.getLocation();
@@ -75,37 +98,11 @@ final class LintToolTipPlacement {
         var toolTip = component.createToolTip();
         toolTip.setTipText(text);
 
-        var locationOnScreenViewPx = arrange(new Request(
+        var request = new Request(
             itemOnScreenViewPx,
             toolTip.getPreferredSize(),
-            UsableArea.of(component.getGraphicsConfiguration())));
+            UsableArea.of(component.getGraphicsConfiguration()));
 
-        return new Placed(toolTip, locationOnScreenViewPx);
-    }
-
-    /**
-     * Places a tooltip at an item by the rule in the class comment.
-     *
-     * @param request the item, the tooltip's size and the usable screen
-     * @return the tooltip's top-left corner, in screen coordinates
-     * @invariant the tooltip goes below the item exactly when its bottom, placed there, is at or
-     *            above the usable screen's bottom; a tooltip that fits exactly goes below
-     * @invariant below the item, the tooltip's top is the item's bottom; above it, the tooltip's
-     *            bottom is the item's top; in both, the tooltip's left side is the item's left
-     *            side; all before the move onto the usable screen
-     * @invariant the result is the location of the tooltip's rectangle, placed below or above the
-     *            item, after {@link UsableArea#clamp}
-     */
-    static Point arrange(Request request) {
-        var itemViewPx = request.itemOnScreenViewPx();
-        var sizeViewPx = request.toolTipSizeViewPx();
-        var usableScreen = request.usableScreen();
-        var usableViewPx = usableScreen.area();
-        var itemBottomYViewPx = itemViewPx.y + itemViewPx.height;
-        var fitsBelow = itemBottomYViewPx + sizeViewPx.height <= usableViewPx.y + usableViewPx.height;
-        var yViewPx = fitsBelow ? itemBottomYViewPx : itemViewPx.y - sizeViewPx.height;
-        var toolTipViewPx = new Rectangle(new Point(itemViewPx.x, yViewPx), sizeViewPx);
-
-        return usableScreen.clamp(toolTipViewPx).getLocation();
+        return new Placed(toolTip, request.arrange());
     }
 }

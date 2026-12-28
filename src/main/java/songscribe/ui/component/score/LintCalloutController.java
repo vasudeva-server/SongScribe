@@ -20,17 +20,11 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Window;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.awt.event.WindowFocusListener;
-import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.error.RuntimeError;
 import songscribe.lint.LintMark;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -55,21 +49,12 @@ import songscribe.ui.component.ScoreView;
 public final class LintCalloutController {
 
     private final ScoreView scoreView;
-    private final LintCallout callout;
-
-    private final WindowFocusListener windowListener = new WindowAdapter() {
-        @Override
-        public void windowLostFocus(WindowEvent e) {
-            dismissCallout();
-        }
-    };
 
     /** {@code null} while no callout shows. */
-    private @Nullable Window calloutWindow = null;
+    private @Nullable LintCallout callout = null;
 
     public LintCalloutController(ScoreView scoreView) {
         this.scoreView = scoreView;
-        callout = new LintCallout(scoreView);
 
         scoreView.getScrollPane().getViewport().addChangeListener(_ -> hideAll());
         MessageSubscription.addProcessListener(this);
@@ -107,36 +92,26 @@ public final class LintCalloutController {
     }
 
     private void showCallout(LintMark mark) {
-        var window = SwingUtilities.getWindowAncestor(scoreView);
-
-        if (window == null) {
-            throw RuntimeError.exit("score view is in no window");
-        }
-
         hideCallout();
         hideHoverToolTip();
 
-        // The callout scrolls its item into view, which hides both tooltips through the viewport
-        // listener; it shows its popup after that scroll.
-        callout.show(mark);
-        window.addWindowFocusListener(windowListener);
-        calloutWindow = window;
+        // The callout scrolls its item into view, which reaches the viewport listener. The field
+        // must hold no callout then, or that listener dismisses the one being shown.
+        callout = LintCallout.show(scoreView, mark, this::dismissCallout);
     }
 
     /** Posts no notification: whoever changed the selection knows. */
     private void hideCallout() {
-        callout.hide();
+        var shown = callout;
 
-        var window = calloutWindow;
-
-        if (window != null) {
-            window.removeWindowFocusListener(windowListener);
-            calloutWindow = null;
+        if (shown != null) {
+            callout = null;
+            shown.hide();
         }
     }
 
     private void dismissCallout() {
-        if (!callout.isShowing()) {
+        if (callout == null) {
             return;
         }
 
@@ -152,9 +127,7 @@ public final class LintCalloutController {
     private static void hideHoverToolTip() {
         var toolTipManager = ToolTipManager.sharedInstance();
 
-        if (toolTipManager.isEnabled()) {
-            toolTipManager.setEnabled(false);
-            toolTipManager.setEnabled(true);
-        }
+        toolTipManager.setEnabled(false);
+        toolTipManager.setEnabled(true);
     }
 }

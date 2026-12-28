@@ -65,6 +65,7 @@ import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
 import songscribe.message.notification.LintCalloutWasDismissedNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
 import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.report.ReportRow;
@@ -180,31 +181,22 @@ public final class ReportPanel extends JPanel {
     }
 
     @Handler
-    public void songWasEdited(SongWasEditedNotification message) {
-        changeReport = message.getReport();
-        showRows();
-    }
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
+        // No default, and no case for an abstract type: a new notification must not compile until
+        // this panel handles it.
+        switch (message) {
+            case SongWasEditedNotification edit -> showRows(edit.getReport());
+            case EditWasReplayedNotification _ -> showRows(ChangeReport.EMPTY);
+            case ActiveScriptDidChangeNotification _ -> showRows(changeReport);
+            case DocumentDidLoadNotification load -> {
+                showRows(load.getReport());
 
-    @Handler
-    public void editWasReplayed(EditWasReplayedNotification message) {
-        changeReport = ChangeReport.EMPTY;
-        showRows();
-    }
-
-    @Handler
-    public void activeScriptDidChange(ActiveScriptDidChangeNotification message) {
-        showRows();
-    }
-
-    @Handler
-    public void documentDidLoad(DocumentDidLoadNotification message) {
-        changeReport = message.getReport();
-        showRows();
-
-        if (status.get() == ReportStatus.EMPTY) {
-            mainFrame.hideMessagesPanel();
-        } else {
-            mainFrame.showMessagesPanel();
+                if (status.get() == ReportStatus.EMPTY) {
+                    mainFrame.hideMessagesPanel();
+                } else {
+                    mainFrame.showMessagesPanel();
+                }
+            }
         }
     }
 
@@ -218,7 +210,9 @@ public final class ReportPanel extends JPanel {
         MessageCenter.post(new LintMarkSelectionDidChangeNotification(mark));
     }
 
-    private void showRows() {
+    private void showRows(ChangeReport report) {
+        changeReport = report;
+
         var scoreView = mainFrame.getScoreView();
         var selected = list.getSelectedValue();
         var rows = ReportRows.from(scoreView.getLintReport(), changeReport);

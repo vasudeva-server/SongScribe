@@ -54,7 +54,7 @@ class ReportPanelStatusTest extends UnitTest {
         }
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
-        panel.songWasEdited(edit);
+        panel.lintInputsDidChange(edit);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
         history.undo();

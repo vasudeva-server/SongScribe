@@ -82,14 +82,6 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 25o.** `ui/component/ReportPanelStatusTest` was changed by pass 15b and is untriaged.
-- **→ Pass 25o.** `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for
-  redo, and `ReportPanel.editWasReplayed` (`ui/component/ReportPanel.java:193`) is its only handler.
-  It reads neither the song nor the batch: it clears the change report. A direction (undo or redo)
-  on the message is state with no reader, so pass 15b refused it. Add one only together with a
-  handler that branches on it. The poster is `EditSession.deliver` (`dom/EditSession.java:209`); both
-  replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
-  `:76`).
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
@@ -121,36 +113,16 @@ the reason for it is still in hand.
   click of `PreviewElementInserter`.
 - **→ Pass 25s.** `e2e/SongSettingsDialogTest.testADoubleClickOnTheBlockOpensTheAttributionTab` is
   untriaged: its subject is the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 25o.** `e2e/ChangeReportTest` is untriaged: its subject is the change report in the
-  Messages panel.
-- **→ Pass 25o.** `ui/component/ReportPanel` reads `report/ReportRow` and is not reviewed;
-  `ReportStatus` is reviewed (pass 32), so row 25o takes `ReportPanel` alone. Pass 32 settled the rows
-  it reads; do not reopen them. A row holds its source (`ChangeRow(ReportedChange)`,
-  `LintRow(LintFinding)`) and derives every text from it, so a test or a caller never builds a row
-  from texts. `ReportRow.location()` is `@Nullable` on purpose: a change may have no place
-  (`ReportedChange.where()`), and `CellRenderer` (`getListCellRendererComponent`) hides the place
-  line for `null`. `LintRow.location()` is total and stays answerable after an edit removes the
-  element, because `LintFinding.location()` holds the place from when the finding was made.
-  `ReportPanel.showRows` restores the selection of a change row by record equality of
-  `ReportedChange` (`heading`, `reason`, `where`): an equal row of the new report is the same row to
-  the user, and it has no other identity. Its `index >= 0` guard is reached by an edit that removes
-  the change. `showSelectedMark` passes `null` to `LintMarkSelectionDidChangeNotification` for a row
-  that is not a lint row. The badge `switch` over `ReportRow` in `CellRenderer` is exhaustive, so a
-  new variant must be handled there and in `ReportStatus.from`. The panel's Javadoc states that a load
-  whose `ReportStatus` is `EMPTY` hides the panel.
 - **→ Pass 24d.** `e2e/CommandUndoTest.testUndoAndRedoOfTheCommandMoveItsCheckMarkOnTheSameSelection`
   is untriaged: its subject is the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
-- **→ Pass 25o, Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
-  design regime: `MessagesPanelDriver` (the driver), `MessagesPanelTest` and `ChangeReportTest` test the
-  Messages panel (25o); `LyricEditorDriver` (the driver) and `LyricEditorTest` test the lyric editor
-  (25p). Of `LyricEditorTest`, pass 9 triaged only the five methods that cross a line break:
+- **→ Pass 25p.** These e2e tests were promoted from manual checks and are untriaged against the
+  design regime: `LyricEditorDriver` (the driver) and `LyricEditorTest` test the lyric editor. Of
+  `LyricEditorTest`, pass 9 triaged only the five methods that cross a line break:
   `testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore`,
   `testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView`,
   `testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable`,
   `testAnUnderscoreOnTheLastNoteDrawsAMelismaOnTheNextLine` and
-  `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`. Pass 32 changed and added the parts of
-  `MessagesPanelDriver`, `MessagesPanelTest` and `ChangeReportTest` that check a row's drawn text and
-  place, with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
+  `testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying`.
 - **→ Pass 25p.** Pass 25a changed how `LyricEditor` builds on its base class, `BaseTextField`. The field
   calls two protected methods when the focus changes, and the editor overrides both
   (`ui/component/LyricEditor.java:477`, `:483`). `editingFocusLost` calls `finish()` and not `super`, so the
@@ -264,9 +236,6 @@ the reason for it is still in hand.
   answer about the selection in a field of `ScoreViewController`. `SELECTION_REVALIDATION_PRIORITY`
   (`ui/component/ScoreViewController.java:118`) is there only so that the selection is corrected before any other
   handler of a song change reads it.
-- **→ Pass 25o.** Pass 20b added `testADynamicNotePastedInsideAHairpinArrivesWithoutItAndOneUndoRemovesTheNote` and
-  `testATupletOverTwoTupletsReplacesThemReportsItAndOneUndoRestoresThem` to `e2e/ChangeReportTest`. They are
-  untriaged, as the rest of that class is.
 - **→ Pass 25s, Pass 25v.** Two decisions of pass 20a bind the callers of `SelectionCoordinator`.
   - A caller of a selecting operation announces the change with `ScoreView.selectionChanged()`. Only
     `revalidate` announces for itself. The operations do not announce, because a drag assigns at each mouse
@@ -299,12 +268,11 @@ the reason for it is still in hand.
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. The callers: `ui/action/Actions.java:369` (24j), and
   `ui/action/ActionReflector.java:64`, which is reviewed.
-- **→ Pass 25n, Pass 25o, Pass 25r, Pass 25v, Pass 25w, Pass 25x, Pass 25y, Pass 25z.** The bus holds a
+- **→ Pass 25r, Pass 25v, Pass 25w, Pass 25x, Pass 25y, Pass 25z.** The bus holds a
   process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The callers: `ui/component/score/LintCalloutController.java:75` (25n),
-  `ui/component/ReportPanel.java:179` (25o), `ui/component/score/PreviewElementManager.java:104` (25r),
+  whether it stays reachable. The callers: `ui/component/score/PreviewElementManager.java:104` (25r),
   `ui/component/ScoreViewController.java:152` and `ui/component/ScoreView.java:223` (25v),
   `ui/component/StatusBar.java:91` (25w), `ui/component/TupletPopupButton.java:49` (25x),
   `ui/component/ModeCycleButton.java:61` (25y), `ui/component/MainFrame.java:241` (25z).
@@ -338,8 +306,8 @@ the reason for it is still in hand.
   per-mutation reaches have their owners, `dom/TieReach.reach` and `KeyInheritance.keyMoveReach`.
   `MutationBatch` takes a query only when it can be stated without a caller, as `linesTouched`,
   `deletes` and `hasMutationOf` are.
-- **→ Pass 25n, Pass 25o, Pass 25v, Pass 25x, Pass 25z.** The types of these rows that read the
-  notifications below are `LintCalloutController` (25n), `ReportPanel` (25o), `ScoreView` and
+- **→ Pass 25v, Pass 25x, Pass 25z.** The types of these rows that read the
+  notifications below are `ScoreView` and
   `ScoreViewController` (25v), `TupletPopupButton` (25x) and `MainFrame` (25z).
   `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` hold no
   song, and `LintInputsDidChangeNotification` holds no state
@@ -510,7 +478,7 @@ the reason for it is still in hand.
 - **→ Pass 25s.** `LineComponent` holds its layout and the hit registry of that layout as one value, `CommittedLayout`,
   so neither can be of an older layout than the other. A null one means that the line must be laid out, and
   `requireCommittedLayout` is the one read that makes it. Add no flag for a layout that is out of date.
-- **→ Pass 25n, Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
+- **→ Pass 25s.** `LintMarkGeometry.boundsSs` (`layout`) is the one rule for the rectangle of a lint mark, and
   the e2e driver of the Messages panel calls it. `LintMarkHit` stays package-private.
 - **→ Pass 25v.** Pass 18m moved the scroll helper of `e2e/ZoomTest` to
   `ScoreDriver.scrollToAQuarterOfTheViewWidth`. The change is untriaged.
@@ -654,8 +622,6 @@ the reason for it is still in hand.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no
   argument (`ui/component/ToolbarToggleButton.java:36`). `BasePopupButton` takes its `ToolTip` in its constructor
   (`ui/component/BasePopupButton.java:48`), so a refresh of the current action cannot replace it.
-- **→ Pass 25n.** `LintToolTipPlacement.arrange` (`ui/component/score/LintToolTipPlacement.java:99`) moves the tooltip onto
-  the screen with `UsableArea.clamp`, the one rule for what stays on the usable screen, dialogs included. Add no second one.
 - **→ Pass 25z, Pass 30.** The warm-up of the first dialog is private in `MainFrame` (`ui/component/MainFrame.java:351`).
   The theme and the fonts of startup are in `SongScribe`: `initMinimalTheme` (`SongScribe.java:208`), which `MainFrame`
   and the e2e `AppDriver` call, and `installEagerFonts` (`:230`). Pass 26f4 refused `AppearanceManager` for them, because
