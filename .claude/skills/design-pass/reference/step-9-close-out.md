@@ -77,6 +77,6 @@ states.
 **The report ends the pass.** Do not merge the branch of the pass, and do not ask
 the user whether to merge it, push it or open a pull request. The session that started
 this one merges the pass, as [merge-the-pass.md](merge-the-pass.md) states. Where no
-session started this one, end the report with the commands of items 3 and 4 of that
+session started this one, end the report with the `worktree merge` command of that
 file, for the user to run in this worktree. When this session prepared the merge again,
 do not repeat the report: say in one line that the pass is ready to merge.
