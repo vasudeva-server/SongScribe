@@ -135,17 +135,32 @@ the reason for it is still in hand.
   height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
   on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
 - **→ Pass 25s, Pass 25v.** Pass 23h gave the drag of notes one owner. `ScoreView` holds the only
-  `NoteDragHandler` (`ui/component/ScoreView.java:164`), and `NoteDragHandler.end`
-  (`ui/component/score/NoteDragHandler.java:264`) is the one end of a drag. The release calls it, and so does
-  `ScoreView.finishPendingEntry` (`:635`). A listener that exists only during a drag calls it when Swing did not deliver the
-  release (`NoteDragHandler.java:232`, `:246`); no test covers that case, because no gesture reaches it.
-  While a drag is open, a command does nothing. Two places keep that rule, and both ask `ScoreView.isDraggingNotes`
-  (`:382`): `ScoreView.processKeyEvent` (`:387`) for each key, and `UIAction.actionPerformed`
+  `NoteDragHandler` (its field `noteDragHandler`), and `NoteDragHandler.end`
+  (`ui/component/score/NoteDragHandler.java`) is the one end of a drag. The release calls it, and so does
+  `ScoreView.finishPendingEntry`. A listener that exists only during a drag calls it when Swing did not deliver the
+  release (`NoteDragHandler.endIfReleaseWasLost`); no test covers that case, because no gesture reaches it.
+  While a drag is open, a command does nothing. Two places keep that rule, and both ask `ScoreView.isDraggingNotes`:
+  `ScoreView.processKeyEvent` for each key, and `UIAction.actionPerformed`
   (`ui/action/UIAction.java:491`) for each action. Do not add the drag to the enabled state of an action, because each press
   on a note would then make the toolbar flicker. A quit is the exception, because the app cannot tell Cmd+Q from a logout: it
   ends the drag, records the move and asks whether to save. *Settled promises* (*Dragging notes*) holds this decision.
 - **→ Pass 25s.** `MouseSelectionTest.testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote`, an e2e test
   of pass 23h, is untriaged.
+- **→ Pass 25s.** The end of a pitch move can delete an element of the line, because a grace note at the pitch of its
+  host is deleted. So a holder that lives across the end of a drag keeps the note and not its index.
+  `LineComponent.pressHitNote` is set from `NoteDragHandler.getDragNote()` before `NoteDragHandler.end()`, and
+  `LineComponent.editLyricOnDoubleClickedElement` tests `line.contains(pressHitNote)` before it asks for the index. Keep
+  that order and that test. `NoteDragHandler.handleDrag` answers whether a drag took the event, so
+  `LineComponent` does not ask `isDragActive()` before it.
+- **→ Pass 25v.** The up and down arrow keys move the selected notes through `ScoreViewController.shiftSelectionPitch(Direction)`,
+  which refuses the edit with a beep during playback, by the same test as `editLastInsertion`
+  (`refusesEditDuringPlayback`), and then calls `MusicEditOperations.shiftPitch(Direction)`. The class `PitchShifter`
+  is deleted. Keep the refusal in the controller, and not in `ScoreInputHandler`. Two other keys of `ScoreInputHandler`
+  change the song without that test: Enter, through `InsertionPointMode.place()`, and Escape, through `GraceEntry.cancel()`.
+  Pass 25q did not examine if either can happen during playback.
+- **→ Pass 25r.** A drag of notes does not take down or restore the preview. A drag opens only in select mode, where no
+  preview shows, and the mode cannot change while it is open. Do not add a call from `NoteDragHandler` to
+  `PreviewElementManager`.
 - **→ Pass 25r.** `e2e/PreviewTest.testThePreviewFollowsThePointerWithItsDotAndSignAndTheStatusBarNamesEachPitchOnce`
   is untriaged: its subject is the hover preview.
 - **→ Pass 28e.** The message bus becomes an object, in the pass that closes the last row with a

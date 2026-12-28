@@ -45,7 +45,7 @@ reviewed.
   `SubmitOutcome`, `TabbedContent`, `TempoChangeController`, `TempoDialog`, `TempoSection`, `TitledSection`,
   `ValidationFailure`, `VisibleDialogs`
 - `ui/component/score`: `BalancedWrap`, `EntryGesture`, `InsertionMarkerOverlay`, `LineOverlayComponent`, `LintCallout`,
-  `LintCalloutController`, `LintToolTipPlacement`, `PressOwner`, `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
+  `LintCalloutController`, `LintToolTipPlacement`, `NoteDragHandler`, `PressOwner`, `ScoreComponent`, `SelectionDragTracker`, `TextLines`, `TitleKind`, `TitlePreview`, `TitleText`
 - `ui/selection`: `RangeQueries`, `Selection`, `SelectionCache`, `SelectionCoordinator`, `TupletMenuState`
 - `ui/renderer`: `AnnotationRenderer`, `ArticulationRenderer`, `AttachmentRenderer`, `AttributionRenderer`, `BarRenderer`,
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
