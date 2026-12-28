@@ -53,6 +53,8 @@ public final class GraceNoteAction extends ElementTypeAction {
 
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
+        // The entry cannot be applied to a selection, so it must not show as pressed for a selected
+        // grace note either.
         return null;
     }
 

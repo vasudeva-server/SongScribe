@@ -106,8 +106,8 @@ public final class BarTypeAction extends ElementTypeAction
             return null;
         }
 
-        // The terminal accepts only the two valid terminal types, so only the two entries
-        // standing for one of them apply to it.
+        // The song may end only with a bar of a terminal type, so no other entry applies to the
+        // terminal.
         if (element.isSongTerminal()) {
             return type().terminalType() != null ? element : null;
         }

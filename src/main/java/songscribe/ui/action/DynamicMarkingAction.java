@@ -31,6 +31,7 @@ import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
+/** The toggle of one dynamic marking on a note. */
 public final class DynamicMarkingAction extends NoteOnlyAction {
 
     private final DynamicType dynamicType;
@@ -102,10 +103,6 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             undoOpName
         );
         this.dynamicType = dynamicType;
-    }
-
-    public DynamicType getDynamicType() {
-        return dynamicType;
     }
 
     @Override

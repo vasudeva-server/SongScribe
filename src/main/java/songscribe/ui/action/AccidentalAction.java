@@ -60,11 +60,11 @@ public final class AccidentalAction extends NoteOnlyAction
      * Live during a grace note entry, where no staff selection is possible, so the toggle only decorates
      * the preview.
      */
-    static final AvailabilityRules ACCIDENTAL_RULES = NoteOnlyAction.RULES
+    private static final AvailabilityRules ACCIDENTAL_RULES = NoteOnlyAction.RULES
         .requiring(SelectionRequirement.AT_MOST_ONE)
         .and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    public static final int ICON_SIZE_PT = 18;
+    private static final int ICON_SIZE_PT = 18;
 
     private final Accidental accidental;
 
@@ -129,7 +129,7 @@ public final class AccidentalAction extends NoteOnlyAction
         };
     }
 
-    public static String nameKey(Accidental accidental) {
+    private static String nameKey(Accidental accidental) {
         return switch (accidental) {
             case FLAT -> Strings.ACTION_ACCIDENTAL_FLAT;
             case DOUBLE_FLAT -> Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT;

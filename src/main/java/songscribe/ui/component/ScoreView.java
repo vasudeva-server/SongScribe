@@ -690,7 +690,8 @@ public final class ScoreView
         return getMode() == Mode.SELECT;
     }
 
-    public void setMode(Mode mode) {
+    /** Records the mode alone. {@link ScoreViewController#setMode} is the change of mode. */
+    void setMode(Mode mode) {
         viewState.setMode(mode);
     }
 

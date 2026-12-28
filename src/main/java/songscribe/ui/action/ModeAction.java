@@ -29,6 +29,7 @@ import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
 
+/** The entry of one {@link Mode}. Its check mark shows whether the score view is in that mode. */
 public final class ModeAction extends MirroredUIAction {
 
     private static final int ICON_SIZE = 22;

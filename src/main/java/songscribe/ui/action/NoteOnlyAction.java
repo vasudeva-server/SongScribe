@@ -32,7 +32,7 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract class NoteOnlyAction extends ElementModifierAction<NoteElement> {
 
-    public static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
+    static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
         .onSelectedLine(LineRule.DISABLES)
         .and(
             Flag.DISABLE_IN_REST_MODE,

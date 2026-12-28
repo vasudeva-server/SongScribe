@@ -22,6 +22,7 @@ package songscribe.message.notification;
 
 import songscribe.ui.Mode;
 
+/** The mode of the score view was set. The view already holds the mode when this is posted. */
 public final class ModeDidChangeNotification extends CommandAvailabilityDidChangeNotification {
 
     private final Mode mode;

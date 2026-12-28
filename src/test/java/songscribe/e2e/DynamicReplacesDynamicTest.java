@@ -45,7 +45,7 @@ class DynamicReplacesDynamicTest extends E2ETest {
         app.clickMenuItem(Actions.DYNAMIC_P_ACTION);
 
         assertThat(dynamicTypes()).as("the note holds only the dynamic applied")
-            .containsExactly(Actions.DYNAMIC_P_ACTION.getDynamicType());
+            .containsExactly(DynamicAttachment.DynamicType.PIANO);
     }
 
     private List<DynamicAttachment.DynamicType> dynamicTypes() {

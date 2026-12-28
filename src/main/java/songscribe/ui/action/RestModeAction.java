@@ -31,6 +31,7 @@ import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
+/** The toggle that makes the next click enter a rest. It changes no selected element. */
 public final class RestModeAction extends ToggleUIAction implements UIAction.EntryChooser<StaffElement> {
 
     public static RestModeAction createAction(MainFrame mainFrame) {

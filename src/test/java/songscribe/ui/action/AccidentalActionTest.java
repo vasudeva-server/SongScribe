@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -96,6 +97,11 @@ class AccidentalActionTest extends UnitTest {
     static Stream<ActionCase> cases() {
         return states().stream()
             .flatMap(state -> Stream.of(Accidental.values()).map(accidental -> new ActionCase(state, accidental)));
+    }
+
+    @Test
+    void testTheStatesCoverEveryChainType() {
+        assertThat(states().stream().map(StateFixture::type)).containsExactlyInAnyOrder(ChainType.values());
     }
 
     @ParameterizedTest(name = "{0}")

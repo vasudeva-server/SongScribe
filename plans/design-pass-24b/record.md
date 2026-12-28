@@ -35,9 +35,9 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `e2e/DynamicReplacesDynamicTest` changed and has not run |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -89,8 +89,8 @@ tag of another row, that file keeps it for that row alone.
   `NoteOnlyAction`, `ArticulationAction`, `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no
   `ElementField` set. An action the actions pass adds answers a write: the element setters are package-private in
   `dom`, so a direct write does not compile outside `dom`.
-- **`e2e/CommandUndoTest.testOneUndoTakesBackTheChangeToTheNoteAndRedoMakesItAgain` is untriaged.** Its subject is
-  the undo of a note command of the toolbar.
+- **`e2e/CommandUndoTest.testOneUndoTakesBackTheChangeToTheNoteAndRedoMakesItAgain` is kept by step 5.** Its subject
+  is the undo of a note command of the toolbar.
 - **What the next click enters has one owner, `EntryState`** (`ui/edit/EntryState.java`), which
   `EditModeManager.getEntryState()` answers. It holds an immutable `EntryChoices`: the element type, rest mode, the
   dots, the accidental and the articulations. An action that chooses a part of it implements
@@ -104,7 +104,7 @@ tag of another row, that file keeps it for that row alone.
 - **`ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`**
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is
   off while the user edits text, because M is a letter.
-- **Two e2e tests that pass 24a added are untriaged:**
+- **Two e2e tests that pass 24a added are kept by step 5:**
   `ScoreModeKeysTest.testAClickOnTheStaffHeaderSwitchesToSelectModeAndTheModeButtonShowsIt` and
   `CommandUndoTest.testUndoAndRedoMoveTheToolbarButtonOfAMarkOnTheSameRun`.
 
@@ -132,14 +132,6 @@ findings document rather than argued where it was found. Harvested at step 9 to
   range of more than one element, where `replaceTerminalIfSelected` (`:158`) does not act, because
   `SelectionCoordinator.isTerminalSelected()` is true for a single element only. The plan then holds the terminal in
   an `ElementChange.Replacement`. Whether `Line.replace` accepts the terminal slot was not read.
-- **→ Step 4.** Members wider than their callers: `AccidentalAction.nameKey` (`ui/action/AccidentalAction.java:132`,
-  public) and `ICON_SIZE_PT` (`:67`, public) have one reference each, at `:143` of the same file, and
-  `ACCIDENTAL_RULES` (`:63`, package-private) has one, at `:152`. `NoteOnlyAction.RULES`
-  (`ui/action/NoteOnlyAction.java:35`, public) has four references, all in its subclasses in the same package.
-- **→ Step 5.** `DynamicMarkingAction.getDynamicType()` (`ui/action/DynamicMarkingAction.java:107`) has one reference,
-  in `src/test/java/songscribe/e2e/DynamicReplacesDynamicTest.java:48`, and none in production.
-- **→ Step 4.** The comment in `BarTypeAction.admit` (`ui/action/BarTypeAction.java:109`–`:110`) says that two
-  entries stand for a terminal type. Only the right repeat entry does, among the entries of that class.
 
 ## Domain promises decided
 

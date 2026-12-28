@@ -32,6 +32,7 @@ import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
+/** The toggle of one articulation on notes. */
 public final class ArticulationAction extends NoteOnlyAction implements UIAction.EntryChooser<NoteElement> {
 
     private static final int ICON_SIZE = 22;

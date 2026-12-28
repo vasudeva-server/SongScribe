@@ -115,8 +115,6 @@ public final class OpNames {
     }
 
     /**
-     * A repeat is {@code Change Repeat}, and every other type {@code Change Barline}.
-     *
      * @param replaced the type of the bar that the step replaces
      */
     public static OpName changeBarName(ElementType replaced) {

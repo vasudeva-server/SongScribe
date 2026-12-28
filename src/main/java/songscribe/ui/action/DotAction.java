@@ -35,6 +35,7 @@ import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
+/** The toggle that gives notes and rests one number of augmentation dots. */
 // Widens: each dot is drawn to the right of the notehead, inside the note's column.
 public final class DotAction extends ElementModifierAction<DottableElement>
     implements UIAction.WidensColumn<DottableElement>, UIAction.EntryChooser<DottableElement> {

@@ -30,6 +30,7 @@ import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
+/** The toggle of the fermata on a note. */
 public final class FermataAction extends NoteOnlyAction {
 
     public static FermataAction createAction(MainFrame mainFrame) {
