@@ -24,7 +24,6 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -76,7 +75,7 @@ public final class LineHighlights {
                 var firstNote = note.tieChain().getFirst();
 
                 if (firstNote != note) {
-                    chainStart = new LyricPosition<>(Objects.requireNonNull(firstNote.getParentLine()), firstNote);
+                    chainStart = new LyricPosition<>(firstNote.requireParentLine(), firstNote);
                     holders.add(chainStart);
                 }
             }
@@ -373,7 +372,9 @@ public final class LineHighlights {
      * @return {@link ScoreColors#ELEMENT_COLOR} when no fact holds
      */
     static Color colorFor(EnumSet<ColorPriority> facts) {
-        return Objects.requireNonNullElse(highlightOf(facts), ScoreColors.ELEMENT_COLOR);
+        var highlight = highlightOf(facts);
+
+        return highlight == null ? ScoreColors.ELEMENT_COLOR : highlight;
     }
 
     private boolean isSelected(HitTarget target) {

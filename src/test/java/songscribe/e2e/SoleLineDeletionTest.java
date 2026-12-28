@@ -37,7 +37,7 @@ class SoleLineDeletionTest extends E2ETest {
 
     private static final int SOLE_LINE = 0;
 
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testDeletingTheSoleLineShowsAFreshLineAndOneUndoShowsTheLineAgain() {

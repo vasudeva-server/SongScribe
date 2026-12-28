@@ -22,7 +22,7 @@ Tests: the one unit test class of the target is
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | *Changed:* one question, `isPreviewAllowed`, decides whether a preview may show, and `placeAt` alone decides whether the ghost shows; the effect rule knows the grace note, and its press asks that rule; the names, contracts and lifecycle rules of the preview classes; the e2e checks for "shows" now check the ghost. *User:* the preview hides where nothing can be inserted, so a grace note is entered only from a gap; a clicked breath mark removes a glissando (both in *Settled promises*). *The main session* applied the first to every element, not to notes alone. *The advisor declined:* a full overlay update made by hand in two places (it is always necessary); static methods on `ScoreDriver` (the window is one for the process); a test that reads the expected shift from `GraceEntry` (a public contract value). No fix is a workaround, and nothing is open. The review ran no test. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

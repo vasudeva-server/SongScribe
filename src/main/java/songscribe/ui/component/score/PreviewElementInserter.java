@@ -102,7 +102,7 @@ final class PreviewElementInserter {
         // The replacement is built and gated before the bracket opens, so a refusal leaves
         // nothing recorded and no undo step.
         var existing = line.getElement(insertionIndex);
-        var replacement = replacementFor(click.previewElement(), existing, click.hover().staffPosition());
+        var replacement = replacementFor(click, existing);
         var substitution = new ElementSubstitution(line, insertionIndex, replacement);
         var edit = substitution.projectedEdit();
 
@@ -163,7 +163,6 @@ final class PreviewElementInserter {
      *
      * @return {@code null} when the line, or another line that the edit changes, has no room; the
      *     user has then seen the alert
-     * @param previewNote the note that is the current preview element
      */
     static @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(
         LineComponent lc, PreviewElementManager.PreviewClick click, NoteElement previewNote) {
@@ -176,13 +175,6 @@ final class PreviewElementInserter {
             noRoom);
     }
 
-    /**
-     * For the host of the grace note that {@code graceInsertion} put on the line. Call it only while
-     * {@link PreviewElementManager#isPreviewClickTarget} holds for {@code lc}.
-     *
-     * @return {@code null} when the line, or another line that the edit changes, has no room; the
-     *     user has then seen the alert
-     */
     static @Nullable AcceptedInsertion<NoteElement> acceptHost(
         LineComponent lc, ProvisionalInsertion graceInsertion, NoteElement previewNote) {
 
@@ -218,11 +210,11 @@ final class PreviewElementInserter {
     }
 
     /**
-     * @return a detached element, in no line, whose accidental state is the preview's;
-     *     {@code previewElement} and {@code existing} are untouched
+     * @return a detached element, in no line, whose accidental state is the preview's; the preview
+     *     element of {@code click} and {@code existing} are untouched
      */
-    private static StaffElement replacementFor(
-        StaffElement previewElement, StaffElement existing, StaffPosition hoverStaffPosition) {
+    private static StaffElement replacementFor(PreviewElementManager.PreviewClick click, StaffElement existing) {
+        var previewElement = click.previewElement();
 
         // The replacement and the preview are of the same type, so they are the same leaf: the
         // note-entry attributes the preview carries are exactly the ones the replacement takes.
@@ -231,7 +223,7 @@ final class PreviewElementInserter {
 
         switch (replacement) {
             case NoteElement note when previewElement instanceof NoteElement previewNote ->
-                ElementWrite.writeDetached(note, noteEntryWrites(previewNote, dots, hoverStaffPosition));
+                ElementWrite.writeDetached(note, noteEntryWrites(previewNote, dots, click.hover().staffPosition()));
             case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots(dots));
             default -> {
             }

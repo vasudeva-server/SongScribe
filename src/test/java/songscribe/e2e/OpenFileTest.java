@@ -83,7 +83,7 @@ class OpenFileTest extends E2ETest {
     private static final int OPEN_TIMEOUT_MS = 10_000;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @AfterEach
     void forgetTheOpenFile() {

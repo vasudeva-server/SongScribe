@@ -35,13 +35,13 @@ import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.playback.PlaybackState;
 
 /**
  * Keeps the preview element of one score view in step with the application.
  *
- * <p>Process-lifetime; never disposed. Construct it only for the score view of a main window.
+ * <p>Process-lifetime; never disposed. Construct one for each score view, and only for the view of a
+ * main window. The subscription cannot be ended, so a second one runs each update twice. The handlers
+ * ask for the pointer position, which a process with no display cannot answer.
  */
 public final class PreviewFollower {
 
@@ -65,7 +65,7 @@ public final class PreviewFollower {
         // A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
         // PreviewHover tracks document position, so without this it stays pinned to the pre-zoom
         // location.
-        bindings.onNotify(scoreView.zoomPercent(), previewManager::retargetMouseLineAndRestorePreviewElement);
+        bindings.onNotify(scoreView.zoomPercent(), previewManager::findMouseLineAndRefreshPreview);
     }
 
     @Handler
@@ -73,17 +73,13 @@ public final class PreviewFollower {
         if (message.getMode() != Mode.EDIT) {
             previewManager.setPreviewElement(null);
         } else {
-            previewManager.restorePreviewElement();
+            previewManager.refreshPreview();
         }
     }
 
     @Handler
     public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
-        if (message.getState() == PlaybackState.PLAYING) {
-            previewManager.clearPreviewElement();
-        } else {
-            previewManager.restorePreviewElement();
-        }
+        previewManager.refreshPreview();
     }
 
     /**
@@ -96,7 +92,7 @@ public final class PreviewFollower {
             return;
         }
 
-        previewManager.retargetMouseLineAndRestorePreviewElement();
+        previewManager.findMouseLineAndRefreshPreview();
     }
 
     /**
@@ -105,7 +101,7 @@ public final class PreviewFollower {
      */
     @Handler
     public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
-        previewManager.clearPreviewElement();
+        previewManager.takeDownPreview();
     }
 
     /**
@@ -114,7 +110,7 @@ public final class PreviewFollower {
      */
     @Handler
     public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
-        previewManager.retargetMouseLineAndRestorePreviewElement();
+        previewManager.findMouseLineAndRefreshPreview();
     }
 
     @Handler(priority = AFTER_LAYOUT_AND_CALLOUT_PRIORITY)
@@ -124,10 +120,6 @@ public final class PreviewFollower {
 
     @Handler
     public void insertionPointModeDidChange(InsertionPointModeDidChangeNotification message) {
-        if (EditModeManager.getInsertionPointMode().isInProgress()) {
-            previewManager.clearPreviewElement();
-        } else {
-            previewManager.restorePreviewElement();
-        }
+        previewManager.refreshPreview();
     }
 }

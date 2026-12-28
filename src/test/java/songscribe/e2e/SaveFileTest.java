@@ -86,7 +86,7 @@ class SaveFileTest extends E2ETest {
     private static final String WRITTEN_FILE_MARKER = "score-partwise";
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
 
     @AfterEach

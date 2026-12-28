@@ -118,11 +118,12 @@ public class LineComponent extends ScoreComponent
     private final LineRenderer lineRenderer = new LineRenderer(this);
 
     /**
-     * The stored mark answers for a point only while the point equals {@code pointViewPx} and the
-     * lint report, line layout and zoom are the very instances stored. Each is replaced, never
+     * The stored target and mark answer for a point only while the point equals {@code pointViewPx}
+     * and the lint report, line layout and zoom are the very instances stored. Each is replaced, never
      * mutated, so any edit, script change or zoom forces a new lookup.
      *
      * @param pointViewPx a copy, so later changes to the event's point do not reach it
+     * @param target    {@code null} when the point is on nothing
      * @param hit       {@code null} when the point is on no mark
      */
     private record PointerMark(
@@ -130,6 +131,7 @@ public class LineComponent extends ScoreComponent
         LintReport report,
         LayoutResult layoutResult,
         ViewScale viewScale,
+        @Nullable HitTarget target,
         LineSelectionHandler.@Nullable LintMarkHit hit
     ) { }
 
@@ -328,12 +330,15 @@ public class LineComponent extends ScoreComponent
         return new Dimension(getPreferredSize().width, 0);
     }
 
-    public boolean hasPreviewElement() {
-        return getScoreView().getPreviewManager().hasPreviewElement(this);
+    public boolean isPreviewPlacedHere() {
+        return getScoreView().getPreviewManager().isPreviewPlacedOn(this);
     }
 
     @Override
     public void mouseMoved(MouseEvent e) {
+        var previewManager = getScoreView().getPreviewManager();
+        previewManager.pointerDidMove(e);
+
         // Before every early return: the tooltip methods read the mark stored here in every mode.
         lookUpPointer(e.getPoint());
 
@@ -347,7 +352,7 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        getScoreView().getPreviewManager().trackMouse(this, e);
+        previewManager.trackMouse(this, e);
     }
 
     boolean refusesPreviewAt(Point pointViewPx) {
@@ -362,13 +367,22 @@ public class LineComponent extends ScoreComponent
         // is drawn, and the reason a lyric is the one kind selectable in EDIT mode at all (see
         // handleEditModePress). A "?" drawn where a lyric is missing counts as lyric text: a
         // double-click on it opens the lyric editor there.
-        return getScoreView().getMode() == Mode.EDIT
-            && (selectionHandler.isWithinHeaderX(pointViewPx)
-                || isLyricOrMissingLyric(selectionHandler.hitTestViewPoint(pointViewPx)));
+        return selectionHandler.isWithinHeaderX(pointViewPx) || isLyricOrMissingLyric(targetAt(pointViewPx));
+    }
+
+    /** {@code null} when the point is on nothing. */
+    private @Nullable HitTarget targetAt(Point pointViewPx) {
+        var stored = pointerMarkAt(pointViewPx);
+
+        // Not lookUpPointer, which can announce a hovered lint mark: a preview can be placed with no
+        // move of the pointer.
+        return stored == null ? selectionHandler.hitTestViewPoint(pointViewPx) : stored.target();
     }
 
     @Override
     public void mouseDragged(MouseEvent e) {
+        getScoreView().getPreviewManager().pointerDidMove(e);
+
         if (getGraceEntry().mouseDragged(this, e)) {
             return;
         }
@@ -709,12 +723,12 @@ public class LineComponent extends ScoreComponent
     private void lookUpPointer(Point pointViewPx) {
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
-        var pointerHit = selectionHandler.hitTestViewPoint(pointViewPx);
-        var hit = selectionHandler.lintMarkAt(pointerHit, report, layout);
+        var target = selectionHandler.hitTestViewPoint(pointViewPx);
+        var hit = selectionHandler.lintMarkAt(target, report, layout);
         var previous = pointerMark;
         var previousHit = previous == null ? null : previous.hit();
 
-        pointerMark = new PointerMark(new Point(pointViewPx), report, layout, getViewScale(), hit);
+        pointerMark = new PointerMark(new Point(pointViewPx), report, layout, getViewScale(), target, hit);
 
         if (hit != null && (previousHit == null || !previousHit.mark().equals(hit.mark()))) {
             MessageCenter.post(new LintMarkWasHoveredNotification());
@@ -722,17 +736,28 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * @return {@code null} when the point is on no mark
+     * @return {@code null} when the stored record does not answer for the point
      */
-    private LineSelectionHandler.@Nullable LintMarkHit lintMarkAtPointer(Point pointViewPx) {
+    private @Nullable PointerMark pointerMarkAt(Point pointViewPx) {
         var stored = pointerMark;
         var layout = requireLayoutResult();
 
-        if (stored != null
+        return stored != null
             && stored.pointViewPx().equals(pointViewPx)
             && stored.report() == getScoreView().getLintReport()
             && stored.layoutResult() == layout
-            && stored.viewScale() == getViewScale()) {
+            && stored.viewScale() == getViewScale()
+            ? stored
+            : null;
+    }
+
+    /**
+     * @return {@code null} when the point is on no mark
+     */
+    private LineSelectionHandler.@Nullable LintMarkHit lintMarkAtPointer(Point pointViewPx) {
+        var stored = pointerMarkAt(pointViewPx);
+
+        if (stored != null) {
             return stored.hit();
         }
 

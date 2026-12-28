@@ -87,7 +87,7 @@ class AttachmentDialogTest extends E2ETest {
     private static final String SECOND_TYPED_LINE = "molto espressivo";
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final AttachmentDialogDriver attachments = new AttachmentDialogDriver(score, dialogs, hitRegions);

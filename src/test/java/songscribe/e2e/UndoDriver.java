@@ -32,11 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 final class UndoDriver {
 
     private final AppDriver app;
-    private final ScoreDriver score;
 
-    UndoDriver(ScoreDriver score) {
-        app = score.app();
-        this.score = score;
+    UndoDriver(AppDriver app) {
+        this.app = app;
     }
 
     void undo() {

@@ -81,7 +81,7 @@ class ScoreMarkSelectionTest extends E2ETest {
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     /**
      * One kind of decoration.
@@ -442,7 +442,8 @@ class ScoreMarkSelectionTest extends E2ETest {
         score.enterEditMode();
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
         app.pause();
-        assertThat(score.previewHover()).as("the staff shows the preview").isNotNull();
+        assertThat(score.previewHover()).as("the preview has a place on the staff").isNotNull();
+        assertThat(score.isGhostShowing()).as("the staff shows the preview").isTrue();
 
         var lyricPoint = hitRegions.screenPointOf(FIRST_LINE, lyric);
         app.robot().moveMouse(lyricPoint);

@@ -31,7 +31,6 @@ import songscribe.dom.StaffElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.action.ToggleNotationAction;
-import songscribe.ui.component.score.PreviewElementOverlay;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,7 +48,7 @@ class BarlineClickTest extends E2ETest {
     private static final int FIRST_LINE = ScoreDriver.FIRST_LINE;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testAnOpeningRepeatClickedOnTheNoteAfterAClosingRepeatLeavesOneSignAndOneUndoRestoresTheNote() {
@@ -176,7 +175,7 @@ class BarlineClickTest extends E2ETest {
         app.robot().moveMouse(finalBarline);
         app.pause();
 
-        assertThat(app.showingComponentsOf(PreviewElementOverlay.class)).as("the preview shows").hasSize(1);
+        assertThat(score.isGhostShowing()).as("the preview shows").isTrue();
 
         app.clickAt(finalBarline);
 

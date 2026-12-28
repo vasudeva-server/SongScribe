@@ -360,7 +360,7 @@ class PlaybackTest extends E2ETest {
             playback.stopPlayback();
         }
 
-        assertThat(new UndoDriver(score).canUndo()).as("there is no undo step").isFalse();
+        assertThat(new UndoDriver(app).canUndo()).as("there is no undo step").isFalse();
     }
 
     @Test

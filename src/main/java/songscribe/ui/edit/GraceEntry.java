@@ -22,7 +22,6 @@ package songscribe.ui.edit;
 
 import java.awt.Point;
 import java.awt.event.MouseEvent;
-import java.util.Objects;
 import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 
@@ -40,6 +39,7 @@ import songscribe.dom.Slide;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
+import songscribe.error.RuntimeError;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.InsertionPlacement;
 import songscribe.layout.LayoutElementMemo;
@@ -163,10 +163,8 @@ public final class GraceEntry {
             this(held.insertion(), held.component(), new LayoutElementMemo<>());
         }
 
-        /** Null when there is no preview element, or when {@link #column()} is null. */
-        @Nullable InsertionPlacement hostInsertion() {
-            var previewElement = component.getScoreView().getPreviewManager().getPreviewElement();
-
+        /** Null when {@code previewElement} is null, or when {@link #column()} is null. */
+        @Nullable InsertionPlacement hostInsertion(@Nullable StaffElement previewElement) {
             if (previewElement == null || column() == null) {
                 return null;
             }
@@ -255,7 +253,7 @@ public final class GraceEntry {
             return null;
         }
 
-        var hostInsertion = waiting.hostInsertion();
+        var hostInsertion = waiting.hostInsertion(previewManager.getPreviewElement());
 
         if (hostInsertion == null) {
             return null;
@@ -277,29 +275,24 @@ public final class GraceEntry {
         };
     }
 
-    /** @return null when the press is not one with the grace note tool at a place that shows its preview */
+    /**
+     * @return null when the press is not one with the grace note tool at a place that the preview
+     *     owns. A press that the entry owns enters a grace note only in a gap that accepts one.
+     */
     private @Nullable PressOwner pressToPlaceGraceNote(LineComponent lineComponent, MouseEvent e) {
         if (!(previewManager.getPreviewElement() instanceof NoteElement previewNote)
             || previewNote.getType() != ElementType.GRACE_QUAVER) {
             return null;
         }
 
-        var line = lineComponent.getLine();
-        var hover = previewManager.hover();
-
-        if (hover == null) {
+        if (!previewManager.isPreviewClickTarget(lineComponent)) {
             return null;
         }
 
-        var xIndex = hover.slot().index();
-
-        // The grace note and its host land as a pair that ends in a note, so only the slots
-        // inside an existing pair are refused — the same rule the insertion itself applies.
-        if (!line.canInsertElementAt(xIndex)) {
-            return PressOwner.GRACE_NOTE;
+        if (previewManager.clickInserts(lineComponent)) {
+            enterGraceNote(lineComponent, previewNote, e);
         }
 
-        enterGraceNote(lineComponent, previewNote, e);
         return PressOwner.GRACE_NOTE;
     }
 
@@ -334,12 +327,8 @@ public final class GraceEntry {
     public boolean mouseMoved(LineComponent lineComponent, MouseEvent e) {
         return switch (activeGrace) {
             case null -> false;
-            case ButtonHeld _ -> {
-                previewManager.hidePreviewElement();
-                yield true;
-            }
             case AwaitingHost _ -> false;
-            case Pairing _ -> true;
+            case ButtonHeld _, Pairing _ -> true;
         };
     }
 
@@ -356,8 +345,6 @@ public final class GraceEntry {
     }
 
     private void dragFromGraceNote(ButtonHeld grace, MouseEvent e) {
-        previewManager.hidePreviewElement();
-
         var outcome = dragOutcome(grace, e);
 
         // The pending glissando is drawn from this value by LineRenderer — the grace note's
@@ -453,9 +440,9 @@ public final class GraceEntry {
 
         post(new GraceEntryDidChangeNotification());
 
-        // The reset of the entry state above showed a new preview element under the pointer. It is
-        // shown again, at the place of the host, when the grace note starts to await its host.
-        previewManager.hidePreviewElement();
+        // The reset of the entry state above placed a preview under the pointer, and none may show
+        // until the grace note waits for its host.
+        previewManager.refreshPreview();
     }
 
     private void awaitHost(ButtonHeld held) {
@@ -465,7 +452,7 @@ public final class GraceEntry {
         // The line can still show the outcome of a drag that ended as a click.
         grace.component().repaint();
 
-        var hostInsertion = grace.hostInsertion();
+        var hostInsertion = grace.hostInsertion(previewManager.getPreviewElement());
 
         if (hostInsertion == null) {
             abort(grace);
@@ -482,7 +469,8 @@ public final class GraceEntry {
             return;
         }
 
-        previewManager.restorePreviewElement(grace.component());
+        // After a drag, the pointer can be on another line than the one that the last mouse event was for.
+        previewManager.findMouseLineAndRefreshPreview();
     }
 
     private void joinToNextNote(ButtonHeld grace, DragOutcome.Connect connect) {
@@ -497,7 +485,9 @@ public final class GraceEntry {
     }
 
     private void placeHost(AwaitingHost grace) {
-        var previewNote = (NoteElement) Objects.requireNonNull(previewManager.getPreviewElement());
+        if (!(previewManager.getPreviewElement() instanceof NoteElement previewNote)) {
+            throw RuntimeError.exit("the preview element of the host of a grace note is not a note");
+        }
 
         // Checking the host's pitch before the modification bracket opens refuses a same-pitch
         // pairing leaving no undo step.

@@ -47,7 +47,7 @@ class LastInsertionTest extends E2ETest {
 
     private static final StaffPosition BELOW_THE_MIDDLE_LINE = new StaffPosition(2);
 
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testTheKeysAfterAPlacementActOnThePlacedNoteAndTheNoteBeforeIt() {

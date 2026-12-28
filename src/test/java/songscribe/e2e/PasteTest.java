@@ -48,7 +48,7 @@ class PasteTest extends E2ETest {
     private static final int CENTERING_TOLERANCE_PX = 1;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testCopyingALonePairedGraceNoteLeavesNothingToPaste() {

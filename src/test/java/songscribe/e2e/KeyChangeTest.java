@@ -63,7 +63,7 @@ class KeyChangeTest extends E2ETest {
     private static final int NOTES_IN_COPIED_RUN = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
 
     @Test

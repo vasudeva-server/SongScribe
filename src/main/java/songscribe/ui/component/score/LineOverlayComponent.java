@@ -24,12 +24,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.util.Objects;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.error.RuntimeError;
 import songscribe.smufl.BBox;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicUtils;
@@ -227,7 +227,12 @@ public abstract class LineOverlayComponent extends JComponent {
 
     @Override
     protected final void paintComponent(Graphics g) {
-        var placement = Objects.requireNonNull(shown);
+        var placement = shown;
+
+        if (placement == null) {
+            throw RuntimeError.exit("a hidden overlay is painted: " + this);
+        }
+
         var g2 = (Graphics2D) g.create();
 
         try {

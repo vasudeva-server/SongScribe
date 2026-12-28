@@ -36,7 +36,7 @@ class SplitWordPromptTest extends E2ETest {
     private static final int LINE_COUNT = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
     @Test

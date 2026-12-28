@@ -294,7 +294,7 @@ class LineSelectionHandler {
     boolean handleEditModePress(@Nullable HitTarget target) {
         // A layout can change with no song change and put lyric text under the preview, and
         // insertion wins there.
-        if (lc.hasPreviewElement()) {
+        if (lc.isPreviewPlacedHere()) {
             return false;
         }
 

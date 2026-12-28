@@ -44,20 +44,21 @@ public abstract class Debounce {
         return new ReschedulingDebounce(delayMs, action);
     }
 
+    /** The two times of a {@link #polling} deadline. */
+    public record PollTiming(int delayMs, int pollIntervalMs) {}
+
     /**
      * For triggers on a hot path, where {@link Timer#restart()} is too expensive per trigger.
      * The action runs between {@code delayMs} and {@code delayMs + pollIntervalMs} after the
      * final trigger.
      */
-    public static Debounce polling(int delayMs, int pollIntervalMs, Runnable action) {
-        return new PollingDebounce(delayMs, pollIntervalMs, action);
+    public static Debounce polling(PollTiming timing, Runnable action) {
+        return new PollingDebounce(timing, action);
     }
 
     public abstract void trigger();
 
     public abstract void cancel();
-
-    public abstract boolean isArmed();
 
     protected final void runAction() {
         action.run();
@@ -82,11 +83,6 @@ public abstract class Debounce {
         public void cancel() {
             timer.stop();
         }
-
-        @Override
-        public boolean isArmed() {
-            return timer.isRunning();
-        }
     }
 
     private static final class PollingDebounce extends Debounce {
@@ -97,10 +93,10 @@ public abstract class Debounce {
         private final Timer pollTimer;
         private long deadlineNanos;
 
-        private PollingDebounce(int delayMs, int pollIntervalMs, Runnable action) {
+        private PollingDebounce(PollTiming timing, Runnable action) {
             super(action);
-            delayNanos = delayMs * NANOS_PER_MS;
-            pollTimer = new Timer(pollIntervalMs, event -> pollDeadline());
+            delayNanos = timing.delayMs() * NANOS_PER_MS;
+            pollTimer = new Timer(timing.pollIntervalMs(), event -> pollDeadline());
         }
 
         @Override
@@ -117,13 +113,6 @@ public abstract class Debounce {
         @Override
         public void cancel() {
             pollTimer.stop();
-        }
-
-        @Override
-        public boolean isArmed() {
-            // The poll timer runs only between a trigger and its action, so its own running flag
-            // already answers this — there is no separate armed state to track.
-            return pollTimer.isRunning();
         }
 
         private void pollDeadline() {

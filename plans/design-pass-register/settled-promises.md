@@ -147,6 +147,11 @@ when the user changes the decision.
 - On a line with room, the insertion preview after the last element stands where the element lands. The
   preview of a grace note's host stands where the host lands, so its glissando has the length that it has
   after placement.
+- The insertion preview always hides where an insertion cannot be done at that position.
+- With the grace note tool and the pointer on a note or another element, no preview shows, the element does not
+  turn red, and a click enters nothing. A grace note is entered from the gap in front of the note.
+- A click with the breath mark tool between two notes that a glissando joins enters the breath mark and removes
+  the glissando, as a paste of a breath mark does.
 - While a grace note waits for its host between the two notes of a glissando, that glissando is hidden. It
   comes back when the user cancels.
 - During the preview of a grace note's host, every mark follows its notes as they slide right. Each end of a

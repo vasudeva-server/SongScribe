@@ -78,7 +78,7 @@ class MessagesPanelTest extends E2ETest {
 
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     @AfterEach
@@ -507,8 +507,9 @@ class MessagesPanelTest extends E2ETest {
         app.robot().moveMouse(score.elementScreenPoint(repeat));
         app.pause();
 
-        var hovered = GuiActionRunner.execute(() -> ScoreDriver.previewManager().getHoveredElementLocation());
-        assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(repeat);
+        var replacementTarget =
+            GuiActionRunner.execute(() -> ScoreDriver.previewManager().replacementTargetLocation());
+        assertThat(replacementTarget).as("a click would replace the repeat").isEqualTo(repeat);
         assertThat(barIsDrawn()).as("the hovered repeat is drawn").isTrue();
         assertThat(barHasColor(ScoreColors.getLintColor())).as("the hovered repeat is not drawn in the lint color")
             .isFalse();

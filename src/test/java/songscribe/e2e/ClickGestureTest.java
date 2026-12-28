@@ -68,7 +68,7 @@ class ClickGestureTest extends E2ETest {
     private static final int SPACE_BELOW_LOW_POINT = 100;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private Map<String, DialogGeometry> storedDialogGeometries = Map.of();
 
     @BeforeEach

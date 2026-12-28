@@ -50,7 +50,7 @@ class StartingMarkPromptTest extends E2ETest {
     private static final int NOTE_COUNT = 3;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final AttachmentDialogDriver attachments =
         new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
 

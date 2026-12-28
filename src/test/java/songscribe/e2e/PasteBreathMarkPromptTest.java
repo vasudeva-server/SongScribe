@@ -42,7 +42,7 @@ class PasteBreathMarkPromptTest extends E2ETest {
     private static final SongFixture BARLINE_FIXTURE = SongFixture.BREATH_MARK_BEFORE_BARLINE;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testRemoveAndPastePastesTheNoteWithoutTheBreathMarkInOneUndoStep() {

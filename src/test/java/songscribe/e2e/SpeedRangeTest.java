@@ -60,7 +60,7 @@ class SpeedRangeTest extends E2ETest {
     private static final int TWICE_SLOWEST_BPM = 2 * BeatsPerMinute.MIN;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final AttachmentDialogDriver attachments = new AttachmentDialogDriver(score, dialogs, hitRegions);
 

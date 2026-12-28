@@ -49,7 +49,7 @@ class SongTempoDialogTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final AttachmentDialogDriver attachments = new AttachmentDialogDriver(score, dialogs, hitRegions);
 
     @Test

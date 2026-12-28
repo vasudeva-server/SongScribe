@@ -116,6 +116,11 @@ public final class PreviewElementManager {
      */
     private @Nullable LineComponent currentMouseLine = null;
 
+    private boolean isAltDown = false;
+
+    /**
+     * @param scoreView already has its layout and its main panel, because this adds overlays to it
+     */
     public PreviewElementManager(ScoreView scoreView) {
         this.scoreView = scoreView;
         elementOverlay = new PreviewElementOverlay(scoreView, this);
@@ -126,10 +131,6 @@ public final class PreviewElementManager {
     /** Null if no preview element is set. */
     public @Nullable StaffElement getPreviewElement() {
         return preview == null ? null : preview.element();
-    }
-
-    private boolean isPreviewElementVisible() {
-        return preview instanceof Placed placed && placed.shown();
     }
 
     /**
@@ -156,7 +157,7 @@ public final class PreviewElementManager {
     /**
      * Call after an insertion put the preview element on a line. The preview is not placed again:
      * inside an edit, the change of the song does that. Elsewhere, discard the layout of the changed
-     * line, then call {@link #restorePreviewElement()}.
+     * line, then call {@link #refreshPreview()}.
      */
     public void renewPreviewElement() {
         // Nothing here may ask what is under the pointer: the layout of the line does not hold the
@@ -180,18 +181,6 @@ public final class PreviewElementManager {
 
         MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
         EditModeManager.getGraceEntry().previewDidChange();
-    }
-
-    private void setPreviewElementVisible(boolean visible) {
-        if (!(preview instanceof Placed placed) || placed.shown() == visible) {
-            return;
-        }
-
-        preview = new Placed(placed.element(), placed.hover(), visible);
-
-        if (!visible) {
-            MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
-        }
     }
 
     /**
@@ -230,7 +219,7 @@ public final class PreviewElementManager {
 
     /** Call whenever anything the renderers read has changed, whichever preview is showing. */
     private void previewDidChange() {
-        var previewLine = getCurrentInsertionLine();
+        var previewLine = placedLine();
         elementOverlay.previewDidChange(previewLine);
         graceGlissandoOverlay.previewDidChange(previewLine);
     }
@@ -240,7 +229,7 @@ public final class PreviewElementManager {
      * moved. Never while a grace note awaits its host, whose slot is fixed.
      */
     private void previewDidMove() {
-        elementOverlay.previewDidMove(getCurrentInsertionLine());
+        elementOverlay.previewDidMove(placedLine());
     }
 
     private void repaintScoreView() {
@@ -265,7 +254,7 @@ public final class PreviewElementManager {
         // are the old ones until Swing validates it. A pointer converted with both gets a wrong
         // staff position.
         scoreView.getScrollPane().validate();
-        retargetMouseLineAndPlace();
+        findMouseLineAndPlace();
         previewDidChange();
     }
 
@@ -273,30 +262,31 @@ public final class PreviewElementManager {
      * For an external change after which the mouse may be over different content without having
      * fired an AWT mouse event.
      */
-    void retargetMouseLineAndRestorePreviewElement() {
-        updateOverlays(retargetMouseLineAndPlace());
+    public void findMouseLineAndRefreshPreview() {
+        updateOverlays(findMouseLineAndPlace());
     }
 
-    private OverlayUpdate retargetMouseLineAndPlace() {
-        var previousLine = currentMouseLine;
-        currentMouseLine = retargetMouseLine();
-
-        if (currentMouseLine == null) {
-            return previousLine == null ? OverlayUpdate.NONE : takeDown();
-        }
+    private OverlayUpdate findMouseLineAndPlace() {
+        currentMouseLine = findMouseLine();
 
         return placeUnderPointer(currentMouseLine);
     }
 
     /** Null if the mouse is over no line. */
-    private @Nullable LineComponent retargetMouseLine() {
+    private @Nullable LineComponent findMouseLine() {
+        var pointerInViewPx = pointerInScoreView();
+
+        if (pointerInViewPx == null) {
+            return null;
+        }
+
         // Not from currentMouseLine, which is the state this method recovers from.
         var lineCount = scoreView.getSong().lineCount();
 
         for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
             var lineComponent = scoreView.getLineComponent(lineIndex);
 
-            if (lineComponent != null && mousePositionOn(lineComponent) != null) {
+            if (lineComponent != null && pointOnLine(pointerInViewPx, lineComponent) != null) {
                 return lineComponent;
             }
         }
@@ -304,27 +294,31 @@ public final class PreviewElementManager {
         return null;
     }
 
-    /** Null if the mouse is on no part of the line. */
-    private @Nullable Point mousePositionOn(LineComponent lc) {
-        var mousePosViewPx = scoreView.getMousePosition();
+    /** Null when the pointer is outside the score view or over the active lyric editor. */
+    private @Nullable Point pointerInScoreView() {
+        var pointerInViewPx = scoreView.getMousePosition();
 
-        if (mousePosViewPx == null) {
+        if (pointerInViewPx == null) {
             return null;
         }
 
+        // Unlike the other overlays, the lyric editor takes the mouse events of the line beneath it.
         var lyricEditor = scoreView.getActiveLyricEditor();
 
-        if (lyricEditor != null && lyricEditor.getBounds().contains(mousePosViewPx)) {
-            return null;
-        }
+        return lyricEditor != null && lyricEditor.getBounds().contains(pointerInViewPx) ? null : pointerInViewPx;
+    }
 
-        var localPointViewPx = SwingUtilities.convertPoint(scoreView, mousePosViewPx, lc);
+    /**
+     * @param pointInScoreViewPx in the coordinates of the score view
+     * @return the point in the coordinates of {@code lc}, or null when {@code lc} does not contain it
+     */
+    private @Nullable Point pointOnLine(Point pointInScoreViewPx, LineComponent lc) {
+        var pointInLineViewPx = SwingUtilities.convertPoint(scoreView, pointInScoreViewPx, lc);
 
         // Tests the line's own bounds, because an overlay is a sibling of every LineComponent and stands
         // in front of it: LineComponent.getMousePosition() answers null under one, and
-        // SwingUtilities.getDeepestComponentAt answers the overlay. The lyric editor is the exception,
-        // because it takes the mouse events of the line beneath it.
-        return lc.contains(localPointViewPx) ? localPointViewPx : null;
+        // SwingUtilities.getDeepestComponentAt answers the overlay.
+        return lc.contains(pointInLineViewPx) ? pointInLineViewPx : null;
     }
 
     /**
@@ -332,7 +326,7 @@ public final class PreviewElementManager {
      * repaints the highlighted element the line paints.
      */
     private void repaintHighlightedElements(@Nullable LineComponent previousLine) {
-        var currentLine = getCurrentInsertionLine();
+        var currentLine = placedLine();
 
         if (previousLine != null && previousLine != currentLine) {
             previousLine.repaint();
@@ -351,23 +345,14 @@ public final class PreviewElementManager {
             return null;
         }
 
-        if (lc.getScoreView().isInSelectMode() || !placed.shown()) {
+        if (scoreView.isInSelectMode() || !placed.shown()) {
             return null;
         }
 
         return new ShownPreview(placed.element(), placed.hover(), layoutResult);
     }
 
-    public void hidePreviewElement() {
-        setPreviewElementVisible(false);
-
-        // The visibility flag is part of the overlay's gate, so it has to be re-evaluated even
-        // when nothing about the position changed.
-        previewDidChange();
-    }
-
-    /** The element stays set. */
-    public void clearPreviewElement() {
+    public void takeDownPreview() {
         updateOverlays(takeDown());
     }
 
@@ -377,13 +362,13 @@ public final class PreviewElementManager {
         // and nothing is tracking it anymore to repaint it later.
         repaintHighlightedElements(dropPlace());
 
-        // Unconditional: the mode-driven paths reach here with no preview line to clear, and the
-        // overlay must still be taken down.
+        // Unconditional: the caller can have dropped the place already, and the overlay must still be
+        // taken down.
         return OverlayUpdate.RECORD;
     }
 
     /** Null when the preview has no place. A placed preview can draw no ghost. */
-    @Nullable LineComponent getCurrentInsertionLine() {
+    @Nullable LineComponent placedLine() {
         var hover = hover();
 
         return hover == null ? null : hover.line();
@@ -394,8 +379,8 @@ public final class PreviewElementManager {
         return preview instanceof Placed placed ? placed.hover() : null;
     }
 
-    /** Null unless a click would replace the element under the preview. */
-    public @Nullable ElementLocation getHoveredElementLocation() {
+    /** Null when a click would replace no element. */
+    public @Nullable ElementLocation replacementTargetLocation() {
         if (!(preview instanceof Placed placed)
             || !(placed.hover().slot() instanceof PreviewSlot.OnElement onElement)) {
 
@@ -411,22 +396,56 @@ public final class PreviewElementManager {
         };
     }
 
-    boolean hasPreviewElement(LineComponent lc) {
-        return getCurrentInsertionLine() == lc;
+    boolean isPreviewPlacedOn(LineComponent lc) {
+        return placedLine() == lc;
+    }
+
+    /** Call for every mouse move and drag on a line, also one that must place no preview. */
+    void pointerDidMove(MouseEvent e) {
+        isAltDown = e.isAltDown();
+        cursorHider.cursorDidMove(e.getLocationOnScreen());
     }
 
     void trackMouse(LineComponent lc, MouseEvent e) {
-        cursorHider.cursorDidMove(e.getLocationOnScreen());
-        updateOverlays(e.isAltDown() ? takeDown() : placeAt(lc, e.getPoint()));
+        updateOverlays(placeAt(lc, e.getPoint()));
+    }
+
+    public void altDidChange(boolean isDown) {
+        if (isAltDown == isDown) {
+            return;
+        }
+
+        isAltDown = isDown;
+        refreshPreview();
+    }
+
+    /**
+     * Call when the score loses the keyboard focus, because the release of Alt then goes to another
+     * component or window. Places nothing, because the application can be on its way to the
+     * background, where nothing may claim an insertion position.
+     */
+    public void forgetAlt() {
+        isAltDown = false;
+    }
+
+    private boolean isPreviewAllowed() {
+        return scoreView.getMode() == Mode.EDIT
+            && !isAltDown
+            && !scoreView.playback().isPlaying()
+            && !EditModeManager.getInsertionPointMode().isInProgress();
     }
 
     private OverlayUpdate placeAt(LineComponent lc, Point pointViewPx) {
-        if (lc.refusesPreviewAt(pointViewPx)) {
-            return takeDown();
+        if (!isPreviewAllowed()) {
+            return takeDownIfPlaced();
         }
 
-        if (preview == null || !allowsPreview(lc)) {
+        if (preview == null) {
             return OverlayUpdate.NONE;
+        }
+
+        if (lc.refusesPreviewAt(pointViewPx)) {
+            return takeDown();
         }
 
         var element = preview.element();
@@ -504,11 +523,17 @@ public final class PreviewElementManager {
             || onElement != previous.slot() instanceof PreviewSlot.OnElement;
 
         var previousPreviewLine = previous == null ? null : previous.line();
-        preview = new Placed(element, candidate, isPreviewElementVisible());
+        var wasShown = preview instanceof Placed placed && placed.shown();
 
         // The ghost shows also over an existing element, to show the pitch and type that would
         // replace it. A refused slot keeps the hover and shows no ghost.
-        setPreviewElementVisible(effect != PreviewEffect.REFUSED);
+        var isShown = effect != PreviewEffect.REFUSED;
+        preview = new Placed(element, candidate, isShown);
+
+        // Not between two shown places, because the status bar must not be cleared between two pitches.
+        if (wasShown && !isShown) {
+            MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
+        }
 
         // The grace-note paths read the hovered pitch from the preview element itself.
         moveToStaffPosition(element, staffPosition);
@@ -521,12 +546,16 @@ public final class PreviewElementManager {
     }
 
     private OverlayUpdate takeDownIfOn(LineComponent lc) {
-        return hasPreviewElement(lc) ? takeDown() : OverlayUpdate.NONE;
+        return isPreviewPlacedOn(lc) ? takeDown() : OverlayUpdate.NONE;
+    }
+
+    private OverlayUpdate takeDownIfPlaced() {
+        return preview instanceof Placed ? takeDown() : OverlayUpdate.NONE;
     }
 
     /** {@code null} when the preview element owns no click there. */
     private @Nullable Placed placedOn(LineComponent lc) {
-        if (preview instanceof Placed placed && placed.hover().line() == lc && allowsPreview(lc)) {
+        if (preview instanceof Placed placed && placed.hover().line() == lc && isPreviewAllowed()) {
             return placed;
         }
 
@@ -563,19 +592,25 @@ public final class PreviewElementManager {
         }
     }
 
+    public boolean clickInserts(LineComponent lc) {
+        return insertingClickOn(lc) != null;
+    }
+
+    /** {@code null} when a click on {@code lc} would insert nothing. */
+    private @Nullable PreviewClick insertingClickOn(LineComponent lc) {
+        var placed = placedOn(lc);
+        var click = placed == null ? null : resolveClick(placed);
+
+        return click != null && click.effect() == PreviewEffect.INSERTS ? click : null;
+    }
+
     /**
      * @param previewNote the note that is the current preview element
-     * @return {@code null} when the preview owns no click on {@code lc}, the final bar blocks the
-     *     click, or there is no room, of which the user has then seen the alert
+     * @return {@code null} when a click on {@code lc} would insert nothing, or when there is no room,
+     *     of which the user has then seen the alert
      */
     public @Nullable AcceptedInsertion<NoteElement> acceptGraceNote(LineComponent lc, NoteElement previewNote) {
-        var placed = placedOn(lc);
-
-        if (placed == null) {
-            return null;
-        }
-
-        var click = resolveClick(placed);
+        var click = insertingClickOn(lc);
 
         if (click == null) {
             return null;
@@ -585,8 +620,7 @@ public final class PreviewElementManager {
     }
 
     /**
-     * For the host of the grace note that {@code graceInsertion} put on the line. Call it only while
-     * {@link PreviewElementManager#isPreviewClickTarget} holds for {@code lc}.
+     * For the host of the grace note that {@code graceInsertion} put on the line.
      *
      * @return {@code null} when the line, or another line that the edit changes, has no room; the
      *     user has then seen the alert
@@ -609,26 +643,16 @@ public final class PreviewElementManager {
 
     void mouseEnteredLine(LineComponent lc) {
         currentMouseLine = lc;
-
-        if (shouldHandlePreviewElement(lc)) {
-            setPreviewElementVisible(true);
-        }
     }
 
     void mouseExitedLine(LineComponent lc) {
-        currentMouseLine = null;
-        takeDownIfOn(lc);
-        hidePreviewElement();
-    }
+        // After a zoom puts another line under a resting pointer, AWT reports the exit of the old
+        // line only when the preview is already placed on the new one.
+        if (currentMouseLine == lc) {
+            currentMouseLine = null;
+        }
 
-    private boolean shouldHandlePreviewElement(LineComponent lc) {
-        return preview != null && allowsPreview(lc);
-    }
-
-    private boolean allowsPreview(LineComponent lc) {
-        var lineScoreView = lc.getScoreView();
-
-        return lineScoreView.getMode() == Mode.EDIT && !lineScoreView.playback().isPlaying();
+        updateOverlays(takeDownIfOn(lc));
     }
 
     /**
@@ -640,37 +664,34 @@ public final class PreviewElementManager {
         return placedOn(lc) != null;
     }
 
-    /**
-     * Places nothing where no preview is allowed, so a caller need not test the mode, playback or a
-     * pending placement.
-     */
-    public void restorePreviewElement() {
+    /** Safe to call at any time: where no preview is allowed, it takes the preview down. */
+    public void refreshPreview() {
         updateOverlays(placeUnderPointer(currentMouseLine));
     }
 
-    public void restorePreviewElement(LineComponent lc) {
-        updateOverlays(placeUnderPointer(lc));
-    }
-
+    /** @param lc the line that the pointer is on, or null when it is on none */
     private OverlayUpdate placeUnderPointer(@Nullable LineComponent lc) {
-        if (lc == null || !shouldHandlePreviewElement(lc)) {
-            return OverlayUpdate.NONE;
+        // A view with no main window has no line under the pointer, and in a process with no display
+        // the question for the pointer position throws.
+        if (lc == null) {
+            return takeDownIfPlaced();
         }
 
-        // A pending placement shows its own marker in place of the preview.
-        if (EditModeManager.getInsertionPointMode().isInProgress()) {
-            return OverlayUpdate.NONE;
+        var pointerInViewPx = pointerInScoreView();
+
+        if (pointerInViewPx == null) {
+            return takeDownIfPlaced();
         }
 
-        var mousePosViewPx = mousePositionOn(lc);
-
-        if (mousePosViewPx == null) {
-            return takeDownIfOn(lc);
-        }
-
-        var pointerOnScreen = new Point(mousePosViewPx);
-        SwingUtilities.convertPointToScreen(pointerOnScreen, lc);
+        var pointerOnScreen = new Point(pointerInViewPx);
+        SwingUtilities.convertPointToScreen(pointerOnScreen, scoreView);
         cursorHider.cursorDidMove(pointerOnScreen);
+
+        var pointerOnLineViewPx = pointOnLine(pointerInViewPx, lc);
+
+        if (pointerOnLineViewPx == null) {
+            return takeDownIfPlaced();
+        }
 
         // Drop the place so that placeAt recomputes it: its early-return guard would otherwise
         // skip the recomputation when the mouse position is unchanged but the underlying notes
@@ -682,7 +703,7 @@ public final class PreviewElementManager {
             previousPreviewLine.repaint();
         }
 
-        var update = placeAt(lc, mousePosViewPx);
+        var update = placeAt(lc, pointerOnLineViewPx);
 
         // The overlays must be taken down also where the placement left the preview with no place.
         return preview instanceof Placed ? update : takeDown();

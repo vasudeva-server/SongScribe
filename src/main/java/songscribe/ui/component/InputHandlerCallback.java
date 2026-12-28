@@ -35,8 +35,6 @@ public interface InputHandlerCallback {
 
     PreviewElementManager getPreviewManager();
 
-    void repaint();
-
     Mode getMode();
 
     boolean isInSelectMode();

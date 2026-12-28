@@ -60,7 +60,8 @@ import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
 /**
  * Grace entry from the press that places a grace note to the click that places its host, with
  * real mouse events. A grace note whose entry ends without a host never stays on the line, and a
- * grace note pressed in front of an existing pair forms a second pair in front of it. Once a host
+ * grace note pressed in front of an existing pair forms a second pair in front of it. A grace note is
+ * entered only from a gap: on a note, no preview shows and a click enters nothing. Once a host
  * is placed, the toolbar shows the duration that is current. A change of the song ends the entry.
  * A click to the right of the grace note where no preview of the host shows removes the grace note
  * with no alert and no undo step.
@@ -97,7 +98,7 @@ class GraceEntryTest extends E2ETest {
     private static final int BRACKET_STROKE_VIEW_PX = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final PlaybackDriver playback = new PlaybackDriver();
 
     @AfterEach
@@ -275,6 +276,28 @@ class GraceEntryTest extends E2ETest {
             .isNotNull()
             .extracting(hover -> hover.slot().index())
             .isEqualTo(notesBefore);
+        assertThat(score.isGhostShowing()).as("the preview shows").isTrue();
+    }
+
+    @Test
+    void testWithTheGraceNoteToolANoteUnderThePointerShowsNoPreviewAndAClickEntersNothing() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var before = score.elementsOf(FIRST_LINE);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        var note = score.elementScreenPoint(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
+
+        app.robot().moveMouse(note);
+        app.pause();
+
+        assertThat(score.isGhostShowing()).as("the note shows a preview").isFalse();
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.previewManager().replacementTargetLocation()))
+            .as("the element that a click would replace")
+            .isNull();
+
+        app.clickAt(note);
+
+        assertThat(score.elementsOf(FIRST_LINE)).as("the click enters nothing").containsExactlyElementsOf(before);
+        assertThat(score.isGraceEntryInProgress()).as("the click starts a grace entry").isFalse();
     }
 
     @Test
@@ -414,7 +437,8 @@ class GraceEntryTest extends E2ETest {
         score.awaitHostCanBePlaced();
 
         try {
-            assertThat(score.previewHover()).as("the line of the grace note shows the preview").isNotNull();
+            assertThat(score.previewHover()).as("the preview has a place on the line of the grace note").isNotNull();
+            assertThat(score.isGhostShowing()).as("the line of the grace note shows the preview").isTrue();
 
             app.robot().moveMouse(score.insertionPoint(ScoreDriver.SECOND_LINE, HOST_STAFF_POSITION));
             app.pause();

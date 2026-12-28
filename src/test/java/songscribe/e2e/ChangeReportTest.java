@@ -66,7 +66,7 @@ class ChangeReportTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final AttachmentDialogDriver attachments =
         new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
 

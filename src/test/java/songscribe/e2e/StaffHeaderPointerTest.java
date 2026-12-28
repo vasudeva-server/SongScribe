@@ -37,7 +37,7 @@ class StaffHeaderPointerTest extends E2ETest {
 
     private static final SongFixture SONG = SongFixture.THREE_NOTES;
 
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testThePreviewNoteLeavesWhenThePointerEntersTheHeader() {
@@ -46,7 +46,8 @@ class StaffHeaderPointerTest extends E2ETest {
 
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE));
         app.pause();
-        assertThat(score.previewHover()).as("the preview shows past the last note").isNotNull();
+        assertThat(score.previewHover()).as("the preview has its place past the last note").isNotNull();
+        assertThat(score.isGhostShowing()).as("the preview shows").isTrue();
 
         app.robot().moveMouse(score.staffHeaderPoint(FIRST_LINE));
         app.pause();

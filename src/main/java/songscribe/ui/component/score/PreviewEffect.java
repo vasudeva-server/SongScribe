@@ -37,7 +37,7 @@ enum PreviewEffect {
     /** The slot is beside the elements, and the line accepts no insertion of the element there. */
     NO_INSERTION,
 
-    /** The element may not replace what is at the slot, or it is a breath mark that may not go there. */
+    /** The slot is on an element that the preview element may not replace. */
     REFUSED,
 
     REPLACES_FINAL_BAR,
@@ -52,12 +52,14 @@ enum PreviewEffect {
      * <li>On the final bar: {@link #REPLACES_FINAL_BAR} when the song accepts the element's
      *     {@linkplain songscribe.dom.ElementType#terminalType() final-bar form} as its final bar,
      *     else {@link #BLOCKED_ON_FINAL_BAR}. The song-start rule does not apply to the final bar.
+     * <li>A grace note: on an element, {@link #REFUSED}; beside the elements, {@link #INSERTS} where
+     *     {@link Line#canInsertElementAt} accepts the slot, else {@link #NO_INSERTION}.
      * <li>Beside the elements, where {@link Line#canInsertRunAt} refuses the element:
      *     {@link #NO_INSERTION}.
-     * <li>A breath mark on an element, or where a glissando reaches the slot: {@link #REFUSED}.
      * <li>Beside the elements: {@link #INSERTS}.
-     * <li>On an element: {@link #REPLACES} when {@link Line#canReplaceElementAt} accepts the
-     *     element's type, else {@link #REFUSED}.
+     * <li>On an element: {@link #REFUSED} for a breath mark, which never replaces an element.
+     *     Otherwise {@link #REPLACES} when {@link Line#canReplaceElementAt} accepts the element's
+     *     type, else {@link #REFUSED}.
      * </ol>
      *
      * @param slot a slot of {@code line}
@@ -72,34 +74,27 @@ enum PreviewEffect {
             return canReplaceFinalBar(line, element) ? REPLACES_FINAL_BAR : BLOCKED_ON_FINAL_BAR;
         }
 
-        if (!onElement && !line.canInsertRunAt(index, List.of(element))) {
-            return NO_INSERTION;
-        }
+        var type = element.getType();
 
-        if (isBreathMarkBlocked(element, line, slot)) {
-            return REFUSED;
+        if (type.isGraceNote()) {
+            // Not canInsertRunAt, which refuses a grace note in front of a breath mark: the grace note
+            // and its host land as a pair that ends in a note, and a breath mark may follow a note.
+            return onElement ? REFUSED : insertionEffect(line.canInsertElementAt(index));
         }
 
         if (!onElement) {
-            return INSERTS;
+            return insertionEffect(line.canInsertRunAt(index, List.of(element)));
         }
 
-        return line.canReplaceElementAt(index, element.getType()) ? REPLACES : REFUSED;
+        return !type.isBreathMark() && line.canReplaceElementAt(index, type) ? REPLACES : REFUSED;
+    }
+
+    private static PreviewEffect insertionEffect(boolean isAccepted) {
+        return isAccepted ? INSERTS : NO_INSERTION;
     }
 
     private static boolean canReplaceFinalBar(Line line, StaffElement element) {
         var terminalType = element.getType().terminalType();
         return terminalType != null && line.getSong().canReplaceTerminal(terminalType);
-    }
-
-    /** A breath mark never replaces an element, and is not placed where a glissando reaches the slot. */
-    private static boolean isBreathMarkBlocked(StaffElement element, Line line, PreviewSlot slot) {
-        if (!element.getType().isBreathMark()) {
-            return false;
-        }
-
-        var index = slot.index();
-
-        return slot instanceof PreviewSlot.OnElement || line.hasGlissandoInto(index);
     }
 }

@@ -234,9 +234,8 @@ public final class SongScribe {
     }
 
     /**
-     * Requires {@link #initMinimalTheme} to have run. Call it once per process: each call
-     * constructs a {@code PreviewFollower}, which registers for the life of the process and
-     * cannot be removed, so a second call makes every preview update run twice.
+     * Requires {@link #initMinimalTheme} to have run. Call it once per process, because of
+     * {@link PreviewFollower}.
      */
     public static MainFrame buildMainWindow() {
         installEagerFonts();

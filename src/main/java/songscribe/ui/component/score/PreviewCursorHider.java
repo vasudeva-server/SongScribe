@@ -56,8 +56,7 @@ final class PreviewCursorHider {
     PreviewCursorHider(PreviewElementOverlay previewOverlay) {
         this.previewOverlay = previewOverlay;
         cursorHideDwell = Debounce.polling(
-            CURSOR_HIDE_DWELL_MS,
-            CURSOR_HIDE_POLL_MS,
+            new Debounce.PollTiming(CURSOR_HIDE_DWELL_MS, CURSOR_HIDE_POLL_MS),
             this::hideCursorOverPreview
         );
     }
@@ -82,11 +81,9 @@ final class PreviewCursorHider {
         cursorHideDwell.trigger();
     }
 
-    /**
-     * The visibility check covers a preview taken down while the deadline was pending; the cursor
-     * would otherwise stay suppressed until the next mouse move.
-     */
     private void hideCursorOverPreview() {
+        // A preview can be taken down while the deadline is pending, and the cursor would
+        // otherwise stay hidden until the next mouse move.
         if (!previewOverlay.isVisible()) {
             return;
         }

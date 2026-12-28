@@ -68,7 +68,7 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
  */
 class CommandUndoTest extends E2ETest {
 
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     private enum Control {
         TOOLBAR_BUTTON,

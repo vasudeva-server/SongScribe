@@ -72,7 +72,7 @@ class PitchMoveSignsTest extends E2ETest {
     private static final List<@Nullable Accidental> SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT =
         Arrays.asList(null, null, Accidental.SHARP);
 
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     private enum Gesture {
         DRAG,

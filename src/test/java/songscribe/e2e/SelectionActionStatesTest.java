@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SelectionActionStatesTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testAnAccidentalIsEnabledForANoteSelectedAfterARest() {

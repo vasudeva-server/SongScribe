@@ -23,7 +23,6 @@ package songscribe.ui;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
-import java.util.Objects;
 import java.util.StringJoiner;
 import javax.swing.Action;
 import javax.swing.JComponent;
@@ -32,6 +31,7 @@ import javax.swing.ToolTipManager;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.error.RuntimeError;
 import songscribe.util.Utils;
 
 /** A tooltip of the app: sections, each shown below the one before it. */
@@ -58,7 +58,10 @@ public record ToolTip(List<Section> sections) {
         var tip = (String) action.getValue(Action.SHORT_DESCRIPTION);
 
         if (tip != null) {
-            var name = (String) Objects.requireNonNull(action.getValue(Action.NAME));
+            if (!(action.getValue(Action.NAME) instanceof String name)) {
+                throw RuntimeError.exit("an action with a description has no name: " + tip);
+            }
+
             var accelerator = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
             tip = of(new Section(name, accelerator, tip)).html();
         }

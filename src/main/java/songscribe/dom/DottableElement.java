@@ -19,7 +19,7 @@
  */
 package songscribe.dom;
 
-import java.util.Objects;
+import songscribe.error.RuntimeError;
 
 /**
  * A note, a grace note or a rest: an element with a note value. A note and a rest take augmentation
@@ -46,7 +46,13 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
     }
 
     public NoteValue noteValue() {
-        return Objects.requireNonNull(getType().noteValue());
+        var noteValue = getType().noteValue();
+
+        if (noteValue == null) {
+            throw RuntimeError.exit("a note or a rest has a type with no note value: " + getType());
+        }
+
+        return noteValue;
     }
 
     @Override

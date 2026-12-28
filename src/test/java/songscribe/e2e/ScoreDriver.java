@@ -643,9 +643,15 @@ final class ScoreDriver {
         return result;
     }
 
-    /** Null when no line shows the preview element. */
+    /** Null when the preview has no place. A placed preview can draw no ghost. */
     @Nullable PreviewHover previewHover() {
         return GuiActionRunner.execute(() -> previewManager().hover());
+    }
+
+    /** Whether the faint note of the preview is drawn. */
+    boolean isGhostShowing() {
+        return AppDriver.readOnEventThread(() -> Arrays.stream(scoreView().getComponents())
+            .anyMatch(component -> component instanceof PreviewElementOverlay && component.isShowing()));
     }
 
     /** Whether a placement, such as a paste, waits for a click on its insertion point. */
@@ -685,13 +691,8 @@ final class ScoreDriver {
     }
 
     String describePreview() {
-        return AppDriver.readOnEventThread(() -> {
-            var isGhostShowing = Arrays.stream(scoreView().getComponents())
-                .anyMatch(component -> component instanceof PreviewElementOverlay && component.isVisible());
-
-            return "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
-                canPlaceHost(), isGhostShowing, previewManager().hover());
-        });
+        return AppDriver.readOnEventThread(() -> "a host can be placed: %s, preview visible: %s, hover: %s".formatted(
+            canPlaceHost(), isGhostShowing(), previewManager().hover()));
     }
 
     Point midpoint(ElementLocation first, ElementLocation second) {

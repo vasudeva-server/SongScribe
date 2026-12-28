@@ -71,7 +71,7 @@ public abstract class RecordedInkOverlay extends LineOverlayComponent {
 
     /** Call after the line components are recreated. */
     public void retarget() {
-        previewDidChange(previewManager.getCurrentInsertionLine());
+        previewDidChange(previewManager.placedLine());
     }
 
     /** An override must call this method. */

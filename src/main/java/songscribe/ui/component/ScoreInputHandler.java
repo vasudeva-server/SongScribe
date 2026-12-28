@@ -21,6 +21,8 @@
 package songscribe.ui.component;
 
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -50,7 +52,7 @@ import songscribe.ui.selection.SelectionCoordinator;
  * than on any score component.
  */
 public final class ScoreInputHandler extends KeyAdapter
-    implements MouseListener, MouseWheelListener {
+    implements FocusListener, MouseListener, MouseWheelListener {
 
     private final InputHandlerCallback callback;
 
@@ -84,8 +86,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
     @Override
     public void mouseEntered(MouseEvent e) {
-        // Nothing to do: a preview element exists only over a line, and PreviewElementManager
-        // raises the visible flag itself when a line is entered.
+        // Nothing to do: a preview exists only over a line, and a mouse move there places it.
     }
 
     @Override
@@ -93,7 +94,16 @@ public final class ScoreInputHandler extends KeyAdapter
         // Belt and braces: leaving the score normally exits the owning line first, which takes
         // its own preview down. This covers the cursor leaving without that exit being
         // delivered, where the preview would otherwise be left painted.
-        callback.getPreviewManager().clearPreviewElement();
+        callback.getPreviewManager().takeDownPreview();
+    }
+
+    @Override
+    public void focusGained(FocusEvent e) {
+    }
+
+    @Override
+    public void focusLost(FocusEvent e) {
+        callback.getPreviewManager().forgetAlt();
     }
 
     @Override
@@ -112,8 +122,7 @@ public final class ScoreInputHandler extends KeyAdapter
     @Override
     public void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            callback.getPreviewManager().clearPreviewElement();
-            callback.repaint();
+            callback.getPreviewManager().altDidChange(true);
         } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
             if (EditModeManager.getGraceEntry().isInProgress()) {
                 EditModeManager.getGraceEntry().cancel();
@@ -130,7 +139,7 @@ public final class ScoreInputHandler extends KeyAdapter
     @Override
     public void keyReleased(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_ALT) {
-            callback.getPreviewManager().restorePreviewElement();
+            callback.getPreviewManager().altDidChange(false);
         }
     }
 

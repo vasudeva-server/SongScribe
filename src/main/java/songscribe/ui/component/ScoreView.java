@@ -189,6 +189,7 @@ public final class ScoreView
         setLayout(new BorderLayout());
         setFocusable(true);
         addKeyListener(inputHandler);
+        addFocusListener(inputHandler);
         bindings.onNotify(zoomPercent, this::fitLyricEditorToZoom);
         setName(ComponentNames.SCORE);
 
@@ -215,8 +216,9 @@ public final class ScoreView
 
         scoreKeyBindings.putAll(inputHandler.installKeyBindings(this));
 
-        // Keep both statements below the layout and the main panel: each one adds overlays.
         previewManager = new PreviewElementManager(this);
+
+        // Keep this below the layout and the main panel, because it also adds an overlay.
         EditModeManager.init(this);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);

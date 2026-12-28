@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import java.awt.Cursor;
 import java.awt.Point;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -79,6 +80,9 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * stands where the pointer is, although the score heard nothing of the pointer while the window was
  * up. It also stands there when the application comes back from another one with no click.
  * The pointer that is hidden at rest over the preview shows again when select mode takes the preview away.
+ * After a zoom from the keyboard puts another line under the pointer, the preview still shows when the
+ * mouse then moves by one pixel. While Alt is held, no preview shows, also after a change of the song,
+ * and it shows again when Alt is released.
  */
 class PreviewTest extends E2ETest {
 
@@ -105,7 +109,7 @@ class PreviewTest extends E2ETest {
     private static final int CURSOR_CHANGE_TIMEOUT_MS = 3_000;
 
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final UndoDriver undo = new UndoDriver(score);
+    private final UndoDriver undo = new UndoDriver(app);
     private final DialogDriver dialogs = new DialogDriver(app);
 
     @AfterEach
@@ -323,13 +327,80 @@ class PreviewTest extends E2ETest {
             .isEqualTo(positionAfterZoom);
     }
 
+    @Test
+    void testAfterAZoomPutsAnotherLineUnderThePointerThePreviewShowsWhenTheMouseMoves() {
+        score.loadFixture(SongFixture.MANY_LINES);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+
+        // A zoom from the keyboard keeps the top edge of the view in place, so the line above the
+        // pointer grows down to it.
+        score.scrollViewTo(new Point(0, score.lineBoundsInView(FIRST_LINE).y));
+        var pointer = score.insertionPoint(SECOND_LINE, StaffPosition.MIN);
+        app.robot().moveMouse(pointer);
+        app.pause();
+        assertThat(requirePreviewHover().line())
+            .as("the preview is on the second line before the zoom")
+            .isSameAs(score.lineComponentOf(SECOND_LINE));
+
+        app.pressShortcut(Actions.ZOOM_IN_ACTION);
+
+        assertThat(requirePreviewHover().line())
+            .as("the zoom puts the first line under the pointer")
+            .isSameAs(score.lineComponentOf(FIRST_LINE));
+
+        pointer.translate(1, 0);
+        app.robot().moveMouse(pointer);
+        app.pause();
+
+        assertThat(score.isGhostShowing()).as("the preview shows after the mouse moves").isTrue();
+
+        app.restoreWindow();
+    }
+
+    @Test
+    void testNoPreviewShowsWhileAltIsHeldAlsoAfterAChangeOfTheSong() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var notesBefore = score.elementCount(FIRST_LINE);
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
+        assertOneElementEntered(FIRST_LINE, notesBefore);
+        hoverAt(FIRST_STEP);
+        assertThat(score.isGhostShowing()).as("the preview shows before Alt is pressed").isTrue();
+
+        sendAlt(KeyEvent.KEY_PRESSED, InputEvent.ALT_DOWN_MASK);
+
+        try {
+            assertThat(score.isGhostShowing()).as("the preview shows while Alt is held").isFalse();
+
+            undo.undo();
+
+            assertThat(score.elementCount(FIRST_LINE)).as("Undo removes the note").isEqualTo(notesBefore);
+            assertThat(score.isGhostShowing()).as("the preview shows after Undo while Alt is held").isFalse();
+        } finally {
+            sendAlt(KeyEvent.KEY_RELEASED, 0);
+        }
+
+        assertThat(score.isGhostShowing()).as("the preview shows when Alt is released").isTrue();
+    }
+
+    /** Not {@link AppDriver#pressKey}, which also releases the key. */
+    private void sendAlt(int id, int modifiers) {
+        GuiActionRunner.execute(() -> {
+            var view = ScoreDriver.scoreView();
+            view.requestFocusInWindow();
+            view.dispatchEvent(new KeyEvent(
+                view, id, System.currentTimeMillis(), modifiers, KeyEvent.VK_ALT, KeyEvent.CHAR_UNDEFINED));
+        });
+        app.pause();
+    }
+
     private void assertOneElementEntered(int lineIndex, int countBefore) {
         assertThat(score.elementCount(lineIndex)).as("the click enters one element").isEqualTo(countBefore + 1);
     }
 
     private PreviewHover requirePreviewHover() {
         var hover = score.previewHover();
-        assertThat(hover).as("a line shows the preview").isNotNull();
+        assertThat(hover).as("the preview has a place").isNotNull();
+        assertThat(score.isGhostShowing()).as("a line shows the preview").isTrue();
 
         return Objects.requireNonNull(hover);
     }
@@ -362,7 +433,8 @@ class PreviewTest extends E2ETest {
                 assertThat(AppDriver.readOnEventThread(() -> preview.accidentalState().drawn()))
                     .as("the preview keeps its sign")
                     .isEqualTo(Accidental.SHARP);
-                assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
+                assertThat(score.isGhostShowing()).as("the score shows the preview").isTrue();
+                assertThat(score.previewHover()).as("the preview has a place").isNotNull();
                 assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
                 var dotted = Strings.get(Strings.STATUS_BAR_DURATION_DOTTED);
                 var duration = dotted.substring(0, 1).toUpperCase() + dotted.substring(1)
@@ -585,7 +657,8 @@ class PreviewTest extends E2ETest {
 
         var where = "%d px from the center of position %d".formatted(offsetYViewPx, staffPosition.value());
         var hover = score.previewHover();
-        assertThat(hover).as("a line shows the preview " + where).isNotNull();
+        assertThat(hover).as("the preview has a place " + where).isNotNull();
+        assertThat(score.isGhostShowing()).as("a line shows the preview " + where).isTrue();
         assertThat(hover.line()).as("the line under the pointer shows the preview " + where)
             .isSameAs(score.lineComponentOf(lineIndex));
         assertThat(hover.staffPosition()).as("the preview has the position under the pointer " + where)
