@@ -58,15 +58,15 @@ public final class NoteEntrySelection {
         switch (element) {
             case NoteElement note -> ElementWrite.writeDetached(note, noteDecorations(choices));
             case RestElement rest ->
-                ElementWrite.writeDetached(rest, new ElementWrite.SetDots<>(choices.dots()));
+                ElementWrite.writeDetached(rest, new ElementWrite.SetDots(choices.dots()));
             default -> {
             }
         }
     }
 
-    private static List<ElementWrite<NoteElement>> noteDecorations(EntryChoices choices) {
-        var writes = new ArrayList<ElementWrite<NoteElement>>();
-        writes.add(new ElementWrite.SetDots<>(choices.dots()));
+    private static List<ElementWrite<? super NoteElement>> noteDecorations(EntryChoices choices) {
+        var writes = new ArrayList<ElementWrite<? super NoteElement>>();
+        writes.add(new ElementWrite.SetDots(choices.dots()));
         var accidental = choices.accidental();
         writes.add(accidental != null ? new ElementWrite.Choose(accidental) : new ElementWrite.Adopt());
 

@@ -69,19 +69,19 @@ public final class Actions {
     public static CycleModeAction CYCLE_MODE_ACTION;
     public static ActionGroup<ModeAction> MODE_ACTION_GROUP;
 
-    public static ElementTypeAction GRACE_EIGHTH_NOTE_ACTION;
-    public static ElementTypeAction THIRTY_SECOND_NOTE_ACTION;
-    public static ElementTypeAction SIXTEENTH_NOTE_ACTION;
-    public static ElementTypeAction EIGHTH_NOTE_ACTION;
-    public static ElementTypeAction QUARTER_NOTE_ACTION;
-    public static ElementTypeAction HALF_NOTE_ACTION;
-    public static ElementTypeAction WHOLE_NOTE_ACTION;
+    public static GraceNoteAction GRACE_EIGHTH_NOTE_ACTION;
+    public static DurationTypeAction THIRTY_SECOND_NOTE_ACTION;
+    public static DurationTypeAction SIXTEENTH_NOTE_ACTION;
+    public static DurationTypeAction EIGHTH_NOTE_ACTION;
+    public static DurationTypeAction QUARTER_NOTE_ACTION;
+    public static DurationTypeAction HALF_NOTE_ACTION;
+    public static DurationTypeAction WHOLE_NOTE_ACTION;
 
     public static ActionGroup<ElementTypeAction> DURATION_ACTION_GROUP;
 
-    public static DotAction<?> DOT_ACTION;
-    public static DotAction<?> DOUBLE_DOT_ACTION;
-    public static ActionGroup<DotAction<?>> DOT_ACTION_GROUP;
+    public static DotAction DOT_ACTION;
+    public static DotAction DOUBLE_DOT_ACTION;
+    public static ActionGroup<DotAction> DOT_ACTION_GROUP;
 
     public static RestModeAction REST_ACTION;
 
@@ -93,14 +93,14 @@ public final class Actions {
 
     public static ActionGroup<AccidentalAction> ACCIDENTAL_ACTION_GROUP;
 
-    public static ElementTypeAction[] REPEAT_ACTIONS;
-    public static ElementTypeAction[] BARLINE_ACTIONS;
+    public static BarTypeAction[] REPEAT_ACTIONS;
+    public static StickyUIAction[] BARLINE_ACTIONS;
 
     // Also a member of BARLINE_ACTIONS. BarlineMenu identifies it through this field rather
     // than by array index.
     public static FinalDoubleBarlineAction FINAL_DOUBLE_BARLINE_ACTION;
 
-    public static ElementTypeAction BREATH_MARK_ACTION;
+    public static BreathMarkAction BREATH_MARK_ACTION;
 
     public static FirstSecondEndingAction MAKE_ENDING_ACTION;
     public static ArticulationAction ACCENT_ACTION;
@@ -183,13 +183,13 @@ public final class Actions {
         CYCLE_MODE_ACTION = register(CycleModeAction.createAction(mainFrame));
         MODE_ACTION_GROUP = new ActionGroup<>(SELECT_MODE_ACTION, EDIT_MODE_ACTION);
 
-        GRACE_EIGHTH_NOTE_ACTION = register(ElementTypeAction.createGraceEighthNoteAction(mainFrame));
-        THIRTY_SECOND_NOTE_ACTION = register(ElementTypeAction.createThirtySecondNoteAction(mainFrame));
-        SIXTEENTH_NOTE_ACTION = register(ElementTypeAction.createSixteenthNoteAction(mainFrame));
-        EIGHTH_NOTE_ACTION = register(ElementTypeAction.createEighthNoteAction(mainFrame));
-        QUARTER_NOTE_ACTION = register(ElementTypeAction.createQuarterNoteAction(mainFrame));
-        HALF_NOTE_ACTION = register(ElementTypeAction.createHalfNoteAction(mainFrame));
-        WHOLE_NOTE_ACTION = register(ElementTypeAction.createWholeNoteAction(mainFrame));
+        GRACE_EIGHTH_NOTE_ACTION = register(GraceNoteAction.createAction(mainFrame));
+        THIRTY_SECOND_NOTE_ACTION = register(DurationTypeAction.createThirtySecondNoteAction(mainFrame));
+        SIXTEENTH_NOTE_ACTION = register(DurationTypeAction.createSixteenthNoteAction(mainFrame));
+        EIGHTH_NOTE_ACTION = register(DurationTypeAction.createEighthNoteAction(mainFrame));
+        QUARTER_NOTE_ACTION = register(DurationTypeAction.createQuarterNoteAction(mainFrame));
+        HALF_NOTE_ACTION = register(DurationTypeAction.createHalfNoteAction(mainFrame));
+        WHOLE_NOTE_ACTION = register(DurationTypeAction.createWholeNoteAction(mainFrame));
 
         DURATION_ACTION_GROUP = new ActionGroup<>(
             GRACE_EIGHTH_NOTE_ACTION,
@@ -220,18 +220,18 @@ public final class Actions {
             DOUBLE_SHARP_ACTION
         );
 
-        REPEAT_ACTIONS = new ElementTypeAction[]{
-            register(ElementTypeAction.createLeftRepeatAction(mainFrame)),
-            register(ElementTypeAction.createRightRepeatAction(mainFrame)),
-            register(ElementTypeAction.createLeftRightRepeatAction(mainFrame)),
+        REPEAT_ACTIONS = new BarTypeAction[]{
+            register(BarTypeAction.createLeftRepeatAction(mainFrame)),
+            register(BarTypeAction.createRightRepeatAction(mainFrame)),
+            register(BarTypeAction.createLeftRightRepeatAction(mainFrame)),
         };
         FINAL_DOUBLE_BARLINE_ACTION = register(FinalDoubleBarlineAction.createAction(mainFrame));
-        BARLINE_ACTIONS = new ElementTypeAction[]{
-            register(ElementTypeAction.createDoubleBarlineAction(mainFrame)),
-            register(ElementTypeAction.createSingleBarlineAction(mainFrame)),
+        BARLINE_ACTIONS = new StickyUIAction[]{
+            register(BarTypeAction.createDoubleBarlineAction(mainFrame)),
+            register(BarTypeAction.createSingleBarlineAction(mainFrame)),
             FINAL_DOUBLE_BARLINE_ACTION,
         };
-        BREATH_MARK_ACTION = register(ElementTypeAction.createBreathMarkAction(mainFrame));
+        BREATH_MARK_ACTION = register(BreathMarkAction.createAction(mainFrame));
 
         MAKE_ENDING_ACTION = register(new FirstSecondEndingAction(mainFrame));
         ACCENT_ACTION = register(ArticulationAction.createAccentAction(mainFrame));

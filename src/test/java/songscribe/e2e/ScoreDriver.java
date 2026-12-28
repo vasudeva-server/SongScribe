@@ -60,9 +60,11 @@ import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.DurationTypeAction;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
+import songscribe.ui.action.StickyUIAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -342,20 +344,22 @@ final class ScoreDriver {
         return AppDriver.readOnEventThread(action::isSelected);
     }
 
-    private static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
+    private static ElementTypeAction actionFor(StickyUIAction[] actions, ElementType type) {
         var choices = EntryChoices.DEFAULT.withType(type);
 
         return Arrays.stream(actions)
+            .filter(ElementTypeAction.class::isInstance)
+            .map(ElementTypeAction.class::cast)
             .filter(action -> action.isChosenIn(choices))
             .findFirst()
             .orElseThrow();
     }
 
-    void buildNotes(ElementTypeAction durationAction, StaffPosition... staffPositions) {
+    void buildNotes(DurationTypeAction durationAction, StaffPosition... staffPositions) {
         buildNotes(FIRST_LINE,durationAction, staffPositions);
     }
 
-    void buildNotes(int lineIndex, ElementTypeAction durationAction, StaffPosition... staffPositions) {
+    void buildNotes(int lineIndex, DurationTypeAction durationAction, StaffPosition... staffPositions) {
         selectDuration(durationAction);
 
         for (var staffPosition : staffPositions) {

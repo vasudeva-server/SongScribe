@@ -20,7 +20,7 @@
 package songscribe.dom;
 
 /**
- * The augmentation dots a {@link Dottable} element is written with: none, one or two.
+ * The augmentation dots a {@link DottableElement} is written with: none, one or two.
  *
  * <p>{@link #of(int)} is the one conversion from a raw count and the only place the range is
  * checked.

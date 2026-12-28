@@ -67,7 +67,6 @@ public final class AccidentalAction extends NoteOnlyAction
     public static final int ICON_SIZE_PT = 18;
 
     private final Accidental accidental;
-    private final OpName undoOpName;
 
     public static AccidentalAction createFlatAction(MainFrame mainFrame) {
         return new AccidentalAction(
@@ -150,14 +149,8 @@ public final class AccidentalAction extends NoteOnlyAction
         ActionPresentation presentation,
         OpName undoOpName
     ) {
-        super(mainFrame, presentation, ACCIDENTAL_RULES);
+        super(mainFrame, presentation, ACCIDENTAL_RULES, undoOpName);
         this.accidental = accidental;
-        this.undoOpName = undoOpName;
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return undoOpName;
     }
 
     /**
@@ -221,21 +214,16 @@ public final class AccidentalAction extends NoteOnlyAction
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        switch (SelectionActionApplier.applyToSelection(getScoreView(), this)) {
-            case NO_ELEMENTS_SELECTED -> choose();
+        switch (SelectionActionApplier.applyToSelectionOrChoose(getScoreView(), this)) {
             case CHANGED -> playSelectedNote();
-            case NOTHING_TO_CHANGE, REFUSED -> {
+            case NO_ELEMENTS_SELECTED, NOTHING_TO_CHANGE, REFUSED -> {
             }
         }
     }
 
     private void playSelectedNote() {
-        var element = getScoreView().getSingleSelectedElement();
-
-        if (element != null) {
-            // The modification bracket has closed and the song's chain walk has stamped the note,
-            // so its pitch is the one it now sounds.
-            NoteFeedback.SELECTED.play(element);
-        }
+        // The modification bracket has closed and the song's chain walk has stamped the note,
+        // so its pitch is the one it now sounds.
+        NoteFeedback.SELECTED.play(getScoreView().getSelectionCoordinator().requireSingleSelectedElement());
     }
 }

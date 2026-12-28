@@ -202,7 +202,7 @@ final class NoteMapper {
 
             if (ProxyMusicAccess.isRest(pmNote)) {
                 var restWrites = new ArrayList<ElementWrite<? super RestElement>>();
-                restWrites.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
+                restWrites.add(new ElementWrite.SetDots(dotsOf(pmNote)));
                 element = written(value.newRest(), restWrites, writes);
             } else {
                 var pitchedWrites = noteWrites(pmNote, notations, facts);
@@ -256,7 +256,7 @@ final class NoteMapper {
             writes.add(new ElementWrite.Choose(accidental));
         }
 
-        writes.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
+        writes.add(new ElementWrite.SetDots(dotsOf(pmNote)));
 
         for (var entry : notations.articulationOffsets().entrySet()) {
             addArticulationWrite(writes, entry.getKey(), entry.getValue());

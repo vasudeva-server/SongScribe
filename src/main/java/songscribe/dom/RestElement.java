@@ -19,8 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.Objects;
-
 import songscribe.engraving.StaffPosition;
 import songscribe.smufl.SMuFLGlyph;
 
@@ -31,9 +29,7 @@ import songscribe.smufl.SMuFLGlyph;
  * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is dottable
  * and for no other, which is what makes the narrowing to that arm sound.
  */
-public final class RestElement extends StructuralElement implements Dottable {
-
-    private Dots dots = Dots.NONE;
+public final class RestElement extends DottableElement {
 
     RestElement(ElementType type) {
         super(type);
@@ -53,37 +49,10 @@ public final class RestElement extends StructuralElement implements Dottable {
     }
 
     @Override
-    public Dots dots() {
-        return dots;
-    }
-
-    @Override
-    public NoteValue noteValue() {
-        return Objects.requireNonNull(getType().noteValue());
-    }
-
-    /**
-     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
-     */
-    void setDots(Dots dots) {
-        this.dots = dots;
-    }
-
-    @Override
     public RestElement clone() {
         var copy = new RestElement(getType());
         copy.copyStateFrom(this);
 
         return copy;
-    }
-
-    @Override
-    protected void copySubtypeStateFrom(StaffElement source) {
-        dots = ((RestElement) source).dots;
-    }
-
-    @Override
-    protected void applySubtypeConversionFrom(StaffElement source) {
-        dots = Dottable.dotsOf(source);
     }
 }

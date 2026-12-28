@@ -26,8 +26,8 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.DottableElement;
 import songscribe.dom.Dots;
-import songscribe.dom.Dottable;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
@@ -36,16 +36,15 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
 // Widens: each dot is drawn to the right of the notehead, inside the note's column.
-public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction<E>
-    implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E>, UIAction.EntryChooser<E> {
+public final class DotAction extends ElementModifierAction<DottableElement>
+    implements UIAction.WidensColumn<DottableElement>, UIAction.EntryChooser<DottableElement> {
 
     private static final int ICON_SIZE = 18;
 
     private final Dots dots;
-    private final OpName undoOpName;
 
-    public static DotAction<?> createDotAction(MainFrame mainFrame) {
-        return new DotAction<>(
+    public static DotAction createDotAction(MainFrame mainFrame) {
+        return new DotAction(
             mainFrame,
             Dots.ONE,
             ActionPresentation.named(Strings.get(Strings.ACTION_DOT_SINGLE))
@@ -57,8 +56,8 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
         );
     }
 
-    public static DotAction<?> createDoubleDotAction(MainFrame mainFrame) {
-        return new DotAction<>(
+    public static DotAction createDoubleDotAction(MainFrame mainFrame) {
+        return new DotAction(
             mainFrame,
             Dots.TWO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DOT_DOUBLE))
@@ -91,25 +90,19 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
                     // With no staff selection possible during a grace note entry this only decorates the
                     // preview, which becomes the host note the user is placing.
                     Flag.ENABLED_DURING_GRACE_ENTRY
-                )
+                ),
+            undoOpName
         );
         this.dots = dots;
-        this.undoOpName = undoOpName;
     }
 
     @Override
-    public OpName getUndoOpName() {
-        return undoOpName;
+    public @Nullable DottableElement admit(StaffElement element) {
+        return element.asDurationElement();
     }
 
     @Override
-    @SuppressWarnings("unchecked") // safe: every element of a duration type is Dottable
-    public @Nullable E admit(StaffElement element) {
-        return element.getType().isDuration() ? (E) element : null;
-    }
-
-    @Override
-    public boolean matchesElement(E element) {
+    public boolean matchesElement(DottableElement element) {
         return element.dots() == dots;
     }
 
@@ -124,8 +117,8 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
     }
 
     @Override
-    public ElementWrite<E> writeFor(Line line, int index, E element, Toggle toggle) {
-        return new ElementWrite.SetDots<>(dotsAfter(toggle));
+    public ElementWrite<DottableElement> writeFor(Line line, int index, DottableElement element, Toggle toggle) {
+        return new ElementWrite.SetDots(dotsAfter(toggle));
     }
 
     private Dots dotsAfter(Toggle toggle) {

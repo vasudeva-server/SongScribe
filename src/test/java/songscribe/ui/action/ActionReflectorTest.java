@@ -20,6 +20,7 @@
 
 package songscribe.ui.action;
 
+import java.awt.event.ActionEvent;
 import java.util.List;
 import javax.swing.JToggleButton;
 
@@ -28,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -55,7 +55,7 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 class ActionReflectorTest extends UnitTest {
 
     /** Lit for a selection of rests only. It chooses rest mode, and changes no selected element. */
-    private static final class RestDescribingAction extends PreviewElementAction<StaffElement>
+    private static final class RestDescribingAction extends ToggleUIAction
         implements UIAction.EntryChooser<StaffElement> {
 
         private RestDescribingAction(MainFrame mainFrame) {
@@ -73,8 +73,10 @@ class ActionReflectorTest extends UnitTest {
         }
 
         @Override
-        public SelectionActionApplier.@Nullable Plan plan(ElementRangeInLine elementRange, Toggle toggle) {
-            return null;
+        protected void applySelectedState(ActionEvent e) {
+            if (getScoreView().getSelectionCoordinator().getSelectedElementRange() == null) {
+                choose();
+            }
         }
 
         @Override

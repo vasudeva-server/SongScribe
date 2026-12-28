@@ -31,7 +31,7 @@ import songscribe.engraving.StaffPosition;
  * or {@link ElementType#isRepeat()} is true. A key change belongs at the head of a measure,
  * and every path that can create one keeps it there.
  */
-public final class KeyChangeElement extends StructuralElement {
+public final class KeyChangeElement extends StaffElement {
 
     private Key key;
 

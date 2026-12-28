@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
@@ -29,19 +30,28 @@ import songscribe.ui.component.MainFrame;
  * An action that changes the selected elements. One that is a {@link UIAction.EntryChooser} changes
  * what the next click enters while no element is selected.
  */
-public abstract class PreviewElementAction<E extends StaffElement> extends ToggleUIAction
-    implements UIAction.SelectionApplicable<E> {
+public abstract class ElementModifierAction<E extends StaffElement> extends ToggleUIAction
+    implements UIAction.ElementModifiable<E> {
 
-    protected PreviewElementAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+    private final OpName undoOpName;
+
+    protected ElementModifierAction(
+        MainFrame mainFrame,
+        ActionPresentation presentation,
+        AvailabilityRules rules,
+        OpName undoOpName
+    ) {
         super(mainFrame, presentation, rules);
+        this.undoOpName = undoOpName;
+    }
+
+    @Override
+    public final OpName getUndoOpName() {
+        return undoOpName;
     }
 
     @Override
     protected void applySelectedState(ActionEvent e) {
-        if (SelectionActionApplier.applyToSelection(getScoreView(), this)
-                == SelectionActionApplier.Outcome.NO_ELEMENTS_SELECTED
-            && this instanceof UIAction.EntryChooser<?> chooser) {
-            chooser.choose();
-        }
+        SelectionActionApplier.applyToSelectionOrChoose(getScoreView(), this);
     }
 }

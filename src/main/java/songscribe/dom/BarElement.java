@@ -28,7 +28,7 @@ import songscribe.engraving.StaffPosition;
  * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a bar and
  * for no other, which is what makes its narrowing of the appearance sound.
  */
-public final class BarElement extends StructuralElement {
+public final class BarElement extends StaffElement {
 
     BarElement(ElementType type) {
         super(type);

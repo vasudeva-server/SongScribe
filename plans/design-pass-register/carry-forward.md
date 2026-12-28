@@ -93,17 +93,16 @@ the reason for it is still in hand.
 - **→ Pass 25z.** `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:915` (25z) and `RevertToSavedAction.java:62` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
-- **→ Pass 24b, 24c, 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+- **→ Pass 24d, 24e, 25p, 25r, 25v.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
   only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
   `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
   keeps the type. The producers outside `undo` and `dom`:
-  - rows 24b to 24e, actions: `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) answers null, and each action
+  - rows 24d and 24e, actions: `UIAction.getUndoOpName` (`ui/action/UIAction.java:479`) answers null, and each action
     that names its undo step overrides it. `UIAction` holds no name and no setter, by a decision of pass 24a, so that
-    the name cannot change after construction. The 14 overrides: `AccidentalAction.java:159`,
-    `ArticulationAction.java:91`, `DotAction.java:101`, `DynamicMarkingAction.java:109`, `ElementTypeAction.java:297`,
-    `FermataAction.java:50` (24b, 24c), `CutAction.java:55`, `FirstSecondEndingAction.java:45`, `InsertLineAction.java:64`,
-    `PasteAction.java:50`, `StemDirectionAction.java:84`, `ToggleNotationAction.java:151`, `TrillAction.java:60` and
-    `TupletAction.java:121` (24d, 24e). `TupletAction.baseAddKey()` (`:129`) holds a key until then.
+    the name cannot change after construction. The overrides of these rows: `CutAction.java:55`,
+    `FirstSecondEndingAction.java:45`, `InsertLineAction.java:64`, `PasteAction.java:50`, `StemDirectionAction.java:84`,
+    `ToggleNotationAction.java:151`, `TrillAction.java:60` and `TupletAction.java:121`.
+    `TupletAction.baseAddKey()` (`:129`) holds a key until then.
   - rows 25p, 25r and 25v: `ScoreViewController.java:549`, `:582`, `:621` (25v);
     `LyricEditor.java:825` (25p); `PreviewElementInserter.java:191` (25r).
 - **→ Pass 25r, Pass 25v.** `PreviewElementManager` follows a zoom because its constructor observes
@@ -161,15 +160,6 @@ the reason for it is still in hand.
   beeps when it refuses an edit.
 - **→ Pass 25x.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
-- **→ Pass 24c.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
-  (`ui/action/UIAction.java:240`) answers an `ElementWrite<? super E>` for an element; `plan`
-  applies it to a stand-in clone through `ElementWrite.applied`, and `Plan.run` lands it
-  through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
-  `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
-  action the actions pass adds answers a write: the element setters are package-private in `dom`,
-  so a direct write does not compile outside `dom`.
-- **→ Pass 24c.** `e2e/CommandUndoTest.testOneUndoTakesBackTheChangeToTheNoteAndRedoMakesItAgain` is
-  untriaged: its subject is the undo of a note command of the toolbar.
 - **→ Pass 25q, Pass 25r, Pass 25v.** Two decisions of pass 13 bind the score components. The
   first binds row 25q. The second binds rows 25r and 25v.
   - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
@@ -576,16 +566,14 @@ the reason for it is still in hand.
 - **→ Pass 25r, Pass 25s.** `GraceEntry.hostPreviewOn(LineComponent)` (`ui/edit/GraceEntry.java:280`) is the one question
   about the preview of a host. It answers null for a line that does not hold the grace note. Do not split it
   into questions for the index, the place and the line.
-- **→ Pass 24b, Pass 24c, Pass 25r, Pass 25v.** What the next click enters has one owner, `EntryState` (`ui/edit/EntryState.java`),
+- **→ Pass 25r, Pass 25v.** What the next click enters has one owner, `EntryState` (`ui/edit/EntryState.java`),
   which `EditModeManager.getEntryState()` answers. It holds an immutable `EntryChoices`: the element type, rest mode, the dots, the
   accidental and the articulations. An action that chooses a part of it implements `UIAction.EntryChooser`
   (`ui/action/UIAction.java:181`) and calls `choose()`, which posts `EntryStateDidChangeNotification` (`ui/edit/EntryState.java:62`).
   `ScoreViewController` (`:150`) rebuilds the preview element from it, and `ActionReflector` (`:80`) the check marks. A check
   mark only shows the entry state or the selected run: never read one to find what the next click enters. A new
   decoration of a new note goes into `EntryChoices`, and `NoteEntrySelectionTest` takes its cases from the enums.
-- **→ Pass 24b.** The score view alone holds the mode. `CycleModeAction` asks it, and each `ModeAction` is a
-  `MirroredUIAction` that sets its own check mark. `ModeCycleButton` writes no check mark.
-- **→ Pass 24b, Pass 25y.** `ModeCycleButton` takes its enabled state from `Actions.SELECT_MODE_ACTION`
+- **→ Pass 25y.** `ModeCycleButton` writes no check mark, because each `ModeAction` sets its own. It takes its enabled state from `Actions.SELECT_MODE_ACTION`
   (`ui/component/ModeCycleButton.java:55`), and computes none. Do not make it follow `CYCLE_MODE_ACTION`, which is off
   while the user edits text, because M is a letter.
 - **→ Pass 24j, Pass 25v, Pass 25z.** `Actions.initialize` (`ui/action/Actions.java:176`) needs
@@ -734,9 +722,7 @@ the reason for it is still in hand.
   `PlaybackController.initialize` (`ui/playback/PlaybackController.java:138-141`) and one helper of `MenuController`
   (`ui/menu/MenuController.java:116`). Do not evaluate an action in a constructor, because the rule of a subclass then runs
   before its fields are set. No e2e test sees the enabled state at launch, because the app starts one time in a run.
-- **→ Pass 24b, Pass 24c, Pass 24d, Pass 25r.** Pass 24a added these e2e tests, which are untriaged:
-  `ScoreModeKeysTest.testAClickOnTheStaffHeaderSwitchesToSelectModeAndTheModeButtonShowsIt` (24b),
-  `CommandUndoTest.testUndoAndRedoMoveTheToolbarButtonOfAMarkOnTheSameRun` (24c),
+- **→ Pass 24d, Pass 25r.** Pass 24a added these e2e tests, which are untriaged:
   `ScoreMarkSelectionTest.testDeselectInTheMenuIsEnabledForASelectedMarkAndClearsIt` (24d), and, for the entry state and the
   preview (25r), `PreviewTest.testANewDocumentPutsTheToolbarAndThePreviewBackToTheirStartState`,
   `PreviewTest.testADurationARestAndABarlineChosenInTurnShowInTheToolbarAndThePreview`,

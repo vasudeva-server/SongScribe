@@ -249,7 +249,7 @@ public final class Tuplet extends Span<StaffElement> {
 
         return oldIsDuration
             && (oldType.noteValue() != newType.noteValue()
-                || Dottable.dotsOf(oldElement) != Dottable.dotsOf(newElement));
+                || DottableElement.dotsOf(oldElement) != DottableElement.dotsOf(newElement));
     }
 
     private static boolean deletesOnlyInteriorGraceNotes(ElementChange.Deletion deletion, ElementRange range) {

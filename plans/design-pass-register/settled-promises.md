@@ -295,6 +295,8 @@ when the user changes the decision.
   as it is for now: do not ask again, and do not change it without a request.
 - While a grace note waits for its host, a click to the right of it on its line where no preview of the
   host shows, such as on a lyric, removes the grace note, with no alert and no undo step.
+- While a grace note is selected, every duration button in the toolbar is greyed out, and none shows pressed,
+  the grace note button included.
 
 **Dots**
 

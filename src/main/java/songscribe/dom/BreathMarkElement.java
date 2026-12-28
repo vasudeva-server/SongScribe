@@ -29,7 +29,7 @@ import songscribe.smufl.SMuFLGlyph;
  * <p>{@link ElementType#newInstance()} builds one for every type whose appearance is a plain
  * glyph and for no other, which is what makes its narrowing of the appearance sound.
  */
-public final class BreathMarkElement extends StructuralElement {
+public final class BreathMarkElement extends StaffElement {
 
     BreathMarkElement(ElementType type) {
         super(type);

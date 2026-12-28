@@ -25,7 +25,6 @@ import java.awt.event.ActionEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
@@ -64,13 +63,9 @@ public final class ModeAction extends MirroredUIAction {
         setSelected(getScoreView().getMode() == mode);
     }
 
-    public Mode getMode() {
-        return mode;
-    }
-
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new ModeDidChangeNotification(mode));
+        getScoreViewController().setMode(mode);
     }
 
     @Handler

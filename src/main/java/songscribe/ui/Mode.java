@@ -23,5 +23,12 @@ package songscribe.ui;
 /** What the pointer does on the score: it selects what is there, or it enters new elements. */
 public enum Mode {
     SELECT,
-    EDIT
+    EDIT;
+
+    public Mode other() {
+        return switch (this) {
+            case SELECT -> EDIT;
+            case EDIT -> SELECT;
+        };
+    }
 }

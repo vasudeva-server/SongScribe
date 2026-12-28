@@ -118,8 +118,7 @@ public final class ProjectedEdit {
      * tie into that element stays when it holds to what then follows it, and so does its beam.
      *
      * @param line        one of its song's lines
-     * @param newElements not empty; one for the song's terminal is not projected, because the song
-     *                    itself maintains the terminal
+     * @param newElements not empty
      */
     public static ProjectedEdit substituting(
         Line line, SortedMap<Integer, ? extends StaffElement> newElements) {
@@ -130,7 +129,7 @@ public final class ProjectedEdit {
         newElements.forEach((index, element) -> inserted.set(index - changed.begin(), element));
 
         var projectedSong = ProjectedSong.asItStands(line.getSong());
-        projectedSong.projectedLine(line).replaceInBeams(newElements.headMap(line.effectiveElementCount()));
+        projectedSong.projectedLine(line).replaceInBeams(newElements);
 
         return new ProjectedEdit(line, Change.of(changed.begin(), removed, inserted), projectedSong);
     }

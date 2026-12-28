@@ -148,12 +148,17 @@ public final class SelectionActionApplier {
     /**
      * An action that is not checked removes what it gives. The caller has set the pending undo name,
      * and no edit is open. A refusal changes nothing, makes no undo step, and has already told the
-     * user.
+     * user. With no element selected, an action that is a {@link UIAction.EntryChooser} chooses
+     * what the next click enters.
      */
-    static Outcome applyToSelection(ScoreView score, UIAction.SelectionApplicable<?> action) {
+    static Outcome applyToSelectionOrChoose(ScoreView score, UIAction.SelectionApplicable<?> action) {
         var elementRange = score.getSelectionCoordinator().getSelectedElementRange();
 
         if (elementRange == null) {
+            if (action instanceof UIAction.EntryChooser<?> chooser) {
+                chooser.choose();
+            }
+
             return Outcome.NO_ELEMENTS_SELECTED;
         }
 

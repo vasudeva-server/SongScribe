@@ -46,7 +46,7 @@ import songscribe.error.RuntimeError;
  * bracket a re-parent may briefly break it.
  */
 public abstract sealed class StaffElement implements LineContent, Cloneable
-    permits NoteElement, StructuralElement {
+    permits DottableElement, BreathMarkElement, BarElement, KeyChangeElement {
 
     private @Nullable Line parentLine;
 
@@ -345,8 +345,16 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
         lyrics.remove(script);
     }
 
+    /**
+     * @return this element when its type {@link ElementType#isDuration()}, else {@code null}, a grace
+     *     note included
+     */
+    public @Nullable DottableElement asDurationElement() {
+        return type.isDuration() && this instanceof DottableElement dottable ? dottable : null;
+    }
+
     public int writtenDuration() {
-        return Dottable.dotsOf(this).augment(getType().getDefaultDuration());
+        return DottableElement.dotsOf(this).augment(getType().getDefaultDuration());
     }
 
     /**

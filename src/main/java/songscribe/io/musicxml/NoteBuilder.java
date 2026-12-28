@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DiatonicPitch;
-import songscribe.dom.Dottable;
+import songscribe.dom.DottableElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Ss;
@@ -81,7 +81,7 @@ final class NoteBuilder {
     static Note buildNote(BuildContext context, Line line, int elementIndex) {
         var element = line.getElement(elementIndex);
         var type = element.getType();
-        var dottable = (Dottable) element;
+        var dottable = (DottableElement) element;
         var value = dottable.noteValue();
         var typeToken = NoteTypeMapping.toMusicXml(value);
         var factory = context.factory();

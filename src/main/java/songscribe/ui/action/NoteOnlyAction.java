@@ -23,14 +23,14 @@ package songscribe.ui.action;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 /**
  * Base for actions whose attributes apply only to notes, not rests or barlines.
  */
-public abstract class NoteOnlyAction extends PreviewElementAction<NoteElement>
-    implements UIAction.ElementModifiable<NoteElement> {
+public abstract class NoteOnlyAction extends ElementModifierAction<NoteElement> {
 
     public static final AvailabilityRules RULES = AvailabilityRules.DEFAULT
         .onSelectedLine(LineRule.DISABLES)
@@ -41,8 +41,13 @@ public abstract class NoteOnlyAction extends PreviewElementAction<NoteElement>
             Flag.DISABLE_WHEN_BAR_SELECTED
         );
 
-    protected NoteOnlyAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected NoteOnlyAction(
+        MainFrame mainFrame,
+        ActionPresentation presentation,
+        AvailabilityRules rules,
+        OpName undoOpName
+    ) {
+        super(mainFrame, presentation, rules, undoOpName);
     }
 
     @Override

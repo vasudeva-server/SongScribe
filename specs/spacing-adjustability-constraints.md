@@ -37,10 +37,10 @@ Occupy a horizontal time-slice → live in an `ElementColumn` → **X is spring 
 | Class | Selectable | X model | Anchor | Bounds | Group |
 | --- | --- | --- | --- | --- | --- |
 | `StaffElement` (notes) | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
-| `StructuralElement` — rests | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
-| `StructuralElement` — barlines / repeats | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
-| `StructuralElement` — terminal barline | click-only | pinned | end of last line | pushed to line end, clamped at preceding strut | auto; line is not justified |
-| `StructuralElement` — `BREATH_MARK` | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
+| Non-sounding element — rests | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
+| Non-sounding element — barlines / repeats | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
+| Non-sounding element — terminal barline | click-only | pinned | end of last line | pushed to line end, clamped at preceding strut | auto; line is not justified |
+| Non-sounding element — `BREATH_MARK` | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
 | `Clef` | no  | none | line start (header) | header layout | —   |
 | `KeySignature` | no  | none | after clef (header) | header layout | —   |
 | Attribution block | with-parent | none | staff right edge | —   | —   |

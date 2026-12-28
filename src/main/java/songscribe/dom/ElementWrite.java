@@ -308,10 +308,8 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
     /**
      * Gives a note or a rest a number of augmentation dots.
-     *
-     * @param <E> a note or a rest
      */
-    public static final class SetDots<E extends StaffElement & Dottable> extends ElementWrite<E> {
+    public static final class SetDots extends ElementWrite<DottableElement> {
         private final Dots dots;
 
         public SetDots(Dots dots) {
@@ -324,11 +322,8 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
         }
 
         @Override
-        void applyTo(E element) {
-            switch (element) {
-                case NoteElement note -> note.setDots(dots);
-                case RestElement rest -> rest.setDots(dots);
-            }
+        void applyTo(DottableElement element) {
+            element.setDots(dots);
         }
     }
 

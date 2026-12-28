@@ -20,18 +20,24 @@
 
 package songscribe.ui.action;
 
+import java.awt.event.ActionEvent;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.dom.TerminalType;
 import songscribe.ui.component.MainFrame;
+import songscribe.undo.OpNames;
 
 /**
  * The final double barline entry. Unlike every other barline entry it applies to the song's
- * auto-maintained terminal alone.
+ * auto-maintained terminal alone, and chooses nothing for the next click to enter.
  */
-public final class FinalDoubleBarlineAction extends ElementTypeAction {
+public final class FinalDoubleBarlineAction extends StickyUIAction
+    implements UIAction.Reflectable<StaffElement> {
 
     public static FinalDoubleBarlineAction createAction(MainFrame mainFrame) {
         return new FinalDoubleBarlineAction(mainFrame);
@@ -40,19 +46,35 @@ public final class FinalDoubleBarlineAction extends ElementTypeAction {
     private FinalDoubleBarlineAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            new Entry(Role.NON_DURATION, ElementType.FINAL_DOUBLE_BARLINE, null),
             ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE))
                 .withSvgIcon("final-barline.svg", 30)
                 .withCommand("final-double-barline")
                 .withTooltip(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP)),
             // The single-element requirement is what disables the entry when nothing is selected;
             // admit() below rules out every selection that is not the terminal.
-            NON_DURATION_RULES.requiring(SelectionRequirement.SINGLE)
+            ElementTypeAction.NON_DURATION_RULES.requiring(SelectionRequirement.SINGLE)
         );
     }
 
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
         return element.isSongTerminal() ? element : null;
+    }
+
+    @Override
+    public boolean matchesElement(StaffElement element) {
+        return element.getType() == ElementType.FINAL_DOUBLE_BARLINE;
+    }
+
+    @Override
+    public @Nullable OpName getUndoOpName() {
+        var element = getScoreView().getSingleSelectedElement();
+
+        return element == null ? null : OpNames.changeBarName(element.getType());
+    }
+
+    @Override
+    protected void applySelectedState(ActionEvent e) {
+        getSong().replaceTerminal(TerminalType.FINAL_DOUBLE_BARLINE);
     }
 }

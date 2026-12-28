@@ -59,7 +59,7 @@ public final class RestModeAction extends ToggleUIAction implements UIAction.Ent
 
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
-        return element.getType().isDuration() ? element : null;
+        return element.asDurationElement();
     }
 
     @Override

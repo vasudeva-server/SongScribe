@@ -34,7 +34,6 @@ import songscribe.ui.component.MainFrame;
 public final class DynamicMarkingAction extends NoteOnlyAction {
 
     private final DynamicType dynamicType;
-    private final OpName undoOpName;
 
     public static DynamicMarkingAction createPianissimoAction(MainFrame mainFrame) {
         return new DynamicMarkingAction(
@@ -99,15 +98,10 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
         super(
             mainFrame,
             presentation,
-            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE)
+            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE),
+            undoOpName
         );
         this.dynamicType = dynamicType;
-        this.undoOpName = undoOpName;
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return undoOpName;
     }
 
     public DynamicType getDynamicType() {

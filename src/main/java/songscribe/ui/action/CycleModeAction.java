@@ -48,12 +48,6 @@ public final class CycleModeAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        otherAction().perform(e.getSource());
-    }
-
-    private ModeAction otherAction() {
-        return getCurrentAction() == Actions.EDIT_MODE_ACTION
-            ? Actions.SELECT_MODE_ACTION
-            : Actions.EDIT_MODE_ACTION;
+        Actions.modeAction(getScoreView().getMode().other()).perform(e.getSource());
     }
 }

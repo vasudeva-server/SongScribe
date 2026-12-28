@@ -538,8 +538,8 @@ public final class StaffElementIO {
                 // A legacy file may write dots on an element that takes none; they
                 // have nowhere to go.
                 switch (element) {
-                    case NoteElement note -> ElementWrite.writeDetached(note, new ElementWrite.SetDots<>(dots));
-                    case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots<>(dots));
+                    case NoteElement note -> ElementWrite.writeDetached(note, new ElementWrite.SetDots(dots));
+                    case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots(dots));
                     default -> {
                     }
                 }

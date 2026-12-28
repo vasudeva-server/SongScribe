@@ -49,6 +49,7 @@ import songscribe.dom.TupletGrade;
 import songscribe.hit.HitTarget;
 import songscribe.layout.EditFitGate;
 import songscribe.message.HandlerPriority;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
@@ -400,9 +401,7 @@ public final class ScoreViewController {
             LocalizedMessage.of(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
     }
 
-    @Handler(priority = HandlerPriority.HIGH)
-    public void modeDidChange(ModeDidChangeNotification message) {
-        var mode = message.getMode();
+    public void setMode(Mode mode) {
         score.setMode(mode);
 
         // Select mode takes the preview element away.
@@ -412,6 +411,7 @@ public final class ScoreViewController {
         }
 
         score.repaint();
+        MessageCenter.post(new ModeDidChangeNotification(mode));
     }
 
     @Handler

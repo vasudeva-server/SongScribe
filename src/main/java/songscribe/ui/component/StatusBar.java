@@ -36,7 +36,7 @@ import songscribe.dom.BarElement;
 import songscribe.dom.BreathMarkElement;
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dots;
-import songscribe.dom.Dottable;
+import songscribe.dom.DottableElement;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
@@ -134,7 +134,7 @@ public final class StatusBar extends JPanel {
         octaveDurationLabel.setVisible(true);
     }
 
-    private static <E extends StaffElement & Dottable> String getDurationText(E element) {
+    private static String getDurationText(DottableElement element) {
         var text = getDotPrefix(element.dots()) + element.getType().label();
 
         return text.substring(0, 1).toUpperCase() + text.substring(1);

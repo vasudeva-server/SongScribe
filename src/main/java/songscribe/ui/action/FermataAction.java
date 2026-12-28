@@ -42,13 +42,9 @@ public final class FermataAction extends NoteOnlyAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_FERMATA))
                 .withCommand("fermata")
                 .withTooltip(Strings.get(Strings.ACTION_FERMATA_TOOLTIP)),
-            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE)
+            NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE),
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA)
         );
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA);
     }
 
     @Override

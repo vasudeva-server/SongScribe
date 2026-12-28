@@ -196,7 +196,7 @@ class BeamTest extends UnitTest {
                 line -> line.addElement(INTERIOR_INDEX, graceQuaver())),
             new KeptCase("modifying a member",
                 line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
-                    new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
+                    new ElementWrite.SetDots(Dots.ONE)))
         );
     }
 

@@ -21,12 +21,14 @@
 package songscribe.ui.component.score;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Dots;
-import songscribe.dom.Dottable;
+import songscribe.dom.DottableElement;
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
@@ -116,13 +118,24 @@ final class PreviewElementInserter {
             return;
         }
 
-        // Route a direct click on the terminal to replaceTerminal when the active preview
-        // element can legally replace it. This bypasses the normal insertion path entirely.
+        var opLabel = OpNames.addName(previewElement.getType());
+
+        // A direct click on the terminal replaces it, when the active preview element can legally
+        // take that place. This bypasses the normal insertion path entirely.
         if (overElement && isDirectClickOnTerminal(line, insertionIndex)) {
             var terminalType = previewElement.getType().terminalType();
 
             if (terminalType != null && song.canReplaceTerminal(terminalType)) {
-                song.replaceTerminal(terminalType);
+                var replacement =
+                    StaffElement.convertedFrom(previewElement.getType(), line.getElement(insertionIndex));
+                var edit = ProjectedEdit.substituting(
+                    line, new TreeMap<>(Map.of(insertionIndex, replacement)));
+
+                if (!fits(lc, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
+                    return;
+                }
+
+                editClearingSelection(lc, opLabel, () -> line.setElement(insertionIndex, replacement));
                 return;
             }
         }
@@ -147,7 +160,6 @@ final class PreviewElementInserter {
         // edit from the one the click then makes.
         var appends = click.appends();
         var replacesExisting = !appends && overElement;
-        var opLabel = OpNames.addName(previewElement.getType());
 
         if (replacesExisting) {
             // The replacement is built and gated before the bracket opens, so a refusal leaves
@@ -287,12 +299,12 @@ final class PreviewElementInserter {
         // The replacement and the preview are of the same type, so they are the same leaf: the
         // note-entry attributes the preview carries are exactly the ones the replacement takes.
         var replacement = StaffElement.convertedFrom(previewElement.getType(), existing);
-        var dots = Dottable.dotsOf(previewElement);
+        var dots = DottableElement.dotsOf(previewElement);
 
         switch (replacement) {
             case NoteElement note when previewElement instanceof NoteElement previewNote ->
                 ElementWrite.writeDetached(note, noteEntryWrites(previewNote, dots, hoverStaffPosition));
-            case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots<>(dots));
+            case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots(dots));
             default -> {
             }
         }
@@ -300,7 +312,7 @@ final class PreviewElementInserter {
         return replacement;
     }
 
-    private static List<ElementWrite<NoteElement>> noteEntryWrites(
+    private static List<ElementWrite<? super NoteElement>> noteEntryWrites(
         NoteElement previewNote, Dots dots, StaffPosition hoverStaffPosition) {
 
         // The preview note is Chosen or Adopting; the walk in the fit gate decides what the
@@ -312,7 +324,7 @@ final class PreviewElementInserter {
         // (dynamics, annotations, trills, fermata) are not preview-settable, so they remain
         // copied from the existing element by the conversion.
         return List.of(
-            new ElementWrite.SetDots<>(dots),
+            new ElementWrite.SetDots(dots),
             ElementWrite.accidentalIntentOf(previewNote),
             new ElementWrite.CopyArticulations(previewNote),
             new ElementWrite.SetStaffPosition(hoverStaffPosition),

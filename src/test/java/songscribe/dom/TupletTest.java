@@ -236,7 +236,7 @@ class TupletTest extends UnitTest {
     /** The writes that remove the tuplet: a fermata, and a change to a written duration. */
     private static Stream<RemovingWrite> removingWrites() {
         return Stream.of(
-            new RemovingWrite(WriteRow.onInterior(new ElementWrite.SetDots<NoteElement>(Dots.ONE)),
+            new RemovingWrite(WriteRow.onInterior(new ElementWrite.SetDots(Dots.ONE)),
                 ChangeReason.General.TUPLET_INTERIOR_CHANGED),
             new RemovingWrite(WriteRow.onInterior(new ElementWrite.PutAttachment(new FermataAttachment())),
                 TupletValidator.Reason.FERMATA),
@@ -319,7 +319,7 @@ class TupletTest extends UnitTest {
             new KeptCase("a fermata put on the element just past the end",
                 TupletTest::notesFixture, puttingFermata(PAST_END_INDEX)),
             new KeptCase("a dot set on an element outside the tuplet",
-                TupletTest::notesFixture, writing(OUTSIDE_INDEX, new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
+                TupletTest::notesFixture, writing(OUTSIDE_INDEX, new ElementWrite.SetDots(Dots.ONE)))
         ), keptWrites().map(row -> new KeptCase(row.description(), row.fixture(), row.edit())));
     }
 

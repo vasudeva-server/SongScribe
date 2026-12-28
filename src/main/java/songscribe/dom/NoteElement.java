@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -47,10 +46,9 @@ import songscribe.smufl.StemmedNotehead;
  * {@link #canCarryTie} is ever tied. Apart from {@link #copyStateFrom} and conversion, only
  * {@link Line#addTie} and {@link Line#removeTie} write whether a note in a line is tied.
  */
-public final class NoteElement extends StaffElement implements Dottable {
+public final class NoteElement extends DottableElement {
 
     private StaffPosition staffPosition = new StaffPosition(0);
-    private Dots dots = Dots.NONE;
     private @Nullable Slide slide = null;
 
     private boolean tiedToNext = false;
@@ -195,16 +193,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      */
     @Override
     public Dots dots() {
-        return getType().isGraceNote() ? Dots.NONE : dots;
-    }
-
-    @Override
-    public NoteValue noteValue() {
-        return Objects.requireNonNull(getType().noteValue());
-    }
-
-    void setDots(Dots dots) {
-        this.dots = dots;
+        return getType().isGraceNote() ? Dots.NONE : super.dots();
     }
 
     public @Nullable Slide getSlide() {
@@ -461,7 +450,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         stem = sourceNote.stem;
         slide = sourceNote.slide;
         tiedToNext = sourceNote.tiedToNext && canCarryTie();
-        dots = sourceNote.dots();
+        super.copySubtypeStateFrom(source);
         copyArticulationsFrom(sourceNote);
     }
 
@@ -470,7 +459,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         if (source instanceof NoteElement sourceNote) {
             copySubtypeStateFrom(sourceNote);
         } else {
-            dots = Dottable.dotsOf(source);
+            super.applySubtypeConversionFrom(source);
         }
     }
 

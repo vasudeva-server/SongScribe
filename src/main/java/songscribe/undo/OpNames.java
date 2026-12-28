@@ -114,6 +114,17 @@ public final class OpNames {
         };
     }
 
+    /**
+     * A repeat is {@code Change Repeat}, and every other type {@code Change Barline}.
+     *
+     * @param replaced the type of the bar that the step replaces
+     */
+    public static OpName changeBarName(ElementType replaced) {
+        return OpName.of(replaced.isRepeat()
+            ? Strings.ACTION_EDIT_OP_CHANGE_REPEAT
+            : Strings.ACTION_EDIT_OP_CHANGE_BARLINE);
+    }
+
     /** A grace note is {@code Add Grace Note}, not {@code Add Note}. */
     public static OpName addName(ElementType type) {
         return OpName.of(
