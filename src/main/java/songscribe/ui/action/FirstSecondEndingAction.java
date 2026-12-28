@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -39,11 +38,6 @@ public final class FirstSecondEndingAction extends UIAction {
                 .onSelectedLine(LineRule.DISABLES)
                 .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_MAKE_ENDING);
     }
 
     @Override

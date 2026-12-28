@@ -24,7 +24,6 @@ import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
@@ -34,7 +33,6 @@ public final class StemDirectionAction extends UIAction {
     private static final int FLIP_ICON_SIZE = 18;
 
     private final Consumer<? super MusicEditOperations> operation;
-    private final OpName undoOpName;
 
     public static StemDirectionAction createFlipAction(MainFrame mainFrame) {
         return new StemDirectionAction(
@@ -43,8 +41,7 @@ public final class StemDirectionAction extends UIAction {
                 .withGlyphIcon("\uF374", FLIP_ICON_SIZE)
                 .withCommand("flip-stem-direction")
                 .withTooltip(Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP)),
-            MusicEditOperations::flipStemDirection,
-            OpName.of(Strings.ACTION_EDIT_OP_FLIP_STEM)
+            MusicEditOperations::flipStemDirection
         );
     }
 
@@ -54,16 +51,14 @@ public final class StemDirectionAction extends UIAction {
             ActionPresentation.named(Strings.get(Strings.ACTION_STEM_AUTO))
                 .withCommand("auto-stem-direction")
                 .withTooltip(Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP)),
-            MusicEditOperations::autoStemDirection,
-            OpName.of(Strings.ACTION_EDIT_OP_AUTO_STEM)
+            MusicEditOperations::autoStemDirection
         );
     }
 
     private StemDirectionAction(
         MainFrame mainFrame,
         ActionPresentation presentation,
-        Consumer<? super MusicEditOperations> operation,
-        OpName undoOpName
+        Consumer<? super MusicEditOperations> operation
     ) {
         super(
             mainFrame,
@@ -78,12 +73,6 @@ public final class StemDirectionAction extends UIAction {
                 )
         );
         this.operation = operation;
-        this.undoOpName = undoOpName;
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return undoOpName;
     }
 
     @Override

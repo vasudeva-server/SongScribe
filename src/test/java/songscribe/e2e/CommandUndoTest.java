@@ -320,7 +320,7 @@ class CommandUndoTest extends E2ETest {
     static Stream<ToggleCase> toggleCases() {
         return Stream.of(
             new ToggleCase("trill", () -> Actions.TRILL_ACTION),
-            new ToggleCase("triplet", CommandUndoTest::tripletAction)
+            new ToggleCase("triplet", () -> Actions.tupletAction(TupletGrade.TRIPLET))
         );
     }
 
@@ -360,13 +360,6 @@ class CommandUndoTest extends E2ETest {
 
         undo.redo();
         assertThat(app.isMenuItemChecked(action)).as("after Redo").isTrue();
-    }
-
-    private static UIAction tripletAction() {
-        return Actions.TUPLET_ACTIONS.stream()
-            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
-            .findFirst()
-            .orElseThrow();
     }
 
     @Test

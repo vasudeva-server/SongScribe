@@ -203,6 +203,22 @@ public final class OpNames {
         return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TIE);
     }
 
+    public static OpName toggleTrillName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TRILL);
+    }
+
+    public static OpName flipStemName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_FLIP_STEM);
+    }
+
+    public static OpName autoStemName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_AUTO_STEM);
+    }
+
+    public static OpName makeEndingName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_MAKE_ENDING);
+    }
+
     public static OpName removeTrillName() {
         return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TRILL);
     }

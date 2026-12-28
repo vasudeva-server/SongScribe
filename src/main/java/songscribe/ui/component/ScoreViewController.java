@@ -172,8 +172,8 @@ public final class ScoreViewController {
     }
 
     private void editLastInsertion(Function<Insertion, EditResult> operation) {
-        // Stands in for the DISABLE_WHEN_PLAYING flag the toggle-beam action carries;
-        // this edit arrives from a key binding that no action's enabled state gates.
+        // Stands in for the DISABLE_WHEN_PLAYING flag of ToggleNotationAction: these edits
+        // arrive from key bindings that no action's enabled state gates.
         if (PlaybackController.isPlaying()) {
             UIUtils.beep();
             return;

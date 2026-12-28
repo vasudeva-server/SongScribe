@@ -250,10 +250,7 @@ class ChangeReportTest extends E2ETest {
         score.loadFixture(fixture);
         var first = fixture.at(Place.REST_FIRST_TUPLET_START);
         var last = fixture.at(Place.REST_IN_MIDDLE_TUPLET_END);
-        var triplet = Actions.TUPLET_ACTIONS.stream()
-            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
-            .findFirst()
-            .orElseThrow();
+        var triplet = Actions.tupletAction(TupletGrade.TRIPLET);
         score.selectRange(first, last);
         app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
         assertThat(app.isEnabled(triplet)).as("the menu offers a number that fits the selection").isTrue();

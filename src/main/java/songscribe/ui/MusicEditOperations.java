@@ -397,7 +397,7 @@ public final class MusicEditOperations {
             throw RuntimeError.exit("the selection cannot form an ending");
         }
 
-        elementRange.line().getSong().withModification(ending::addTo);
+        elementRange.line().getSong().withModification(OpNames.makeEndingName(), ending::addTo);
     }
 
 
@@ -438,8 +438,10 @@ public final class MusicEditOperations {
         var song = line.getSong();
 
         switch (RangeQueries.trillToggle(elementRange)) {
-            case RangeQueries.TrillToggle.Add(var trill) -> song.withModification(trill::addTo);
+            case RangeQueries.TrillToggle.Add(var trill) ->
+                song.withModification(OpNames.toggleTrillName(), trill::addTo);
             case RangeQueries.TrillToggle.Remove() -> song.withModification(
+                OpNames.toggleTrillName(),
                 () -> line.spanRegistry().removeOverlapping(Trill.class, elementRange.range()));
             case RangeQueries.TrillToggle.Ineligible() ->
                 throw RuntimeError.exit("the selection cannot take a trill");
@@ -454,7 +456,15 @@ public final class MusicEditOperations {
             newStems.put(group, changedStem(group, change));
         }
 
-        elementRange.line().getSong().withModification(() -> newStems.forEach(MusicEditOperations::writeStem));
+        elementRange.line().getSong().withModification(
+            stemName(change), () -> newStems.forEach(MusicEditOperations::writeStem));
+    }
+
+    private static OpName stemName(StemDirectionChange change) {
+        return switch (change) {
+            case FLIP -> OpNames.flipStemName();
+            case AUTO -> OpNames.autoStemName();
+        };
     }
 
     private static Stem changedStem(StemGroup group, StemDirectionChange change) {

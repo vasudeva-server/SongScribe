@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.dom.OpName;
 import songscribe.dom.Trill;
 import songscribe.ui.component.MainFrame;
 
@@ -45,11 +44,6 @@ public final class TrillAction extends SelectionMirroredUIAction {
                 .onSelectedLine(LineRule.DISABLES)
                 .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );
-    }
-
-    @Override
-    public OpName getUndoOpName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TRILL);
     }
 
     @Override

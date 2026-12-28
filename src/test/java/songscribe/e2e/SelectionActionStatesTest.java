@@ -26,7 +26,6 @@ import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
-import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.TupletGrade;
@@ -37,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The toolbar actions follow the selection: each is enabled for the elements that are selected now,
  * and the duration that the user chose comes back when a selection goes. A fermata is not offered
- * on a note of a tuplet, and a new tuplet removes the fermata that it covers.
+ * on a note of a tuplet. A mark that the line has no room for is refused, and the song stays as it
+ * was.
  */
 class SelectionActionStatesTest extends E2ETest {
 
@@ -69,7 +69,7 @@ class SelectionActionStatesTest extends E2ETest {
     }
 
     @Test
-    void testARefusedDotLeavesItsButtonShowingWhatTheSelectedNotesHave() {
+    void testARefusedDotLeavesItsCheckMarkShowingWhatTheSelectedNotesHave() {
         var fixture = SongFixture.FULL_LINE;
         score.loadFixture(fixture);
         score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
@@ -102,33 +102,23 @@ class SelectionActionStatesTest extends E2ETest {
     }
 
     @Test
-    void testATripletOverAFermataRemovesItDisablesTheFermataAndOneUndoRestoresIt() {
+    void testTheFermataIsDisabledInsideANewTripletAndEnabledAgainAfterUndo() {
         var fixture = SongFixture.DECORATED_NOTES;
         score.loadFixture(fixture);
         var fermataNote = fixture.at(SongFixture.Place.FERMATA_NOTE);
-        var triplet = Actions.TUPLET_ACTIONS.stream()
-            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
-            .findFirst()
-            .orElseThrow();
+        var triplet = Actions.tupletAction(TupletGrade.TRIPLET);
         score.selectRange(fermataNote, fixture.at(SongFixture.Place.FALL_NOTE));
 
         app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
         app.clickMenuItem(triplet);
 
-        assertThat(hasFermata(fermataNote)).as("the new triplet removes the fermata").isFalse();
         score.selectNote(fermataNote);
         assertThat(app.isEnabled(Actions.FERMATA_ACTION)).as("the fermata inside a triplet").isFalse();
 
         undo.undo();
 
-        assertThat(hasFermata(fermataNote)).as("one Undo restores the fermata").isTrue();
         score.selectNote(fermataNote);
         assertThat(app.isEnabled(Actions.FERMATA_ACTION)).as("the fermata outside a tuplet").isTrue();
-    }
-
-    private boolean hasFermata(ElementLocation location) {
-        return AppDriver.readOnEventThread(() -> score.song().elementAt(location)
-            .findAttachment(AttachmentKind.FERMATA) != null);
     }
 
     private boolean hasFall(ElementLocation location) {

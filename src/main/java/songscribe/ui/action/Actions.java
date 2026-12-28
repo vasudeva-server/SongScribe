@@ -347,6 +347,13 @@ public final class Actions {
             .findFirst();
     }
 
+    public static TupletAction tupletAction(TupletGrade grade) {
+        return TUPLET_ACTIONS.stream()
+            .filter(action -> action.getGrade() == grade)
+            .findFirst()
+            .orElseThrow();
+    }
+
     private static void resetToDefaults() {
         MODE_ACTION_GROUP.checkAndPerformIfUnchecked(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
         EditModeManager.getEntryState().reset();

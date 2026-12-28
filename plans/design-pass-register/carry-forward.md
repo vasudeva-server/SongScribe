@@ -594,9 +594,9 @@ the reason for it is still in hand.
   `e2e/LineOverlayTest.testThePreviewOfAnEighthNoteCarriesItsFlag` (25r). Both are untriaged. The fixture
   `beams-stems-and-slides.musicxml` serves `scripts/compare-rendering.sh` too.
 - **→ Pass 25j.** `UIAction` alone writes and reads the icon of an action, so it also shows itself on a button:
-  `configureButton` (`ui/action/UIAction.java:390`), `configureButtonWithoutToolTip` (`:399`) for a button that has a
-  tooltip of its own, and `showPropertyChange` (`:418`), which a button calls from `actionPropertyChanged`. `setIcon`
-  (`:369`) keeps an action to one kind of icon, a `FontIcon` or a drawn one. Do not move these to a helper in
+  `configureButton` (`ui/action/UIAction.java:390`), `showFaceOn` (`:406`) for a button that has a tooltip and a
+  selected state of its own, and `showPropertyChange` (`:418`), which a button calls from `actionPropertyChanged`.
+  `setIcon` (`:369`) keeps an action to one kind of icon, a `FontIcon` or a drawn one. Do not move these to a helper in
   `ui/component`: the keys would become public.
 - **→ Pass 25j.** Every action of `ToolbarButton` and `ToolbarToggleButton` is a `UIAction`, and both cast it with no test.
   A button with no action (`ModeCycleButton`, `BasePopupButton`) calls the constructor of `ToolbarToggleButton` with no

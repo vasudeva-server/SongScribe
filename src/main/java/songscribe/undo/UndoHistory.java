@@ -78,6 +78,12 @@ public final class UndoHistory {
         }
     }
 
+    private record LabelKeys(String plain, String labeled) {
+
+        static final LabelKeys UNDO = new LabelKeys(Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
+        static final LabelKeys REDO = new LabelKeys(Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);
+    }
+
     private final Deque<UndoStep> undoStack = new ArrayDeque<>();
     private final Deque<UndoStep> redoStack = new ArrayDeque<>();
 
@@ -224,21 +230,21 @@ public final class UndoHistory {
      * @return the text of the Undo command, which names no step when there is none
      */
     public String undoLabel() {
-        return composeLabel(undoStack, Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
+        return composeLabel(undoStack, LabelKeys.UNDO);
     }
 
     /** As {@link #undoLabel()}, for the step that {@link #redo()} makes again. */
     public String redoLabel() {
-        return composeLabel(redoStack, Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);
+        return composeLabel(redoStack, LabelKeys.REDO);
     }
 
-    private String composeLabel(Deque<UndoStep> stack, String plainKey, String labeledKey) {
+    private String composeLabel(Deque<UndoStep> stack, LabelKeys keys) {
         var step = stack.peek();
 
         if (step == null) {
-            return Strings.get(plainKey);
+            return Strings.get(keys.plain());
         }
 
-        return Strings.get(labeledKey, step.opName().text());
+        return Strings.get(keys.labeled(), step.opName().text());
     }
 }

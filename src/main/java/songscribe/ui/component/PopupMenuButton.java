@@ -64,7 +64,9 @@ public class PopupMenuButton extends BasePopupButton {
             popup.add(makeItem(action, itemStyle));
         }
 
-        setCurrentAction(defaultAction);
+        if (defaultAction != null) {
+            showOnFace(defaultAction);
+        }
     }
 
     private static JMenuItem makeItem(UIAction action, ItemStyle itemStyle) {
@@ -87,15 +89,7 @@ public class PopupMenuButton extends BasePopupButton {
         popup().add(item);
     }
 
-    public void setCurrentAction(@Nullable UIAction action) {
-        if (action == null) {
-            return;
-        }
-
-        action.configureButtonWithoutToolTip(this);
-
-        // The call above copies the action's check mark onto this button, whose own selected
-        // state means that its popup is shown.
-        setSelected(false);
+    protected final void showOnFace(UIAction action) {
+        action.showFaceOn(this);
     }
 }

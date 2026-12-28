@@ -32,7 +32,6 @@ import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.TupletAction;
 import songscribe.ui.menu.TupletMenuItems;
 
 public class TupletPopupButton extends PopupMenuButton {
@@ -42,20 +41,13 @@ public class TupletPopupButton extends PopupMenuButton {
     public TupletPopupButton(ScoreViewController controller) {
         super(
             Actions.TUPLET_ACTIONS,
-            tripletAction(),
+            Actions.tupletAction(TupletGrade.TRIPLET),
             ItemStyle.RADIO,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET)))
         );
         this.controller = controller;
         MessageSubscription.addProcessListener(this);
-    }
-
-    private static TupletAction tripletAction() {
-        return Actions.TUPLET_ACTIONS.stream()
-            .filter(action -> action.getGrade() == TupletGrade.TRIPLET)
-            .findFirst()
-            .orElseThrow();
     }
 
     @Override
@@ -92,7 +84,7 @@ public class TupletPopupButton extends PopupMenuButton {
 
         for (var action : Actions.TUPLET_ACTIONS) {
             if (menuState.validGrades().contains(action.getGrade())) {
-                setCurrentAction(action);
+                showOnFace(action);
                 return;
             }
         }

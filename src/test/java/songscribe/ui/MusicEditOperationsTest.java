@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -48,11 +49,13 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
+import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
+import songscribe.layout.LineLayouts;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.selection.SelectionCoordinator;
 
@@ -72,6 +75,9 @@ import static songscribe.dom.SpanFactory.tripletOver;
  * tuplet takes away, or the tuplet whose grade the user changes. Each tuplet that a new one over
  * other elements replaces is reported. A choice of the grade that the selected tuplet already has
  * changes nothing.
+ * <p>
+ * A fall toggled over notes of which some have one gives a fall to each that has none. It removes
+ * the falls only when every selected note has one.
  */
 class MusicEditOperationsTest extends UnitTest {
 
@@ -108,6 +114,11 @@ class MusicEditOperationsTest extends UnitTest {
      */
     private record StemCase(
         String description, List<String> notations, List<Place> beams, Place selected, Place turned) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
 
         Song song() {
             var song = compactSong(Key.NO_ACCIDENTALS, notations.toArray(String[]::new));
@@ -258,7 +269,13 @@ class MusicEditOperationsTest extends UnitTest {
      * @param triplets    the triplets already on the line
      * @param selection   the selected elements
      */
-    private record ReplacedTripletsCase(String description, List<ElementRange> triplets, ElementRange selection) {}
+    private record ReplacedTripletsCase(String description, List<ElementRange> triplets, ElementRange selection) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<ReplacedTripletsCase> replacedTripletsCases() {
         var lastThree = new ElementRange(3, 5);
@@ -298,6 +315,51 @@ class MusicEditOperationsTest extends UnitTest {
         assertThat(line.spanRegistry().findSpans(Tuplet.class))
             .extracting(Tuplet::range)
             .containsExactly(selection);
+    }
+
+    /**
+     * A selection of three notes, some of which have a fall before the toggle.
+     *
+     * @param description  the selection, as the test's display name
+     * @param fallsBefore  the indices of the notes that have a fall before the toggle
+     * @param fallsOnEvery whether every note has a fall afterward; when false, none has one
+     */
+    private record FallToggleCase(String description, List<Integer> fallsBefore, boolean fallsOnEvery) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<FallToggleCase> fallToggleCases() {
+        var everyNote = IntStream.rangeClosed(THREE_NOTES.begin(), THREE_NOTES.end()).boxed().toList();
+
+        return Stream.of(
+            new FallToggleCase("no note has a fall", List.of(), true),
+            new FallToggleCase("only the middle note has a fall", List.of(1), true),
+            new FallToggleCase("every note has a fall", everyNote, false)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fallToggleCases")
+    void testAFallToggleAddsToAMixedSelectionAndClearsOnlyAFullOne(FallToggleCase testCase) {
+        var song = compactSong(Key.NO_ACCIDENTALS, "Q Q Q");
+        var line = song.getLine(FIRST_LINE);
+        var write = new ElementWrite.SetSlide(Slide.FALL);
+
+        song.withModification(() -> {
+            for (var index : testCase.fallsBefore()) {
+                line.write(line.noteAt(index), write);
+            }
+        });
+        coordinator.selectRange(line, THREE_NOTES);
+
+        operations.toggleFall(LineLayouts.LYRIC_MEASUREMENT);
+
+        assertThat(IntStream.rangeClosed(THREE_NOTES.begin(), THREE_NOTES.end()))
+            .allSatisfy(index -> assertThat(line.noteAt(index).hasFall()).isEqualTo(testCase.fallsOnEvery()));
     }
 
     private static void putOnEveryElement(Line line, Supplier<? extends Attachment> mark) {

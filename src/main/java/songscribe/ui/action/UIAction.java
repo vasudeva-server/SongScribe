@@ -388,16 +388,7 @@ public abstract class UIAction extends AbstractAction {
 
     /** The call does not make this the action of {@code button}. */
     public void configureButton(AbstractButton button) {
-        configureButtonWithoutToolTip(button);
-        ToolTip.describe(button, this);
-    }
-
-    /**
-     * For a button that has a tooltip of its own. The call does not make this the action of
-     * {@code button}.
-     */
-    public void configureButtonWithoutToolTip(AbstractButton button) {
-        showIcon(button);
+        showFaceOn(button);
 
         var selected = (Boolean) getValue(SELECTED_KEY);
 
@@ -405,6 +396,15 @@ public abstract class UIAction extends AbstractAction {
             button.setSelected(selected);
         }
 
+        ToolTip.describe(button, this);
+    }
+
+    /**
+     * For a button that has a tooltip and a selected state of its own, which stay as they are. The
+     * call does not make this the action of {@code button}.
+     */
+    public void showFaceOn(AbstractButton button) {
+        showIcon(button);
         button.setEnabled(isEnabled());
         button.setActionCommand(getActionCommand());
         button.setName(getActionCommand());
@@ -509,7 +509,6 @@ public abstract class UIAction extends AbstractAction {
         // we have to check the entire context to see if the action can in fact be enabled.
         var scoreView = getScoreView();
         var elementRange = scoreView.getSelectionCoordinator().getSelectedElementRange();
-        var activeSelection = elementRange != null;
         var enable =
             enableFromInsertionPointMode() &&
                 enableInSelectMode(scoreView) &&
@@ -518,11 +517,8 @@ public abstract class UIAction extends AbstractAction {
                 enableFromMidiState() &&
                 enableFromDialogVisibility() &&
                 enableFromGraceEntry() &&
-                enableInRestMode(activeSelection) &&
                 enableFromSelectedElements(scoreView) &&
-                enableFromBarSelection(activeSelection) &&
-                (elementRange == null || enableFromSelection(elementRange, scoreView)) &&
-                enableFromDurationSelection(activeSelection) &&
+                (elementRange != null ? enableForSelection(elementRange, scoreView) : enableForNextEntry()) &&
                 enableFromSongState() &&
                 enableFromOwnRule();
         setEnabled(enable);
@@ -544,16 +540,6 @@ public abstract class UIAction extends AbstractAction {
     private boolean enableFromSelectedElements(ScoreView score) {
         return rules.acceptsSelection(
             score.getSelectionCoordinator().isLineSelected(), score.getRangeSize());
-    }
-
-    private boolean enableInRestMode(boolean activeSelection) {
-        if (!hasFlag(Flag.DISABLE_IN_REST_MODE)) {
-            return true;
-        }
-
-        return activeSelection
-            ? !getScoreView().getSelectionCoordinator().selectionHasRests()
-            : !EditModeManager.getEntryState().choices().restMode();
     }
 
     private boolean enableFromPlaybackState() {
@@ -582,33 +568,38 @@ public abstract class UIAction extends AbstractAction {
         );
     }
 
-    private boolean enableFromBarSelection(boolean activeSelection) {
-        //noinspection SimplifiableIfStatement
-        if (activeSelection) {
-            return true;
+    private boolean enableForSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
+        var coordinator = scoreView.getSelectionCoordinator();
+
+        if (hasFlag(Flag.DISABLE_IN_REST_MODE) && coordinator.selectionHasRests()) {
+            return false;
         }
 
-        return (
-            !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED) ||
-                !EditModeManager.getEntryState().choices().type().isNonDuration()
-        );
-    }
-
-    private boolean enableFromSelection(ElementRangeInLine elementRange, ScoreView scoreView) {
         if (this instanceof Reflectable<?> reflectable) {
             return reflectable.appliesTo(elementRange);
         }
 
-        return !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED)
-            || scoreView.getSelectionCoordinator().selectionHasDurations();
+        return !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED) || coordinator.selectionHasDurations();
     }
 
-    private boolean enableFromDurationSelection(boolean activeSelection) {
+    private boolean enableForNextEntry() {
+        return enableFromChosenRestMode() && enableFromChosenBar() && enableFromChosenGraceNote();
+    }
+
+    private boolean enableFromChosenRestMode() {
+        return !hasFlag(Flag.DISABLE_IN_REST_MODE) || !EditModeManager.getEntryState().choices().restMode();
+    }
+
+    private boolean enableFromChosenBar() {
+        return !hasFlag(Flag.DISABLE_WHEN_BAR_SELECTED)
+            || !EditModeManager.getEntryState().choices().type().isNonDuration();
+    }
+
+    private boolean enableFromChosenGraceNote() {
         // A grace note is always a single undotted pitched note, so rests and dots cannot
         // apply to it. Accidentals and articulations can, and stay enabled so the grace
         // note can be decorated before it is placed.
-        return activeSelection
-            || !hasFlag(Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED)
+        return !hasFlag(Flag.DISABLE_WHEN_GRACE_DURATION_SELECTED)
             || EditModeManager.getEntryState().choices().type() != ElementType.GRACE_QUAVER;
     }
 
