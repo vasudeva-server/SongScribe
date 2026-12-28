@@ -907,7 +907,7 @@ public final class ScoreView
     }
 
     /**
-     * Adds the editor as an overlay and makes it the active lyric editor.
+     * Call only when no lyric editor is open.
      */
     void addLyricEditor(LyricEditor editor) {
         addOverlay(editor);
@@ -915,8 +915,7 @@ public final class ScoreView
     }
 
     /**
-     * Removes the editor and repaints the area that it covered. Call only when a lyric editor is
-     * open.
+     * Call only when a lyric editor is open.
      */
     void removeLyricEditor() {
         var editor = activeLyricEditor;

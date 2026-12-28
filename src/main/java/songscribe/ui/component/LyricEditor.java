@@ -71,7 +71,6 @@ import songscribe.dom.LyricWrite;
 import songscribe.dom.OpName;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
-import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 import songscribe.font.FontKey;
@@ -91,10 +90,17 @@ import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
 
 /**
- * In-place lyric editor overlay, editing the active-script lyric of a single
- * {@link StaffElement}.
- *
- * <p>Invariant: while the editor is active, no external code path may mutate the song.
+ * The text field over the score in which the user types the lyric of one element.
+ * <p>
+ * At most one editor is open, and it edits the script that the view showed when it opened, even if
+ * the view shows another later. It holds a position in the song, and what is typed in it is not in
+ * the song yet. So a command that reads or changes the song must be disabled while the editor is
+ * open, or must first end the edit.
+ * <p>
+ * Enter, Tab, Shift-Tab, a loss of the focus and a click outside the editor write what the field
+ * holds into the song. Escape writes nothing that was typed. A commit that would make a line that
+ * fits overflow the staff is not made: the user sees one alert, and the editor stays open with its
+ * text.
  */
 public final class LyricEditor extends BaseTextField {
 
@@ -319,6 +325,9 @@ public final class LyricEditor extends BaseTextField {
 
     }
 
+    /**
+     * Leaves the bounds as they were, so {@link #recomputeBounds} must follow.
+     */
     void refreshForZoom() {
         var viewScale = score.getViewScale();
         var viewFont = viewScale.toViewFont(score.getSong().getFonts().getFont(FontKey.LYRICS));
@@ -432,6 +441,9 @@ public final class LyricEditor extends BaseTextField {
         super.processInputMethodEvent(event);
     }
 
+    /**
+     * A document that removes the line breaks from inserted text.
+     */
     @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
     private static class NewlineStrippingDocument extends PlainDocument {
         @Override
@@ -836,7 +848,7 @@ public final class LyricEditor extends BaseTextField {
     }
 
     /**
-     * Entry for a user gesture, whose own selection must be cleared first.
+     * Call only when no lyric editor is open, and only on an element that can take a syllable.
      */
     public static void deselectAndOpenOn(ScoreView score, LyricPosition<Line> position) {
         score.clearSelection();
@@ -869,7 +881,13 @@ public final class LyricEditor extends BaseTextField {
             return;
         }
 
-        if (commitEdit(new LyricEdit.ContinueWord()) == null) {
+        var edit = new LyricEdit.ContinueWord();
+
+        if (!ensureLyricFits(edit)) {
+            return;
+        }
+
+        if (commitEdit(edit) == null) {
             reject("lone hyphen with no word before it to continue onto this element");
             return;
         }
@@ -948,7 +966,13 @@ public final class LyricEditor extends BaseTextField {
     }
 
     private void extendChainBackward(String noPredecessorReason) {
-        if (commitEdit(new LyricEdit.ExtendMelismaBack()) == null) {
+        var edit = new LyricEdit.ExtendMelismaBack();
+
+        if (!ensureLyricFits(edit)) {
+            return;
+        }
+
+        if (commitEdit(edit) == null) {
             reject(noPredecessorReason);
             return;
         }
@@ -978,7 +1002,7 @@ public final class LyricEditor extends BaseTextField {
     }
 
     /**
-     * Closes the editor and tells the app that text editing ended.
+     * Writes nothing into the song. Call only on the open editor.
      */
     void endEditing() {
         close();

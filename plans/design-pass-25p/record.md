@@ -16,9 +16,9 @@ and one method of each of `src/test/java/songscribe/e2e/ZoomTest.java`
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -99,6 +99,11 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
+
+- **→ Step 8.** New or changed methods of `e2e/LyricEditorTest`, compiled and never run:
+  `testAPasteKeepsOnlyItsFirstWord`, `testMovingThroughTheNotesKeepsTheWordAndTheMelismaAndEscapeWritesNothing`,
+  `testAltWithAOrNInsertsTheAccentedLetterAndShiftMakesItACapital` and
+  `testLeavingTheEditorWritesTheSyllableAndTheScoreKeysWork`.
 
 ## Domain promises decided
 

@@ -25,7 +25,7 @@ import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -39,7 +39,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LyricNotes;
-import songscribe.dom.Script;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricLayoutBuilder;
@@ -68,16 +67,17 @@ import static org.assertj.core.api.Assertions.within;
  * lyric. Where a chain stops is unit-tested in {@code LyricChainTest}; this proves the editor's
  * refusal reaches the user. The beep of each refusal is checked by hand in {@code LyricEditor.md}.
  * <p>
- * The tests also cover what the editor writes when Enter commits pasted text, what happens to the
- * typed text when a command replaces or prints the song or the editor loses the focus, and a
- * syllable on a line's last note where the line has little room left. When the line can close up, a
- * hyphen shows after the syllable inside the staff. When it cannot, committing the syllable, with a
- * key or with a switch to another application, shows the alert one time, keeps the line as it was
- * and leaves the editor open.
+ * The tests also cover what happens to the typed text when a command replaces or prints the song,
+ * when the editor loses the focus and when the user clicks on the score, and a syllable on a line's
+ * last note where the line has little room left. When the line can close up, a hyphen shows after the
+ * syllable inside the staff. When it cannot, committing the syllable, with a key or with a switch to
+ * another application, shows the alert one time, keeps the line as it was and leaves the editor open.
  * <p>
- * Alt with A or N inserts an accented letter, and Shift makes it a capital. Tab moves the editor to
- * the next note and Shift-Tab moves it back. A syllable stops growing at a length limit, where typing
- * over a selected letter still works.
+ * Alt with A or N inserts an accented letter, Shift makes it a capital, and the character that macOS
+ * types for the same key press does not appear. Tab moves the editor to the next note and Shift-Tab
+ * moves it back, keeping the word and the melisma that each note is in. Escape writes nothing that
+ * was typed. A paste keeps only its first word, and a syllable stops growing at a length limit, where
+ * typing over a selected letter still works.
  */
 class LyricEditorTest extends E2ETest {
 
@@ -107,14 +107,20 @@ class LyricEditorTest extends E2ETest {
     /** How far apart two positions in staff spaces can be and still be the same. */
     private static final double TOLERANCE_SS = 0.0001;
 
+    /** How many notes {@link SongFixture#THREE_NOTES} holds. */
+    private static final int NOTES_OF_THREE_NOTES = 3;
+
     /** More letters than any syllable may hold. */
     private static final int MORE_LETTERS_THAN_A_SYLLABLE_HOLDS = 40;
+
+    /** A character that macOS types for an Option key press, as Option-A types this one. */
+    private static final String MAC_OPTION_CHARACTER = "\u00E5";
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
     private final PlaybackDriver playback = new PlaybackDriver();
 
-    private record FocusLossCase(String description, Consumer<AppDriver> loseFocus) {
+    private record LeaveCase(String description, BiConsumer<AppDriver, ScoreDriver> leave) {
 
         @Override
         public String toString() {
@@ -122,10 +128,32 @@ class LyricEditorTest extends E2ETest {
         }
     }
 
-    static Stream<FocusLossCase> focusLossCases() {
+    static Stream<LeaveCase> leaveCases() {
         return Stream.of(
-            new FocusLossCase("a Focus Score command", driver -> driver.clickMenuItem(Actions.FOCUS_SCORE_ACTION)),
-            new FocusLossCase("a switch to another application", AppDriver::switchToOtherApplicationAndBack));
+            new LeaveCase("a Focus Score command",
+                (driver, scoreDriver) -> driver.clickMenuItem(Actions.FOCUS_SCORE_ACTION)),
+            new LeaveCase("a switch to another application",
+                (driver, scoreDriver) -> driver.switchToOtherApplicationAndBack()),
+            new LeaveCase("a click on another note", (driver, scoreDriver) ->
+                scoreDriver.selectNote(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE))));
+    }
+
+    private record PasteCase(String description, String pasted, String kept) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<PasteCase> pasteCases() {
+        return Stream.of(
+            new PasteCase("spaces before two words", "  sri chinmoy", "sri"),
+            new PasteCase("punctuation after a word", "love, peace", "love"),
+            // The vowel signs and the virama are combining marks, not letters.
+            new PasteCase("a Devanagari word",
+                "\u0928\u092E\u0938\u094D\u0924\u0947 \u0926\u0941\u0928\u093F\u092F\u093E",
+                "\u0928\u092E\u0938\u094D\u0924\u0947"));
     }
 
     static Stream<String> chainKeys() {
@@ -379,25 +407,16 @@ class LyricEditorTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> LyricNotes.notation(score.song()));
     }
 
-    @Test
-    void testAPastedNoBreakSpaceCommittedWithEnterErasesTheLyric() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pasteCases")
+    void testAPasteKeepsOnlyItsFirstWord(PasteCase testCase) {
         score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
-        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
-        assertThat(lyrics.lyricNotationOfElement(note)).as("the note holds a syllable before the paste")
-            .isEqualTo(LyricEditorDriver.SYLLABLE);
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC));
 
-        lyrics.openLyricEditorOn(note);
-        GuiActionRunner.execute(() -> {
-            var editor = lyrics.activeEditor();
-            editor.selectAll();
-            editor.replaceSelection("\u00A0");
-        });
-        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        GuiActionRunner.execute(() -> lyrics.activeEditor().replaceSelection(testCase.pasted()));
 
-        assertThat(GuiActionRunner.execute(
-            () -> score.song().elementAt(note).getLyricForScript(Script.LATIN)))
-            .as("a pasted no-break space committed with Enter erases the lyric")
-            .isNull();
+        assertThat(editorText()).isEqualTo(testCase.kept());
+        lyrics.closeEditor();
     }
 
     @Test
@@ -407,8 +426,10 @@ class LyricEditorTest extends E2ETest {
 
         for (var keyCode : new int[]{KeyEvent.VK_A, KeyEvent.VK_N}) {
             lyrics.pressEditorKey(KeyStroke.getKeyStroke(keyCode, InputEvent.ALT_DOWN_MASK));
+            lyrics.type(MAC_OPTION_CHARACTER);
             lyrics.pressEditorKey(
                 KeyStroke.getKeyStroke(keyCode, InputEvent.ALT_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+            lyrics.type(MAC_OPTION_CHARACTER);
         }
 
         assertThat(editorText()).isEqualTo("\u0101\u0100\u00F1\u00D1");
@@ -428,6 +449,37 @@ class LyricEditorTest extends E2ETest {
         lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK));
         lyrics.assertEditorOn(first, "Shift-Tab moves back");
         lyrics.closeEditor();
+    }
+
+    @Test
+    void testMovingThroughTheNotesKeepsTheWordAndTheMelismaAndEscapeWritesNothing() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var first = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        lyrics.openLyricEditorOn(first);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("_");
+
+        lyrics.openLyricEditorOn(first);
+        lyrics.type("lo");
+
+        // Over the edited syllable, the untouched one and the melisma's stand-in, and off the end.
+        for (var press = 0; press < NOTES_OF_THREE_NOTES; press++) {
+            lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
+        }
+
+        var expected = List.of("lo-", LyricEditorDriver.SYLLABLE + MELISMA_MARK, STOPS_MARK);
+        assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE))
+            .as("Tab keeps the hyphen of the edited syllable, the melisma and its last carrier")
+            .isEqualTo(expected);
+
+        lyrics.openLyricEditorOn(first);
+        lyrics.type("x");
+        lyrics.closeEditor();
+
+        assertThat(lyrics.lyricNotationOfLine(ScoreDriver.FIRST_LINE)).as("Escape writes nothing typed")
+            .isEqualTo(expected);
     }
 
     @Test
@@ -475,11 +527,11 @@ class LyricEditorTest extends E2ETest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("focusLossCases")
-    void testTheScoreKeysWorkAfterTheEditorLosesTheFocus(FocusLossCase testCase) {
+    @MethodSource("leaveCases")
+    void testLeavingTheEditorWritesTheSyllableAndTheScoreKeysWork(LeaveCase testCase) {
         typeASyllableOnTheNoteWithoutOne();
 
-        testCase.loseFocus().accept(app);
+        testCase.leave().accept(app, score);
 
         assertTheEditIsOverAndTheScoreKeysWork();
     }
@@ -493,9 +545,9 @@ class LyricEditorTest extends E2ETest {
     private void assertTheEditIsOverAndTheScoreKeysWork() {
         var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
-            .as("the loss of the focus closes the lyric editor")
+            .as("leaving the editor closes it")
             .isNull();
-        assertThat(lyrics.lyricNotationOfElement(note)).as("the loss of the focus writes the syllable")
+        assertThat(lyrics.lyricNotationOfElement(note)).as("leaving the editor writes the syllable")
             .isEqualTo(LyricEditorDriver.SYLLABLE);
 
         score.selectNote(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE));
