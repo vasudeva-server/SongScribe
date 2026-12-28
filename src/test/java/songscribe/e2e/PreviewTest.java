@@ -21,11 +21,14 @@
 package songscribe.e2e;
 
 import java.awt.Cursor;
+import java.awt.MouseInfo;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -38,6 +41,7 @@ import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,16 +54,22 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Slide;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.ToggleNotationAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.playback.PlaybackController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -82,7 +92,9 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * The pointer that is hidden at rest over the preview shows again when select mode takes the preview away.
  * After a zoom from the keyboard puts another line under the pointer, the preview still shows when the
  * mouse then moves by one pixel. While Alt is held, no preview shows, also after a change of the song,
- * and it shows again when Alt is released.
+ * and it shows again when Alt is released, or after a visit to another application that takes the
+ * release. No preview shows during playback or while a paste waits for its place. A breath mark
+ * clicked between two notes of a glissando is entered and removes the glissando.
  */
 class PreviewTest extends E2ETest {
 
@@ -111,6 +123,7 @@ class PreviewTest extends E2ETest {
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(app);
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final PlaybackDriver playback = new PlaybackDriver();
 
     @AfterEach
     void turnTheDotAndTheSignOff() {
@@ -393,6 +406,100 @@ class PreviewTest extends E2ETest {
         app.pause();
     }
 
+    @Test
+    void testThePreviewShowsAgainWhenTheReleaseOfAltGoesToAnotherApplication() {
+        score.newSong();
+        hoverAt(THIRD_STEP);
+        sendAlt(KeyEvent.KEY_PRESSED, InputEvent.ALT_DOWN_MASK);
+        assertThat(score.isGhostShowing()).as("the preview shows while Alt is held").isFalse();
+
+        app.switchToOtherApplicationAndBack();
+
+        assertThat(requirePreviewHover().staffPosition())
+            .as("the preview stands where the pointer is")
+            .isEqualTo(THIRD_STEP);
+    }
+
+    @Test
+    void testNoPreviewShowsDuringPlaybackAndItShowsAgainAfterTheStop() {
+        score.loadFixture(SongFixture.MANY_LINES);
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        hoverAt(FIRST_STEP);
+        assertThat(score.isGhostShowing()).as("the preview shows before playback").isTrue();
+
+        // The key leaves the pointer on the staff, which a click on the button would not.
+        app.pressShortcut(PlaybackController.PLAY_STOP_ACTION);
+
+        try {
+            playback.awaitPlaybackStart();
+            app.robot().waitForIdle();
+            assertThat(score.isGhostShowing()).as("the preview shows during playback").isFalse();
+        } finally {
+            playback.stopPlayback();
+        }
+
+        playback.awaitPlaybackStop();
+        app.robot().waitForIdle();
+        assertThat(score.isGhostShowing()).as("the preview shows after playback").isTrue();
+    }
+
+    @Test
+    void testNoPreviewShowsWhileAPasteWaitsAndItShowsAgainAfterEscape() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.copyWithShortcut(SongFixture.THREE_NOTES.at(Place.SECOND_NOTE));
+        score.enterEditMode();
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        hoverAt(FIRST_STEP);
+        assertThat(score.isGhostShowing()).as("the preview shows before the paste").isTrue();
+
+        try {
+            app.pressShortcut(Actions.PASTE_ACTION);
+            assertThat(score.isPlacementPending()).as("the paste waits for its place").isTrue();
+            assertThat(score.isGhostShowing()).as("the preview shows while the paste waits").isFalse();
+        } finally {
+            score.cancelPendingPlacement();
+        }
+
+        assertThat(score.isGhostShowing()).as("the preview shows after Escape").isTrue();
+    }
+
+    @Test
+    void testABreathMarkClickedBetweenTwoNotesOfAGlissandoEntersItAndRemovesTheGlissando() {
+        score.newSong();
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, FIRST_STEP, THIRD_STEP);
+        var first = new ElementLocation(FIRST_LINE, 0);
+        var second = new ElementLocation(FIRST_LINE, 1);
+        // A glissando made on one selected note runs to it from the note before.
+        score.selectNote(second);
+        app.pressKey(ToggleNotationAction.GLISSANDO_KEYSTROKE);
+        assertThat(slideOf(first)).as("the key joins the two notes").isEqualTo(Slide.GLISSANDO);
+        score.deselectAll();
+        score.enterEditMode();
+        app.clickMenuItem(Actions.BREATH_MARK_ACTION);
+        var gap = score.insertionPointBefore(second, MIDDLE_STAFF_LINE);
+
+        app.robot().moveMouse(gap);
+        app.pause();
+        assertThat(score.isGhostShowing()).as("the gap shows the preview").isTrue();
+        app.clickAt(gap);
+
+        assertThat(score.elementTypes(FIRST_LINE))
+            .as("the breath mark stands between the notes")
+            .containsExactly(ElementType.CROTCHET, ElementType.BREATH_MARK, ElementType.CROTCHET);
+        assertThat(slideOf(first)).as("the glissando is removed").isNull();
+
+        undo.undo();
+
+        assertThat(score.elementTypes(FIRST_LINE))
+            .as("one Undo removes the breath mark")
+            .containsExactly(ElementType.CROTCHET, ElementType.CROTCHET);
+        assertThat(slideOf(first)).as("and restores the glissando").isEqualTo(Slide.GLISSANDO);
+    }
+
+    private @Nullable Slide slideOf(ElementLocation location) {
+        return GuiActionRunner.execute(() -> ((NoteElement) score.song().elementAt(location)).getSlide());
+    }
+
     private void assertOneElementEntered(int lineIndex, int countBefore) {
         assertThat(score.elementCount(lineIndex)).as("the click enters one element").isEqualTo(countBefore + 1);
     }
@@ -454,19 +561,53 @@ class PreviewTest extends E2ETest {
     }
 
     @Test
+    void testThePreviewStandsUnderThePointerAfterAPromptThatAPasteFollows() {
+        var fixture = SongFixture.TEMPO_CHANGE_ON_SECOND_NOTE;
+        score.loadFixture(fixture);
+        score.copyWithShortcut(fixture.at(Place.MARKED_NOTE));
+        score.enterEditMode();
+        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
+        var elementsBefore = score.elementCount(FIRST_LINE);
+        var pointer = score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), MIDDLE_STAFF_LINE);
+
+        try {
+            score.startPaste();
+            app.clickAt(pointer);
+            var prompt = dialogs.awaitAlert();
+            // Answers with no move of the pointer, which a click on the button would be.
+            dialogs.pressButtonByKeyboard(prompt, Strings.BUTTON_UPDATE);
+
+            assertOneElementEntered(FIRST_LINE, elementsBefore);
+            assertPreviewHasPlaceAfterClose(pointer);
+            var positionAfterPaste = score.staffPositionAt(FIRST_LINE, pointer);
+            assertThat(positionAfterPaste)
+                .as("the paste moves the staff under the pointer")
+                .isNotEqualTo(MIDDLE_STAFF_LINE);
+            assertThat(requirePreviewHover().staffPosition())
+                .as("the preview is where the pointer is on the staff after the paste")
+                .isEqualTo(positionAfterPaste);
+        } finally {
+            score.cancelPendingPlacement();
+        }
+    }
+
+    @Test
     void testThePreviewStandsUnderThePointerAfterADialogCloses() {
         score.newSong();
         hoverAt(FIRST_STEP);
         var dialog = dialogs.openSongSettings();
 
         // The dialog is modal, so the score hears nothing of this move.
-        hoverAt(THIRD_STEP);
+        var pointer = score.insertionPoint(FIRST_LINE, THIRD_STEP);
+        app.robot().moveMouse(pointer);
+        app.pause();
         // Closes the window without a move of the pointer, which a click on Cancel would be.
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
         app.pause();
 
         assertThat(dialogs.isShowing(dialog)).as("the dialog closes").isFalse();
+        assertPreviewHasPlaceAfterClose(pointer);
         assertThat(requirePreviewHover().staffPosition())
             .as("the preview stands where the pointer is now")
             .isEqualTo(THIRD_STEP);
@@ -621,6 +762,32 @@ class PreviewTest extends E2ETest {
 
         return AppDriver.readOnEventThread(() -> labels.stream().map(label -> ((JLabel) label).getText()).toList());
     }
+
+    /**
+     * The failure message tells why the preview has no place. With the pointer at
+     * {@code pointerOnScreen} and a mouse position in the score view, the app asked for that
+     * position too early. With the pointer elsewhere, the real mouse moved it.
+     */
+    private void assertPreviewHasPlaceAfterClose(Point pointerOnScreen) {
+        var read = AppDriver.readOnEventThread(() -> {
+            var hover = ScoreDriver.previewManager().hover();
+            var pointerInfo = MouseInfo.getPointerInfo();
+            var pointerNow = pointerInfo == null ? null : pointerInfo.getLocation();
+            var otherWindowAtPointer = pointerNow != null && Arrays.stream(Window.getWindows())
+                .anyMatch(window -> window != MainFrame.getInstance()
+                    && window.isShowing()
+                    && window.getBounds().contains(pointerNow));
+            var description = ("the preview has a place; mouse position in the score view: %s, pointer: %s,"
+                + " pointer put at: %s, another window shows at the pointer: %s").formatted(
+                    ScoreDriver.scoreView().getMousePosition(), pointerNow, pointerOnScreen, otherWindowAtPointer);
+
+            return new PlaceRead(hover != null, description);
+        });
+
+        assertThat(read.hasPlace()).as(read.description()).isTrue();
+    }
+
+    private record PlaceRead(boolean hasPlace, String description) {}
 
     private void hoverAt(StaffPosition staffPosition) {
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, staffPosition));

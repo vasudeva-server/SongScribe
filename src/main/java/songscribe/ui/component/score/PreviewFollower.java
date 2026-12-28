@@ -20,6 +20,8 @@
 
 package songscribe.ui.component.score;
 
+import javax.swing.SwingUtilities;
+
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.binding.Bindings;
@@ -32,6 +34,7 @@ import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.message.notification.PromptDidCloseNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.ScoreView;
@@ -65,7 +68,10 @@ public final class PreviewFollower {
         // A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
         // PreviewHover tracks document position, so without this it stays pinned to the pre-zoom
         // location.
-        bindings.onNotify(scoreView.zoomPercent(), previewManager::findMouseLineAndRefreshPreview);
+        bindings.onNotify(
+            scoreView.zoomPercent(),
+            () -> previewManager.findMouseLineAndRefreshPreview(PointerLookup.BLOCKED_BY_ANY_WINDOW)
+        );
     }
 
     @Handler
@@ -92,7 +98,20 @@ public final class PreviewFollower {
             return;
         }
 
-        previewManager.findMouseLineAndRefreshPreview();
+        refreshAfterWindowClose();
+    }
+
+    @Handler
+    public void promptDidClose(PromptDidCloseNotification message) {
+        refreshAfterWindowClose();
+    }
+
+    private void refreshAfterWindowClose() {
+        // Later, because work that follows the close in the same event, such as the edit that a
+        // prompt confirms or the end of a paste, places the preview by the other lookup, which can
+        // still find the closed window and take the preview down.
+        SwingUtilities.invokeLater(
+            () -> previewManager.findMouseLineAndRefreshPreview(PointerLookup.BLOCKED_BY_APP_WINDOWS));
     }
 
     /**
@@ -110,7 +129,12 @@ public final class PreviewFollower {
      */
     @Handler
     public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
-        previewManager.findMouseLineAndRefreshPreview();
+        var lookup = switch (message.getCause()) {
+            case OVERLAY_CLOSED, APPLICATION_RETURNED -> PointerLookup.BLOCKED_BY_APP_WINDOWS;
+            case RAISED_WITH_NO_BACKGROUND -> PointerLookup.BLOCKED_BY_ANY_WINDOW;
+        };
+
+        previewManager.findMouseLineAndRefreshPreview(lookup);
     }
 
     @Handler(priority = AFTER_LAYOUT_AND_CALLOUT_PRIORITY)

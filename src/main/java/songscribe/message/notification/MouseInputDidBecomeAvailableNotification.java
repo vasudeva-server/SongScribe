@@ -34,4 +34,21 @@ import songscribe.message.Message;
  * at launch.
  */
 public class MouseInputDidBecomeAvailableNotification extends Message {
+
+    public enum Cause {
+        OVERLAY_CLOSED,
+        APPLICATION_RETURNED,
+        /** The window came to the front with no background state before it, as at launch. */
+        RAISED_WITH_NO_BACKGROUND
+    }
+
+    private final Cause cause;
+
+    public MouseInputDidBecomeAvailableNotification(Cause cause) {
+        this.cause = cause;
+    }
+
+    public Cause getCause() {
+        return cause;
+    }
 }

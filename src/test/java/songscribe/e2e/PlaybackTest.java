@@ -91,10 +91,10 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testWithLoopOnPlayFromASingleSelectedNoteThenRepeatsTheSongFromItsBeginning() {
-        // Its half notes last long enough to be read while they play.
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        var first = SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE);
-        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        // Its quarter notes last long enough to be read while they play.
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
+        var first = SongFixture.REST_AND_QUARTER_NOTES.at(Place.FIRST_NOTE);
+        var selected = SongFixture.REST_AND_QUARTER_NOTES.at(Place.THIRD_NOTE);
         score.selectNote(selected);
         playback.loopPlayback();
 
@@ -106,8 +106,8 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testPlayWithANoteSelectedStopsAtTheEndOfTheSong() {
-        // Its half notes last long enough to see that playback started.
-        var fixture = SongFixture.REST_AND_HALF_NOTES;
+        // Its quarter notes last long enough to see that playback started.
+        var fixture = SongFixture.REST_AND_QUARTER_NOTES;
         score.loadFixture(fixture);
         score.selectNote(fixture.at(Place.FIRST_NOTE));
 
@@ -120,8 +120,8 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testPlayWithANoteSelectedStartsAtThatNote() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
+        var selected = SongFixture.REST_AND_QUARTER_NOTES.at(Place.THIRD_NOTE);
         score.selectNote(selected);
         // The slowest tempo keeps the first note lit long enough to be the one that is read.
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.PERCENT_50));
@@ -135,8 +135,8 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testRewindStopsTheSongAndTheNextPlayStartsAtItsBeginning() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        var selected = SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
+        var selected = SongFixture.REST_AND_QUARTER_NOTES.at(Place.THIRD_NOTE);
         score.selectNote(selected);
         // The slowest tempo keeps the first note lit long enough to be the one that is read.
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.PERCENT_50));
@@ -150,12 +150,12 @@ class PlaybackTest extends E2ETest {
         // The rest before the first note may or may not be shown as playing.
         assertThat(playback.firstPlayingNoteIndex(score, selected.lineIndex()))
             .as("the index of the first note that plays after Rewind")
-            .isLessThanOrEqualTo(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE).elementIndex());
+            .isLessThanOrEqualTo(SongFixture.REST_AND_QUARTER_NOTES.at(Place.FIRST_NOTE).elementIndex());
     }
 
     @Test
     void testTheInsertionPreviewHidesWhileTheSongPlaysAndComesBackWhenItStops() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         score.selectDuration(AppDriver.quarterNoteAction());
         app.robot().moveMouse(score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.pause();
@@ -215,7 +215,7 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testTheSongPlaysOnWhenAnotherTempoIsChosenInThePreferences() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         score.deselectAll();
         // Without a loop the song can end during the steps in Preferences, on a slow machine or in
         // the slow mode of the suite.
@@ -292,12 +292,12 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testAfterPlaybackACommandThatTheSelectionRefusesIsDisabledAndOneThatItAcceptsIsEnabled() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
 
-        // A run of half notes on different pitches takes no beam and no tie.
+        // A run of quarter notes on different pitches takes no beam and no tie.
         score.selectRange(
-            SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE),
-            SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE));
+            SongFixture.REST_AND_QUARTER_NOTES.at(Place.FIRST_NOTE),
+            SongFixture.REST_AND_QUARTER_NOTES.at(Place.THIRD_NOTE));
         var onTheRun = enabledStatesOfCommandsOnTheSelection();
         assertThat(onTheRun)
             .containsEntry(AppDriver.commandOf(AppDriver.actions().flipStemDirectionAction), true)
@@ -312,8 +312,8 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testTheSelectedRestIsStillSelectedAfterPlaybackStops() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        var rest = SongFixture.REST_AND_HALF_NOTES.at(Place.REST);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
+        var rest = SongFixture.REST_AND_QUARTER_NOTES.at(Place.REST);
         score.selectNote(rest);
 
         playAndStop();
@@ -325,7 +325,7 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testTheModeButtonAndItsShortcutAreOffDuringPlayback() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         app.clickToolbarButton(PlaybackDriver.actions().playStop());
 
         try {
@@ -344,8 +344,8 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testAnArrowKeyMovesNoNoteDuringPlayback() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
-        var note = SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
+        var note = SongFixture.REST_AND_QUARTER_NOTES.at(Place.FIRST_NOTE);
         score.selectNote(note);
         var start = score.staffPositionOf(note);
         playback.loopPlayback();
@@ -365,7 +365,7 @@ class PlaybackTest extends E2ETest {
 
     @Test
     void testSaveAndSaveAsAreDisabledWhileASongThatHasAFilePlays(@TempDir Path directory) {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES, directory.resolve("played.musicxml").toFile());
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES, directory.resolve("played.musicxml").toFile());
 
         try {
             assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save before playback").isTrue();

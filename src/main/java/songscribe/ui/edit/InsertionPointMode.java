@@ -179,9 +179,11 @@ public final class InsertionPointMode {
 
     private void exit(PendingPlacement placement, Outcome outcome) {
         pending = null;
+        // Before the notification, as in enter(): the banner hides the score from a lookup of what
+        // is under the pointer, which a handler makes.
+        placement.banner.drop();
         MessageCenter.post(new InsertionPointModeDidChangeNotification());
         clearTarget(placement);
-        placement.banner.drop();
 
         // The mode is idle first, so that a client can start a new placement from its callback.
         placement.client.insertionPointModeDidEnd(outcome);

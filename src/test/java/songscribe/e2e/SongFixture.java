@@ -251,10 +251,10 @@ enum SongFixture {
         Place.FIRST_NOTE_AFTER_REPEAT, onFirstLine(3))),
 
     /**
-     * A quarter rest, then seven half notes. No two neighbors are on one pitch, so none can be tied,
+     * A quarter rest, then seven quarter notes. No two neighbors are on one pitch, so none can be tied,
      * and there are enough notes to play for some seconds.
      */
-    REST_AND_HALF_NOTES("rest-and-half-notes", Map.of(
+    REST_AND_QUARTER_NOTES("rest-and-quarter-notes", Map.of(
         Place.REST, onFirstLine(0),
         Place.FIRST_NOTE, onFirstLine(1),
         Place.THIRD_NOTE, onFirstLine(3),

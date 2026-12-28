@@ -194,8 +194,7 @@ public final class AboutDialog extends JDialog {
         }
 
         // The window goes first: handlers of MouseInputDidBecomeAvailableNotification rely on it
-        // being gone (Component.getMousePosition() on a component that the window covered returns
-        // a real value only once the window is removed).
+        // no longer showing, for one in the question of what is under the pointer.
         dispose();
         activationGate.disarmForOverlay();
     }

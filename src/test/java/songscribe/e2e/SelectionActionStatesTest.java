@@ -45,7 +45,7 @@ class SelectionActionStatesTest extends E2ETest {
 
     @Test
     void testAnAccidentalIsEnabledForANoteSelectedAfterARest() {
-        var fixture = SongFixture.REST_AND_HALF_NOTES;
+        var fixture = SongFixture.REST_AND_QUARTER_NOTES;
         score.loadFixture(fixture);
 
         score.selectNote(fixture.at(SongFixture.Place.REST));

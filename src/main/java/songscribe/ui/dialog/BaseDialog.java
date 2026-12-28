@@ -250,8 +250,7 @@ public abstract class BaseDialog implements Disposable {
 
     private void tearDown() {
         // The window goes first: handlers of DialogVisibilityDidChangeNotification rely on the
-        // dialog being gone (Component.getMousePosition() on a component that the dialog covered
-        // returns a real value only once the window is removed).
+        // dialog no longer showing, for one in the question of what is under the pointer.
         dialog.dispose();
         membership.close();
         dispose();

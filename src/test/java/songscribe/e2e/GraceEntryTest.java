@@ -302,7 +302,7 @@ class GraceEntryTest extends E2ETest {
 
     @Test
     void testTheGraceNoteButtonStaysDisabledWhenEscapeEndsGraceEntryDuringPlayback() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         var before = score.elementsOf(FIRST_LINE);
         score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
@@ -329,7 +329,7 @@ class GraceEntryTest extends E2ETest {
 
     @Test
     void testTheModeButtonStaysDisabledWhenPlaybackStopsDuringGraceEntry() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         score.awaitHostCanBePlaced();
@@ -386,7 +386,7 @@ class GraceEntryTest extends E2ETest {
 
     @Test
     void testAClickDuringPlaybackLeavesTheGraceNoteWaitingForItsHost() {
-        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
+        score.loadFixture(SongFixture.REST_AND_QUARTER_NOTES);
         var sizeBefore = score.elementsOf(FIRST_LINE).size();
         score.selectDuration(AppDriver.graceEighthNoteAction());
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));

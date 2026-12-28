@@ -194,6 +194,22 @@ final class DialogDriver {
         });
     }
 
+    /** Leaves the pointer where it is. */
+    void pressButtonByKeyboard(AbstractContainerFixture<?, ?, ?> window, String buttonKey) {
+        var button = button(window, Strings.get(buttonKey)).target();
+        // Not the focus or key methods of the fixture, which move the mouse onto the button.
+        GuiActionRunner.execute(() -> {
+            button.requestFocusInWindow();
+        });
+        app.robot().waitForIdle();
+        app.pause();
+        assertThat(AppDriver.readOnEventThread(button::isFocusOwner)).as("the button has the focus").isTrue();
+        app.robot().pressAndReleaseKey(KeyEvent.VK_SPACE);
+
+        app.robot().waitForIdle();
+        app.pause();
+    }
+
     void pressButton(AbstractContainerFixture<?, ?, ?> window, String text) {
         button(window, text).click();
 

@@ -97,8 +97,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -106,8 +106,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -115,8 +115,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -124,8 +124,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -133,8 +133,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -142,8 +142,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <note>
         <pitch>
@@ -151,8 +151,8 @@
           <alter>-1</alter>
           <octave>4</octave>
         </pitch>
-        <duration>26880</duration>
-        <type>half</type>
+        <duration>13440</duration>
+        <type>quarter</type>
       </note>
       <barline location="right">
         <bar-style>none</bar-style>

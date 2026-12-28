@@ -164,6 +164,9 @@ when the user changes the decision.
   the second click always acts on the score, so in note entry it enters a note. An earlier click on the score
   changes nothing about this. The user called a check of a file window of the system unimportant, so add no test
   and no manual check for it.
+- When a window of the app closes over a staff, or the user comes back to the app, the insertion preview comes back
+  under a pointer at rest, also when a floating window of another application lies there. After any other action,
+  such as a zoom or an edit by keyboard, the preview stays away under such a window.
 - When the app starts with the pointer at rest on a staff, the insertion preview acts on each system as it did
   before design pass 25g: outside macOS it shows about 0.3 seconds after the window opens. The user left this as
   it is: do not ask again, and do not change it without a request.

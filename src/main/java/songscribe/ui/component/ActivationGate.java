@@ -28,6 +28,7 @@ import javax.swing.JRootPane;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
+import songscribe.message.notification.MouseInputDidBecomeAvailableNotification.Cause;
 import songscribe.util.Debounce;
 
 /**
@@ -104,11 +105,11 @@ public final class ActivationGate {
     /**
      * Call this after the window of the overlay is gone. A handler of
      * {@link MouseInputDidBecomeAvailableNotification} reads the mouse position, which is null in
-     * the main window while another window covers the pointer.
+     * the main window while another window of the application shows over the pointer.
      */
     public void disarmForOverlay() {
         overlayArmed = false;
-        releaseMouseInput();
+        releaseMouseInput(Cause.OVERLAY_CLOSED);
     }
 
     /**
@@ -136,15 +137,16 @@ public final class ActivationGate {
         // the message a second time.
         raiseWithoutPressDebounce.cancel();
 
+        var cause = backgrounded ? Cause.APPLICATION_RETURNED : Cause.RAISED_WITH_NO_BACKGROUND;
         backgrounded = false;
-        releaseMouseInput();
+        releaseMouseInput(cause);
     }
 
-    private void releaseMouseInput() {
+    private void releaseMouseInput(Cause cause) {
         updateGlassPane();
 
         if (!holdsMouseInput()) {
-            MessageCenter.post(new MouseInputDidBecomeAvailableNotification());
+            MessageCenter.post(new MouseInputDidBecomeAvailableNotification(cause));
         }
     }
 

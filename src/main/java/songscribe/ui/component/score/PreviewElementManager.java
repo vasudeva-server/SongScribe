@@ -144,7 +144,7 @@ public final class PreviewElementManager {
         replaceElement(element);
 
         if (element != null) {
-            placeUnderPointer(currentMouseLine);
+            placeUnderPointer(currentMouseLine, PointerLookup.BLOCKED_BY_ANY_WINDOW);
         }
 
         previewDidChange();
@@ -254,7 +254,7 @@ public final class PreviewElementManager {
         // are the old ones until Swing validates it. A pointer converted with both gets a wrong
         // staff position.
         scoreView.getScrollPane().validate();
-        findMouseLineAndPlace();
+        findMouseLineAndPlace(PointerLookup.BLOCKED_BY_ANY_WINDOW);
         previewDidChange();
     }
 
@@ -262,19 +262,19 @@ public final class PreviewElementManager {
      * For an external change after which the mouse may be over different content without having
      * fired an AWT mouse event.
      */
-    public void findMouseLineAndRefreshPreview() {
-        updateOverlays(findMouseLineAndPlace());
+    public void findMouseLineAndRefreshPreview(PointerLookup lookup) {
+        updateOverlays(findMouseLineAndPlace(lookup));
     }
 
-    private OverlayUpdate findMouseLineAndPlace() {
-        currentMouseLine = findMouseLine();
+    private OverlayUpdate findMouseLineAndPlace(PointerLookup lookup) {
+        currentMouseLine = findMouseLine(lookup);
 
-        return placeUnderPointer(currentMouseLine);
+        return placeUnderPointer(currentMouseLine, lookup);
     }
 
     /** Null if the mouse is over no line. */
-    private @Nullable LineComponent findMouseLine() {
-        var pointerInViewPx = pointerInScoreView();
+    private @Nullable LineComponent findMouseLine(PointerLookup lookup) {
+        var pointerInViewPx = pointerInScoreView(lookup);
 
         if (pointerInViewPx == null) {
             return null;
@@ -294,9 +294,9 @@ public final class PreviewElementManager {
         return null;
     }
 
-    /** Null when the pointer is outside the score view or over the active lyric editor. */
-    private @Nullable Point pointerInScoreView() {
-        var pointerInViewPx = scoreView.getMousePosition();
+    /** Null when {@code lookup} answers null, and over the active lyric editor. */
+    private @Nullable Point pointerInScoreView(PointerLookup lookup) {
+        var pointerInViewPx = lookup.positionIn(scoreView);
 
         if (pointerInViewPx == null) {
             return null;
@@ -666,18 +666,18 @@ public final class PreviewElementManager {
 
     /** Safe to call at any time: where no preview is allowed, it takes the preview down. */
     public void refreshPreview() {
-        updateOverlays(placeUnderPointer(currentMouseLine));
+        updateOverlays(placeUnderPointer(currentMouseLine, PointerLookup.BLOCKED_BY_ANY_WINDOW));
     }
 
     /** @param lc the line that the pointer is on, or null when it is on none */
-    private OverlayUpdate placeUnderPointer(@Nullable LineComponent lc) {
+    private OverlayUpdate placeUnderPointer(@Nullable LineComponent lc, PointerLookup lookup) {
         // A view with no main window has no line under the pointer, and in a process with no display
         // the question for the pointer position throws.
         if (lc == null) {
             return takeDownIfPlaced();
         }
 
-        var pointerInViewPx = pointerInScoreView();
+        var pointerInViewPx = pointerInScoreView(lookup);
 
         if (pointerInViewPx == null) {
             return takeDownIfPlaced();

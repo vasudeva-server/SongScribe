@@ -49,6 +49,7 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.ActionReflector;
 import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.component.score.PointerLookup;
 import songscribe.ui.component.score.PressOwner;
 import songscribe.ui.component.score.PreviewElementManager;
 
@@ -470,7 +471,7 @@ public final class GraceEntry {
         }
 
         // After a drag, the pointer can be on another line than the one that the last mouse event was for.
-        previewManager.findMouseLineAndRefreshPreview();
+        previewManager.findMouseLineAndRefreshPreview(PointerLookup.BLOCKED_BY_ANY_WINDOW);
     }
 
     private void joinToNextNote(ButtonHeld grace, DragOutcome.Connect connect) {
