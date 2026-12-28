@@ -20,18 +20,35 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
+import java.awt.Rectangle;
+import javax.swing.SwingUtilities;
+
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
+import songscribe.engraving.StaffPosition;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
+import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.containsColor;
 
 /**
  * A press with Shift down on an element of the line that holds the selected range keeps the
  * selection. Every other press replaces it.
  */
 class MouseSelectionTest extends E2ETest {
+
+    /** How far to each side of the press the edge of the selection band is looked for. */
+    private static final int BAND_EDGE_REACH_VIEW_PX = 3;
+
+    /** How many staff positions down a note is dragged. */
+    private static final int DRAGGED_STAFF_POSITIONS = 2;
+
+    private final UndoDriver undo = new UndoDriver(app);
 
     @Test
     void testAClickOnANoteOfASelectedRangeSelectsOnlyThatNote() {
@@ -59,6 +76,58 @@ class MouseSelectionTest extends E2ETest {
         app.clickWithShiftAfterPressAt(score.elementScreenPoint(thirdNote));
 
         assertSelected("only the third note is selected", ElementRange.single(thirdNote.elementIndex()));
+    }
+
+    @Test
+    void testADragInSelectModeDrawsTheSelectionBandFromThePress() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.enterSelectMode();
+        var press = score.insertionPoint(ScoreDriver.FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(ScoreDriver.FIRST_LINE));
+        var bandEdge = AppDriver.readOnEventThread(() -> {
+            var pressInLine = new Point(press);
+            SwingUtilities.convertPointFromScreen(pressInLine, lineComponent);
+
+            return new Rectangle(
+                pressInLine.x - BAND_EDGE_REACH_VIEW_PX, 0, BAND_EDGE_REACH_VIEW_PX * 2, lineComponent.getHeight());
+        });
+        assertThat(containsColor(capture(lineComponent), bandEdge, ScoreColors.getSelectionColor()))
+            .as("no band shows before the drag").isFalse();
+
+        app.robot().pressMouse(press, LEFT_BUTTON);
+
+        try {
+            app.pause();
+            app.robot().moveMouse(score.elementScreenPoint(fixture.at(Place.SECOND_NOTE)));
+            app.pause();
+
+            assertThat(containsColor(capture(lineComponent), bandEdge, ScoreColors.getSelectionColor()))
+                .as("the band's edge is drawn where the button was pressed").isTrue();
+        } finally {
+            app.robot().releaseMouseButtons();
+            app.pause();
+        }
+    }
+
+    @Test
+    void testADragOfANoteMovesItsPitchAndUndoPutsItBack() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.enterSelectMode();
+        var note = fixture.at(Place.FIRST_NOTE);
+        var before = score.staffPositionOf(note);
+        var from = score.elementScreenPoint(note);
+
+        app.drag(from, score.pointStaffPositionsAway(from, DRAGGED_STAFF_POSITIONS));
+
+        assertThat(score.staffPositionOf(note))
+            .as("the note takes the pitch it was dragged to")
+            .isEqualTo(new StaffPosition(before.value() + DRAGGED_STAFF_POSITIONS));
+
+        undo.undo();
+
+        assertThat(score.staffPositionOf(note)).as("undo restores the pitch").isEqualTo(before);
     }
 
     private void assertSelected(String description, ElementRange expected) {

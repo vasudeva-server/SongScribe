@@ -21,9 +21,9 @@ drivers are `HitRegionDriver.java` and `ScoreDriver.java`. `GraceEntryTest.java`
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | Review complete, 13 findings fixed. Changed: `Line.findElementIndex` answers null for an element that left the line; `Press.Refused` is the press during playback; `LineComponent.layoutXSs` is public and the one conversion of the mouse's X; `isSelectionActive` is `maySelect`; the key that a double-click edits has a unit test, and the e2e test of the cautionary is deleted. The advisor declined four: the second hit map of `HitRegionDriver`, the comment on `LinePointer.lookUp`, the stored values of `LinePointer`, and a unit test for `LinePointer`. No workaround, no open finding, no decision of the user. |
-| 8a Suite gate | ⏳ | n/a | — | e2e not run since: `HitRegionDriver.hitPixelsOnEventThread` changed, and `spanMarkCases` of `ScoreMarkSelectionTest` gained the glissando row. Step 7 changed the color check of `testAClickOnAMarkThatSpansNotesSelectsItAndDrawsItSelected`, and added a unit test to `LayoutHitTesterTest`; neither has run. |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Review complete, 13 findings fixed. Changed: `Line.findElementIndex` answers null for an element that left the line; `Press.Refused` is the press during playback; `LineComponent.layoutXSs` is public and the one conversion of the mouse's X; `isSelectionActive` is `maySelect`; the key that a double-click edits has a unit test, and the e2e test of the cautionary is deleted. The advisor declined four: the second hit map of `HitRegionDriver`, the comment on `LinePointer.lookUp`, the stored values of `LinePointer`, and a unit test for `LinePointer`. No workaround, no open finding, no decision of the user. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

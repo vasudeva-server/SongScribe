@@ -52,10 +52,13 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceEntry;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
+import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.containsColor;
 
 /**
  * Grace entry from the press that places a grace note to the click that places its host, with
@@ -144,6 +147,45 @@ class GraceEntryTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(graceNote::getSlide))
             .as("the grace note is paired with the next note")
             .isEqualTo(Slide.GLISSANDO);
+    }
+
+    @Test
+    void testAGraceNoteHeldOverTheNextNoteShowsTheirGlissando() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var firstNote = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        var graceIndex = firstNote.elementIndex() + 1;
+        var elementCountBefore = score.elementsOf(FIRST_LINE).size();
+        var press = score.insertionPointAfter(firstNote, HOST_STAFF_POSITION);
+
+        score.selectDuration(AppDriver.graceEighthNoteAction());
+        app.robot().pressMouse(press, LEFT_BUTTON);
+
+        try {
+            holdForADrag();
+            assertAGraceNoteWasPlaced(elementCountBefore);
+            var graceBounds = score.elementBoundsInLine(new ElementLocation(FIRST_LINE, graceIndex));
+            var nextBounds = score.elementBoundsInLine(new ElementLocation(FIRST_LINE, graceIndex + 1));
+            assertThat(hasPreviewColorBetween(graceBounds, nextBounds))
+                .as("no glissando shows before the drag").isFalse();
+
+            var nextNote = score.elementScreenPoint(new ElementLocation(FIRST_LINE, graceIndex + 1));
+            app.robot().moveMouse(new Point(nextNote.x + DRAG_PAST_THE_NEXT_NOTE_VIEW_PX, press.y));
+            app.pause();
+
+            assertThat(hasPreviewColorBetween(graceBounds, nextBounds))
+                .as("the glissando shows between the two notes while the button is held").isTrue();
+        } finally {
+            app.robot().releaseMouseButtons();
+            app.pause();
+        }
+    }
+
+    private boolean hasPreviewColorBetween(Rectangle left, Rectangle right) {
+        var lineComponent = AppDriver.readOnEventThread(() -> score.lineComponentOf(FIRST_LINE));
+        var image = capture(lineComponent);
+        var between = new Rectangle(left.x + left.width, 0, right.x - left.x - left.width, image.getHeight());
+
+        return containsColor(image, between, ScoreColors.getPreviewElementColor());
     }
 
     @Test
