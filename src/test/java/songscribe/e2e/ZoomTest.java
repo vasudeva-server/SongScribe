@@ -21,6 +21,8 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.util.Arrays;
@@ -30,6 +32,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JSlider;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicSliderUI;
 
@@ -73,6 +76,11 @@ class ZoomTest extends E2ETest {
         app.pressShortcut(AppDriver.actions().zoomOutAction);
         assertEveryControlShows(STOP_BELOW_THE_HIGHEST.getPercent());
         assertThat(app.isEnabled(AppDriver.actions().zoomInAction)).as("Zoom In below the highest zoom").isTrue();
+
+        app.pressKey(KeyStroke.getKeyStroke(
+            KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK));
+        assertEveryControlShows(ZoomPercent.MAX);
+        app.pressShortcut(AppDriver.actions().zoomOutAction);
 
         openPercentMenu();
         assertThat(checkedStops()).as("the menu checks the zoom of the score")

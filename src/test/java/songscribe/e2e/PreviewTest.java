@@ -53,6 +53,7 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.PreviewSlot;
+import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.StatusBar;
@@ -478,9 +479,13 @@ class PreviewTest extends E2ETest {
         score.newSong();
         score.selectDuration(AppDriver.eighthNoteAction());
         app.pressShortcut(AppDriver.actions().dotAction);
+        score.enterSelectMode();
 
         score.newSong();
 
+        assertThat(AppDriver.readOnEventThread(() -> score.scoreView().getMode()))
+            .as("a new document starts in edit mode")
+            .isEqualTo(Mode.EDIT);
         assertThat(app.isButtonSelected(AppDriver.quarterNoteAction())).as("the quarter note is chosen").isTrue();
         assertThat(app.isButtonSelected(AppDriver.eighthNoteAction())).as("the eighth note is not").isFalse();
         assertThat(app.isButtonSelected(AppDriver.actions().dotAction)).as("no dot is chosen").isFalse();
