@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -31,6 +32,7 @@ import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
@@ -42,6 +44,8 @@ import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.SaveAction;
+import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.PreferencesDialog;
@@ -58,9 +62,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * button, whose tooltip gives the reason; which rule blocks playback is a declaration in
  * {@link songscribe.lint.LintRule}. A command that the selection refuses is still disabled after
  * playback, and one that it accepts is enabled again. The selection is the same after playback
- * stops. While the song plays, a double-click on the title opens no dialog, and an arrow key moves no
- * note. What the sequence holds
- * for a song is unit-tested in {@code songscribe.midi}.
+ * stops. While the song plays, a double-click on the title opens no dialog, an arrow key moves no
+ * note, and Save and Save As are disabled. What the sequence holds for a song is unit-tested in
+ * {@code songscribe.midi}.
  */
 class PlaybackTest extends E2ETest {
 
@@ -329,6 +333,33 @@ class PlaybackTest extends E2ETest {
     private StaffPosition staffPositionOf(ElementLocation location) {
         return AppDriver.readOnEventThread(
             () -> ((NoteElement) score.song().elementAt(location)).getStaffPosition());
+    }
+
+    @Test
+    void testSaveAndSaveAsAreDisabledWhileASongThatHasAFilePlays(@TempDir Path directory) {
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES, directory.resolve("played.musicxml").toFile());
+
+        try {
+            assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save before playback").isTrue();
+            playback.loopPlayback();
+            app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
+            playback.awaitPlaybackStart();
+
+            assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save during playback").isFalse();
+            assertThat(isFileMenuItemEnabled(SaveAsAction.class)).as("Save As during playback").isFalse();
+
+            playback.stopPlayback();
+            playback.awaitPlaybackStop();
+            app.robot().waitForIdle();
+            assertThat(isFileMenuItemEnabled(SaveAction.class)).as("Save after playback").isTrue();
+        } finally {
+            playback.stopPlayback();
+            app.forgetCurrentFile();
+        }
+    }
+
+    private boolean isFileMenuItemEnabled(Class<? extends UIAction> actionClass) {
+        return app.isMenuItemEnabled(actionClass.getSimpleName(), item -> actionClass.isInstance(item.getAction()));
     }
 
     private void playAndStop() {

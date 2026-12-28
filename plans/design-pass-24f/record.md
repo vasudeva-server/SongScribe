@@ -28,9 +28,9 @@ other e2e tests that perform these actions (`OpenFileTest`, `SaveFileTest`, `Swi
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | Result of `/check --pass 24f`: one function in `MenuController` gives the folder text of an Open Recent entry, with the new `MenuControllerTest`. Where an entry shows its whole folder path, the path now starts with its drive or first slash, or with `~` for the home folder. `AttachmentOpenAction` is now `MarkDialogOpenAction`, and `Actions.zoomStopAction` returns null for a stop with no shortcut. Decision of the user: Save is dimmed during playback (*Settled promises*). The save that the question about unsaved changes makes still works during playback. Decisions of the advisor: the File menu creates the Quit command itself, because it is the only reader, on systems other than macOS; an Open Recent command has no command identifier, because nothing reads it. Nothing was declined, and no finding is left open. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result of `/check --pass 24f`: one function in `MenuController` gives the folder text of an Open Recent entry, with the new `MenuControllerTest`. Where an entry shows its whole folder path, the path now starts with its drive or first slash, or with `~` for the home folder. `AttachmentOpenAction` is now `MarkDialogOpenAction`, and `Actions.zoomStopAction` returns null for a stop with no shortcut. Decision of the user: Save is dimmed during playback (*Settled promises*). The save that the question about unsaved changes makes still works during playback. Decisions of the advisor: the File menu creates the Quit command itself, because it is the only reader, on systems other than macOS; an Open Recent command has no command identifier, because nothing reads it. Nothing was declined, and no finding is left open. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | No drawing package reached, no comparison. Passed: `PlaybackTest.testSaveAndSaveAsAreDisabledWhileASongThatHasAFilePlays`, `SaveFileTest.testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState`. Window > Minimize and Window > Zoom get no e2e test, by a decision of the user: the system controls them. The affected tests passed. |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

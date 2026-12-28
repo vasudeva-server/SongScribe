@@ -38,6 +38,7 @@ import songscribe.Strings;
 import songscribe.io.SongFormat;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
+import songscribe.ui.action.QuitAction;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
@@ -57,8 +58,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * cannot be printed. The lint checks are unit-tested.
  * <p>
  * Cancel and Escape at Revert to Saved keep the edit made after the save, the modified mark and the
- * undo step. Cancel at the question that File > New asks about unsaved changes keeps the song open
- * and modified.
+ * undo step. Cancel at the question that File > New or File > Close Window asks about unsaved
+ * changes keeps the song open and modified.
  * <p>
  * The unsaved-changes mark in the window title and the state of Revert to Saved follow a save, an
  * Undo past it, a Redo back to it and a revert; which positions in the undo history are clean is
@@ -249,6 +250,21 @@ class SaveFileTest extends E2ETest {
         var song = AppDriver.readOnEventThread(score::song);
 
         var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
+        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        dialogs.pressCancel(saveChanges);
+
+        assertThat(AppDriver.readOnEventThread(score::song)).as("the same song is open").isSameAs(song);
+        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
+    }
+
+    @Test
+    void testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState() {
+        score.newSong();
+        commitPlace(UNSAVED_PLACE);
+        var song = AppDriver.readOnEventThread(score::song);
+
+        var saveChanges = dialogs.awaitAlertFromMenu(
+            "File > Close Window", item -> item.getAction() instanceof QuitAction);
         saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
         dialogs.pressCancel(saveChanges);
 

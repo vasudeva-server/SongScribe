@@ -167,11 +167,21 @@ final class ScoreDriver {
      * changes the song, the document is modified and no Undo makes it unmodified.
      */
     void loadFixture(SongFixture fixture) {
-        start(() -> {
-            var loaded = Fixtures.load(fixture.fileName());
+        start(() -> fixtureDocument(fixture, null));
+    }
 
-            return new SongDocument(loaded.song(), loaded.report(), null);
-        });
+    /**
+     * Starts a test as {@link #loadFixture(SongFixture)}, on a document whose file is {@code file}.
+     * Nothing is written. Forget the file with {@link AppDriver#forgetCurrentFile} after the test.
+     */
+    void loadFixture(SongFixture fixture, File file) {
+        start(() -> fixtureDocument(fixture, file));
+    }
+
+    private static SongDocument fixtureDocument(SongFixture fixture, @Nullable File file) throws Exception {
+        var loaded = Fixtures.load(fixture.fileName());
+
+        return new SongDocument(loaded.song(), loaded.report(), file);
     }
 
     private void start(Callable<SongDocument> source) {
