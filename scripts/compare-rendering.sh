@@ -99,10 +99,11 @@ render() {
 }
 
 # The exit status of compile.sh is 0 also when the compile fails. Only its last line tells.
+# The compile.sh of an older base builds the project of the current directory, not its own.
 base_compiles() {
   local log="$OUTPUT_DIR/base-compile.log"
 
-  "$base_tree/scripts/compile.sh" --test >"$log" 2>&1 || true
+  (cd "$base_tree" && ./scripts/compile.sh --test) >"$log" 2>&1 || true
   [[ "$(tail -n 1 "$log")" == "SUCCESS" ]]
 }
 

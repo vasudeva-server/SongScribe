@@ -43,9 +43,9 @@ Tests:
 | 4 Contracts | ✅ | n/a | — |  |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7 Review | ⏳ | n/a | — | Result: no production bug; 38 of 39 findings fixed. Commands take one `ActionContext`; the bus is a library bus with no threads; a message takes only text where its pattern takes text; a whole number of 1,000 or more in a report location or the zoom has no thousands separator. The advisor decided that `MusicXmlVersion` has `isBefore` and no `Comparable`, and declined to delete the test helper `EditRelay`, because tests need several listeners on one song. `scripts/compare-rendering.sh` uses the renderer of the base when this tree's does not compile there. E2e tests new or changed and not run: `ClickGestureTest.testAReturnWithoutAClickHoldsClicksBackForAMomentAndTheNextClickEntersANote`, `SongSettingsDialogTest.testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert`. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | Result: no production bug; 38 of 39 findings fixed. Commands take one `ActionContext`; the bus is a library bus with no threads; a message takes only text where its pattern takes text; a whole number of 1,000 or more in a report location or the zoom has no thousands separator. The advisor decided that `MusicXmlVersion` has `isBefore` and no `Comparable`, and declined to delete the test helper `EditRelay`, because tests need several listeners on one song. `scripts/compare-rendering.sh` uses the renderer of the base when this tree's does not compile there. E2e tests new or changed and not run: `ClickGestureTest.testAReturnWithoutAClickHoldsClicksBackForAMomentAndTheNextClickEntersANote`, `SongSettingsDialogTest.testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert`. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
