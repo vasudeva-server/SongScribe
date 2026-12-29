@@ -20,26 +20,38 @@
 
 package songscribe.ui.component;
 
+import java.awt.RenderingHints;
 import java.io.File;
 import java.time.Duration;
-import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.extras.FlatInspector;
+import com.formdev.flatlaf.extras.FlatUIDefaultsInspector;
+import com.formdev.flatlaf.util.SystemInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.error.RuntimeError;
+import songscribe.error.UserMessage;
+import songscribe.font.LocalFonts;
+import songscribe.font.SourceSans3Font;
 import songscribe.message.MessageCenter;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.ui.AppearanceManager;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.component.score.EntryGesture;
+import songscribe.ui.component.score.PreviewFollower;
 import songscribe.ui.playback.MidiController;
+import songscribe.util.LogUtils;
 
 /** The launch of the application, from the splash to the first startup action. */
 public final class Startup {
@@ -53,7 +65,7 @@ public final class Startup {
     private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
 
     private static final String FATAL_LOG_MESSAGE = "Fatal startup error";
-    private static final String FAILURE_MESSAGE = "Application startup failed";
+    private static final UserMessage FAILURE_MESSAGE = new UserMessage("Application startup failed");
 
     private final SplashWindow splashWindow = new SplashWindow();
     private final StartupErrorQueue errors = new StartupErrorQueue(this::showError);
@@ -63,26 +75,70 @@ public final class Startup {
     /**
      * Call once per process, on the event thread.
      *
-     * @param args the files that the command line names; with none, the preference of the user
-     *     decides what opens
+     * @param namedFiles the files that the command line names; with none, the preference of the
+     *     user decides what opens
      */
-    public static void run(String[] args, MessageCenter messageCenter) {
+    public static void run(List<File> namedFiles, MessageCenter messageCenter) {
+        Theme theme;
         Startup startup;
 
         try {
             // Initialize the minimal theme (Regular font face + preferred family)
             // before creating the splash so it renders in Source Sans, not a fallback.
-            SongScribe.initMinimalTheme();
+            theme = initMinimalTheme();
             startup = new Startup();
         } catch (Exception e) {
-            LOG.error(FAILURE_MESSAGE, e);
-            throw RuntimeError.exit(FATAL_LOG_MESSAGE, FAILURE_MESSAGE);
+            throw RuntimeError.exit(FATAL_LOG_MESSAGE, e, FAILURE_MESSAGE);
         }
 
-        startup.launch(args, messageCenter);
+        startup.launch(theme, namedFiles, messageCenter);
     }
 
-    private void launch(String[] args, MessageCenter messageCenter) {
+    public static Theme initMinimalTheme() {
+        // Every component measures its text under the antialiasing hint it gets from the UI
+        // defaults. On macOS the toolkit suggests LCD, which FlatLaf passes on, but macOS paints
+        // grayscale text, whose glyph widths differ: text measured under LCD paints wider than
+        // its component and covers the right padding. A developer default outranks the hint
+        // of every look and feel, so it holds across theme changes.
+        if (SystemInfo.isMacOS) {
+            UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        }
+
+        SourceSans3Font.installRegular();
+
+        FlatLaf.setPreferredFontFamily(SourceSans3Font.FAMILY);
+
+        AppearanceManager.init();
+
+        if (LogUtils.isDebugRun()) {
+            FlatUIDefaultsInspector.install("ctrl shift alt Y");
+            FlatInspector.install("ctrl shift alt X");
+        }
+
+        return new Theme();
+    }
+
+    /** Call it once per process, because of {@link PreviewFollower}. */
+    // The theme parameter is never read: it is the proof that the theme was initialized.
+    @SuppressWarnings("unused")
+    public static MainFrame buildMainWindow(Theme theme, MessageCenter messageCenter) {
+        installEagerFonts();
+
+        var mainFrame = new MainFrame(messageCenter);
+
+        // A process listener is kept by the bus, so nothing here needs to keep it.
+        new PreviewFollower(mainFrame.getScoreView(), messageCenter);
+        EntryGesture.install();
+
+        return mainFrame;
+    }
+
+    private static void installEagerFonts() {
+        SourceSans3Font.installRemaining();
+        LocalFonts.install("TiroBangla-Regular.ttf");
+    }
+
+    private void launch(Theme theme, List<File> namedFiles, MessageCenter messageCenter) {
         try {
             splashWindow.showSplash();
             var splashShownNanos = System.nanoTime();
@@ -95,8 +151,8 @@ public final class Startup {
 
             // Build the main window while MIDI initializes in the background, but do NOT
             // show it — reveal() will show it after the gate fires on the EDT.
-            var mainFrame = SongScribe.buildMainWindow(messageCenter);
-            var startupAction = startupAction(mainFrame, args);
+            var mainFrame = buildMainWindow(theme, messageCenter);
+            var startupAction = startupAction(mainFrame, namedFiles);
             var directoryNotCreated = Prefs.directoryNotCreated();
 
             if (directoryNotCreated != null) {
@@ -116,18 +172,17 @@ public final class Startup {
             gate.setDaemon(true);
             gate.start();
         } catch (Exception e) {
-            LOG.error(FAILURE_MESSAGE, e);
+            LOG.error(FAILURE_MESSAGE.text(), e);
             errors.report(new StartupError.Fatal(FAILURE_MESSAGE));
             SwingUtilities.invokeLater(errors::reveal);
         }
     }
 
-    private static Runnable startupAction(MainFrame mainFrame, String[] args) {
-        if (args.length == 0) {
+    private static Runnable startupAction(MainFrame mainFrame, List<File> namedFiles) {
+        if (namedFiles.isEmpty()) {
             return mainFrame::performStartupAction;
         }
 
-        var namedFiles = Arrays.stream(args).map(File::new).toList();
         return () -> mainFrame.openNamedFiles(namedFiles);
     }
 
@@ -200,8 +255,12 @@ public final class Startup {
     }
 
     private static Duration remaining(Duration limit, long startNanos) {
-        var left = limit.minusNanos(System.nanoTime() - startNanos);
+        return limit.minusNanos(System.nanoTime() - startNanos);
+    }
 
-        return left.isNegative() ? Duration.ZERO : left;
+    /** That the minimal theme is initialized. */
+    public static final class Theme {
+
+        private Theme() {}
     }
 }

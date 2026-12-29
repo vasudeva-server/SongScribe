@@ -34,6 +34,7 @@ import com.formdev.flatlaf.util.FontUtils;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.error.RuntimeError;
+import songscribe.error.UserMessage;
 
 /**
  * The faces installed on the host system, the resolution of a stored font name to one of them, and
@@ -200,7 +201,7 @@ public final class InstalledFonts {
         if (fonts == null || fonts.length == 0) {
             throw RuntimeError.exit(
                 "Could not load system fonts",
-                "SongScribe could not load the fonts installed on your system and must quit."
+                new UserMessage("SongScribe could not load the fonts installed on your system and must quit.")
             );
         }
 

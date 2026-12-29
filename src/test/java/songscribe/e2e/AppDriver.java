@@ -87,6 +87,7 @@ import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.MainFrameAccess;
 import songscribe.ui.component.SongDocument;
+import songscribe.ui.component.Startup;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.MidiController;
 
@@ -393,7 +394,7 @@ final class AppDriver {
     }
 
     private static StartResult.Started start() {
-        OptionDialogs.setSuppressDialogs(false);
+        OptionDialogs.enableDialogs();
         FailOnThreadViolationRepaintManager.install();
         OpenDialogGuard.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
@@ -401,10 +402,9 @@ final class AppDriver {
         var midiReady = MidiController.openMidiAsync(MESSAGE_CENTER,
             error -> LoggerFactory.getLogger(AppDriver.class).warn("Startup error: {}", error));
 
-        var frame = readOnEventThread(() -> {
-            SongScribe.initMinimalTheme();
-            return SongScribe.buildMainWindow(MESSAGE_CENTER);
-        });
+        var frame = readOnEventThread(
+            () -> Startup.buildMainWindow(Startup.initMinimalTheme(), MESSAGE_CENTER)
+        );
 
         // The log window takes the theme only after the theme starts, and it stays behind the main
         // window only if it shows first.

@@ -235,7 +235,7 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | Closing | *Independent.* It starts the system of every other row, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
+| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | 🔄 | Closing | *Independent.* It starts the system of every other row, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked · - skipped: no pass takes the
 row, and no row waits for it

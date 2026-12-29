@@ -49,8 +49,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$file_arg" ]]; then
-  # SongScribe.main treats a lone non-converter positional argument as a file
-  # to open on startup, so it must be args[0] — ahead of any other pass-through args.
+  # SongScribe.main opens every positional argument as a file, so this one goes
+  # ahead of the pass-through args.
   java_args=("$file_arg" "${java_args[@]}")
 fi
 

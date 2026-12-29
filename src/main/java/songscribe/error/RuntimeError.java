@@ -20,32 +20,37 @@
 
 package songscribe.error;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.IntConsumer;
-
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.ui.OptionDialogs;
-
-/** Fatal runtime error reporting: logs the error and alerts the user. */
+/**
+ * Raises fatal errors: logs each one, then runs the reaction of the process.
+ *
+ * <p>A fatal error asks the user nothing about unsaved changes, and runs no task of the quit
+ * sequence but the ones that run at every exit.
+ *
+ * <p>Until {@link #setReaction} is called, a fatal error terminates the process with
+ * {@link #EXIT_STATUS} and shows nothing.
+ */
 public final class RuntimeError {
 
     private static final Logger LOG = LoggerFactory.getLogger(RuntimeError.class);
 
-    private static final String FATAL_USER_MESSAGE =
-        "Sorry, but a fatal error has occurred and the application must quit.";
-    private static final String MISSING_RESOURCE_USER_MESSAGE =
-        "A required resource is missing. Please reinstall the application.";
+    private static final UserMessage FATAL_USER_MESSAGE =
+        new UserMessage("Sorry, but a fatal error has occurred and the application must quit.");
+    private static final UserMessage MISSING_RESOURCE_USER_MESSAGE =
+        new UserMessage("A required resource is missing. Please reinstall the application.");
 
-    private static final int EXIT_STATUS = -1;
+    /** The exit status of a process that a fatal error terminates. */
+    public static final int EXIT_STATUS = -1;
 
-    // Guards against showing the alert twice when exit() is called re-entrantly.
-    private static final AtomicBoolean ALERT_SHOWN = new AtomicBoolean(false);
+    private static FatalErrorReaction reaction = FatalErrorReaction.TERMINATE;
 
-    // Replaceable in tests so System.exit(-1) doesn't kill the test JVM.
-    private static IntConsumer exitHandler = System::exit;
+    /** The reaction holds for every later fatal error of the process. */
+    public static void setReaction(FatalErrorReaction newReaction) {
+        reaction = newReaction;
+    }
 
     /** Always call as {@code throw RuntimeError.exit(...)}, so the compiler and NullAway see the code after it as unreachable. */
     public static RuntimeException exit(String message) {
@@ -56,8 +61,12 @@ public final class RuntimeError {
         return logAndExit(message, FATAL_USER_MESSAGE, cause);
     }
 
-    public static RuntimeException exit(String logMessage, String userMessage) {
+    public static RuntimeException exit(String logMessage, UserMessage userMessage) {
         return logAndExit(logMessage, userMessage, null);
+    }
+
+    public static RuntimeException exit(String logMessage, Throwable cause, UserMessage userMessage) {
+        return logAndExit(logMessage, userMessage, cause);
     }
 
     /** The dynamic detail goes to the log; the user sees a fixed message. Always call as {@code throw}. */
@@ -69,41 +78,14 @@ public final class RuntimeError {
         return logAndExit(logMessage, MISSING_RESOURCE_USER_MESSAGE, cause);
     }
 
-    /** The uncaught-exception handler ignores this, so the EDT stays free to process the alert. */
-    public static final class ExitInProgressError extends Error {
-        private ExitInProgressError() {
-            super("exit already in progress", null, true, false);
-        }
-    }
-
     /** @param cause {@code null} when the caller has no exception to attribute the exit to */
     private static RuntimeException logAndExit(
         String logMessage,
-        String userMessage,
+        UserMessage userMessage,
         @Nullable Throwable cause
     ) {
-        if (cause == null) {
-            LOG.error(logMessage);
-        } else {
-            LOG.error(logMessage, cause);
-        }
-
-        if (!ALERT_SHOWN.compareAndSet(false, true)) {
-            throw new ExitInProgressError();
-        }
-
-        OptionDialogs.showFatalErrorMessage(userMessage);
-
-        exitHandler.accept(EXIT_STATUS);
-        throw new AssertionError("unreachable");
-    }
-
-    static void setExitHandlerForTesting(IntConsumer handler) {
-        exitHandler = handler;
-    }
-
-    static void resetAlertShownForTesting() {
-        ALERT_SHOWN.set(false);
+        LOG.error(logMessage, cause);
+        throw reaction.react(userMessage);
     }
 
     private RuntimeError() {}

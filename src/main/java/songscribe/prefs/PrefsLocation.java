@@ -22,7 +22,7 @@ package songscribe.prefs;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import com.formdev.flatlaf.util.SystemInfo;
+import songscribe.util.AppDirectories;
 
 /**
  * Every file the preferences store reads or writes.
@@ -41,7 +41,6 @@ record PrefsLocation(Path directory, Path oldPropsFile) {
 
     private static final String PREFS_FILE_NAME = "prefs.json";
     private static final String OLD_PROPS_FILE_NAME = "props";
-    private static final String UNIX_DIR_NAME = ".songscribe";
 
     static PrefsLocation resolve() {
         var override = System.getProperty(PREFS_DIR_PROPERTY);
@@ -52,18 +51,10 @@ record PrefsLocation(Path directory, Path oldPropsFile) {
             return new PrefsLocation(dir, dir.resolve(OLD_PROPS_FILE_NAME));
         }
 
-        var home = System.getProperty("user.home");
-        Path dir;
-
-        if (SystemInfo.isMacOS) {
-            dir = Paths.get(home, "Library", "Preferences", "SongScribe");
-        } else if (SystemInfo.isWindows) {
-            dir = Paths.get(System.getenv("APPDATA"), "SongScribe");
-        } else {
-            dir = Paths.get(home, UNIX_DIR_NAME);
-        }
-
-        return new PrefsLocation(dir, Paths.get(home, UNIX_DIR_NAME, OLD_PROPS_FILE_NAME));
+        return new PrefsLocation(
+            AppDirectories.settingsFolder(),
+            AppDirectories.homeDotFolder().resolve(OLD_PROPS_FILE_NAME)
+        );
     }
 
     Path prefsFile() {

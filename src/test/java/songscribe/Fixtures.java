@@ -38,7 +38,8 @@ import songscribe.layout.OpeningNoteOffsetLimits;
 /**
  * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
  * Loading one changes no process-global state, so an e2e test loads fixtures through this class
- * without taking on {@link UnitTest}'s setup, which suppresses every dialog in the process.
+ * without taking on {@link UnitTest}'s setup, which replaces the reaction of the process to a
+ * fatal error and installs the fonts and the look and feel.
  */
 public final class Fixtures {
 

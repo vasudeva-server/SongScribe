@@ -21,7 +21,7 @@
 package songscribe.ui.component;
 
 import songscribe.Strings;
-import songscribe.error.RuntimeError;
+import songscribe.error.UserMessage;
 import songscribe.ui.LocalizedMessage;
 
 /**
@@ -30,8 +30,7 @@ import songscribe.ui.LocalizedMessage;
  */
 public sealed interface StartupError {
 
-    /** @param userMessage resolved text, because {@link RuntimeError} shows the text it is given */
-    record Fatal(String userMessage) implements StartupError {}
+    record Fatal(UserMessage userMessage) implements StartupError {}
 
     record Warning(Strings.PlainKey titleKey, LocalizedMessage message) implements StartupError {}
 }

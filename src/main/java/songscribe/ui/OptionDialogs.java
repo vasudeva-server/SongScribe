@@ -24,7 +24,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Frame;
-import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.util.List;
@@ -38,13 +37,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.error.UserMessage;
 
 /**
  * The alerts of the application, which the user acknowledges, and its choice dialogs, which the
  * user answers with one button.
  *
- * <p>A dialog is suppressed while the environment is headless, or after
- * {@code setSuppressDialogs(true)}: no window is shown. A suppressed choice dialog answers its
+ * <p>A dialog is suppressed until {@link #enableDialogs()} states that a person is at the
+ * display: no window is shown. A suppressed choice dialog answers its
  * {@link Choice#suppressedAnswer()}.
  *
  * <p>An error alert that is shown beeps, and the message of every alert is logged at the level of
@@ -67,12 +67,16 @@ public final class OptionDialogs {
     // glyph ink, which extends past the integer advance width, is never clipped.
     private static final int MESSAGE_LABEL_CLIP_PAD = 8;
 
-    private static boolean suppressDialogs = false;
+    private static boolean dialogsEnabled = false;
 
     private OptionDialogs() {}
 
-    public static void setSuppressDialogs(boolean suppress) {
-        suppressDialogs = suppress;
+    /**
+     * For the entry point of a process with a person at the display. A process that does not call
+     * this never blocks on a dialog.
+     */
+    public static void enableDialogs() {
+        dialogsEnabled = true;
     }
 
     public static void showInfoMessage(@Nullable Component parent, Strings.PlainKey titleKey, LocalizedMessage message) {
@@ -83,12 +87,8 @@ public final class OptionDialogs {
         showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.ERROR);
     }
 
-    /**
-     * Takes resolved text and resolves nothing itself, because a fatal error can be that the
-     * string resources are missing.
-     */
-    public static void showFatalErrorMessage(String message) {
-        showMessageDialog(null, new AlertText(FATAL_ERROR_TITLE, message), Alert.ERROR);
+    static void showFatalErrorMessage(UserMessage message) {
+        showMessageDialog(null, new AlertText(FATAL_ERROR_TITLE, message.text()), Alert.ERROR);
     }
 
     public static void showWarningMessage(@Nullable Component parent, Strings.PlainKey titleKey, LocalizedMessage message) {
@@ -227,7 +227,7 @@ public final class OptionDialogs {
     }
 
     private static boolean isSuppressed() {
-        return GraphicsEnvironment.isHeadless() || suppressDialogs;
+        return !dialogsEnabled;
     }
 
     /** A button of a choice dialog that does something, and the answer that pressing it gives. */

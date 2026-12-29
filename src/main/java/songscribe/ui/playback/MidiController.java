@@ -38,6 +38,7 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
+import songscribe.error.UserMessage;
 import songscribe.lifecycle.Shutdown;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.MidiAvailabilityDidChangeNotification;
@@ -132,7 +133,7 @@ public final class MidiController {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
-            reportError.accept(new StartupError.Fatal(Strings.ALERT_SOUND_MISSING.get()));
+            reportError.accept(new StartupError.Fatal(new UserMessage(Strings.ALERT_SOUND_MISSING.get())));
             publishUnavailable();
             return;
         }

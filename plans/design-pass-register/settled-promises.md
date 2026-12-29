@@ -255,6 +255,8 @@ when the user changes the decision.
 - When the app finds after its window is open that the file of instrument sounds is missing or cannot be read,
   it shows "A sound resource is missing. Please reinstall the application." and quits, as at startup. It asks
   no question about unsaved changes.
+- After a fatal error, the app shows its one alert and quits. It asks no question about unsaved changes, and they
+  are lost, because the error may have damaged the song in memory. The file on disk stays as it was.
 
 **Lists of notes in dialogs**
 

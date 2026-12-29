@@ -27,8 +27,8 @@ import static songscribe.io.XmlFixtures.element;
  * judged by the program that wrote it.
  *
  * <p>E2e tests use this class, so it must never reach {@link songscribe.UnitTest}: the static
- * initializer of that class suppresses every alert for the rest of the process, and an e2e test
- * that waits for an alert then times out.
+ * initializer of that class changes process-global state, which includes the replacement of the
+ * reaction to a fatal error with one that throws.
  */
 public final class SoftwareLines {
 

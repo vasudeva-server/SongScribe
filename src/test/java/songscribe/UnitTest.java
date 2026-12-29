@@ -28,7 +28,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -44,12 +43,11 @@ import songscribe.dom.SongMockStubs;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.error.RuntimeErrorTestHelper;
+import songscribe.error.RuntimeError;
 import songscribe.font.SourceSans3Font;
 import songscribe.lookandfeel.AppLookAndFeel;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageCenterTestHelper;
-import songscribe.ui.OptionDialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.answerVoid;
@@ -100,13 +98,13 @@ public abstract class UnitTest {
 
     private static volatile boolean bannerShown = false;
 
-    // A unit test that reaches an alert would otherwise block on a modal dialog
-    // nobody can dismiss, which is a hung suite rather than a failing test. Do not move this into
-    // @BeforeAll: a subclass's static initializer runs before @BeforeAll, but after this block.
+    // Do not move this into @BeforeAll: a subclass's static initializer runs before @BeforeAll,
+    // but after this block, and it can reach what is set up here.
     static {
         UncaughtExceptionTestHelper.install();
-        OptionDialogs.setSuppressDialogs(true);
-        RuntimeErrorTestHelper.install();
+        RuntimeError.setReaction(
+            userMessage -> new AssertionError("Unexpected fatal error in unit test: " + userMessage.text())
+        );
 
         // The graphics environment caches the face it resolves a name to, so once any song has
         // resolved its document fonts the answer is fixed for the process. Registering the
@@ -135,11 +133,6 @@ public abstract class UnitTest {
         // the JVM's default handler would otherwise just print the stack trace and let the test
         // pass.
         UncaughtExceptionTestHelper.assertNoUncaughtExceptions();
-    }
-
-    @BeforeEach
-    void setup() {
-        RuntimeErrorTestHelper.reset();
     }
 
     /**

@@ -30,13 +30,14 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.error.UserMessage;
 import songscribe.ui.LocalizedMessage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StartupErrorQueueTest extends UnitTest {
 
-    private static final StartupError FATAL = new StartupError.Fatal("fatal");
+    private static final StartupError FATAL = new StartupError.Fatal(new UserMessage("fatal"));
     private static final StartupError FIRST_WARNING = warning(Strings.ALERT_TITLE_SOUND);
     private static final StartupError SECOND_WARNING = warning(Strings.ALERT_TITLE_INITIALIZATION_ERROR);
 
