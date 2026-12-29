@@ -88,10 +88,14 @@ public final class Startup {
             theme = initMinimalTheme();
             startup = new Startup();
         } catch (Exception e) {
-            throw RuntimeError.exit(FATAL_LOG_MESSAGE, e, FAILURE_MESSAGE);
+            throw startupFailure(e);
         }
 
         startup.launch(theme, namedFiles, messageCenter);
+    }
+
+    private static Error startupFailure(Exception cause) {
+        return RuntimeError.exit(FATAL_LOG_MESSAGE, cause, FAILURE_MESSAGE);
     }
 
     static Theme initMinimalTheme() {
@@ -172,9 +176,8 @@ public final class Startup {
             gate.setDaemon(true);
             gate.start();
         } catch (Exception e) {
-            LOG.error(FAILURE_MESSAGE.text(), e);
-            errors.report(new StartupError.Fatal(FAILURE_MESSAGE));
-            SwingUtilities.invokeLater(errors::reveal);
+            splashWindow.closeSplash();
+            throw startupFailure(e);
         }
     }
 

@@ -51,8 +51,7 @@ import songscribe.error.UserMessage;
  * its kind, so a caller does neither.
  *
  * <p><strong>A title and a button label are {@code Strings} keys, not text.</strong> A key is a
- * {@code String}, so passing literal text compiles and then fails to resolve. The exception takes
- * already-resolved text: the fatal error message.
+ * {@code String}, so passing literal text compiles and then fails to resolve.
  *
  * <p>A {@code null} parent stands for the active window, or for the application's frame when no
  * window is active. Only when neither is on screen is a dialog centered on the screen.
@@ -104,7 +103,7 @@ public final class OptionDialogs {
         var message = choice.message().resolve();
         LOG.trace("{}", message);
 
-        if (isSuppressed()) {
+        if (!dialogsEnabled) {
             throw new IllegalStateException("Nobody is at the display to answer: " + message);
         }
 
@@ -140,7 +139,7 @@ public final class OptionDialogs {
     private static void showMessageDialog(@Nullable Component parent, AlertText text, Alert alert) {
         alert.log.accept(text.message());
 
-        if (isSuppressed()) {
+        if (!dialogsEnabled) {
             return;
         }
 
@@ -223,10 +222,6 @@ public final class OptionDialogs {
                 padMessageLabels(child);
             }
         }
-    }
-
-    private static boolean isSuppressed() {
-        return !dialogsEnabled;
     }
 
     /** A button of a choice dialog that does something, and the answer that pressing it gives. */

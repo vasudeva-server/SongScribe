@@ -84,8 +84,9 @@ public final class MessageCenter {
             "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
 
         // MBassador swallows whatever a publication-error handler throws
-        // (AbstractPubSubSupport.handlePublicationError catches Throwable), so the process exits
-        // inside RuntimeError.exit and this throw is never reached.
+        // (AbstractPubSubSupport.handlePublicationError catches Throwable). That is harmless in
+        // the application, because RuntimeError.exit throws there only while an earlier fatal
+        // error is already ending the process.
         throw RuntimeError.exit(detail, error.getCause());
     }
 }

@@ -18,7 +18,7 @@ and `src/test/java/songscribe/e2e/AppDriver.java` are the test bases that call t
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | no test class, and no promise that needs one |
 | 6 Coverage and mutation | ✅ | n/a | — | no test class, and no promise that needs one |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | 16 fixes, none a workaround: a failed launch raises its fatal error directly with its cause; the raising methods return `Error`; `EXIT_STATUS` moved to `FatalErrorReaction`; `SongScribe` owns the log file name; `SongScribeDocument` replaces `SoftwareLines`; the rest are contract and comment corrections. Advisor: the item about dialogs in `UnitTest` stays, reworded. Declined by the advisor: no fatal entry in `StartupErrorQueue` (the main window would open behind the alert); the e2e start without the sound file (it already fails); log detail in the text of a failed unit test (only tests would read it) |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |

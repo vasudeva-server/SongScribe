@@ -37,8 +37,7 @@ import org.slf4j.LoggerFactory;
  * <p>A fatal error asks the user nothing about unsaved changes, and runs no task of the quit
  * sequence but the ones that run at every exit.
  *
- * <p>Until {@link #setReaction} is called, a fatal error terminates the process with
- * {@link #EXIT_STATUS} and shows nothing.
+ * <p>Until {@link #setReaction} is called, the reaction is {@link FatalErrorReaction#TERMINATE}.
  */
 public final class RuntimeError {
 
@@ -49,9 +48,6 @@ public final class RuntimeError {
     private static final UserMessage MISSING_RESOURCE_USER_MESSAGE =
         new UserMessage("A required resource is missing. Please reinstall the application.");
 
-    /** The exit status of a process that a fatal error terminates. */
-    public static final int EXIT_STATUS = -1;
-
     private static FatalErrorReaction reaction = FatalErrorReaction.TERMINATE;
 
     /** The reaction holds for every later fatal error of the process. */
@@ -59,32 +55,32 @@ public final class RuntimeError {
         reaction = newReaction;
     }
 
-    public static RuntimeException exit(String logMessage) {
+    public static Error exit(String logMessage) {
         return logAndExit(logMessage, FATAL_USER_MESSAGE, null);
     }
 
-    public static RuntimeException exit(String logMessage, Throwable cause) {
+    public static Error exit(String logMessage, Throwable cause) {
         return logAndExit(logMessage, FATAL_USER_MESSAGE, cause);
     }
 
-    public static RuntimeException exit(String logMessage, UserMessage userMessage) {
+    public static Error exit(String logMessage, UserMessage userMessage) {
         return logAndExit(logMessage, userMessage, null);
     }
 
-    public static RuntimeException exit(String logMessage, Throwable cause, UserMessage userMessage) {
+    public static Error exit(String logMessage, Throwable cause, UserMessage userMessage) {
         return logAndExit(logMessage, userMessage, cause);
     }
 
-    public static RuntimeException missingResource(String logMessage) {
+    public static Error missingResource(String logMessage) {
         return logAndExit(logMessage, MISSING_RESOURCE_USER_MESSAGE, null);
     }
 
-    public static RuntimeException missingResource(String logMessage, Throwable cause) {
+    public static Error missingResource(String logMessage, Throwable cause) {
         return logAndExit(logMessage, MISSING_RESOURCE_USER_MESSAGE, cause);
     }
 
     /** @param cause {@code null} when the caller has no exception to attribute the exit to */
-    private static RuntimeException logAndExit(
+    private static Error logAndExit(
         String logMessage,
         UserMessage userMessage,
         @Nullable Throwable cause

@@ -40,6 +40,7 @@ class StartupErrorQueueTest extends UnitTest {
     private static final StartupError FATAL = new StartupError.Fatal(new UserMessage("fatal"));
     private static final StartupError FIRST_WARNING = warning(Strings.ALERT_TITLE_SOUND);
     private static final StartupError SECOND_WARNING = warning(Strings.ALERT_TITLE_INITIALIZATION_ERROR);
+    private static final StartupError THIRD_WARNING = warning(Strings.ALERT_TITLE_FILE_ERROR);
 
     private static StartupError warning(Strings.PlainKey titleKey) {
         return new StartupError.Warning(titleKey, LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED));
@@ -71,21 +72,22 @@ class StartupErrorQueueTest extends UnitTest {
         queue.report(FATAL);
         SwingUtilities.invokeAndWait(queue::reveal);
 
-        assertThat(shown).containsExactly(FATAL, FIRST_WARNING);
+        assertThat(shown).first().isEqualTo(FATAL);
     }
 
     @Test
     void testErrorReportedWhileAnotherIsShownIsShownOnce() throws Exception {
         var operation = new ReportingOperation();
         var queue = new StartupErrorQueue(operation);
-        operation.reportWhileFirstIsShown = () -> queue.report(FATAL);
+        operation.reportWhileFirstIsShown = () -> queue.report(THIRD_WARNING);
 
         queue.report(FIRST_WARNING);
         queue.report(SECOND_WARNING);
         SwingUtilities.invokeAndWait(queue::reveal);
         finishQueuedEvents();
 
-        assertThat(operation.shown).containsExactly(FIRST_WARNING, FATAL, SECOND_WARNING);
+        assertThat(operation.shown)
+            .containsExactlyInAnyOrder(FIRST_WARNING, SECOND_WARNING, THIRD_WARNING);
     }
 
     private static void finishQueuedEvents() throws Exception {

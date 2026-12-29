@@ -24,9 +24,12 @@ package songscribe.error;
 @FunctionalInterface
 public interface FatalErrorReaction {
 
-    /** Ends the process with {@link RuntimeError#EXIT_STATUS} and shows nothing. */
+    /** The exit status of a process that a fatal error terminates. */
+    int EXIT_STATUS = -1;
+
+    /** Ends the process with {@link #EXIT_STATUS} and shows nothing. */
     FatalErrorReaction TERMINATE = userMessage -> {
-        System.exit(RuntimeError.EXIT_STATUS);
+        System.exit(EXIT_STATUS);
         return new AssertionError("System.exit returned");
     };
 

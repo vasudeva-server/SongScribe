@@ -45,6 +45,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Song;
+import songscribe.io.musicxml.SongScribeDocument;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocuments;
@@ -59,7 +60,6 @@ import songscribe.ui.component.MainFrameAccess;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.musicxml.SoftwareLines.withoutSoftware;
 
 /**
  * Opening a file: which file an opened song saves to, what happens when SongScribe refuses the
@@ -202,7 +202,8 @@ class OpenFileTest extends E2ETest {
         score.newSong(directory.resolve("open.musicxml").toFile());
 
         var foreignFile = directory.resolve("foreign.musicxml");
-        Files.writeString(foreignFile, withoutSoftware(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
+        var document = new SongScribeDocument(Files.readString(fixtureFile(SongFixture.THREE_NOTES)));
+        Files.writeString(foreignFile, document.withoutSoftware());
 
         assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
             .isEqualTo(Strings.ALERT_MUSICXML_FOREIGN.format(Strings.ALERT_MUSICXML_FOREIGN_OTHER.get()));

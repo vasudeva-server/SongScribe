@@ -28,7 +28,8 @@ import javax.swing.SwingUtilities;
 
 /**
  * Holds each startup error until the main window can appear, and shows it then. An error that is
- * reported later is shown at once. Each error is shown exactly once.
+ * reported later is shown at once. Each error is shown exactly once, unless a fatal error is shown
+ * before it, because that ends the process.
  */
 final class StartupErrorQueue {
 

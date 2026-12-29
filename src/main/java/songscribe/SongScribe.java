@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Locale;
 import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.SystemInfo;
@@ -42,6 +43,8 @@ import songscribe.util.AppDirectories;
 public final class SongScribe {
 
     private static final String LOG_DIR_PROPERTY = "songscribe.log.dir";
+    private static final String LOG_FILE_PROPERTY = "songscribe.log.file";
+    private static final String LOG_FILE_NAME = "songscribe.log";
     private static final String LOG_LEVEL_PROPERTY = "songscribe.log.level";
     private static final int BANNER_WIDTH = 40;
 
@@ -50,9 +53,10 @@ public final class SongScribe {
     /** Null if the platform's log directory could not be created. */
     private static @Nullable Path resolveLogDir() {
         var logDir = AppDirectories.logFolder();
-        var directory = logDir.toFile();
 
-        if (!directory.exists() && !directory.mkdirs()) {
+        try {
+            Files.createDirectories(logDir);
+        } catch (IOException e) {
             System.out.println("Warning: could not create log directory: " + logDir);
             return null;
         }
@@ -67,24 +71,26 @@ public final class SongScribe {
         if (logDir == null) {
             System.setProperty("logback.configurationFile", "logback-console.xml");
         } else {
+            var logFile = logDir.resolve(LOG_FILE_NAME);
             System.setProperty(LOG_DIR_PROPERTY, logDir.toString());
-            truncateLogIfRequested(logDir);
+            System.setProperty(LOG_FILE_PROPERTY, logFile.toString());
+            truncateLogIfRequested(logFile);
         }
 
         var logLevel = System.getenv("LOG_LEVEL");
 
         if (logLevel != null) {
-            System.setProperty(LOG_LEVEL_PROPERTY, logLevel.toUpperCase());
+            System.setProperty(LOG_LEVEL_PROPERTY, logLevel.toUpperCase(Locale.ROOT));
         }
     }
 
-    private static void truncateLogIfRequested(Path logDir) {
+    private static void truncateLogIfRequested(Path logFile) {
         if (System.getenv("TRUNCATE_LOG") == null) {
             return;
         }
 
         try {
-            Files.deleteIfExists(logDir.resolve("songscribe.log"));
+            Files.deleteIfExists(logFile);
         } catch (IOException e) {
             System.err.println("Failed to delete log file: " + e.getMessage());
         }

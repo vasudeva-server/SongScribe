@@ -346,7 +346,7 @@ Explicitly out of scope for this issue, to keep the diff bounded:
 
 * * *
 ## Testing
-Unit tests only. Everything below runs headless — `JComponent` subclasses construct, size, and lay out without a display; only `JFrame`/`Window`/visible dialogs require one. `@RequiresDisplay` is reserved for the four items in the manual list.
+Unit tests only. Everything below runs headless — `JComponent` subclasses construct, size, and lay out without a display; only `JFrame`/`Window`/visible dialogs require one. The four items in the manual list need a display.
 ### `Paginator` — pure math
 - greedy fill, blocks placed in order
   
@@ -387,7 +387,7 @@ These are the highest-consequence branches in the change: a wrong page-count bou
   
 - it does **not** fire on zoom (guards §8's invariant)
   
-### Manual / `@RequiresDisplay`
+### Manual
 - scroll anchoring across page gaps, including when the page count changes
   
 - indicator tracks the page under the viewport center

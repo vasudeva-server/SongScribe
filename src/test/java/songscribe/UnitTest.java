@@ -62,7 +62,10 @@ import static org.mockito.Mockito.when;
  *     when a {@code @Handler} on it throws;</li>
  * <li>the shipped fonts and the light look and feel, installed before any test builds a song or a
  *     control;</li>
- * <li>no dialog on screen: an alert is only logged, and a choice dialog throws;</li>
+ * <li>no dialog on screen, because no unit test calls
+ *     {@link songscribe.ui.OptionDialogs#enableDialogs()};</li>
+ * <li>a fatal error raised through {@link RuntimeError} throws an {@link AssertionError} and does
+ *     not end the process;</li>
  * <li>a failure when a background thread throws and nothing joins it.</li>
  * </ul>
  */

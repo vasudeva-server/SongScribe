@@ -169,7 +169,7 @@ public final class SMuFLMetadata {
         return value.getAsDouble();
     }
 
-    private static RuntimeException missingMetadata(String what) {
+    private static Error missingMetadata(String what) {
         return RuntimeError.missingResource(METADATA_RESOURCE + " declares no " + what);
     }
 

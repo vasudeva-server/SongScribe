@@ -54,12 +54,10 @@ public final class InstalledFonts {
     private InstalledFonts() {}
 
     /**
-     * Every installed face, kerned, at the size the system reports it in.
+     * Every installed face, kerned, at the size the system reports it in. The list is never empty,
+     * because a system with no fonts is a fatal error.
      *
      * @return the installed faces, in the order the graphics environment lists them
-     * @effects when the system reports no fonts at all — which leaves the application unable to
-     *          draw text — the failure is logged, shown to the user as a fatal error, and the
-     *          application exits, so the method does not return in that case
      */
     public static List<Font> getAllFonts() {
         return Holder.INSTANCE.all();

@@ -47,8 +47,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.OCTAVE;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.eighthOnStep;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
-import static songscribe.io.musicxml.SoftwareLines.withSoftware;
-import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
  * What {@link MusicXmlParser#parse} accepts and refuses, each case a document that is a valid song
@@ -91,7 +89,8 @@ class MusicXmlParserTest extends UnitTest {
     private static final String DOCUMENT = scoreWithMeasureBody(middleCEighth());
 
     /** A document that the schema refuses for a word in its body, whoever wrote it. */
-    private static final String GARBLED_DOCUMENT = scoreWithMeasureBody(eighthOnStep(GARBLED_STEP));
+    private static final SongScribeDocument GARBLED_DOCUMENT =
+        new SongScribeDocument(scoreWithMeasureBody(eighthOnStep(GARBLED_STEP)));
 
     private record AcceptedDocumentCase(String description, String document) {
 
@@ -146,14 +145,14 @@ class MusicXmlParserTest extends UnitTest {
                 scoreWithMeasureBody(middleCEighth().replaceFirst("<note", "<note " +
                     attr(MusicXmlTags.ATTR_RELATIVE_X, NOT_A_NUMBER)))),
             damaged("a document whose entities expand past the limit",
-                withSoftware(withDoctype(DOCUMENT, nestedEntityDoctype()), topReference)),
+                new SongScribeDocument(withDoctype(DOCUMENT, nestedEntityDoctype())).withSoftware(topReference)),
             new RefusedDocumentCase("a document with the standard DOCTYPE of another program",
-                withSoftware(withDoctype(DOCUMENT, standardDoctype()), OTHER_PROGRAM),
+                new SongScribeDocument(withDoctype(DOCUMENT, standardDoctype())).withSoftware(OTHER_PROGRAM),
                 ForeignSoftwareException.class),
             new RefusedDocumentCase("a garbled document of a newer SongScribe major version",
-                writtenBySongScribe(GARBLED_DOCUMENT, nextMajor), NewerMajorVersionException.class),
+                GARBLED_DOCUMENT.writtenBySongScribe(nextMajor),NewerMajorVersionException.class),
             new RefusedDocumentCase("a garbled document of another program",
-                withSoftware(GARBLED_DOCUMENT, OTHER_PROGRAM), ForeignSoftwareException.class)
+                GARBLED_DOCUMENT.withSoftware(OTHER_PROGRAM),ForeignSoftwareException.class)
         );
     }
 

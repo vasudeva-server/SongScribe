@@ -43,7 +43,6 @@ public final class FatalErrorAlert implements FatalErrorReaction {
 
     private FatalErrorAlert() {}
 
-    /** Makes this the reaction of the process and its default uncaught-exception handler. */
     public static void install() {
         RuntimeError.setReaction(new FatalErrorAlert());
         Thread.setDefaultUncaughtExceptionHandler(FatalErrorAlert::handleUncaught);

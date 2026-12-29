@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -54,7 +54,7 @@ import songscribe.dom.SamePitchGracePairException;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.TempoSongs;
-import songscribe.io.musicxml.SoftwareLines;
+import songscribe.io.musicxml.SongScribeDocument;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
@@ -70,8 +70,6 @@ import static songscribe.io.XmlFixtures.originalDocument;
 import static songscribe.io.XmlFixtures.originalNote;
 import static songscribe.io.XmlFixtures.originalTempoChange;
 import static songscribe.io.XmlFixtures.replacingPresent;
-import static songscribe.io.musicxml.SoftwareLines.withSoftware;
-import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
@@ -182,13 +180,18 @@ class SongFileLoaderTest extends UnitTest {
         return replacingPresent(document, before, insertion + before);
     }
 
+    /** A document that is refused for its content, unless it is refused first for who wrote it. */
+    private static SongScribeDocument garbledDocument() {
+        return new SongScribeDocument(
+            replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE));
+    }
+
     @Test
     void testAMusicXmlFileOfANewerSongScribeMajorVersionIsANewerVersionWhateverItHolds(@TempDir Path directory)
         throws IOException {
         var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
-        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("newer.musicxml");
-        Files.writeString(file, writtenBySongScribe(garbled, nextMajor));
+        Files.writeString(file, garbledDocument().writtenBySongScribe(nextMajor));
 
         assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOf(SongLoadResult.NewerVersion.class);
@@ -205,25 +208,24 @@ class SongFileLoaderTest extends UnitTest {
      */
     private record ForeignSoftwareCase(
         String description,
-        UnaryOperator<String> rewrite,
+        Function<SongScribeDocument, String> rewrite,
         @Nullable String software
     ) {}
 
     static Stream<ForeignSoftwareCase> foreignSoftwareCases() {
         return Stream.of(
             new ForeignSoftwareCase(
-                "a named program", document -> withSoftware(document, FOREIGN_SOFTWARE), FOREIGN_SOFTWARE),
-            new ForeignSoftwareCase("a blank software line", document -> withSoftware(document, ""), null),
-            new ForeignSoftwareCase("no software line", SoftwareLines::withoutSoftware, null));
+                "a named program", document -> document.withSoftware(FOREIGN_SOFTWARE), FOREIGN_SOFTWARE),
+            new ForeignSoftwareCase("a blank software line", document -> document.withSoftware(""), null),
+            new ForeignSoftwareCase("no software line", SongScribeDocument::withoutSoftware, null));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("foreignSoftwareCases")
     void testAMusicXmlFileAnotherProgramWroteIsWrongSoftwareWhateverItHolds(
         ForeignSoftwareCase testCase, @TempDir Path directory) throws IOException {
-        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("foreign.musicxml");
-        Files.writeString(file, testCase.rewrite().apply(garbled));
+        Files.writeString(file, testCase.rewrite().apply(garbledDocument()));
 
         assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.WrongSoftware.class, wrong ->
@@ -235,9 +237,8 @@ class SongFileLoaderTest extends UnitTest {
     @ValueSource(strings = {"1.0.0", "not-a-version"})
     void testAMusicXmlFileOfAVersionNoSongScribeWroteIsAnUnsupportedVersionWhateverItHolds(
         String version, @TempDir Path directory) throws IOException {
-        var garbled = replacingPresent(openableMusicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
         var file = directory.resolve("unsupported.musicxml");
-        Files.writeString(file, writtenBySongScribe(garbled, version));
+        Files.writeString(file, garbledDocument().writtenBySongScribe(version));
 
         assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.UnsupportedVersion.class, unsupported ->
