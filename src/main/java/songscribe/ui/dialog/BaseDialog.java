@@ -428,7 +428,7 @@ public abstract class BaseDialog implements Disposable {
         }
 
         protected final Bindings bindings() {
-            return BaseDialog.this.bindings;
+            return bindings;
         }
 
         protected final MainFrame getMainFrame() {

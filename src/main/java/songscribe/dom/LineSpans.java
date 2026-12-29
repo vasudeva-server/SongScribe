@@ -206,7 +206,7 @@ public final class LineSpans {
 
         var decision = decide(change);
 
-        decision.deleted().forEach(span -> span.removeFrom());
+        decision.deleted().forEach(Span::removeFrom);
         decision.removed().forEach(removal -> removal.span().removeReported(removal.reason()));
 
         var reshapedByKind = decision.reshapedByKind();
@@ -353,7 +353,7 @@ public final class LineSpans {
         }
 
         absorption.absorbed()
-            .forEach(absorbed -> absorbed.removeFrom());
+            .forEach(Span::removeFrom);
     }
 
     /**
@@ -529,7 +529,6 @@ public final class LineSpans {
     public boolean sameBeamAt(int firstIndex, int secondIndex) {
         var beamAtFirst = findBeamAt(firstIndex);
 
-        //noinspection ObjectEquality
         return beamAtFirst != null && beamAtFirst == findBeamAt(secondIndex);
     }
 

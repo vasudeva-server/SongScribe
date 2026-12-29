@@ -37,11 +37,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The two conversions sit together because their contracts require they round alike and
  * differ only in how they handle a value outside the grid: a distance from the middle line
  * resolves to {@code null} when it rounds off {@link StaffPosition#MIN}..{@link
- * StaffPosition#MAX}, while a distance travelled has no grid to fall off.
+ * StaffPosition#MAX}, while a distance traveled has no grid to fall off.
  */
 class StaffSpaceRoundingTest extends UnitTest {
 
-    /** Half way between two adjacent staff positions — where the rounding rule is observable. */
+    /** Halfway between two adjacent staff positions — where the rounding rule is observable. */
     private static final double HALF_WAY_SS = Staff.HALF_SPACE_SS / 2;
 
     /** Enough to fall off a tie, and far too little to reach the next position. */
@@ -63,11 +63,11 @@ class StaffSpaceRoundingTest extends UnitTest {
     private record SsToSpCase(String description, double ss, StaffPosition expectedSp) {}
 
     /**
-     * Every case is exactly on a position, exactly half way between two, or just off half way,
-     * because half way is the only input where the rounding rule is observable.
+     * Every case is exactly on a position, exactly halfway between two, or just off halfway,
+     * because halfway is the only input where the rounding rule is observable.
      *
      * <p>The rule is round-half-up, not round-half-away-from-zero: {@code Math.round} adds a half
-     * and takes the floor, so a measurement half way between two positions resolves to the lower
+     * and takes the floor, so a measurement halfway between two positions resolves to the lower
      * one on both sides of the middle line — downward on the page below it, and toward it above.
      */
     static Stream<SsToSpCase> ssToSpCases() {
@@ -75,10 +75,10 @@ class StaffSpaceRoundingTest extends UnitTest {
             new SsToSpCase("the middle line is position zero", 0.0, new StaffPosition(0)),
             new SsToSpCase("a whole staff space below is two positions down", 1.0, new StaffPosition(2)),
             new SsToSpCase("a whole staff space above is two positions up", -1.0, new StaffPosition(-2)),
-            new SsToSpCase("half way below the middle line rounds down the page", 0.25, new StaffPosition(1)),
-            new SsToSpCase("half way above the middle line also rounds down the page", -0.25, new StaffPosition(0)),
-            new SsToSpCase("just short of half way below stays on the middle line", 0.24, new StaffPosition(0)),
-            new SsToSpCase("just past half way above reaches the position above", -0.26, new StaffPosition(-1)),
+            new SsToSpCase("halfway below the middle line rounds down the page", 0.25, new StaffPosition(1)),
+            new SsToSpCase("halfway above the middle line also rounds down the page", -0.25, new StaffPosition(0)),
+            new SsToSpCase("just short of halfway below stays on the middle line", 0.24, new StaffPosition(0)),
+            new SsToSpCase("just past halfway above reaches the position above", -0.26, new StaffPosition(-1)),
             new SsToSpCase("the highest valid position",
                 StaffPosition.MIN.toSs(), StaffPosition.MIN),
             new SsToSpCase("one position inside the highest valid one",
@@ -154,13 +154,13 @@ class StaffSpaceRoundingTest extends UnitTest {
     private record SsToHalfSpacesCase(String description, double ss, int expectedHalfSpaces) {}
 
     /**
-     * The same inputs as {@link #ssToSpCases()}, read as a distance travelled rather than as a
+     * The same inputs as {@link #ssToSpCases()}, read as a distance traveled rather than as a
      * distance from the middle line. The two tables sit together because the only thing that
      * separates the conversions is which of them has a grid to fall off, and a divergence in how
      * they round is visible here and nowhere else.
      *
      * <p>The rounding rule is the one documented on {@code ssToSpCases}: round-half-up, so a
-     * distance exactly half way between two half spaces resolves toward positive on both sides
+     * distance exactly halfway between two half spaces resolves toward positive on both sides
      * of zero.
      */
     static Stream<SsToHalfSpacesCase> ssToHalfSpacesCases() {
@@ -168,10 +168,10 @@ class StaffSpaceRoundingTest extends UnitTest {
             new SsToHalfSpacesCase("no travel spans no half spaces", 0.0, 0),
             new SsToHalfSpacesCase("a whole staff space down spans two half spaces", 1.0, 2),
             new SsToHalfSpacesCase("a whole staff space up spans two the other way", -1.0, -2),
-            new SsToHalfSpacesCase("half way down snaps down the page", 0.25, 1),
-            new SsToHalfSpacesCase("half way up also snaps down the page", -0.25, 0),
-            new SsToHalfSpacesCase("just short of half way down snaps back", 0.24, 0),
-            new SsToHalfSpacesCase("just past half way up reaches the next half space", -0.26, -1));
+            new SsToHalfSpacesCase("halfway down snaps down the page", 0.25, 1),
+            new SsToHalfSpacesCase("halfway up also snaps down the page", -0.25, 0),
+            new SsToHalfSpacesCase("just short of halfway down snaps back", 0.24, 0),
+            new SsToHalfSpacesCase("just past halfway up reaches the next half space", -0.26, -1));
     }
 
     @ParameterizedTest(name = "{0}")

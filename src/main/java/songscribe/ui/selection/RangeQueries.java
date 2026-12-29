@@ -131,7 +131,6 @@ public final class RangeQueries {
         var spans = line.spanRegistry();
         var beginBeam = spans.findBeamAt(joined.begin());
 
-        //noinspection ObjectEquality
         if (beginBeam != null && beginBeam == spans.findBeamAt(joined.end())) {
             return new BeamToggle.Remove(beginBeam);
         }
@@ -206,7 +205,6 @@ public final class RangeQueries {
             return new TieToggle.Ineligible();
         }
 
-        //noinspection ObjectEquality
         if (!(Tie.judge(anchorNote) instanceof Tie.Judgment.Holds(var tie))
             || tie.end() != line.getElement(bounds.end())
             || tie.beamHoldingBoth() != null) {
@@ -237,7 +235,6 @@ public final class RangeQueries {
 
         var boundaryTie = boundaryTieAt(line, index);
 
-        //noinspection ObjectEquality
         return boundaryTie != null && boundaryTie.end() == line.getElement(index)
             ? toggleOf(boundaryTie)
             : new TieToggle.Ineligible();

@@ -283,7 +283,6 @@ class ChangeReportTest extends E2ETest {
             var spans = score.song().getLine(first.lineIndex()).spanRegistry();
             var tuplet = spans.findTupletAt(first.elementIndex());
 
-            //noinspection ObjectEquality
             return tuplet != null && tuplet == spans.findTupletAt(last.elementIndex());
         });
     }

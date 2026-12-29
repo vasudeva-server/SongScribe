@@ -402,9 +402,9 @@ class EndingTest extends UnitTest {
                 anchoredAfter(NOTE, List.of(() -> bar(type)))));
 
         var terminalEnds = barTypes()
-            .filter(type -> ENDING_TERMINAL_BARS.contains(type))
+            .filter(ENDING_TERMINAL_BARS::contains)
             .map(type -> new AcceptedCase("a " + type + " end is accepted",
-                lineOfEnding(bar(type)), EndingTest::wholeRangeOf));
+                lineOfEnding(bar(type)), UnitTest::wholeRangeOf));
 
         var fixed = Stream.of(
             new AcceptedCase("a note anchor at the start of the line, with a note end as the second bracket's "
@@ -415,7 +415,7 @@ class EndingTest extends UnitTest {
             new AcceptedCase("a note anchor after a note is accepted",
                 anchoredAfter(NOTE, List.of(NOTE))),
             new AcceptedCase("a rest end is the second bracket's content",
-                lineOfEnding(StaffElementFactory.crotchetRest()), EndingTest::wholeRangeOf),
+                lineOfEnding(crotchetRest()), UnitTest::wholeRangeOf),
             new AcceptedCase("an end note followed by a bar that is the last element of its line is accepted",
                 endingFollowedBy(crotchet(), singleBarline())),
             new AcceptedCase("a bar at the start of the next line is not read",
@@ -472,14 +472,14 @@ class EndingTest extends UnitTest {
         var nonTerminalEnds = barTypes()
             .filter(type -> !ENDING_TERMINAL_BARS.contains(type))
             .map(type -> new RefusedCase("a " + type + " end is refused",
-                lineOfEnding(bar(type)), EndingTest::wholeRangeOf, NOT_VALID));
+                lineOfEnding(bar(type)), UnitTest::wholeRangeOf, NOT_VALID));
 
         var fixed = Stream.of(
             new RefusedCase("a rest anchor after a REPEAT_LEFT_RIGHT is refused",
                 anchoredAfter(StaffElementFactory::crotchetRest, List.of(StaffElementFactory::repeatLeftRight)),
                 NOT_VALID),
             new RefusedCase("a grace note end is refused",
-                lineOfEnding(graceQuaver()), EndingTest::wholeRangeOf, NOT_VALID),
+                lineOfEnding(graceQuaver()), UnitTest::wholeRangeOf, NOT_VALID),
 
             new RefusedCase("no bar strictly inside closes a repeat, so there is no split",
                 wholeLine(line -> {
@@ -610,7 +610,7 @@ class EndingTest extends UnitTest {
         // comes off for the question
         var range = ending.range();
 
-        song.withoutMutationTracking(() -> ending.removeFrom());
+        song.withoutMutationTracking(ending::removeFrom);
 
         assertThat(Ending.spanning(line, range)).isInstanceOf(Spanning.Spanned.class);
     }

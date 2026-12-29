@@ -105,7 +105,7 @@ public final class Controls {
      *     from the selection
      */
     public static <E> Property<E> selectedItem(JComboBox<E> combo) {
-        var property = new ViewProperty<E>(
+        var property = new ViewProperty<>(
             () -> requireSelectedItem(combo),
             combo::setSelectedItem,
             WriteNotification.FROM_SOURCE
@@ -117,7 +117,7 @@ public final class Controls {
 
     /** Notifies at a change that the program makes as well as at one that the user makes. */
     public static Property<Boolean> selected(AbstractButton button) {
-        var property = new ViewProperty<Boolean>(
+        var property = new ViewProperty<>(
             button::isSelected,
             button::setSelected,
             WriteNotification.FROM_SOURCE
@@ -134,7 +134,7 @@ public final class Controls {
      *     as a Cmd-click on the selected row, selects the same row again
      */
     public static Property<Integer> selectedIndex(JList<?> list) {
-        var property = new ViewProperty<Integer>(
+        var property = new ViewProperty<>(
             () -> selectedRow(list),
             list::setSelectedIndex,
             WriteNotification.FROM_SOURCE
@@ -171,7 +171,7 @@ public final class Controls {
     public static <E extends Enum<E>> Property<E> radioGroup(Class<E> type, Function<E, AbstractButton> buttonFor) {
         var group = new ButtonGroup();
         var byModel = new HashMap<ButtonModel, E>();
-        var property = new ViewProperty<E>(
+        var property = new ViewProperty<>(
             () -> chosenConstant(group, byModel),
             constant -> buttonFor.apply(constant).setSelected(true),
             WriteNotification.FROM_SOURCE

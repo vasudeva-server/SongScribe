@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 /**
- * How a chain of {@link Spring}s gives up or takes up length. What is levelled is visual whitespace,
+ * How a chain of {@link Spring}s gives up or takes up length. What is leveled is visual whitespace,
  * not the distance from origin to origin.
  * <p>
  * A solve only compresses: lines are ragged right. A gap that must not give says so through its
@@ -181,7 +181,7 @@ public final class SpringSpacer {
         // weight is zero or a rounding residue, and only code that skips clamped gaps reads it.
         while (true) {
             // The still-free gaps' offsets are consumed off the top of the budget; only the
-            // remaining whitespace is levelled by weight.
+            // remaining whitespace is leveled by weight.
             var unitLevelSs = (budgetSs - freeOffsetSs) / freeWeight;
             var violations = violations(springs, naturalSs, clamped, unitLevelSs);
 

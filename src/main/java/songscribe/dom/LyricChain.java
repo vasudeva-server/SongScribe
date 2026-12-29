@@ -798,11 +798,11 @@ public final class LyricChain<R extends LyricRun<R>> {
      * Must be called during a load.
      */
     void endMelismaBeforeGrace(int graceIndex) {
-        @Nullable LyricPosition<R> stop = at(graceIndex);
+        var stop = at(graceIndex);
 
         // Closing the melisma on the lyric before can put the stop on an earlier paired grace
         // note whose host holds no lyric, so the walk repeats until the stop lands elsewhere.
-        while (stop != null && stopsOnPairedGrace(stop)) {
+        while (stopsOnPairedGrace(stop)) {
             trace("endMelismaBeforeGrace(grace={})", stop.index());
             eraseLyric(stop);
             var before = lyricBearingAtOrBefore(stop.previous());

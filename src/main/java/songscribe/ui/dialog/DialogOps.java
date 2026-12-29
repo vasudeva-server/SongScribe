@@ -50,7 +50,7 @@ public final class DialogOps<I extends @Nullable Copyable<I>, O> {
 
             // Returns values rather than the null literal: NullAway reads a bare type variable as
             // non-null whatever its bound permits, so a literal null here is rejected while the
-            // same null travelling inside I is not.
+            // same null traveling inside I is not.
             return values == null ? values : values.copy();
         };
         submit = controller::submit;

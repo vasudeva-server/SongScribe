@@ -25,7 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
-import javax.swing.JFileChooser;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileFilter;
 
@@ -142,7 +141,7 @@ class SwingFileChooserTest extends E2ETest {
     void testTheOpenWindowOffersAllSupportedFilesFirstThenEachFormat() {
         var chooser = openChooser(OpenAction.class);
         var descriptions = GuiActionRunner.execute(() -> {
-            JFileChooser target = chooser.target();
+            var target = chooser.target();
 
             return Arrays.stream(target.getChoosableFileFilters()).map(FileFilter::getDescription).toList();
         });

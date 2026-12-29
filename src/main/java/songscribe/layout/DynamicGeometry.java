@@ -53,10 +53,6 @@ public final class DynamicGeometry {
         return dynamic == null ? null : new DynamicGeometry(element, dynamic);
     }
 
-    StaffElement element() {
-        return element;
-    }
-
     public DynamicAttachment dynamic() {
         return dynamic;
     }

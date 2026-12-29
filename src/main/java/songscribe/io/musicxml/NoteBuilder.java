@@ -40,6 +40,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DiatonicPitch;
+import songscribe.dom.Direction;
 import songscribe.dom.DottableElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -317,7 +318,7 @@ final class NoteBuilder {
     private static @Nullable Stem buildStem(BuildContext context, NoteElement element) {
         if (element.getType().isGraceNote()) {
             var pmStem = context.factory().createStem();
-            pmStem.setValue(StemMapping.toMusicXml(songscribe.dom.Direction.UP));
+            pmStem.setValue(StemMapping.toMusicXml(Direction.UP));
             // MusicXML states the tip of the stem from the top line, positive upward. The metrics
             // count from the middle line, positive downward.
             var tipAboveTopLineSs = -StemMetrics.graceStemTopYSs(element.getStaffPosition()) - Staff.STAFF_HALF_SS;

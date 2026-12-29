@@ -69,10 +69,10 @@ class MusicXmlBarlineReadTest extends UnitTest {
         var line = EditRelay.open(result).getLine(FIRST_LINE_INDEX);
         assertThat(line.spanRegistry().getSpans()).singleElement().isInstanceOf(Ending.class);
 
-        var ending = (Ending) line.spanRegistry().getSpans().get(0);
+        var ending = (Ending) line.spanRegistry().getSpans().getFirst();
         var elements = line.getElements();
         assertThat(line.getElement(ending.getOpeningElementIndex()).getType()).isEqualTo(ElementType.SINGLE_BARLINE);
-        assertThat(ending.getEndBar()).isSameAs(elements.get(elements.size() - 1));
+        assertThat(ending.getEndBar()).isSameAs(elements.getLast());
     }
 
     @Test

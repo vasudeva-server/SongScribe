@@ -49,7 +49,7 @@ import songscribe.smufl.SMuFLGlyph;
  * of a fermata from the X of its layout. A change of either width or X must change the renderer.
  * <p>
  * Each clearance of a mark from a tie holds to within twice
- * {@value songscribe.layout.ShapeProfile#FLATNESS_SS} plus twice {@value #TIE_FLATNESS_SS} staff
+ * {@value ShapeProfile#FLATNESS_SS} plus twice {@value #TIE_FLATNESS_SS} staff
  * space, because the outlines of the mark and of the tie are measured as straight pieces.
  */
 public class NoteAttachedStacker {
@@ -106,7 +106,7 @@ public class NoteAttachedStacker {
 
     // The tr glyph's real inner (staff-facing) edge — its descending flourish, not the flat bottom of
     // its box. Trills only ever sit above the staff, so only the above-staff edge is derived. Like the
-    // accent, the tr clears its neighbours by this outline (LilyPond builds a Script's skyline from its
+    // accent, the tr clears its neighbors by this outline (LilyPond builds a Script's skyline from its
     // stencil — define-grobs.scm always-vertical-skylines-from-stencil); a notehead-wide box would let
     // the flourish overlap a tie arc the box's flat bottom never reaches.
     private static final StaffExtents.InnerProfile TRILL_PROFILE_ABOVE =

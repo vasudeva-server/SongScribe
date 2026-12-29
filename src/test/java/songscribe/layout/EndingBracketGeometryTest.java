@@ -82,7 +82,7 @@ class EndingBracketGeometryTest extends UnitTest {
     }
 
     /**
-     * The standard line with the ending ending on the note before the last element, so the
+     * The standard line with an ending that ends on the note before the last element, so the
      * second bracket has a bar ahead of it to run on to.
      */
     private static final class RunOnLine {

@@ -27,7 +27,7 @@ final class Observers {
 
     private final List<Registration> registrations = new ArrayList<>();
 
-    /** The same {@code Runnable} may be registered more than once, and each registration is cancelled on its own. */
+    /** The same {@code Runnable} may be registered more than once, and each registration is canceled on its own. */
     Subscription add(Runnable onNotify) {
         var registration = new Registration(onNotify);
         registrations.add(registration);
@@ -36,12 +36,12 @@ final class Observers {
     }
 
     /**
-     * An action registered during a pass is not run by that pass, and one cancelled during a
+     * An action registered during a pass is not run by that pass, and one canceled during a
      * pass is not run after its cancellation.
      */
     void notifyObservers() {
         for (var registration : List.copyOf(registrations)) {
-            if (!registration.cancelled) {
+            if (!registration.canceled) {
                 registration.onNotify.run();
             }
         }
@@ -52,7 +52,7 @@ final class Observers {
 
         private final Runnable onNotify;
 
-        private boolean cancelled = false;
+        private boolean canceled = false;
 
         Registration(Runnable onNotify) {
             this.onNotify = onNotify;
@@ -60,7 +60,7 @@ final class Observers {
 
         @Override
         public void cancel() {
-            cancelled = true;
+            canceled = true;
             registrations.remove(this);
         }
     }

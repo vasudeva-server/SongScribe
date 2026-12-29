@@ -261,7 +261,7 @@ class StructuralStacker {
             var brackets = EndingBracketGeometry.computeBracketRanges(
                 ending,
                 line,
-                element -> lineColumns.require(element));
+                lineColumns::require);
 
             var regions = brackets.collisionRegions();
             var anchor = new StaffAnchor(

@@ -88,7 +88,7 @@ public final class NoteDragHandler {
         private void follow(MouseEvent e) {
             var deltaYViewPx = e.getYOnScreen() - pressScreenYViewPx;
             var deltaYSs = grab.lineComponent().getViewScale().toSs(new ViewPx(deltaYViewPx)).value();
-            // A count of half spaces travelled, not a position: the mouse has moved this far from
+            // A count of half spaces traveled, not a position: the mouse has moved this far from
             // where it was pressed, which says nothing about where on the grid that lands.
             if (!shift.moveBy(Staff.ssToHalfSpaces(deltaYSs))) {
                 return;

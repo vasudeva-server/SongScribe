@@ -153,7 +153,7 @@ public final class LayoutResult {
         var beamLayout = beamLayouts.get(beam);
 
         if (beamLayout == null) {
-            throw RuntimeError.exit("No beam layout is computed for " + beam);
+            throw RuntimeError.exit("No beam layout is computed for the beam over " + beam.range());
         }
 
         return beamLayout;

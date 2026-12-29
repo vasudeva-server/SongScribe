@@ -386,7 +386,7 @@ public final class Beam extends Span<NoteElement> {
     /**
      * A note a beam joins; only {@link Beam#members} creates one.
      *
-     * <p>Neighbours are members, so a grace note is never a neighbour. A neighbour past either
+     * <p>Neighbors are members, so a grace note is never a neighbor. A neighbor past either
      * end of the group counts as carrying no beams.
      */
     public static final class Member {
@@ -400,7 +400,7 @@ public final class Beam extends Span<NoteElement> {
         private Member(List<NoteElement> notes, int position) {
             this.notes = notes;
             this.position = position;
-            this.note = notes.get(position);
+            note = notes.get(position);
         }
 
         public NoteElement note() {
@@ -449,7 +449,7 @@ public final class Beam extends Span<NoteElement> {
          * <ul>
          *   <li>the first member of the group → right;</li>
          *   <li>the last member → left;</li>
-         *   <li>any other member → toward the neighbour with more beams, and right when both
+         *   <li>any other member → toward the neighbor with more beams, and right when both
          *       have the same number.</li>
          * </ul>
          * Every stub on one member points the same way, whatever level it is at.
@@ -488,7 +488,7 @@ public final class Beam extends Span<NoteElement> {
         /**
          * Only the drawing of the stem changes: its logical tip stays at the outer beam.
          *
-         * @return the number of beam levels shared with both neighbours, less one for the level
+         * @return the number of beam levels shared with both neighbors, less one for the level
          *     the stem must still reach; 0 for the first and last stem of the group
          */
         public int frenchShortening() {

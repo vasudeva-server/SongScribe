@@ -180,10 +180,6 @@ public final class ProjectedEdit {
         return index;
     }
 
-    public List<StaffElement> removed() {
-        return removed;
-    }
-
     public List<StaffElement> inserted() {
         return inserted;
     }

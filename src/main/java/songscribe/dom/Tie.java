@@ -104,7 +104,6 @@ public final class Tie {
     boolean bothNotesIn(ElementRange range) {
         var line = anchor.requireParentLine();
 
-        //noinspection ObjectEquality
         return end.getParentLine() == line && range.contains(line.getElementIndex(end));
     }
 

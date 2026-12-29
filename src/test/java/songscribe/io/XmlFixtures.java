@@ -39,7 +39,7 @@ import songscribe.layout.OpeningNoteOffsetLimits;
  *
  * <p>Fixtures that spell their tags out as literals drift silently: rename an
  * element in the codec's vocabulary and the fixture keeps its old spelling, the
- * reader stops recognising that element, and the test carries on passing while no
+ * reader stops recognizing that element, and the test carries on passing while no
  * longer exercising what it names. Composing the tags from the same constants the
  * codec uses removes that gap.
  *

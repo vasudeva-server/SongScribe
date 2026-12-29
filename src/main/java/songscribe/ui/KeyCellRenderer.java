@@ -112,7 +112,7 @@ public final class KeyCellRenderer implements ListCellRenderer<Key> {
 
             @Override
             public void popupMenuCanceled(PopupMenuEvent e) {
-                // The next opening measures again, so a cancelled popup leaves nothing to undo.
+                // The next opening measures again, so a canceled popup leaves nothing to undo.
             }
         });
     }

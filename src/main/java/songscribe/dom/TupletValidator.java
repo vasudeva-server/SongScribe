@@ -211,7 +211,7 @@ public final class TupletValidator {
 
     /**
      * Judges a span for a tuplet of {@code grade} that already carries a ratio — read from a
-     * file that stated one, or travelling on the clipboard — rather than one to be derived here.
+     * file that stated one, or traveling on the clipboard — rather than one to be derived here.
      *
      * <p>The stated M is accepted without the conventional-span or redundancy test: a
      * document that explicitly says 3:2 is asking for a real re-timing, and redundancy is a

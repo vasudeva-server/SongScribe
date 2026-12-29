@@ -292,7 +292,7 @@ class BeamTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("groupCases")
-    void testAStemIsShortenedByTheBeamsItSharesWithBothNeighboursLessOne(GroupCase testCase) {
+    void testAStemIsShortenedByTheBeamsItSharesWithBothNeighborsLessOne(GroupCase testCase) {
         var shortenings = beamOverAll(testCase.notes().get()).members().stream()
             .map(Beam.Member::frenchShortening)
             .toList();
@@ -323,7 +323,7 @@ class BeamTest extends UnitTest {
             new GroupCase("a quaver among sixteenths leaves the sixteenths to stack the beams",
                 () -> List.of(quaver(), semiquaver(), quaver()),
                 BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
-            new GroupCase("a grace note between members is neither counted nor a neighbour",
+            new GroupCase("a grace note between members is neither counted nor a neighbor",
                 () -> List.of(semiquaver(), graceQuaver(), semiquaver(), semiquaver()),
                 BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED))
         );

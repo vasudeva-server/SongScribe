@@ -325,7 +325,7 @@ class ProjectedEditTest extends UnitTest {
             new NextLineCase("a following line that inherits the key a fragment ends the edited line in",
                 () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER, String.valueOf(OTHER)),
                 line -> ProjectedEdit.inserting(line, line.elementCount(), List.of(
-                    StaffElementFactory.singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP))),
+                    singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP))),
                 Key.ONE_SHARP),
             new NextLineCase("a following line with a key of its own",
                 () -> songWithKeyedSecondLine(Key.ONE_FLAT, F + " " + OTHER, String.valueOf(OTHER)),
@@ -403,7 +403,7 @@ class ProjectedEditTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + OTHER + " " + F, OTHER + " " + F);
         var line = song.getLine(0);
         var fragment = List.<StaffElement>of(
-            StaffElementFactory.note(OTHER), StaffElementFactory.singleBarline(),
+            StaffElementFactory.note(OTHER), singleBarline(),
             StaffElementFactory.keyChange(Key.ONE_SHARP), StaffElementFactory.note(F, Accidental.NATURAL));
 
         return new Fixture(song,
@@ -457,7 +457,7 @@ class ProjectedEditTest extends UnitTest {
         var song = songWithKeyedSecondLine(Key.ONE_SHARP, OTHER + " " + F + "n", OTHER + " " + F);
         var line = song.getLine(0);
         var fragment = List.<StaffElement>of(
-            StaffElementFactory.singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP));
+            singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP));
 
         return new Fixture(song, ProjectedEdit.inserting(line, 1, fragment), () -> line.insertRun(1, fragment));
     }

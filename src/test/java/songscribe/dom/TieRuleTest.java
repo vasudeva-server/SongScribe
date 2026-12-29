@@ -62,11 +62,6 @@ class TieRuleTest extends UnitTest {
     private static final int SECOND_LINE = 1;
 
     /**
-     * The place of a removal when the edit leaves the tie from the first line with no element to
-     * reach in another line.
-     */
-
-    /**
      * The place of a removal when the edit leaves the tie from the first line with an element to
      * reach in the second.
      */

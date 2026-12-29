@@ -23,6 +23,8 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Direction;
 import songscribe.engraving.Staff;
 
@@ -108,27 +110,32 @@ public final class OpticalSpacing {
             && !column.isGraceNote();
     }
 
-    static double oppositeStemCorrectionSs(ColumnGap gap) {
+    /** The stem directions of the two columns of a gap. */
+    private record StemPair(Direction prev, Direction curr) {}
+
+    /** @return null when the stems of the two columns do not change the gap */
+    private static @Nullable StemPair stemsAcross(ColumnGap gap) {
         var prev = gap.prev();
-        var curr = gap.curr();
 
         if (isUnbeamedNoteWithFlag(prev)) {
-            return 0.0;
+            return null;
         }
 
         var prevDirection = prev.stemDirection();
-        var currDirection = curr.stemDirection();
+        var currDirection = gap.curr().stemDirection();
 
-        if (prevDirection == null || currDirection == null) {
-            return 0.0;
-        }
+        return prevDirection == null || currDirection == null ? null : new StemPair(prevDirection, currDirection);
+    }
 
-        if (prevDirection == currDirection) {
+    static double oppositeStemCorrectionSs(ColumnGap gap) {
+        var stems = stemsAcross(gap);
+
+        if (stems == null || stems.prev() == stems.curr()) {
             return 0.0;
         }
 
         // Opposite-direction stems sharing one beam group form a "knee", which takes no correction.
-        if (prev.sharesBeamGroupWith(curr)) {
+        if (gap.prev().sharesBeamGroupWith(gap.curr())) {
             return 0.0;
         }
 
@@ -138,36 +145,26 @@ public final class OpticalSpacing {
             return 0.0;
         }
 
-        return saturation(overlapSs) * OPPOSITE_STEM_MAX_CORRECTION_SS * prevDirection.sign();
+        return saturation(overlapSs) * OPPOSITE_STEM_MAX_CORRECTION_SS * stems.prev().sign();
     }
 
     static double sameDirectionCorrectionSs(ColumnGap gap) {
-        var prev = gap.prev();
-        var curr = gap.curr();
+        var stems = stemsAcross(gap);
 
-        if (isUnbeamedNoteWithFlag(prev)) {
+        if (stems == null || stems.prev() != stems.curr()) {
             return 0.0;
         }
 
-        var prevDirection = prev.stemDirection();
-        var currDirection = curr.stemDirection();
-
-        if (prevDirection == null || currDirection == null) {
-            return 0.0;
-        }
-
-        if (prevDirection != currDirection) {
-            return 0.0;
-        }
-
-        var deltaSs = Math.abs(curr.getPositionSs() - prev.getPositionSs());
+        var prevPositionSs = gap.prev().getPositionSs();
+        var currPositionSs = gap.curr().getPositionSs();
+        var deltaSs = Math.abs(currPositionSs - prevPositionSs);
 
         if (deltaSs <= SAME_DIRECTION_THRESHOLD_SS) {
             return 0.0;
         }
 
         // Ss is screen-down here: a larger (more positive) staff position is a LOWER pitch.
-        var currIsLower = curr.getPositionSs() > prev.getPositionSs();
+        var currIsLower = currPositionSs > prevPositionSs;
 
         return currIsLower ? -SAME_DIRECTION_MAX_CORRECTION_SS : SAME_DIRECTION_MAX_CORRECTION_SS;
     }

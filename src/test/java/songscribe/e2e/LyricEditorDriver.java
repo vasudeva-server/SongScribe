@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Drives the lyric editor as a user does: Edit Lyric on a note selected with a click, and keys
- * dispatched as real {@link java.awt.event.KeyEvent}s on the open editor.
+ * dispatched as real {@link KeyEvent}s on the open editor.
  * <p>
  * Call a method that answers a live window component or song object on the event thread, as
  * {@link AppDriver} states. Every other method moves to that thread itself.

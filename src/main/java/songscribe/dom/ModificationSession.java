@@ -35,7 +35,7 @@ import songscribe.message.mutation.Mutation;
  * <p>A song holds one session at a time, and the session decides which policy every change
  * follows.
  */
-sealed abstract class ModificationSession permits EditSession, LoadSession {
+abstract sealed class ModificationSession permits EditSession, LoadSession {
 
     abstract boolean isReplaying();
 

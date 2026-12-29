@@ -19,7 +19,7 @@
  */
 package songscribe.binding;
 
-/** A registration that can be cancelled. */
+/** A registration that can be canceled. */
 interface Subscription {
 
     void cancel();

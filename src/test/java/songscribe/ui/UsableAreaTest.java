@@ -103,7 +103,7 @@ class UsableAreaTest extends UnitTest {
     }
 
     private static void assertChangedOnlyAsNeeded(Span area, Span original, Span clamped) {
-        var expectedLength = original.length() > area.length() ? area.length() : original.length();
+        var expectedLength = Math.min(original.length(), area.length());
         assertThat(clamped.length()).as("length").isEqualTo(expectedLength);
 
         if (clamped.start() == original.start()) {

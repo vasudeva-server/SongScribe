@@ -102,7 +102,7 @@ import static songscribe.NullGuards.assertNonNull;
  * What the sequences that {@link MidiSequenceBuilder} builds hold.
  *
  * <p>Markers: one {@link ReachedElementMarker} for each step of the
- * {@link songscribe.dom.PlayOrder}, at the tick where playback reaches it.
+ * {@link PlayOrder}, at the tick where playback reaches it.
  *
  * <p>Speeds: each element plays at the speed in force at its location in the score, scaled by the
  * playback tempo, also for the element that playback lands on after a repeat jumps back or an
@@ -528,9 +528,7 @@ class MidiSequenceBuilderTest extends UnitTest {
 
         @Test
         void testASequenceThatEndsInASlideLeavesTheChannelUnbentAndAtTheExpressionItStartedWith() throws Exception {
-            var song = oneLineSong(line -> {
-                line.append(sliding(note(A_POSITION), Slide.FALL));
-            });
+            var song = oneLineSong(line -> line.append(sliding(note(A_POSITION), Slide.FALL)));
 
             var sequence = playbackOf(song, NORMAL_NOTES);
 
@@ -863,7 +861,7 @@ class MidiSequenceBuilderTest extends UnitTest {
             var song = oneLineSong(line -> line.append(note));
 
             try {
-                return strikes(MidiSequences.playbackOf(song, PLAIN_PLAYBACK)).getFirst().velocity();
+                return strikes(playbackOf(song, PLAIN_PLAYBACK)).getFirst().velocity();
             } catch (InvalidMidiDataException invalid) {
                 throw new AssertionError(invalid);
             }

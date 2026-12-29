@@ -503,7 +503,7 @@ final class ObjC {
      * autoreleased, and must not wait for the event dispatch thread.
      */
     static <T extends @Nullable Object> T onMainThread(Supplier<T> work) {
-        var task = new FutureTask<T>(() -> withAutoreleasePool(work));
+        var task = new FutureTask<>(() -> withAutoreleasePool(work));
         MainThread.runAndWait(task);
 
         if (task.state() == Future.State.FAILED) {

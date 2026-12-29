@@ -73,14 +73,14 @@ final class EditSession extends ModificationSession {
 
         OpenEdit(@Nullable OpName label) {
             this.label = label;
-            this.report = new ChangeReport.Builder();
+            report = new ChangeReport.Builder();
         }
     }
 
     EditSession(Song song, EditListener listener) {
         this.song = song;
         this.listener = listener;
-        this.replayer = new MutationReplayer(song);
+        replayer = new MutationReplayer(song);
     }
 
     Song song() {

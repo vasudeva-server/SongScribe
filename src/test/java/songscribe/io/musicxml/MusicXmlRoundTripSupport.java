@@ -21,7 +21,6 @@
 package songscribe.io.musicxml;
 
 import java.nio.charset.StandardCharsets;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -62,7 +61,7 @@ import static songscribe.io.XmlFixtures.openTag;
  * cross-cutting assertion helpers used by more than one concern-specific test file.
  *
  * <p>Static helpers rather than a base class. Tests that need them already extend
- * {@link songscribe.UnitTest} directly, so making them inherited would leave every such
+ * {@link UnitTest} directly, so making them inherited would leave every such
  * caller re-declaring its own copy.
  */
 final class MusicXmlRoundTripSupport {
@@ -118,15 +117,6 @@ final class MusicXmlRoundTripSupport {
     static final String TYPE_START      = "start";
     static final String TYPE_STOP       = "stop";
     static final String WEDGE_CRESCENDO = "crescendo";
-
-    /**
-     * Staff position of C4 — six steps below the B4 origin (staffPosition 0) in the
-     * descending-pitch lattice.
-     */
-    static final int C4_STAFF_POSITION = 6;
-
-    /** The year {@link UnitTest#FIXED_CLOCK} reports, for cases asserting on the rights credit. */
-    static final int FIXED_CLOCK_YEAR = FIXED_CLOCK.instant().atZone(ZoneOffset.UTC).getYear();
 
     /**
      * The {@code <encoding>} half of the provenance block, on its own so a fixture that
@@ -560,18 +550,5 @@ final class MusicXmlRoundTripSupport {
      */
     static ScorePartwise build(Song song) {
         return ScorePartwiseBuilder.build(song, FIXED_CLOCK);
-    }
-
-    /** How many non-overlapping times {@code needle} occurs in {@code haystack}. */
-    static int countOccurrences(String haystack, String needle) {
-        var count = 0;
-        var index = haystack.indexOf(needle);
-
-        while (index >= 0) {
-            count++;
-            index = haystack.indexOf(needle, index + needle.length());
-        }
-
-        return count;
     }
 }

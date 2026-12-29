@@ -320,7 +320,7 @@ final class NoteMapper {
         for (var child : notationChildren(pmNote)) {
             switch (child) {
                 case Articulations articulations -> {
-                    // Other articulations are not modelled.
+                    // Other articulations are not modeled.
                     var members = articulations.getAccentOrStrongAccentOrStaccato();
                     var breathMark = ProxyMusicAccess.firstJaxbValue(
                         members, MusicXmlTags.BREATH_MARK, BreathMark.class);

@@ -657,17 +657,17 @@ class GraceEntryTest extends E2ETest {
         var scoreView = ScoreDriver.scoreView();
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         app.robot().waitForIdle();
-        var withMarker = PixelCapture.capture(scoreView);
+        var withMarker = capture(scoreView);
         app.robot().moveMouse(app.window().target().getLocationOnScreen());
         app.robot().waitForIdle();
-        var withoutMarker = PixelCapture.capture(scoreView);
+        var withoutMarker = capture(scoreView);
         assertThat(PixelCapture.samePixels(withMarker, withoutMarker))
             .as("the capture shows the insertion marker of a slot that accepts a grace note")
             .isFalse();
 
         app.robot().moveMouse(betweenTheNotesOfThePair());
         app.robot().waitForIdle();
-        assertThat(PixelCapture.samePixels(PixelCapture.capture(scoreView), withoutMarker))
+        assertThat(PixelCapture.samePixels(capture(scoreView), withoutMarker))
             .as("no insertion marker shows in the slot between a grace note and its host")
             .isTrue();
     }
@@ -796,7 +796,7 @@ class GraceEntryTest extends E2ETest {
             assertNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
                 .hostPreviewOn(score.lineComponentOf(lineIndex)))
                 .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
-        var image = PixelCapture.capture(score.lineComponentOf(lineIndex));
+        var image = capture(score.lineComponentOf(lineIndex));
         var inkTop = PixelCapture.inkBounds(image).y;
         // The ending is the highest mark of the line, so the top rows hold its bracket alone.
         var bracket = PixelCapture.inkBounds(image.getSubimage(0, inkTop, image.getWidth(), BRACKET_STROKE_VIEW_PX));

@@ -38,7 +38,7 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
 
 /**
  * The side a member's partial-beam stub is drawn on, {@link Beam.Member#stub()}: right for the
- * first member, left for the last, and for any other toward the neighbour with more beams, right
+ * first member, left for the last, and for any other toward the neighbor with more beams, right
  * when both have the same number. A member whose beams are all shared has no stub.
  */
 class BeamStubTest extends UnitTest {
@@ -55,7 +55,7 @@ class BeamStubTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("stubCases")
-    void testAStubIsDrawnTowardTheNeighbourWithMoreBeams(StubCase testCase) {
+    void testAStubIsDrawnTowardTheNeighborWithMoreBeams(StubCase testCase) {
         var beam = beamOverAll(testCase.notes().get());
 
         assertThat(beam.members().get(testCase.member()).stub()).isEqualTo(testCase.expected());
@@ -72,11 +72,11 @@ class BeamStubTest extends UnitTest {
                 () -> List.of(semiquaver(), quaver(), quaver()), 0, Beam.Stub.RIGHT),
             new StubCase("the last member's stub is drawn left",
                 () -> List.of(quaver(), quaver(), semiquaver()), 2, Beam.Stub.LEFT),
-            new StubCase("an interior stub is drawn toward the neighbour on the right with more beams",
+            new StubCase("an interior stub is drawn toward the neighbor on the right with more beams",
                 () -> List.of(quaver(), demiSemiquaver(), semiquaver()), 1, Beam.Stub.RIGHT),
-            new StubCase("an interior stub is drawn toward the neighbour on the left with more beams",
+            new StubCase("an interior stub is drawn toward the neighbor on the left with more beams",
                 () -> List.of(semiquaver(), demiSemiquaver(), quaver()), 1, Beam.Stub.LEFT),
-            new StubCase("an interior stub between neighbours with the same number of beams is drawn right",
+            new StubCase("an interior stub between neighbors with the same number of beams is drawn right",
                 () -> List.of(quaver(), semiquaver(), quaver()), 1, Beam.Stub.RIGHT),
             new StubCase("a member whose beams are all shared has no stub",
                 () -> List.of(semiquaver(), semiquaver(), quaver()), 1, Beam.Stub.NONE),

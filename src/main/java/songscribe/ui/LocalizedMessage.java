@@ -23,7 +23,7 @@ package songscribe.ui;
 import songscribe.Strings;
 
 /**
- * A user-facing string named but not resolved: a {@link songscribe.Strings} key together with
+ * A user-facing string named but not resolved: a {@link Strings} key together with
  * the arguments its pattern needs. Resolving is a locale concern that belongs to whoever
  * displays the message, so code deciding <em>what</em> to tell the user produces no text.
  *

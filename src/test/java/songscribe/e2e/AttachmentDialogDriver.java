@@ -53,7 +53,7 @@ final class AttachmentDialogDriver {
 
     static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
-        () -> AppDriver.annotationAction(),
+        AppDriver::annotationAction,
         AnnotationDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_ANNOTATION, Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION),
         element -> {
@@ -66,27 +66,23 @@ final class AttachmentDialogDriver {
 
     static final DialogCase BEAT_CHANGE = new DialogCase(
         "beat change",
-        () -> AppDriver.beatChangeAction(),
+        AppDriver::beatChangeAction,
         BeatChangeDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE),
-        element -> {
-            return element.findAttachment(AttachmentKind.METRONOME) instanceof BeatChangeAttachment attachment
-                ? attachment.getBeatChange()
-                : null;
-        },
+        element -> element.findAttachment(AttachmentKind.METRONOME) instanceof BeatChangeAttachment attachment
+            ? attachment.getBeatChange()
+            : null,
         dialog -> changeCombo(dialog, BeatChangeDialog.DURATION_COMBO)
     );
 
     static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
-        () -> AppDriver.tempoChangeAction(),
+        AppDriver::tempoChangeAction,
         TempoDialog.class,
         new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE),
-        element -> {
-            return element.findAttachment(AttachmentKind.METRONOME) instanceof TempoChangeAttachment attachment
-                ? attachment.getTempo()
-                : null;
-        },
+        element -> element.findAttachment(AttachmentKind.METRONOME) instanceof TempoChangeAttachment attachment
+            ? attachment.getTempo()
+            : null,
         dialog -> changeCombo(dialog, TempoDialog.TEMPO_TYPE_COMBO)
     );
 

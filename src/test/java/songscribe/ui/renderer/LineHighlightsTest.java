@@ -689,8 +689,8 @@ class LineHighlightsTest extends UnitTest {
 
     /** A chain of three notes that crosses the line break, then a note outside it, each with a syllable. */
     private static Song chainSong() {
-        NoteElement anchor = syllable("a", SyllableEnd.WORD_END);
-        NoteElement middle = syllable("b", SyllableEnd.WORD_END);
+        var anchor = syllable("a", SyllableEnd.WORD_END);
+        var middle = syllable("b", SyllableEnd.WORD_END);
 
         return buildSong(
             draft -> {
@@ -707,7 +707,7 @@ class LineHighlightsTest extends UnitTest {
     }
 
     private static Song graceChainSong() {
-        NoteElement host = crotchet();
+        var host = crotchet();
 
         return buildSong(draft -> {
             draft.line().setKey(Key.NO_ACCIDENTALS);

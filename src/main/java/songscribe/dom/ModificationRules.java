@@ -29,7 +29,7 @@ import songscribe.message.mutation.Mutation;
  */
 final class ModificationRules {
 
-    private final List<ModificationRule> rules = List.of(
+    private static final List<ModificationRule> RULES = List.of(
         new SamePitchRule(),
         new SongStartRule(),
         new TieRule(),
@@ -38,7 +38,7 @@ final class ModificationRules {
         new RedundantKeyRule());
 
     void apply(Song song, List<Mutation> batch) {
-        for (var rule : rules) {
+        for (var rule : RULES) {
             rule.apply(song, batch);
         }
     }

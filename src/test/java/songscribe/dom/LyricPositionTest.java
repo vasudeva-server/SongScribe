@@ -48,8 +48,8 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
 class LyricPositionTest extends UnitTest {
 
     private enum Direction {
-        NEXT((position, atRepeat) -> position.nextSyllableSlot(atRepeat)),
-        PREVIOUS((position, atRepeat) -> position.previousSyllableSlot(atRepeat));
+        NEXT(LyricPosition::nextSyllableSlot),
+        PREVIOUS(LyricPosition::previousSyllableSlot);
 
         private final BiFunction<LyricPosition<Line>, AtRepeat, @Nullable LyricPosition<Line>> search;
 

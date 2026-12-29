@@ -100,11 +100,11 @@ class SpanTest extends UnitTest {
         });
 
         BatchRecorder.whileRecording(song, recorder -> {
-            song.withModification(() -> removed.removeFrom());
+            song.withModification(removed::removeFrom);
 
             var firstRemovalBatches = recorder.mutationLists().size();
 
-            assertThatCode(() -> song.withModification(() -> removed.removeFrom())).doesNotThrowAnyException();
+            assertThatCode(() -> song.withModification(removed::removeFrom)).doesNotThrowAnyException();
 
             assertThat(recorder.mutationLists().stream().skip(firstRemovalBatches).flatMap(List::stream))
                 .as("the second removal records nothing")
@@ -158,7 +158,7 @@ class SpanTest extends UnitTest {
         var line = song.getLine(0);
         var elements = List.copyOf(line.getElements());
         var crescendo = hairpinOver(line, Hairpin.Kind.CRESCENDO, EXISTING);
-        song.withModification(() -> crescendo.addTo());
+        song.withModification(crescendo::addTo);
 
         BatchRecorder.whileRecording(song, recorder -> {
             song.withModification(() -> line.deleteRange(line.effectiveRange(EXISTING)));

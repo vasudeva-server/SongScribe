@@ -61,7 +61,7 @@ public final class Bindings implements Disposable {
      *     only one branch reads is a dependency only while that branch is taken.
      */
     public <T extends @Nullable Object> ObservableValue<T> computed(Supplier<T> body) {
-        var derived = new Computed<T>(body);
+        var derived = new Computed<>(body);
         register(derived);
 
         return derived;

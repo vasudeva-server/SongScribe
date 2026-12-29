@@ -115,16 +115,14 @@ public final class AnnotationIO {
                             LOG.warn("Corrupt document: malformed alignment: '{}', using default", str);
                         }
                     }
-                    case XML_PLACEMENT -> {
-                        placement = switch (str) {
-                            case LEGACY_ABOVE -> Direction.UP;
-                            case LEGACY_BELOW -> Direction.DOWN;
-                            default -> {
-                                LOG.warn("Corrupt document: malformed placement: '{}', using default", str);
-                                yield null;
-                            }
-                        };
-                    }
+                    case XML_PLACEMENT -> placement = switch (str) {
+                        case LEGACY_ABOVE -> Direction.UP;
+                        case LEGACY_BELOW -> Direction.DOWN;
+                        default -> {
+                            LOG.warn("Corrupt document: malformed placement: '{}', using default", str);
+                            yield null;
+                        }
+                    };
                 }
             });
         }

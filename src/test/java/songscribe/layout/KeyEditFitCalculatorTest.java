@@ -92,7 +92,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** Its second note, at the position of the note of {@link #ONE_NOTE_LINE}, has a note in front of it. */
     private static final String E_THEN_DENSE_LINE = "4 " + DENSE_LINE;
 
-    /** A line with a key change to four sharps at {@link songscribe.dom.SongFactory#MID_LINE_KEY_CHANGE_INDEX}. */
+    /** A line with a key change to four sharps at {@link SongFactory#MID_LINE_KEY_CHANGE_INDEX}. */
     private static final String KEY_CHANGE_LINE = "N | K:FOUR_SHARPS N";
 
     /** As {@link #KEY_CHANGE_LINE}, with room for a key change in front of the one it holds. */

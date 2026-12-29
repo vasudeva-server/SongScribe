@@ -183,7 +183,7 @@ class MusicXmlSchemaTest extends UnitTest {
 
     @Test
     void testANewSongIsWrittenAsAValidDocument() throws Exception {
-        var document = validated(writeToString(EditRelay.blankSong(SongFactory.TEST_LINE_WIDTH)));
+        var document = validated(writeToString(EditRelay.blankSong(TEST_LINE_WIDTH)));
 
         assertThat(document.violations).isEmpty();
     }

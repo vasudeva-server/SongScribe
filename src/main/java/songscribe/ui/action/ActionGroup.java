@@ -29,7 +29,6 @@ public class ActionGroup<T extends SelectableUIAction> implements PropertyChange
     }
 
     @Override
-    @SuppressWarnings("ObjectEquality")
     public void propertyChange(PropertyChangeEvent evt) {
         if (!Action.SELECTED_KEY.equals(evt.getPropertyName()) || !Boolean.TRUE.equals(evt.getNewValue())) {
             return;

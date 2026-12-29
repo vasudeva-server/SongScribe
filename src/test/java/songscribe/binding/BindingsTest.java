@@ -140,7 +140,7 @@ class BindingsTest extends UnitTest {
     @MethodSource("unchangedValueCases")
     void testBindingWritesOnlyAValueThatDiffersFromItsLastWrite(UnchangedValueCase testCase) {
         var storage = new AtomicReference<>(SERIF);
-        var source = new ViewProperty<String>(storage::get, storage::set, ViewProperty.WriteNotification.FROM_WRITE);
+        var source = new ViewProperty<>(storage::get, storage::set, ViewProperty.WriteNotification.FROM_WRITE);
         var target = new ValueProperty<>("");
         var bindings = new Bindings();
 
@@ -174,7 +174,7 @@ class BindingsTest extends UnitTest {
     void testBidirectionalNeverWritesBackToTheSideAChangeCameFrom() {
         var spelling = new AtomicReference<>(ZERO_PADDING + REGISTERED_NUMBER);
         var spellingWrites = new AtomicInteger();
-        var spelled = new ViewProperty<String>(
+        var spelled = new ViewProperty<>(
             spelling::get,
             value -> {
                 spellingWrites.incrementAndGet();
@@ -184,7 +184,7 @@ class BindingsTest extends UnitTest {
         );
         var shownNumber = new AtomicInteger();
         var numberWrites = new AtomicInteger();
-        var number = new ViewProperty<Integer>(
+        var number = new ViewProperty<>(
             shownNumber::get,
             value -> {
                 numberWrites.incrementAndGet();
@@ -323,7 +323,7 @@ class BindingsTest extends UnitTest {
     }
 
     private static StoredProperty<String> storedViewOf(AtomicReference<String> storage) {
-        return new ViewProperty<String>(
+        return new ViewProperty<>(
             storage::get,
             storage::set,
             ViewProperty.WriteNotification.FROM_WRITE

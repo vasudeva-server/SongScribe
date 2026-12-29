@@ -53,10 +53,6 @@ public final class TupletAction extends SelectionMirroredUIAction {
         this.grade = grade;
     }
 
-    public TupletGrade getGrade() {
-        return grade;
-    }
-
     private static String getName(TupletGrade grade) {
         var key = switch (grade) {
             case DUPLET -> Strings.ACTION_TUPLET_DUPLET;

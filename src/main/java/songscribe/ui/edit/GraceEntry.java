@@ -564,7 +564,7 @@ public final class GraceEntry {
         resetState();
     }
 
-    /** Leaves no undo step: a cancelled operation must not appear in the undo history. */
+    /** Leaves no undo step: a canceled operation must not appear in the undo history. */
     private void abort(Unpaired grace) {
         grace.insertion().abort();
 

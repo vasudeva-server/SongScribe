@@ -273,7 +273,7 @@ final class BeamScoring {
             + heightOfBeams
             - halfBeamThickness;
 
-        // The lowest beam of an (UP) beam must never be lower than the second staff line.
+        // The lowest beam of an UP beam must never be lower than the second staff line.
         idealFloorSs = -Staff.LINE_SPACING_SS - BeamMetrics.BEAM_THICKNESS_SS + heightOfBeams;
 
         stemShortenSs = entryOrLast(GrobDefaults.BEAMED_STEM_SHORTEN_SS, maxBeamCount - 1) * forcedFraction;
@@ -299,7 +299,7 @@ final class BeamScoring {
         var noteStart = -head.toSs() * directionSign;
         var idealY = noteStart + idealLengthSs;
 
-        // The highest beam of an (UP) beam must never be lower than the middle staff line…
+        // The highest beam of an UP beam must never be lower than the middle staff line…
         idealY = Math.max(idealY, 0.0);
         // …and its lowest beam must never be lower than the second staff line.
         idealY = Math.max(idealY, idealFloorSs);

@@ -209,7 +209,7 @@ public abstract class UnitTest {
      * Creates a Line backed by a minimal Song mock, in C major.
      *
      * <p>Nothing precedes a detached line, so it has to establish a key of its own before anything
-     * asks what key it is in — the same rule {@link songscribe.dom.Song} keeps for line 0. C major
+     * asks what key it is in — the same rule {@link Song} keeps for line 0. C major
      * is the key that draws nothing, so a fixture that does not care about the key gets a header
      * with no accidentals in it. A test that does care sets its own.
      */

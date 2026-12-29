@@ -242,7 +242,6 @@ public final class SelectionCoordinator implements SelectionProvider {
      * True also for an element paired with one that the range names, as
      * {@link Selection.Range#showsAsSelected} states.
      */
-    @SuppressWarnings("ObjectEquality")
     @Override
     public boolean isElementSelected(int elementIndex, Line line) {
         var range = getRange();

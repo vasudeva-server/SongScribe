@@ -65,7 +65,7 @@ public final class DocumentScale {
 
     /**
      * Deliberately unrounded: rounding to a whole pixel on the way in can shift a line width the
-     * user never edited onto a neighbouring value, and push a line that only just fits past the
+     * user never edited onto a neighboring value, and push a line that only just fits past the
      * staff margin.
      */
     public static Ss inchesToSs(double inches) {

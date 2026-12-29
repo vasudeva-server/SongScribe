@@ -297,10 +297,10 @@ public final class ScoreViewController {
             }
 
             case HitTarget.Ending(var ending) ->
-                line.getSong().edit(OpNames.removeEndingName(), () -> ending.removeFrom());
+                line.getSong().edit(OpNames.removeEndingName(), ending::removeFrom);
 
             case HitTarget.Hairpin(var hairpin) ->
-                line.getSong().edit(OpNames.removeHairpinName(hairpin), () -> hairpin.removeFrom());
+                line.getSong().edit(OpNames.removeHairpinName(hairpin), hairpin::removeFrom);
 
             // A cross-line tie's anchor sits on only the first of its two lines (see
             // HitTarget.Tie), which is not necessarily the line the hit was made against, so
@@ -314,13 +314,13 @@ public final class ScoreViewController {
             }
 
             case HitTarget.Beam(var beam) ->
-                line.getSong().edit(OpNames.removeBeamName(), () -> beam.removeFrom());
+                line.getSong().edit(OpNames.removeBeamName(), beam::removeFrom);
 
             case HitTarget.Tuplet(var tuplet) ->
-                line.getSong().edit(OpNames.removeTupletName(), () -> tuplet.removeFrom());
+                line.getSong().edit(OpNames.removeTupletName(), tuplet::removeFrom);
 
             case HitTarget.Trill(var trill) ->
-                line.getSong().edit(OpNames.removeTrillName(), () -> trill.removeFrom());
+                line.getSong().edit(OpNames.removeTrillName(), trill::removeFrom);
 
             case HitTarget.Articulation articulationTarget -> {
                 var note = articulationTarget.note();

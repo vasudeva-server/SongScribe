@@ -34,7 +34,7 @@ import songscribe.dom.LineRest;
  *       {@code weight × U} for a line-wide unit level {@code U}.</li>
  *   <li>{@code liftExempt} — takes no share of the lyric lift and imposes no lyric requirement; says
  *       nothing about compression.</li>
- *   <li>{@code levelOffsetSs} — the part of the gap that is not levelled as white space.</li>
+ *   <li>{@code levelOffsetSs} — the part of the gap that is not leveled as white space.</li>
  * </ul>
  */
 public final class Spring {
@@ -53,7 +53,7 @@ public final class Spring {
      * A spring with no strut and no yielding room.
      *
      * @param leftInkSs the glyph ink of the column on the left, which the rest is measured past and
-     *                  which is excluded from whitespace levelling
+     *                  which is excluded from whitespace leveling
      */
     static Spring of(GapKind kind, LineRest lineRest, double leftInkSs) {
         var spring = new Spring(kind);
@@ -61,7 +61,7 @@ public final class Spring {
         // The gap's glyph-ink component becomes the spring's level offset, so the whitespace-aware
         // solver levels the visual gap (rest minus ink) rather than the origin-to-origin delta. For
         // GapKind.NORMAL and GapKind.TIGHT_BEAM, the weight matches the factor that their rest applies to
-        // the line rest, so levelOffset + weight × lineRest gives the rest exactly, and levelling at the
+        // the line rest, so levelOffset + weight × lineRest gives the rest exactly, and leveling at the
         // line rest leaves such a gap as it is. The rest of the other kinds is a fixed amount.
         spring.restSs = leftInkSs + kind.restSs(lineRest);
         spring.levelOffsetSs = leftInkSs;

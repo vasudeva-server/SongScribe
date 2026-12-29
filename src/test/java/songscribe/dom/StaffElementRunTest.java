@@ -1014,13 +1014,13 @@ class StaffElementRunTest extends UnitTest {
 
         @Test
         void testRangesAreMeasuredAgainstTheKeyPassedInRatherThanTheLinesOwn() {
-            var line = lineHolding(keyChangeRun(OTHER_KEY));
+            var keyedLine = lineHolding(keyChangeRun(OTHER_KEY));
 
-            assertThat(line.redundantKeyChangeRanges(line.getRunningKey()))
+            assertThat(keyedLine.redundantKeyChangeRanges(keyedLine.getRunningKey()))
                 .as("the key change changes the key the line actually runs in, so nothing is stranded")
                 .isEmpty();
 
-            assertThat(line.redundantKeyChangeRanges(OTHER_KEY))
+            assertThat(keyedLine.redundantKeyChangeRanges(OTHER_KEY))
                 .as("under the key the caller's edit will leave the line in, the key change restates it")
                 .extracting(StaffElementRun.EffectiveRange::range)
                 .containsExactly(

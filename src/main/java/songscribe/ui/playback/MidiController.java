@@ -60,7 +60,7 @@ public final class MidiController {
     private static final Logger LOG = LoggerFactory.getLogger(MidiController.class);
 
     private static final ValueProperty<InstrumentState> instruments =
-        new ValueProperty<InstrumentState>(new InstrumentState.Loading());
+        new ValueProperty<>(new InstrumentState.Loading());
 
     // Never disposed: the observations live as long as the process.
     private static final Bindings PROCESS_BINDINGS = new Bindings();

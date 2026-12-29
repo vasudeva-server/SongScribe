@@ -23,7 +23,6 @@ package songscribe.layout.stacking;
 import songscribe.dom.Direction;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
-import songscribe.layout.StaffExtents;
 import songscribe.layout.SupportPadding;
 
 /**

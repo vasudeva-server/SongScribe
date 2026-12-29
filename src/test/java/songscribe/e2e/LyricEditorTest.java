@@ -94,10 +94,10 @@ class LyricEditorTest extends E2ETest {
     /** The index of the last note on each line of {@link SongFixture#MANY_LINES}. */
     private static final int LAST_OF_TWO = 1;
 
-    /** What {@link songscribe.dom.LyricNotes#notation} writes after a syllable that starts a melisma. */
+    /** What {@link LyricNotes#notation} writes after a syllable that starts a melisma. */
     private static final String MELISMA_MARK = "_";
 
-    /** What {@link songscribe.dom.LyricNotes#notation} writes for a carrier that stops a melisma. */
+    /** What {@link LyricNotes#notation} writes for a carrier that stops a melisma. */
     private static final String STOPS_MARK = "|";
 
     /** How far apart two positions in staff spaces can be and still be the same. */

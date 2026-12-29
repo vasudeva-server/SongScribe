@@ -175,7 +175,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         requireValid(bindings().computed(() -> !cleanedTitle().isEmpty()));
 
         // Each preview sizes itself to its text and is centered in a FixedWidthPreviewRow, which
-        // carries the page colour and is one score line wide.
+        // carries the page color and is one score line wide.
 
         // Both previews read the title and the subtitle as the song would hold them, and not what
         // the property answers: the property normalizes on focus loss, so a preview reading it raw

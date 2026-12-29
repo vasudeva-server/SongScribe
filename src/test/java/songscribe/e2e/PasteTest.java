@@ -35,7 +35,7 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 
 /**
  * When Paste is offered, what a paste asks or refuses before it changes the song, that a switch to
- * another application cancels a waiting paste, and that a paste cancelled between a press and its
+ * another application cancels a waiting paste, and that a paste canceled between a press and its
  * release changes nothing.
  */
 class PasteTest extends E2ETest {
@@ -201,7 +201,7 @@ class PasteTest extends E2ETest {
             score.cancelPendingPlacement();
         }
 
-        assertThat(score.isModeCycleButtonEnabled()).as("the mode button after the paste is cancelled").isTrue();
+        assertThat(score.isModeCycleButtonEnabled()).as("the mode button after the paste is canceled").isTrue();
     }
 
     @Test

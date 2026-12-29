@@ -692,7 +692,7 @@ final class AppDriver {
     }
 
     /**
-     * @param action one of {@link songscribe.ui.action.Actions#barlineActions}
+     * @param action one of {@link Actions#barlineActions}
      */
     void clickBarlineButton(UIAction action) {
         var name = commandOf(action);
@@ -847,7 +847,7 @@ final class AppDriver {
 
     /**
      * A read for which null is a real answer uses
-     * {@link GuiActionRunner#execute(java.util.concurrent.Callable)} instead.
+     * {@link GuiActionRunner#execute(Callable)} instead.
      */
     static <T> T readOnEventThread(Callable<T> read) {
         var result = GuiActionRunner.execute(read);

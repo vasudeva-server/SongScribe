@@ -198,7 +198,7 @@ class PreviewTest extends E2ETest {
         score.selectDuration(AppDriver.quarterNoteAction());
 
         app.clickAt(score.insertionPointBefore(
-            SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
+            SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), MIDDLE_STAFF_LINE));
         var alert = dialogs.awaitAlert();
         alert.requireTitle(Strings.ALERT_TITLE_INSERT_ERROR.get());
         dialogs.dismissAlert(alert);
@@ -217,7 +217,7 @@ class PreviewTest extends E2ETest {
         var gapIndex = firstNote.elementIndex() + 1;
 
         score.selectBarline(ElementType.SINGLE_BARLINE);
-        app.clickAt(score.insertionPointAfter(firstNote, ScoreDriver.MIDDLE_STAFF_LINE));
+        app.clickAt(score.insertionPointAfter(firstNote, MIDDLE_STAFF_LINE));
 
         assertThat(score.elementsOf(FIRST_LINE).get(gapIndex).getType())
             .as("the click enters a barline in the gap")
@@ -249,7 +249,7 @@ class PreviewTest extends E2ETest {
         score.loadFixture(SongFixture.THREE_NOTES);
         var newNoteIndex = score.elementCount(FIRST_LINE);
 
-        score.buildNotes(AppDriver.quarterNoteAction(), ScoreDriver.MIDDLE_STAFF_LINE);
+        score.buildNotes(AppDriver.quarterNoteAction(), MIDDLE_STAFF_LINE);
 
         assertOneElementEntered(FIRST_LINE, newNoteIndex);
         var hover = requirePreviewHover();
@@ -263,7 +263,7 @@ class PreviewTest extends E2ETest {
         var notesBefore = score.elementCount(FIRST_LINE);
 
         score.selectDuration(AppDriver.quarterNoteAction());
-        var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+        var point = score.insertionPoint(FIRST_LINE, MIDDLE_STAFF_LINE);
         point.translate(CLEAR_OF_NEW_NOTE_X_VIEW_PX, 0);
         app.clickAt(point);
         assertOneElementEntered(FIRST_LINE, notesBefore);

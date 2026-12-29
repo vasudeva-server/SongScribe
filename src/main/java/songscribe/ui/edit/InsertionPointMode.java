@@ -44,7 +44,7 @@ import songscribe.ui.component.score.Press;
  * <h2>What a client is entitled to</h2>
  * A client that enters the mode is called back exactly once on
  * {@link Client#insertionPointModeDidEnd}, with an {@link Outcome.Placed} or
- * {@link Outcome.Cancelled}; the mode is already inactive when the call arrives.
+ * {@link Outcome.Canceled}; the mode is already inactive when the call arrives.
  *
  * <p>{@link Client#insertionPointChosen} may run more than once before that: answering
  * {@link Placement#DECLINED} refuses that point and keeps the mode live. Every index handed to
@@ -95,7 +95,7 @@ public final class InsertionPointMode {
         /** @param index the element the placement lands in front of */
         record Placed(Line line, int index) implements Outcome {}
 
-        record Cancelled() implements Outcome {}
+        record Canceled() implements Outcome {}
     }
 
     /** @param index the element the placement lands in front of */
@@ -174,7 +174,7 @@ public final class InsertionPointMode {
         var placement = pending;
 
         if (placement != null) {
-            exit(placement, new Outcome.Cancelled());
+            exit(placement, new Outcome.Canceled());
         }
     }
 

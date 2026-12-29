@@ -124,20 +124,20 @@ class KeyChangeStrandingTest extends UnitTest {
             new StrandingCase(
                 "a line's own key changing strands what restates it on the lines inheriting from it, "
                     + "and nothing past a line with its own key",
-                song -> KeyChangeStranding.ofLineKeyChange(song.getLine(FIRST_LINE), CHANGED_KEY),
+                queriedSong -> KeyChangeStranding.ofLineKeyChange(queriedSong.getLine(FIRST_LINE), CHANGED_KEY),
                 strandedOnlyOnTheSecondLine),
             new StrandingCase(
                 "a mid-line edit strands what restates the key it leaves the line in on the lines "
                     + "inheriting from it, and nothing past a line with its own key",
-                song -> KeyChangeStranding.ofMidLineEdit(song.getLine(FIRST_LINE), List.of(), CHANGED_KEY),
+                queriedSong -> KeyChangeStranding.ofMidLineEdit(queriedSong.getLine(FIRST_LINE), List.of(), CHANGED_KEY),
                 strandedOnlyOnTheSecondLine),
             new StrandingCase(
                 "deleting a line strands what restates the key the line before it leaves off in",
-                song -> KeyChangeStranding.ofLineDeletion(song.getLine(SECOND_LINE)),
+                queriedSong -> KeyChangeStranding.ofLineDeletion(queriedSong.getLine(SECOND_LINE)),
                 List.of(new StrandedAt(THIRD_LINE, keyChangePairOn(THIRD_LINE)))),
             new StrandingCase(
                 "deleting the first line moves no key and strands nothing",
-                song -> KeyChangeStranding.ofLineDeletion(song.getLine(FIRST_LINE)),
+                queriedSong -> KeyChangeStranding.ofLineDeletion(queriedSong.getLine(FIRST_LINE)),
                 List.of(
                     new StrandedAt(SECOND_LINE, List.of()),
                     new StrandedAt(THIRD_LINE, List.of()))));

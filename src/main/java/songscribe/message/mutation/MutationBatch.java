@@ -50,10 +50,6 @@ public final class MutationBatch {
         return mutations;
     }
 
-    public Mutation first() {
-        return mutations.getFirst();
-    }
-
     /**
      * @return the lines that the line-scoped mutations change, compared by identity. A line that the
      *     batch changed in place is among them even when the same batch also inserts or deletes

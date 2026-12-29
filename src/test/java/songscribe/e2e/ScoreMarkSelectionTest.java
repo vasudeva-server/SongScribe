@@ -235,7 +235,7 @@ class ScoreMarkSelectionTest extends E2ETest {
         score.loadFixture(SongFixture.DECORATED_NOTES);
         var note = SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE);
         hitRegions.selectDecoration(
-            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
+            FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
         assertThat(app.isEnabled(AppDriver.actions().deselectAction)).as("a selected mark enables Deselect").isTrue();
 
         app.clickMenuItem(AppDriver.actions().deselectAction);
@@ -262,25 +262,25 @@ class ScoreMarkSelectionTest extends E2ETest {
         app.clickMenuItem(AppDriver.actions().fermataAction);
 
         return hitRegions.selectDecoration(
-            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
+            FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
     }
 
     private HitTarget.Selectable selectAnAnnotationOfARestoredLine() {
         score.loadFixture(SongFixture.ANNOTATION_ABOVE_EMPTY_LINE);
-        score.selectLine(ScoreDriver.FIRST_LINE);
+        score.selectLine(FIRST_LINE);
         app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
         undo.undo();
         var annotatedNote = SongFixture.ANNOTATION_ABOVE_EMPTY_LINE.at(Place.ANNOTATED_NOTE);
 
         return hitRegions.selectDecoration(
-            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(annotatedNote, AttachmentKind.ANNOTATION));
+            FIRST_LINE, hitRegions.attachmentTarget(annotatedNote, AttachmentKind.ANNOTATION));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("deleteCases")
     void testDeleteRemovesASelectedDecorationAndUndoPutsBackAnEqualOne(DeleteCase testCase) {
         score.loadFixture(SongFixture.DECORATED_NOTES);
-        var target = hitRegions.selectDecoration(ScoreDriver.FIRST_LINE, testCase.target().apply(hitRegions));
+        var target = hitRegions.selectDecoration(FIRST_LINE, testCase.target().apply(hitRegions));
         assertThat(hitRegions.selectedTarget()).as("the click selects the decoration").isEqualTo(target);
         var before = decorationOn(target);
         assertThat(before).as("the element holds the decoration").isInstanceOf(testCase.decorationClass());

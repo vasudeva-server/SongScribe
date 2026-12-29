@@ -481,7 +481,6 @@ final class ScoreDriver {
             var spans = song().getLine(first.lineIndex()).spanRegistry();
             var beam = spans.findBeamAt(first.elementIndex());
 
-            //noinspection ObjectEquality
             return beam != null && beam == spans.findBeamAt(last.elementIndex());
         });
     }
@@ -570,7 +569,7 @@ final class ScoreDriver {
      * It reads a live line component, so call it on the event thread.
      *
      * @param rectSs a rectangle in the layout's line-local, midline-relative staff spaces, as
-     *     {@link songscribe.layout.LayoutResult#elementHitRectSs} answers one
+     *     {@link LayoutResult#elementHitRectSs} answers one
      */
     Rectangle layoutRectInLine(LineComponent lineComponent, Rectangle2D rectSs) {
         // The layout's Y origin is the staff midline; the component's is its top edge.

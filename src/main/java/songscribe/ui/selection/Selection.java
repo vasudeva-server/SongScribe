@@ -231,11 +231,9 @@ public sealed interface Selection {
         private @Nullable Ends splicedFor(Ends ends, Mutation mutation) {
             // No default arm, so that a new mutation does not compile until it is decided here.
             return switch (mutation) {
-                //noinspection ObjectEquality
                 case ElementInsertion insertion when insertion.line() == line ->
                     ends.afterInsertion(insertion.index());
 
-                //noinspection ObjectEquality
                 case ElementDeletion deletion when deletion.line() == line ->
                     ends.afterDeletion(deletion.range());
 

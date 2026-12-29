@@ -34,7 +34,7 @@ import songscribe.layout.StaffExtents;
  * <p>
  * The fermata and the trill stand outside a tuplet bracket, as in LilyPond.
  */
-public class VerticalStackingCalculator {
+public final class VerticalStackingCalculator {
 
     private VerticalStackingCalculator() {}
 

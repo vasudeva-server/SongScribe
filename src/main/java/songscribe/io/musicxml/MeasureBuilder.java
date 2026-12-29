@@ -403,7 +403,7 @@ final class MeasureBuilder {
         var previousKey = transition.previous();
 
         if (transition.next().cancels(previousKey)) {
-            // <cancel>'s value is the signed fifths of the key being cancelled, not of the new one.
+            // <cancel>'s value is the signed fifths of the key being canceled, not of the new one.
             var cancel = context.factory().createCancel();
             cancel.setValue(BigInteger.valueOf(previousKey.fifths()));
             key.setCancel(cancel);
@@ -453,7 +453,7 @@ final class MeasureBuilder {
      */
     private Barline openForwardRepeat() {
         var barline = buildBarlineFor(ElementType.REPEAT_LEFT);
-        measure.getNoteOrBackupOrForward().add(0, barline);
+        measure.getNoteOrBackupOrForward().addFirst(barline);
         return barline;
     }
 
@@ -544,7 +544,7 @@ final class MeasureBuilder {
             new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.STOP, offset));
 
         var left = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
-        split.measureAfter().getNoteOrBackupOrForward().add(0, left);
+        split.measureAfter().getNoteOrBackupOrForward().addFirst(left);
 
         attachBracket(left, new EndingBracket(EndingNumber.SECOND, StartStopDiscontinue.START, offset));
     }

@@ -83,9 +83,6 @@ class HairpinTest extends UnitTest {
     /** The range of the line that ends on a rest, which holds {@link #BEFORE_THE_REST}. */
     private static final ElementRange ENDING_ON_A_REST = new ElementRange(0, 3);
 
-    /** The widening {@link #CHAIN_CANDIDATE} reaches: the whole of the chain it absorbs. */
-    private static final ElementRange CHAIN_CONVERGED = new ElementRange(0, 7);
-
     /** A new crescendo in reach of the later of two unmerged crescendos only. */
     private static final ElementRange CHAIN_CANDIDATE = new ElementRange(6, 7);
 

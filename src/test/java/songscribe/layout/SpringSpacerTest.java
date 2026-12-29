@@ -39,7 +39,7 @@ import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.SpringAssertions.assertSameLengths;
 
 /**
- * A chain of springs keeps its natural lengths when it fits, is compressed to the span by levelling
+ * A chain of springs keeps its natural lengths when it fits, is compressed to the span by leveling
  * whitespace when it does not, gives up its yielding room before its struts, and takes up the room
  * that a distance asks for.
  */

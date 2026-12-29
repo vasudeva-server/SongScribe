@@ -38,7 +38,7 @@ import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dia
  * The About and Preferences handlers bypass the Swing action system, so disabling the
  * corresponding {@code UIAction} has no effect on the native menu.
  */
-public class MacNativeMenuController {
+public final class MacNativeMenuController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MacNativeMenuController.class);
 

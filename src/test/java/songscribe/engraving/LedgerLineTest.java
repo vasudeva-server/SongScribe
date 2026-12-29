@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * whole staff-position range is enumerated rather than sampled: the sequence changes shape at
  * every position — it lengthens by one line every two positions, and a note sitting in a space is
  * offset half a staff space from the lines it needs — so no representative position stands in for
- * its neighbours.
+ * its neighbors.
  */
 class LedgerLineTest extends UnitTest {
 
@@ -66,7 +66,7 @@ class LedgerLineTest extends UnitTest {
 
     /**
      * Every staff position a note may take. The eleven inside the staff and its two nearest
-     * neighbours either side need no ledger line at all; the rest need one more line for every
+     * neighbors either side need no ledger line at all; the rest need one more line for every
      * two positions further out.
      */
     static Stream<LedgerLineCase> ledgerLineCases() {

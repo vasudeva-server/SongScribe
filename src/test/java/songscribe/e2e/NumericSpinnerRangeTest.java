@@ -257,6 +257,6 @@ class NumericSpinnerRangeTest extends E2ETest {
     }
 
     private static String textOf(JFormattedTextField field) {
-        return AppDriver.readOnEventThread(() -> field.getText());
+        return AppDriver.readOnEventThread(field::getText);
     }
 }
