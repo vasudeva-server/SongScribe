@@ -15,7 +15,7 @@ A `package-info.java` that has a Javadoc describes its package, and is worth rea
 ### Key Entry Points
 
 - `SongScribe.java` — application bootstrap (`main()`)
-- `ui/component/MainFrame.java` — main window (singleton)
+- `ui/component/MainFrame.java` — main window
 - `dom/Song.java` — the document model
 
 ### Guides
