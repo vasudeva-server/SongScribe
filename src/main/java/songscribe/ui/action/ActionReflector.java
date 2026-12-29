@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -57,10 +57,10 @@ public final class ActionReflector {
 
     private final EntryState entryState;
 
-    public ActionReflector(SelectionCoordinator coordinator, EntryState entryState) {
+    public ActionReflector(SelectionCoordinator coordinator, EntryState entryState, MessageCenter messageCenter) {
         this.coordinator = coordinator;
         this.entryState = entryState;
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     public void setActions(List<UIAction> actions) {

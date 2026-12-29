@@ -247,11 +247,13 @@ public final class LyricEditor extends BaseTextField {
      */
     private boolean dropNextTypedChar;
 
+    private final MessageCenter messageCenter;
+
     /**
      * Call only when no lyric editor is open, and only on an element that can take a syllable.
      */
-    static void openOn(ScoreView score, LyricPosition<Line> position) {
-        var editor = new LyricEditor(score, position);
+    static void openOn(ScoreView score, LyricPosition<Line> position, MessageCenter messageCenter) {
+        var editor = new LyricEditor(score, position, messageCenter);
         score.addLyricEditor(editor);
 
         // The editor is placed in the score view's coordinates, which a scroll moves against the
@@ -278,7 +280,9 @@ public final class LyricEditor extends BaseTextField {
             new Rectangle(0, 0, lineComponent.getWidth(), lineComponent.getHeight()));
     }
 
-    private LyricEditor(ScoreView score, LyricPosition<Line> position) {
+    private LyricEditor(ScoreView score, LyricPosition<Line> position, MessageCenter messageCenter) {
+        super(messageCenter);
+        this.messageCenter = messageCenter;
         this.score = score;
         this.position = position;
         activeScript = score.getActiveScript();
@@ -903,7 +907,7 @@ public final class LyricEditor extends BaseTextField {
 
         if (target != null) {
             close();
-            openOn(score, target);
+            openOn(score, target, messageCenter);
         } else {
             endEditing();
         }
@@ -1073,7 +1077,7 @@ public final class LyricEditor extends BaseTextField {
      */
     void endEditing() {
         close();
-        MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
+        messageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
     }
 
     private void close() {

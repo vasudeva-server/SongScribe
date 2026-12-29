@@ -30,7 +30,7 @@ import songscribe.ui.action.Actions;
 final class EditMenu extends JMenu {
 
     EditMenu(Actions actions) {
-        super(Strings.get(Strings.MENU_EDIT));
+        super(Strings.MENU_EDIT.get());
 
         add(actions.undoAction);
         add(actions.redoAction);
@@ -54,7 +54,7 @@ final class EditMenu extends JMenu {
     }
 
     private static JMenu createLineMenu(Actions actions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_EDIT_INSERT_LINE));
+        var menu = new JMenu(Strings.MENU_EDIT_INSERT_LINE.get());
         menu.add(actions.addLineAction);
         menu.add(actions.insertLineBeforeAction);
         menu.add(actions.insertLineAfterAction);

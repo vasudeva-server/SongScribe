@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -30,10 +31,10 @@ import songscribe.ui.component.MainFrame;
  */
 public final class FirstSecondEndingAction extends UIAction {
 
-    FirstSecondEndingAction(MainFrame mainFrame) {
+    FirstSecondEndingAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ENDING_MAKE)).withCommand("first-second-ending"),
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_ENDING_MAKE.get()).withCommand("first-second-ending"),
             AvailabilityRules.DEFAULT
                 .onSelectedLine(LineRule.DISABLES)
                 .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)

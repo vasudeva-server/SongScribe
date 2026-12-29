@@ -222,9 +222,7 @@ public final class SongFactory {
 
     private static Song openedForEditing(Song song) {
         song.stampAccidentalsAfterParsing();
-        song.openForEditing();
-
-        return song;
+        return EditRelay.open(song);
     }
 
     /**

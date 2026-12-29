@@ -200,7 +200,7 @@ class PreviewTest extends E2ETest {
         app.clickAt(score.insertionPointBefore(
             SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var alert = dialogs.awaitAlert();
-        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_INSERT_ERROR));
+        alert.requireTitle(Strings.ALERT_TITLE_INSERT_ERROR.get());
         dialogs.dismissAlert(alert);
         app.pause();
 
@@ -525,9 +525,9 @@ class PreviewTest extends E2ETest {
 
         var durationWords = String.join(
             " ",
-            Strings.get(Strings.LABEL_ELEMENT_DOTTED),
-            Strings.get(Strings.LABEL_NOTE_VALUE_QUARTER),
-            Strings.get(Strings.LABEL_ELEMENT_CATEGORY_NOTE));
+            Strings.LABEL_ELEMENT_DOTTED.get(),
+            Strings.LABEL_NOTE_VALUE_QUARTER.get(),
+            Strings.LABEL_ELEMENT_CATEGORY_NOTE.get());
 
         try {
             for (var staffPosition : HOVERED) {

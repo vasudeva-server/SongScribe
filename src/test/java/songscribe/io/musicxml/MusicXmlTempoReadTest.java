@@ -26,6 +26,7 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
@@ -90,7 +91,7 @@ class MusicXmlTempoReadTest extends UnitTest {
             ChangeHeading.HIDDEN_TEMPOS_SHOWN,
             ChangeReason.General.HIDDEN_TEMPO_NO_DESCRIPTION,
             new LineRange(SECOND_LINE_INDEX, SECOND_LINE_INDEX)));
-        assertThat(result.song().getTempo().beatsPerMinute().value()).isEqualTo(OTHER_BPM);
+        assertThat(EditRelay.open(result).getTempo().beatsPerMinute().value()).isEqualTo(OTHER_BPM);
     }
 
     @Test
@@ -99,7 +100,7 @@ class MusicXmlTempoReadTest extends UnitTest {
             + metronome(tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), Integer.toString(OTHER_BPM)))
             + middleCEighth();
         var result = parseResult(scoreWithMeasureBody(middleCEighth() + secondMeasureTempo));
-        var line = result.song().getLine(FIRST_LINE_INDEX);
+        var line = EditRelay.open(result).getLine(FIRST_LINE_INDEX);
 
         assertThat(line.getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
         assertThat(line.getElement(1).findAttachment(AttachmentKind.METRONOME)).isNotNull();

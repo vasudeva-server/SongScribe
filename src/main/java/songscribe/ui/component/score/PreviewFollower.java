@@ -26,7 +26,7 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.binding.Bindings;
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
@@ -61,9 +61,9 @@ public final class PreviewFollower {
     // Never disposed: the follower lives for the process.
     private final Bindings bindings = new Bindings();
 
-    public PreviewFollower(ScoreView scoreView) {
+    public PreviewFollower(ScoreView scoreView, MessageCenter messageCenter) {
         previewManager = scoreView.getPreviewManager();
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
 
         // A keyboard/menu zoom shifts which document location sits under a stationary mouse; the
         // PreviewHover tracks document position, so without this it stays pinned to the pre-zoom

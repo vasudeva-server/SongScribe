@@ -120,6 +120,6 @@ public final class ZoomStatusBarPanel extends JPanel {
     }
 
     private static String percentLabel(ZoomPercent percent) {
-        return Strings.get(Strings.STATUS_ZOOM_PERCENT, percent.value());
+        return Strings.STATUS_ZOOM_PERCENT.format( percent.value());
     }
 }

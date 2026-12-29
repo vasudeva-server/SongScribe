@@ -175,9 +175,9 @@ class PasteBreathMarkPromptTest extends E2ETest {
         score.deselectAll();
     }
 
-    private void dismissPasteAlert(JOptionPaneFixture alert, String messageKey) {
-        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_PASTE));
-        assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.get(messageKey));
+    private void dismissPasteAlert(JOptionPaneFixture alert, Strings.PlainKey messageKey) {
+        alert.requireTitle(Strings.ALERT_TITLE_PASTE.get());
+        assertThat(dialogs.messageOf(alert)).isEqualTo(messageKey.get());
         dialogs.dismissAlert(alert);
     }
 
@@ -190,8 +190,8 @@ class PasteBreathMarkPromptTest extends E2ETest {
         app.clickAt(score.insertionPointBefore(FIXTURE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
 
         var prompt = dialogs.awaitAlert();
-        prompt.requireTitle(Strings.get(Strings.CONFIRM_TITLE_PASTE));
-        assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK));
+        prompt.requireTitle(Strings.CONFIRM_TITLE_PASTE.get());
+        assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK.get());
 
         return prompt;
     }

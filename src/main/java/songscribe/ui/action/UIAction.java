@@ -44,10 +44,12 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.font.MusescoreIconFont;
 import songscribe.message.HandlerPriority;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.CommandAvailabilityDidChangeNotification;
 import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.MusicEditOperations;
+import songscribe.ui.SvgIcons;
 import songscribe.ui.ToolTip;
 import songscribe.ui.VisibleDialogs;
 import songscribe.ui.component.MainFrame;
@@ -58,7 +60,6 @@ import songscribe.ui.edit.EntryState;
 import songscribe.ui.edit.GraceEntry;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.playback.MidiController;
-import songscribe.util.GraphicUtils;
 
 /** Base class for all application actions. */
 public abstract class UIAction extends AbstractAction {
@@ -297,6 +298,8 @@ public abstract class UIAction extends AbstractAction {
 
     private final MainFrame mainFrame;
 
+    private final MessageCenter messageCenter;
+
     private final AvailabilityRules rules;
 
     private final MessageSubscription subscription;
@@ -306,9 +309,12 @@ public abstract class UIAction extends AbstractAction {
      * {@link #updateEnabledState} after the constructor of its class returns. An action that is not
      * evaluated stays off until the next {@link CommandAvailabilityDidChangeNotification}.
      */
-    protected UIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
+    protected UIAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
         super(presentation.name());
         this.mainFrame = mainFrame;
+        this.messageCenter = messageCenter;
         putValue(ACTION_COMMAND_KEY, presentation.actionCommand());
         putValue(SHORT_DESCRIPTION, presentation.tooltip());
         var icon = presentation.icon();
@@ -326,7 +332,11 @@ public abstract class UIAction extends AbstractAction {
 
         this.rules = rules;
         setEnabled(false);
-        subscription = new MessageSubscription(this);
+        subscription = new MessageSubscription(messageCenter, this);
+    }
+
+    protected final MessageCenter getMessageCenter() {
+        return messageCenter;
     }
 
     /**
@@ -375,7 +385,7 @@ public abstract class UIAction extends AbstractAction {
                 putValue(FONT_ICON_KEY, new FontIcon(glyph.text(), font));
             }
             case ActionPresentation.Icon.Svg svg ->
-                putDrawnIcon(GraphicUtils.getScaledThemedSVGIcon(svg.fileName(), svg.scaledSize()));
+                putDrawnIcon(SvgIcons.themed(svg.fileName(), svg.scaledSize()));
             case ActionPresentation.Icon.Image image -> putDrawnIcon(image.image());
         }
     }

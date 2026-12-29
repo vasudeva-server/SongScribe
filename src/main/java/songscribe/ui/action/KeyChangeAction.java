@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.ui.component.InsertionPointBanner;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.edit.InsertionPointMode;
@@ -37,16 +38,16 @@ import songscribe.ui.edit.InsertionPointMode;
  */
 public final class KeyChangeAction extends UIAction implements InsertionPointMode.Client {
 
-    public static KeyChangeAction createAction(MainFrame mainFrame) {
-        return new KeyChangeAction(mainFrame);
+    public static KeyChangeAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new KeyChangeAction(mainFrame, messageCenter);
     }
 
-    private KeyChangeAction(MainFrame mainFrame) {
+    private KeyChangeAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_KEY_CHANGE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_KEY_CHANGE.get())
                 .withCommand("key-change")
-                .withTooltip(Strings.get(Strings.ACTION_KEY_CHANGE_TOOLTIP)),
+                .withTooltip(Strings.ACTION_KEY_CHANGE_TOOLTIP.get()),
             AvailabilityRules.DEFAULT
                 .onSelectedLine(LineRule.DISABLES)
                 .and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT, Flag.OPENS_DIALOG)
@@ -61,8 +62,8 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
     @Override
     public InsertionPointBanner.Text bannerText() {
         return new InsertionPointBanner.Text(
-            Strings.get(Strings.INSERTION_MODE_KEY_CHANGE_TITLE),
-            Strings.get(Strings.INSERTION_MODE_KEY_CHANGE_HINT));
+            Strings.INSERTION_MODE_KEY_CHANGE_TITLE.get(),
+            Strings.INSERTION_MODE_KEY_CHANGE_HINT.get());
     }
 
     @Override

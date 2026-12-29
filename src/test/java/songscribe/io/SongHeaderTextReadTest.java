@@ -32,6 +32,7 @@ import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongTitle;
 
@@ -107,7 +108,8 @@ class SongHeaderTextReadTest extends UnitTest {
 
         assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.loaded().song().getMetadata().number()).isEqualTo(SongNumber.NoNumber.INSTANCE);
+                assertThat(EditRelay.open(success.loaded())
+                    .getMetadata().number()).isEqualTo(SongNumber.NoNumber.INSTANCE);
                 assertThat(reasonsReportedUnder(success.loaded().report(), ChangeHeading.SONG_NUMBER_REMOVED))
                     .containsExactly(new ChangeReason.NotASongNumber(NOT_A_NUMBER));
             });
@@ -122,7 +124,7 @@ class SongHeaderTextReadTest extends UnitTest {
 
         assertThat(Fixtures.loadFile(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.loaded().song().getMetadata().title()).isEqualTo(SongTitle.untitled());
+                assertThat(EditRelay.open(success.loaded()).getMetadata().title()).isEqualTo(SongTitle.untitled());
                 assertThat(reasonsReportedUnder(success.loaded().report(), ChangeHeading.SONG_TITLE_ADDED))
                     .containsExactly(ChangeReason.General.NO_SONG_TITLE);
             });

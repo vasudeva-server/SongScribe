@@ -28,18 +28,19 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** Rewind: the next Play starts at the beginning of the song. */
 public final class RewindAction extends UIAction {
 
-    RewindAction(MainFrame mainFrame) {
+    RewindAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_PLAY_REWIND))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_PLAY_REWIND.get())
                 .withGlyphIcon("\uF448", PlaybackActions.ICON_SIZE)
                 .withCommand("rewind")
-                .withTooltip(Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP))
+                .withTooltip(Strings.ACTION_PLAY_REWIND_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(
                 Flag.DISABLE_WHEN_EDITING_TEXT,

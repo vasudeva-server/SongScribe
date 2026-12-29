@@ -81,8 +81,10 @@ final class LyricBlocksComponent extends TextBlockComponent {
     }
 
     private static String translationHeader(Song song) {
-        return Strings.get(song.getMetadata().attribution().unofficialTranslation()
+        var key = song.getMetadata().attribution().unofficialTranslation()
             ? Strings.TRANSLATION_HEADER_UNOFFICIAL
-            : Strings.TRANSLATION_HEADER_OFFICIAL);
+            : Strings.TRANSLATION_HEADER_OFFICIAL;
+
+        return key.get();
     }
 }

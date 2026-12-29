@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.lint.LintMark;
 import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.LintCalloutWasDismissedNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
@@ -53,11 +52,14 @@ public final class LintCalloutController {
     /** {@code null} while no callout shows. */
     private @Nullable LintCallout callout = null;
 
-    public LintCalloutController(ScoreView scoreView) {
+    private final MessageCenter messageCenter;
+
+    public LintCalloutController(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
+        this.messageCenter = messageCenter;
 
         scoreView.getScrollPane().getViewport().addChangeListener(_ -> hideAll());
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     @Handler
@@ -116,7 +118,7 @@ public final class LintCalloutController {
         }
 
         hideCallout();
-        MessageCenter.post(new LintCalloutWasDismissedNotification());
+        messageCenter.post(new LintCalloutWasDismissedNotification());
     }
 
     private void hideAll() {

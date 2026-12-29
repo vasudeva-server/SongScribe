@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.EditRelay;
 import songscribe.dom.NoteElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,7 +74,7 @@ class MusicXmlBlankTextReadTest extends UnitTest {
     void testABlankMarkIsDroppedWithNoReportAndItsNoteStays(BlankCase blankCase) throws Exception {
         var loaded = parseResult(blankCase.xml().get());
 
-        var element = loaded.song().getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
+        var element = EditRelay.open(loaded).getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
         assertThat(element).isInstanceOf(NoteElement.class);
         assertThat(blankCase.hasMark().test((NoteElement) element)).isFalse();
         assertThat(loaded.report().isEmpty()).isTrue();

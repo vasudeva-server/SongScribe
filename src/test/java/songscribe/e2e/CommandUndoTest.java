@@ -335,7 +335,7 @@ class CommandUndoTest extends E2ETest {
             SongFixture.THREE_NOTES.at(Place.FIRST_NOTE), SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
         var action = testCase.action().get();
         assertThat(app.isEnabled(action)).as("the three notes take the command").isTrue();
-        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        app.fillMenu(Strings.MENU_NOTATION_TUPLET.get());
         assertThat(app.isMenuItemChecked(action)).as("before the command").isFalse();
 
         app.clickMenuItem(action);
@@ -354,7 +354,7 @@ class CommandUndoTest extends E2ETest {
         score.loadFixture(fixture);
         score.selectRange(fixture.at(Place.FIRST_NOTE), fixture.at(Place.THIRD_NOTE));
         var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
-        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        app.fillMenu(Strings.MENU_NOTATION_TUPLET.get());
         app.clickMenuItem(triplet);
         assertThat(app.isMenuItemChecked(triplet)).as("after the first click").isTrue();
         assertThat(app.isEnabled(triplet)).as("the checked item takes a click").isTrue();
@@ -371,7 +371,7 @@ class CommandUndoTest extends E2ETest {
     void testUndoNamesTheCommandThatEditedTheSongAndNamesNothingInTheNextSong() {
         score.newSong();
 
-        var addLine = Strings.get(Strings.MENU_EDIT_INSERT_LINE_AT_END);
+        var addLine = Strings.MENU_EDIT_INSERT_LINE_AT_END.get();
         app.clickMenuItem(addLine, item -> addLine.equals(item.getText()));
 
         assertThat(undoCommandText()).as("after the command")
@@ -379,7 +379,7 @@ class CommandUndoTest extends E2ETest {
 
         score.newSong();
 
-        assertThat(undoCommandText()).as("in the next song").isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO));
+        assertThat(undoCommandText()).as("in the next song").isEqualTo(Strings.ACTION_EDIT_UNDO.get());
         assertThat(undo.canUndo()).as("the next song has an undo step").isFalse();
     }
 
@@ -392,7 +392,7 @@ class CommandUndoTest extends E2ETest {
      */
     private record NamedStepCase(
         String description, SongFixture fixture, Place from, Place to,
-        Supplier<List<UIAction>> commands, String opKey) {
+        Supplier<List<UIAction>> commands, Strings.PlainKey opKey) {
 
         @Override
         public String toString() {
@@ -449,7 +449,7 @@ class CommandUndoTest extends E2ETest {
 
         for (var action : stepCase.commands().get()) {
             // The tuplet items exist only after their menu is filled for the selection.
-            app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+            app.fillMenu(Strings.MENU_NOTATION_TUPLET.get());
             assertThat(app.isEnabled(action)).as("the selection takes the command %s", action).isTrue();
             app.clickMenuItem(action);
         }

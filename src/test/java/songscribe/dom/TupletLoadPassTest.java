@@ -160,7 +160,7 @@ class TupletLoadPassTest extends UnitTest {
 
             return List.of(pendingOver(line, testCase.span(), testCase.grade(), testCase.statedRatio()));
         });
-        var line = loaded.song().getLine(LINE);
+        var line = EditRelay.open(loaded).getLine(LINE);
 
         assertThat(loaded.report().changes()).isEqualTo(testCase.expectedReport());
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
@@ -231,7 +231,8 @@ class TupletLoadPassTest extends UnitTest {
             return List.of(pendingOver(line, SPAN, SAME_COUNT));
         });
 
-        assertThat(loaded.song().getLine(LINE).getElement(MIDDLE_NOTE).findAttachment(AttachmentKind.METRONOME))
+        assertThat(EditRelay.open(loaded)
+            .getLine(LINE).getElement(MIDDLE_NOTE).findAttachment(AttachmentKind.METRONOME))
             .isSameAs(mark);
         assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
             .containsExactly(ChangeHeading.TUPLETS_REMOVED);
@@ -242,7 +243,7 @@ class TupletLoadPassTest extends UnitTest {
     void testAPendingTupletTheValidatorRejectsIsDroppedWithItsReason(DroppedCase testCase)
         throws RefusedSongException {
         var loaded = loadWithTuplet(testCase.statedRatio());
-        var line = loaded.song().getLine(LINE);
+        var line = EditRelay.open(loaded).getLine(LINE);
 
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,
@@ -265,7 +266,7 @@ class TupletLoadPassTest extends UnitTest {
             line -> List.of(
                 pendingOver(line, SPAN, TWO_CROTCHETS),
                 pendingOver(line, LONGER_SPAN, TWO_MINIMS)));
-        var line = loaded.song().getLine(LINE);
+        var line = EditRelay.open(loaded).getLine(LINE);
 
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,

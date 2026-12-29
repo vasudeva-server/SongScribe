@@ -22,15 +22,21 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.MutationBatch;
+
 /**
- * Takes each edit that one song keeps, after the song posts its
- * {@link songscribe.message.notification.SongWasEditedNotification}.
+ * The one listener of the edits of a song. Each outermost edit that the song refuses, replays or
+ * keeps a change from reaches exactly one of these methods, when its bracket has closed.
  */
-@FunctionalInterface
-public interface EditRecorder {
+public interface EditListener {
+
+    void refused();
+
+    /** An undo or a redo changed {@code song} by {@code batch}. */
+    void replayed(Song song, MutationBatch batch);
 
     /**
      * @param label the name that the edit gave itself, or {@code null} when it gave none
      */
-    void record(DeliveredEdit edit, @Nullable OpName label);
+    void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label);
 }

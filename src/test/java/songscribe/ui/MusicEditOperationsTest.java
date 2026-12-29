@@ -194,7 +194,7 @@ class MusicEditOperationsTest extends UnitTest {
         putOnEveryElement(line, () -> new DynamicAttachment(DynamicType.FORTE));
         coordinator.selectRange(line, THREE_NOTES);
 
-        ReportRecorder.whileRecording(recorder -> {
+        ReportRecorder.whileRecording(song, recorder -> {
             operations.addHairpinToSelection(Hairpin.Kind.CRESCENDO);
 
             assertThat(recorder.reports()).isEmpty();
@@ -214,7 +214,7 @@ class MusicEditOperationsTest extends UnitTest {
 
         assertThat(operations.tupletMenuState().validGrades()).contains(TupletGrade.TRIPLET);
 
-        BatchRecorder.whileRecording(song, batches -> ReportRecorder.whileRecording(reports -> {
+        BatchRecorder.whileRecording(song, batches -> ReportRecorder.whileRecording(song, reports -> {
             operations.makeTuplet(TupletGrade.TRIPLET);
 
             assertThat(batches.edits()).hasSize(1);
@@ -235,7 +235,7 @@ class MusicEditOperationsTest extends UnitTest {
         addInEdit(song, () -> tripletOver(line, THREE_NOTES, NoteValue.EIGHTH));
         coordinator.selectRange(line, THREE_NOTES);
 
-        ReportRecorder.whileRecording(recorder -> {
+        ReportRecorder.whileRecording(song, recorder -> {
             operations.makeTuplet(TupletGrade.SEXTUPLET);
 
             assertThat(recorder.reports()).isEmpty();
@@ -302,7 +302,7 @@ class MusicEditOperationsTest extends UnitTest {
 
         coordinator.selectRange(line, selection);
 
-        ReportRecorder.whileRecording(recorder -> {
+        ReportRecorder.whileRecording(song, recorder -> {
             operations.makeTuplet(TupletGrade.TRIPLET);
 
             assertThat(recorder.reports()).singleElement().satisfies(entries ->

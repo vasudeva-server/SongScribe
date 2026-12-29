@@ -44,7 +44,7 @@ enum ConstantClass {
         }
 
         @Override
-        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) {
+        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) throws IOException {
             var types = FlatLafKeys.valueTypes(propertiesFile, keys);
             return (constant, key) -> {
                 var type = types.get(key).getSimpleName();
@@ -71,8 +71,15 @@ enum ConstantClass {
         }
 
         @Override
-        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) {
-            return "public static final String %s = \"%s\";"::formatted;
+        DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) throws IOException {
+            var patterns = load(propertiesFile);
+            return (constant, key) -> {
+                var type = KeyType.of(key, patterns.getProperty(key));
+                var typeArguments = type.indexOf('<') < 0 ? "" : "<>";
+                var className = type.replaceFirst("<.*", "");
+                return "public static final %s %s = new %s%s(\"%s\");"
+                    .formatted(type, constant, className, typeArguments, key);
+            };
         }
     };
 
@@ -87,7 +94,7 @@ enum ConstantClass {
     abstract Set<String> keys(Path propertiesFile) throws IOException;
 
     /** @param keys all the keys that the writer can get */
-    abstract DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys);
+    abstract DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) throws IOException;
 
     /** @return the declaration of each constant, by the name of the constant */
     final SortedMap<String, String> declarations(Path propertiesFile) throws IOException {

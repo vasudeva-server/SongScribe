@@ -39,9 +39,9 @@ public enum PlaybackVolume implements PercentStep, KeyedLabelStep {
     PERCENT_100(100, Strings.LABEL_PREFS_FULL);
 
     private final int percent;
-    private final @Nullable String labelKey;
+    private final Strings.@Nullable PlainKey labelKey;
 
-    PlaybackVolume(int percent, @Nullable String labelKey) {
+    PlaybackVolume(int percent, Strings.@Nullable PlainKey labelKey) {
         this.percent = percent;
         this.labelKey = labelKey;
     }
@@ -60,7 +60,7 @@ public enum PlaybackVolume implements PercentStep, KeyedLabelStep {
     }
 
     @Override
-    public @Nullable String labelKey() {
+    public Strings.@Nullable PlainKey labelKey() {
         return labelKey;
     }
 }

@@ -62,13 +62,15 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
 import songscribe.lifecycle.Shutdown;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
+import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModifiedStateDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
+import songscribe.ui.BundledImages;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
@@ -81,7 +83,6 @@ import songscribe.ui.menu.MainMenuBar;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.PlaybackActions;
-import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
 
 /**
@@ -96,6 +97,7 @@ public class MainFrame extends JFrame {
 
     private static final int MIN_WINDOW_HEIGHT = 500;
 
+    private final MessageCenter messageCenter;
     private final ScoreView scoreView;
     private final MessagesSplit messagesSplit;
     private final Actions actions;
@@ -121,7 +123,15 @@ public class MainFrame extends JFrame {
         "icon512x512@2x.png"
     );
 
-    public MainFrame() {
+    public MainFrame(MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
+
+        // Before anything can open a dialog, so that no change of the count goes unannounced.
+        bindings.onNotify(
+            VisibleDialogs.dialogs(),
+            () -> messageCenter.post(new DialogVisibilityDidChangeNotification(VisibleDialogs.dialogs().get()))
+        );
+
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         addWindowListener(
@@ -133,10 +143,10 @@ public class MainFrame extends JFrame {
             }
         );
 
-        setTitle(Strings.get(Strings.APP_SONGWRITER));
+        setTitle(Strings.APP_SONGWRITER.get());
         setAppIcon();
 
-        scoreView = new ScoreView(SongDocument.blank());
+        scoreView = new ScoreView(SongDocument.blank(messageCenter), messageCenter);
 
         if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
             rootPane.putClientProperty("apple.awt.fullWindowContent", true);
@@ -147,12 +157,12 @@ public class MainFrame extends JFrame {
             titlePanel = null;
         }
 
-        messagesSplit = new MessagesSplit(scoreView);
+        messagesSplit = new MessagesSplit(scoreView, messageCenter);
 
         // The actions reach the score view through this frame, and everything below reads the
         // actions.
-        actions = new Actions(this);
-        playbackActions = new PlaybackActions(this);
+        actions = new Actions(this, messageCenter);
+        playbackActions = new PlaybackActions(this, messageCenter);
 
         initContent();
         updateTitle();
@@ -160,22 +170,22 @@ public class MainFrame extends JFrame {
         installDesktopHandlers();
         // Desktop.setDefaultMenuBar is broken on macOS. There, apple.laf.useScreenMenuBar
         // (set in SongScribe.main) puts the menu bar of the window at the top of the screen.
-        setJMenuBar(new MainMenuBar(this, actions));
-        dimApplicationMenuUnderDialogs();
+        setJMenuBar(new MainMenuBar(this, messageCenter, actions));
+        dimApplicationMenuUnderDialogs(messageCenter);
         installFocusTracking();
-        activationGate = new ActivationGate();
+        activationGate = new ActivationGate(messageCenter);
         installBackgroundHandlers();
         setFrameSize();
 
         // Last, because a shutdown task and a message handler reach a window that must be complete.
         installShutdownTasks();
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
-    private static void dimApplicationMenuUnderDialogs() {
+    private static void dimApplicationMenuUnderDialogs(MessageCenter messageCenter) {
         if (SystemInfo.isMacOS) {
             try {
-                MacNativeMenuController.install();
+                MacNativeMenuController.install(messageCenter);
             } catch (Throwable e) {
                 throw RuntimeError.exit("MacNativeMenuController not available", e);
             }
@@ -383,7 +393,7 @@ public class MainFrame extends JFrame {
         var icons = new ArrayList<Image>();
 
         for (var fileName : ICON_FILE_NAMES) {
-            icons.add(GraphicUtils.readImageResource(ICON_FOLDER + fileName));
+            icons.add(BundledImages.read(ICON_FOLDER + fileName));
         }
 
         setIconImages(icons);
@@ -393,7 +403,7 @@ public class MainFrame extends JFrame {
         var contentPane = getContentPane();
         contentPane.setLayout(new BorderLayout());
 
-        var toolbarPanel = new MainToolbarPanel(actions, playbackActions);
+        var toolbarPanel = new MainToolbarPanel(actions, playbackActions, messageCenter);
 
         if (titlePanel != null) {
             var northPanel = new JPanel(new BorderLayout());
@@ -412,7 +422,7 @@ public class MainFrame extends JFrame {
 
         bindings.bind(actions.toggleMessagesAction::setPanelShown, messagesSplit.panelShown());
         bindings.bind(actions.toggleMessagesAction::setStatus, messagesSplit.status());
-        contentPane.add(new StatusBar(scoreView, actions), BorderLayout.SOUTH);
+        contentPane.add(new StatusBar(scoreView, actions, messageCenter),BorderLayout.SOUTH);
     }
 
     /** The move happens when the focus system processes the request. */
@@ -552,7 +562,7 @@ public class MainFrame extends JFrame {
             return;
         }
 
-        scoreView.setDocument(SongDocument.blank());
+        scoreView.setDocument(SongDocument.blank(messageCenter));
         scoreView.requestFocusInWindow();
         LOG.info("New song");
     }
@@ -779,8 +789,7 @@ public class MainFrame extends JFrame {
             var hexTitleColor = UIUtils.hexRgb(titleColor);
             var hexEditedColor = UIUtils.hexRgb(editedColor);
             titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
-            titleBarLabel.setText(Strings.get(
-                Strings.LABEL_TITLE_EDITED, hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
+            titleBarLabel.setText(Strings.LABEL_TITLE_EDITED.format( hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
         }
 
         private void showSavedTitle(String name) {

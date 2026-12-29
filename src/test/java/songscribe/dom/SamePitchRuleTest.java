@@ -96,7 +96,7 @@ class SamePitchRuleTest extends UnitTest {
         var line = song.getLine(0);
         var glissandoOwner = (NoteElement) line.getElement(GLISSANDO_OWNER_INDEX);
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().apply(line));
 
             assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());

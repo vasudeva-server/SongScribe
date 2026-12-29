@@ -362,7 +362,7 @@ pitest {
     junit5PluginVersion.set("1.2.3")
     targetClasses.set(pitestTarget?.split(",") ?: defaultPitestTargets)
     targetTests.set(pitestTargetTests?.split(",") ?: listOf("songscribe.*"))
-    excludedClasses.set(listOf("songscribe.Strings", "songscribe.Version", "songscribe.ui.FlatLafKey"))
+    excludedClasses.set(listOf("songscribe.Strings*", "songscribe.Version", "songscribe.ui.FlatLafKey"))
     // e2e tests are excluded because they require a live UI.
     excludedTestClasses.set(listOf(
         "songscribe.e2e.*",
@@ -426,7 +426,7 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     classDirectories.setFrom(
         fileTree(layout.buildDirectory.dir("classes/java/main")) {
             exclude(
-                "songscribe/Strings.class",
+                "songscribe/Strings*.class",
                 "songscribe/**/*Test.class"
             )
         }

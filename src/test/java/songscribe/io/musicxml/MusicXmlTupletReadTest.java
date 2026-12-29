@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Tuplet;
 
@@ -48,7 +49,7 @@ class MusicXmlTupletReadTest extends UnitTest {
                 + element(MusicXmlRoundTripSupport.NORMAL_NOTES, MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES));
         var result = parseResult(scoreWithMeasureBody(threeNoteTuplet(unstatedNormalTime)));
 
-        assertThat(result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans())
+        assertThat(EditRelay.open(result).getLine(FIRST_LINE_INDEX).spanRegistry().getSpans())
             .singleElement()
             .isInstanceOf(Tuplet.class);
         assertThat(result.report().changes())

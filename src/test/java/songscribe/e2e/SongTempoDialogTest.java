@@ -60,7 +60,7 @@ class SongTempoDialogTest extends E2ETest {
         var dialog = attachments.openSongTempo();
 
         assertThat(dialog.target().getTitle()).as("the dialog names the song's tempo")
-            .isEqualTo(Strings.get(Strings.DIALOG_TEMPO_TITLE));
+            .isEqualTo(Strings.DIALOG_TEMPO_TITLE.get());
         dialog.spinner(TempoDialog.TEMPO_SPINNER).requireValue(tempo.beatsPerMinute().value());
 
         dialogs.pressCancel(dialog);
@@ -86,7 +86,7 @@ class SongTempoDialogTest extends E2ETest {
     void testShowOnlyTheDescriptionNeedsADescriptionAndKeepsIt() {
         score.loadFixture(SongFixture.THREE_NOTES);
         var description = score.songTempo().marking().description();
-        var none = Strings.get(Strings.LABEL_NONE);
+        var none = Strings.LABEL_NONE.get();
 
         var dialog = attachments.openSongTempo();
         var descriptions = dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO);
@@ -114,12 +114,12 @@ class SongTempoDialogTest extends E2ETest {
 
         var dialog = attachments.openSongTempo();
         var descriptions = dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO);
-        descriptions.selectItem(Strings.get(Strings.LABEL_OTHER));
+        descriptions.selectItem(Strings.LABEL_OTHER.get());
 
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
         descriptions.requireSelection(description);
         dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), NO_BREAK_SPACE);
-        dialogs.button(prompt, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
+        dialogs.button(prompt, Strings.DIALOG_BUTTON_OK.get()).requireDisabled();
 
         dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), ENTERED_DESCRIPTION);
         dialogs.pressOk(prompt);
@@ -135,11 +135,11 @@ class SongTempoDialogTest extends E2ETest {
         var description = score.songTempo().marking().description();
 
         var dialog = attachments.openSongTempo();
-        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.get(Strings.LABEL_OTHER));
+        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.LABEL_OTHER.get());
 
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
         dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), description);
-        var alert = dialogs.awaitAlertFromButton(prompt, Strings.get(Strings.DIALOG_BUTTON_OK));
+        var alert = dialogs.awaitAlertFromButton(prompt, Strings.DIALOG_BUTTON_OK.get());
         dialogs.dismissAlert(alert);
 
         assertThat(AppDriver.readOnEventThread(prompt.target()::isShowing)).as("the prompt stays open").isTrue();
@@ -155,7 +155,7 @@ class SongTempoDialogTest extends E2ETest {
         var before = score.songTempo();
 
         var dialog = attachments.openSongTempo();
-        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.get(Strings.LABEL_OTHER));
+        dialog.comboBox(TempoDialog.TEMPO_DESCRIPTION_COMBO).selectItem(Strings.LABEL_OTHER.get());
         var prompt = dialogs.awaitDialog(OtherValueDialog.class);
         dialogs.enterText(prompt.textBox(OtherValueDialog.VALUE_FIELD), ENTERED_DESCRIPTION);
         dialogs.pressOk(prompt);

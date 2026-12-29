@@ -60,7 +60,7 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
      * @return the key of the message that refuses a mark that restates the beat and the speed in
      *     force before it
      */
-    protected abstract String redundantMessageKey();
+    protected abstract Strings.PlainKey redundantMessageKey();
 
     @Override
     protected abstract @Nullable ValidationFailure validate(T values);

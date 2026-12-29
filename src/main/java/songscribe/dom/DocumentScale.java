@@ -22,7 +22,7 @@ package songscribe.dom;
 
 import java.awt.Font;
 
-import songscribe.util.GraphicUtils;
+import songscribe.util.LengthUnit;
 
 /**
  * The fixed authoring scale of a document: the mapping between staff-space units and document
@@ -44,7 +44,7 @@ public final class DocumentScale {
     public static final double STAFF_SPACE_MILLIMETERS = 1.75;
 
     public static final double PIXELS_PER_INCH =
-        PIXELS_PER_STAFF_SPACE * GraphicUtils.MILLIMETERS_PER_INCH / STAFF_SPACE_MILLIMETERS;
+        PIXELS_PER_STAFF_SPACE * LengthUnit.MILLIMETERS_PER_INCH / STAFF_SPACE_MILLIMETERS;
 
     private DocumentScale() {}
 

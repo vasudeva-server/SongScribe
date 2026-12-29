@@ -125,7 +125,7 @@ class GlissandoLoadPassTest extends UnitTest {
             line.append(testCase.owner().withGlissando());
             testCase.followers().elements().get().forEach(line::append);
         });
-        var owner = (NoteElement) loaded.song().getLine(FIRST_LINE).getElement(OWNER_INDEX);
+        var owner = (NoteElement) EditRelay.open(loaded).getLine(FIRST_LINE).getElement(OWNER_INDEX);
         var report = loaded.report();
 
         assertThat(owner.hasGlissando()).isEqualTo(keeps);
@@ -143,7 +143,7 @@ class GlissandoLoadPassTest extends UnitTest {
         });
         var report = loaded.report();
 
-        assertThat(loaded.song().getLine(FIRST_LINE).noteAt(0).hasGlissando()).isFalse();
+        assertThat(EditRelay.open(loaded).getLine(FIRST_LINE).noteAt(0).hasGlissando()).isFalse();
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(ChangeReason.General.GLISSANDO_SAME_PITCH);
         assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
@@ -185,7 +185,7 @@ class GlissandoLoadPassTest extends UnitTest {
     @MethodSource("plainGraceCases")
     void testAGraceNoteWithNoGlissandoStaysUnreported(PlainGraceCase testCase) throws RefusedSongException {
         var loaded = loadSong(testCase.line());
-        var line = loaded.song().getLine(FIRST_LINE);
+        var line = EditRelay.open(loaded).getLine(FIRST_LINE);
 
         assertThat(line.getElement(testCase.graceIndex()).getType().isGraceNote()).isTrue();
         assertThat(loaded.report().changes()).isEmpty();

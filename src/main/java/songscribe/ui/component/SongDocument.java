@@ -27,14 +27,17 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ChangeReport;
+import songscribe.dom.LineWidth;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongLoad;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
 import songscribe.io.SongFormat;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.undo.UndoHistory;
 
@@ -62,20 +65,27 @@ public final class SongDocument {
     private boolean overflowWarningShown = false;
 
     /**
-     * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
-     *                   that no file holds
-     * @param file       the file that a save writes, or {@code null} when the user must choose one
+     * @param loaded a song that is not yet open for editing
+     * @param file   the file that a save writes, or {@code null} when the user must choose one
      */
-    public SongDocument(Song song, ChangeReport loadReport, @Nullable File file) {
-        this.song = song;
-        this.loadReport = loadReport;
+    public SongDocument(SongLoad.LoadedSong loaded, @Nullable File file, MessageCenter messageCenter) {
+        loadReport = loaded.report();
         this.file = file;
-        undoHistory = new UndoHistory(song, loadReport);
+        undoHistory = new UndoHistory(loadReport, messageCenter);
+        song = loaded.openForEditing(undoHistory);
         linter = new Linter(song);
     }
 
-    public static SongDocument blank() {
-        return new SongDocument(new Song(PageModel.getSize().defaultLineWidth()), ChangeReport.EMPTY, null);
+    private SongDocument(LineWidth lineWidth, MessageCenter messageCenter) {
+        loadReport = ChangeReport.EMPTY;
+        file = null;
+        undoHistory = new UndoHistory(loadReport, messageCenter);
+        song = new Song(lineWidth, undoHistory);
+        linter = new Linter(song);
+    }
+
+    public static SongDocument blank(MessageCenter messageCenter) {
+        return new SongDocument(PageModel.getSize().defaultLineWidth(), messageCenter);
     }
 
     public Song getSong() {
@@ -106,7 +116,7 @@ public final class SongDocument {
     /** The name of the file without its extension, or the name of an untitled song. */
     public String displayName() {
         if (file == null) {
-            return Strings.get(Strings.DOCUMENT_UNTITLED);
+            return Strings.DOCUMENT_UNTITLED.get();
         }
 
         return SongFormat.nameWithoutExtension(file);

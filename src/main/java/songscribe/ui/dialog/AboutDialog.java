@@ -51,6 +51,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.checks.TestNames;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.ui.DialogWindows;
@@ -103,9 +104,9 @@ public final class AboutDialog extends JDialog {
     private final ActivationGate activationGate;
     private boolean dismissed = false;
 
-    private AboutDialog(MainFrame mainFrame) {
+    private AboutDialog(MainFrame mainFrame, MessageCenter messageCenter) {
         // Nothing renders the title, but it is the window's accessible name.
-        super(mainFrame, Strings.get(Strings.DIALOG_ABOUT_TITLE), false);
+        super(mainFrame, Strings.DIALOG_ABOUT_TITLE.get(), false);
         activationGate = mainFrame.getActivationGate();
 
         setName(TestNames.of(AboutDialog.class));
@@ -125,7 +126,7 @@ public final class AboutDialog extends JDialog {
         linksRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         linksRow.add(createLink(new WebLink(WEB, WEB)), BorderLayout.WEST);
         linksRow.add(
-            createLink(new WebLink(Strings.get(Strings.DIALOG_ABOUT_ACKNOWLEDGEMENTS), ACKNOWLEDGEMENTS_URL)),
+            createLink(new WebLink(Strings.DIALOG_ABOUT_ACKNOWLEDGEMENTS.get(), ACKNOWLEDGEMENTS_URL)),
             BorderLayout.EAST
         );
 
@@ -152,17 +153,17 @@ public final class AboutDialog extends JDialog {
         setContentPane(content);
         pack();
         DialogWindows.position(this, mainFrame);
-        subscription = new MessageSubscription(this);
+        subscription = new MessageSubscription(messageCenter, this);
     }
 
-    public static void show(MainFrame mainFrame) {
+    public static void show(MainFrame mainFrame, MessageCenter messageCenter) {
         var showing = instance;
 
         if (showing != null) {
             showing.dismiss();
         }
 
-        var about = new AboutDialog(mainFrame);
+        var about = new AboutDialog(mainFrame, messageCenter);
 
         // The static field is also what keeps this subscriber strongly reachable while it is up.
         instance = about;

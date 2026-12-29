@@ -67,7 +67,7 @@ class ScoreModeKeysTest extends E2ETest {
         assertThat(mode()).as("the click switches to select mode").isEqualTo(Mode.SELECT);
         assertThat(score.modeCycleButtonToolTip())
             .as("the tooltip of the mode button")
-            .contains(Strings.get(Strings.ACTION_MODE_SELECT_TOOLTIP));
+            .contains(Strings.ACTION_MODE_SELECT_TOOLTIP.get());
     }
 
     @Test

@@ -37,8 +37,8 @@ import songscribe.smufl.BBox;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
+import songscribe.util.RenderingQuality;
 
 /**
  * The ink that a painter drew, kept to be painted later. It is immutable and can be replayed any
@@ -165,7 +165,7 @@ public final class DisplayList {
         try {
             // A glyph vector is bound to the FontRenderContext that it was made with, so the recorder
             // needs the hints that replay() paints with.
-            GraphicUtils.setRenderingHints(recorder);
+            RenderingQuality.apply(recorder);
             painter.accept(recorder);
 
             return recorder.displayList();
@@ -187,7 +187,7 @@ public final class DisplayList {
         var replayGraphics = (Graphics2D) g2.create();
 
         try {
-            GraphicUtils.setRenderingHints(replayGraphics);
+            RenderingQuality.apply(replayGraphics);
             replayGraphics.setColor(color);
 
             for (var drawable : drawables) {

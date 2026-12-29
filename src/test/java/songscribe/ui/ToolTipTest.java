@@ -35,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.util.Utils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,7 +59,7 @@ class ToolTipTest extends UnitTest {
     @Test
     void testHtmlShowsSectionsInOrderWithABlankLineBetween() throws IOException, BadLocationException {
         var accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK);
-        var keys = Utils.getPlatformModifiersString(accelerator) + Utils.getPlatformKeyString(accelerator);
+        var keys = AcceleratorText.of(accelerator);
         var toolTip = new ToolTip(List.of(
             new ToolTip.Section("Save <now>", accelerator, "Writes a & b"),
             new ToolTip.Section("Close", "Ends <it>")));

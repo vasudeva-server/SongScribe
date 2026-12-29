@@ -65,6 +65,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.SongScribe;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
+import songscribe.message.MessageCenter;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.UIUtils;
@@ -371,6 +372,9 @@ final class AppDriver {
         };
     }
 
+    /** The bus of the one application that this process starts. */
+    static final MessageCenter MESSAGE_CENTER = new MessageCenter();
+
     private static synchronized void startOnce() {
         if (startResult != null) {
             return;
@@ -389,12 +393,12 @@ final class AppDriver {
         OpenDialogGuard.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
 
-        var midiReady = MidiController.openMidiAsync(
+        var midiReady = MidiController.openMidiAsync(MESSAGE_CENTER,
             error -> LoggerFactory.getLogger(AppDriver.class).warn("Startup error: {}", error));
 
         var frame = readOnEventThread(() -> {
             SongScribe.initMinimalTheme();
-            return SongScribe.buildMainWindow();
+            return SongScribe.buildMainWindow(MESSAGE_CENTER);
         });
 
         // The log window takes the theme only after the theme starts, and it stays behind the main
@@ -1114,7 +1118,7 @@ final class AppDriver {
 
             if (file != null) {
                 RecentDocumentsManager.remove(file.toPath());
-                scoreView.setDocument(SongDocument.blank());
+                scoreView.setDocument(SongDocument.blank(MESSAGE_CENTER));
             }
         });
     }

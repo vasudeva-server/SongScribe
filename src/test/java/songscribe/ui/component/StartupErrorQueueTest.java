@@ -40,7 +40,7 @@ class StartupErrorQueueTest extends UnitTest {
     private static final StartupError FIRST_WARNING = warning(Strings.ALERT_TITLE_SOUND);
     private static final StartupError SECOND_WARNING = warning(Strings.ALERT_TITLE_INITIALIZATION_ERROR);
 
-    private static StartupError warning(String titleKey) {
+    private static StartupError warning(Strings.PlainKey titleKey) {
         return new StartupError.Warning(titleKey, LocalizedMessage.of(Strings.ALERT_SOUND_INIT_FAILED));
     }
 

@@ -54,7 +54,7 @@ class PreferenceToggleActionTest extends UnitTest {
 
     @BeforeEach
     void setUp() {
-        frame = MockEnvHelper.setupMockEnv().frame();
+        frame = MockEnvHelper.setupMockEnv(messageCenter).frame();
         storedBefore = Prefs.get(KEY);
     }
 
@@ -74,7 +74,7 @@ class PreferenceToggleActionTest extends UnitTest {
     }
 
     private PreferenceToggleAction newAction() {
-        return new PreferenceToggleAction(frame, DEFINITION, AvailabilityRules.DEFAULT);
+        return new PreferenceToggleAction(frame, messageCenter, DEFINITION, AvailabilityRules.DEFAULT);
     }
 
     private record ChangeCase(String description, BiConsumer<PreferenceToggleAction, Boolean> change, boolean selected) {

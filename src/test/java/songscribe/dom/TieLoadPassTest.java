@@ -80,7 +80,7 @@ class TieLoadPassTest extends UnitTest {
                         ElementInLine.at(song.getLine(anchor.lineIndex()), anchor.elementIndex())))
                     .toList()),
             STARTING_KEY, testCase.notations());
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.expected());
 

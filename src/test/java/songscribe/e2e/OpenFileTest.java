@@ -187,7 +187,7 @@ class OpenFileTest extends E2ETest {
         app.clickMenuItem(AppDriver.actions().clearRecentsAction);
         app.robot().waitForIdle();
 
-        var placeholder = Strings.get(Strings.MENU_FILE_NO_RECENT_DOCUMENTS);
+        var placeholder = Strings.MENU_FILE_NO_RECENT_DOCUMENTS.get();
         assertThat(app.isMenuItemEnabled(placeholder, item -> placeholder.equals(item.getText())))
             .as("the menu holds the placeholder, disabled")
             .isFalse();
@@ -205,7 +205,7 @@ class OpenFileTest extends E2ETest {
         Files.writeString(foreignFile, withoutSoftware(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
 
         assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
-            .isEqualTo(Strings.get(Strings.ALERT_MUSICXML_FOREIGN, Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER)));
+            .isEqualTo(Strings.ALERT_MUSICXML_FOREIGN.format( Strings.ALERT_MUSICXML_FOREIGN_OTHER.get()));
     }
 
     @Test
@@ -221,7 +221,7 @@ class OpenFileTest extends E2ETest {
         Files.writeString(wideFile, wideDocument);
 
         assertThat(openRefusedKeepingTheOpenSong(wideFile.toFile())).as("the alert says the line is too wide")
-            .isEqualTo(Strings.get(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
+            .isEqualTo(Strings.ERROR_LINE_WIDTH_TOO_LARGE.get());
     }
 
     @Test
@@ -231,7 +231,7 @@ class OpenFileTest extends E2ETest {
         var missingFile = directory.resolve("missing.musicxml").toFile();
 
         assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
-            .isEqualTo(Strings.get(Strings.ERROR_FILE_NOT_FOUND, missingFile.getName()));
+            .isEqualTo(Strings.ERROR_FILE_NOT_FOUND.format( missingFile.getName()));
     }
 
     @Test
@@ -249,7 +249,7 @@ class OpenFileTest extends E2ETest {
 
         dialogs.pressOk(dialog);
         var saveChanges = dialogs.awaitAlert();
-        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        saveChanges.requireTitle(Strings.CONFIRM_TITLE_SAVE_CHANGES.get());
         dialogs.pressSave(saveChanges);
 
         assertThat(Files.readString(oldFile)).as("OK changes the old song").contains(TYPED_TITLE);
@@ -366,7 +366,7 @@ class OpenFileTest extends E2ETest {
 
         var alert = dialogs.awaitAlert(() -> AppDriver.mainFrame().openFile(refusedFile));
 
-        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_FILE_ERROR));
+        alert.requireTitle(Strings.ALERT_TITLE_FILE_ERROR.get());
         var message = dialogs.messageOf(alert);
 
         dialogs.dismissAlert(alert);

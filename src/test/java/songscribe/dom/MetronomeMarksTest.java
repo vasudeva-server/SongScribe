@@ -116,7 +116,7 @@ class MetronomeMarksTest extends UnitTest {
         var song = testCase.song().get();
         var before = SongReading.from(song);
         BatchRecorder.whileRecording(song, recorder -> {
-            ReportRecorder.whileRecording(reports -> {
+            ReportRecorder.whileRecording(song, reports -> {
                 song.edit(null, () -> testCase.edit().accept(song));
 
                 for (var removal : testCase.removals()) {
@@ -227,7 +227,7 @@ class MetronomeMarksTest extends UnitTest {
             pairedGrace, marked(compactElement(HOST_TOKEN), mark), crotchet())));
         var line = song.getLine(FIRST_LINE);
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.edit(null, () -> {
                 var host = line.noteAt(HOST_INDEX);
                 var graceStaffPosition = line.noteAt(GRACE_NOTE_INDEX).getStaffPosition();
@@ -254,7 +254,7 @@ class MetronomeMarksTest extends UnitTest {
             List.of(
                 marked(crotchet(), beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)),
                 marked(crotchet(), tempoChange(SONG_TEMPO.beat(), SLOWER_BPM)))));
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         assertThat(song.getLine(FIRST_LINE).getElement(1).findAttachment(AttachmentKind.METRONOME)).isNull();
         assertThat(song.getLine(SECOND_LINE).getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
@@ -277,7 +277,7 @@ class MetronomeMarksTest extends UnitTest {
         throws RefusedSongException {
         var loaded = loadSongOfLines(List.of(List.of(
             marked(crotchet(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)), crotchet())));
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         assertThat(song.getLine(FIRST_LINE).getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
         assertThat(song.getTempo()).isEqualTo(SONG_TEMPO);

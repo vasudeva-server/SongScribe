@@ -19,14 +19,11 @@
  */
 package songscribe.ui.dialog;
 
+import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
 
 /**
  * One reason a {@link DialogController} refused the values a dialog gathered: an alert title and
  * an alert message, both carried unresolved — see {@link LocalizedMessage}.
- *
- * @param titleKey a bare {@link songscribe.Strings} key, not a {@link LocalizedMessage}, because
- *                 {@link songscribe.ui.OptionDialogs} resolves every title through the
- *                 non-pattern {@code Strings.get}
  */
-public record ValidationFailure(String titleKey, LocalizedMessage message) implements SubmitOutcome {}
+public record ValidationFailure(Strings.PlainKey titleKey, LocalizedMessage message) implements SubmitOutcome {}

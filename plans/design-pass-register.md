@@ -237,7 +237,7 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | Closing | *Independent.* This pass makes the message bus an object. The utilities are swept as encountered. |
+| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | 🔄 | Closing | *Independent.* This pass makes the message bus an object. The utilities are swept as encountered. |
 | 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | Closing | After every row above it: it starts each of their systems, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked · - skipped: no pass takes the

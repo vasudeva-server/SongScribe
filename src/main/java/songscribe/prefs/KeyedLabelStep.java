@@ -28,11 +28,11 @@ import songscribe.Strings;
 public interface KeyedLabelStep extends SliderStep {
 
     /** @return the key of this step's text, or {@code null} for a notch left unmarked */
-    @Nullable String labelKey();
+    Strings.@Nullable PlainKey labelKey();
 
     @Override
     default @Nullable String label() {
         var key = labelKey();
-        return key == null ? null : Strings.get(key);
+        return key == null ? null : key.get();
     }
 }

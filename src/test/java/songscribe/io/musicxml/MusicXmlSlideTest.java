@@ -24,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
@@ -64,7 +65,7 @@ class MusicXmlSlideTest extends UnitTest {
         });
 
         var result = parseResult(writeToString(song));
-        var line = result.song().getLine(0);
+        var line = EditRelay.open(result).getLine(0);
 
         assertThat(((NoteElement) line.getElement(FIRST_NOTE)).getSlide()).isEqualTo(slide);
         assertThat(((NoteElement) line.getElement(MIDDLE_NOTE)).getSlide()).isEqualTo(slide);

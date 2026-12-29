@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
@@ -166,7 +167,7 @@ class NoteOffsetReadTest extends UnitTest {
         var drawnXSs = movedNote.drawnXSs(nudged);
 
         var loaded = parseResult(writeToString(nudged));
-        var loadedSong = loaded.song();
+        var loadedSong = EditRelay.open(loaded);
 
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.NOTE_POSITIONS_CHANGED, movedNote.reason(), movedNote.location()));
@@ -197,7 +198,7 @@ class NoteOffsetReadTest extends UnitTest {
         var loaded = parseResult(writeToString(nudged));
 
         assertThat(loaded.report().changes()).isEmpty();
-        assertThat(movedNote.in(loaded.song()).getUserXOffset().value()).isEqualTo(storedSs);
+        assertThat(movedNote.in(EditRelay.open(loaded)).getUserXOffset().value()).isEqualTo(storedSs);
     }
 
     /** One line of three eighth notes on the middle line, under one beam. */

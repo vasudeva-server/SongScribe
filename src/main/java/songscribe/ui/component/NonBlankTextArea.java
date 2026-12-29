@@ -21,6 +21,8 @@ package songscribe.ui.component;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.MessageCenter;
+
 /**
  * The multi-row counterpart of {@link NonBlankTextField}. The strip when focus leaves takes leading
  * and trailing line breaks along with spaces, and leaves an interior break alone.
@@ -29,8 +31,8 @@ public class NonBlankTextArea extends BaseTextArea {
 
     private final NonBlankGuard guard;
 
-    public NonBlankTextArea(Rows rows, Columns columns) {
-        super(rows, columns);
+    public NonBlankTextArea(MessageCenter messageCenter, Rows rows, Columns columns) {
+        super(messageCenter, rows, columns);
         guard = new NonBlankGuard(this);
         setInputVerifier(guard);
     }

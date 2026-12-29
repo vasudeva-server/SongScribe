@@ -32,6 +32,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
@@ -44,27 +45,27 @@ public final class DotAction extends ElementModifierAction<DottableElement>
 
     private final Dots dots;
 
-    public static DotAction createDotAction(MainFrame mainFrame) {
+    public static DotAction createDotAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DotAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Dots.ONE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DOT_SINGLE))
+            ActionPresentation.named(Strings.ACTION_DOT_SINGLE.get())
                 .withGlyphIcon("\uF372", ICON_SIZE)
                 .withCommand("add-dot")
-                .withTooltip(Strings.get(Strings.ACTION_DOT_SINGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_DOT_SINGLE_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, 0)),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOT)
         );
     }
 
-    public static DotAction createDoubleDotAction(MainFrame mainFrame) {
+    public static DotAction createDoubleDotAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DotAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Dots.TWO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DOT_DOUBLE))
+            ActionPresentation.named(Strings.ACTION_DOT_DOUBLE.get())
                 .withGlyphIcon("\uF395", ICON_SIZE)
                 .withCommand("add-double-dot")
-                .withTooltip(Strings.get(Strings.ACTION_DOT_DOUBLE_TOOLTIP)),
+                .withTooltip(Strings.ACTION_DOT_DOUBLE_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_DOT)
         );
     }
@@ -73,13 +74,13 @@ public final class DotAction extends ElementModifierAction<DottableElement>
      * @param dots never {@link Dots#NONE}: deselecting already means "no dots"
      */
     private DotAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         Dots dots,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation,
             AvailabilityRules.DEFAULT
                 .onSelectedLine(LineRule.DISABLES)

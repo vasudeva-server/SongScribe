@@ -28,6 +28,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -35,14 +36,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class PrintAction extends UIAction {
 
-    public static PrintAction createAction(MainFrame mainFrame) {
-        return new PrintAction(mainFrame);
+    public static PrintAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new PrintAction(mainFrame, messageCenter);
     }
 
-    private PrintAction(MainFrame mainFrame) {
+    private PrintAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_PRINT))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FILE_PRINT.get())
                 .withCommand("print-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.OPENS_DIALOG)

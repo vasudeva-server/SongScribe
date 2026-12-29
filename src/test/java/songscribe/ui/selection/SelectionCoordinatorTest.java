@@ -105,7 +105,8 @@ class SelectionCoordinatorTest extends UnitTest {
     void testRangeWhoseNotesAreDeletedIsDroppedAndAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
-        var notification = changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(SELECTED)));
+        var notification = changeOf(messageCenter, line,
+            edited -> edited.deleteElements(edited.effectiveRange(SELECTED)));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -118,7 +119,8 @@ class SelectionCoordinatorTest extends UnitTest {
     void testRangeShiftedByAnInsertionBeforeItMovesAndIsAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
-        var notification = changeOf(line, edited -> edited.insertRun(BEFORE_SELECTED, List.of(quaver())));
+        var notification = changeOf(messageCenter, line,
+            edited -> edited.insertRun(BEFORE_SELECTED, List.of(quaver())));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -133,7 +135,7 @@ class SelectionCoordinatorTest extends UnitTest {
     void testRangeUntouchedByTheChangeIsNotAnnounced() {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
-        var notification = changeOf(line, edited -> edited.insertRun(AFTER_SELECTED, List.of(quaver())));
+        var notification = changeOf(messageCenter, line, edited -> edited.insertRun(AFTER_SELECTED, List.of(quaver())));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -150,7 +152,8 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
         coordinator.select(line, new HitTarget.Lyric(lyricNote, Script.LATIN));
         var notification =
-            changeOf(line, edited -> edited.deleteElements(edited.effectiveRange(ElementRange.single(LYRIC_INDEX))));
+            changeOf(messageCenter, line,
+                edited -> edited.deleteElements(edited.effectiveRange(ElementRange.single(LYRIC_INDEX))));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -166,7 +169,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = songOfLines(List.of(List.of(lyricNote, crotchet(), crotchet()))).getLine(LINE_INDEX);
         var lyric = new HitTarget.Lyric(lyricNote, Script.LATIN);
         coordinator.select(line, lyric);
-        var notification = changeOf(line, edited -> edited.setElement(LYRIC_INDEX + 1, crotchetRest()));
+        var notification = changeOf(messageCenter, line, edited -> edited.setElement(LYRIC_INDEX + 1, crotchetRest()));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -180,7 +183,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         coordinator.selectRange(line, SELECTED);
 
-        var notification = changeOf(line, edited -> edited.getSong().deleteLine(edited.index()));
+        var notification = changeOf(messageCenter, line, edited -> edited.getSong().deleteLine(edited.index()));
         clearInvocations(scoreView);
 
         coordinator.revalidate(notification);
@@ -299,13 +302,14 @@ class SelectionCoordinatorTest extends UnitTest {
         coordinator.selectRange(line, TRIPLET_SITE);
         assertThat(coordinator.selectionHasRests()).isFalse();
 
-        coordinator.revalidate(changeOf(line, edited -> edited.setElement(TRIPLET_SITE.begin(), quaverRest())));
+        coordinator.revalidate(changeOf(messageCenter, line,
+            edited -> edited.setElement(TRIPLET_SITE.begin(), quaverRest())));
 
         assertThat(coordinator.selectionHasRests()).isTrue();
 
         var untupletedState = coordinator.tupletMenuState();
 
-        coordinator.revalidate(changeOf(line, edited -> addTriplet(edited, TRIPLET_SITE)));
+        coordinator.revalidate(changeOf(messageCenter, line, edited -> addTriplet(edited, TRIPLET_SITE)));
 
         assertThat(coordinator.tupletMenuState())
             .isEqualTo(new TupletMenuState(untupletedState.validGrades(), TupletGrade.TRIPLET))
@@ -398,7 +402,7 @@ class SelectionCoordinatorTest extends UnitTest {
         var selected = testCase.selected();
         selected.select(coordinator, line);
 
-        coordinator.revalidate(changeOf(line, _ -> testCase.edit().accept(song)));
+        coordinator.revalidate(changeOf(messageCenter, line, _ -> testCase.edit().accept(song)));
 
         var lineInFormerPlace = song.getLine(MOVED_LINE_INDEX);
         assertThat(lineInFormerPlace).isNotSameAs(line);

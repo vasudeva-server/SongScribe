@@ -29,7 +29,7 @@ import songscribe.ui.action.Actions;
 final class WindowMenu extends JMenu {
 
     WindowMenu(Actions actions) {
-        super(Strings.get(Strings.MENU_WINDOW));
+        super(Strings.MENU_WINDOW.get());
 
         add(actions.minimizeWindowAction);
         add(actions.zoomWindowAction);

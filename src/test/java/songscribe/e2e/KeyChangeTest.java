@@ -75,9 +75,9 @@ class KeyChangeTest extends E2ETest {
 
         var dialog = keys.openOnHeader(ScoreDriver.FIRST_LINE);
         KeyChangeDriver.choose(dialog, UNUSED_KEY);
-        var alert = dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+        var alert = dialogs.awaitAlertFromButton(dialog, Strings.DIALOG_BUTTON_OK.get());
         assertThat(dialogs.messageOf(alert)).as("the alert says that the key pushes a line past the margin")
-            .isEqualTo(Strings.get(Strings.ERROR_LINE_FULL_KEY_CHANGE));
+            .isEqualTo(Strings.ERROR_LINE_FULL_KEY_CHANGE.get());
         dialogs.dismissAlert(alert);
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
@@ -446,7 +446,7 @@ class KeyChangeTest extends E2ETest {
     }
 
     private void requireOkEnabled(DialogFixture dialog) {
-        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
+        dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).requireEnabled();
     }
 
     private KeyChangeElement keyChangeElementAt(ElementLocation location) {

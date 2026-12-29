@@ -238,7 +238,7 @@ class StartingMarkTest extends UnitTest {
 
         assertThat(startingMark).isNotNull();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.edit(null, () -> {
                 line.deleteRange(line.effectiveRange(ElementRange.single(0)));
                 startingMark.apply(testCase.answer());

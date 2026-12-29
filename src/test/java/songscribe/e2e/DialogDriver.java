@@ -168,7 +168,7 @@ final class DialogDriver {
      */
     void dismissOverflowWarning() {
         var alert = awaitAlert();
-        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_LINES_DO_NOT_FIT));
+        alert.requireTitle(Strings.ALERT_TITLE_LINES_DO_NOT_FIT.get());
         dismissAlert(alert);
     }
 
@@ -198,8 +198,8 @@ final class DialogDriver {
     }
 
     /** Leaves the pointer where it is. */
-    void pressButtonByKeyboard(AbstractContainerFixture<?, ?, ?> window, String buttonKey) {
-        var button = button(window, Strings.get(buttonKey)).target();
+    void pressButtonByKeyboard(AbstractContainerFixture<?, ?, ?> window, Strings.PlainKey buttonKey) {
+        var button = button(window, buttonKey.get()).target();
         // Not the focus or key methods of the fixture, which move the mouse onto the button.
         GuiActionRunner.execute(() -> {
             button.requestFocusInWindow();
@@ -220,8 +220,8 @@ final class DialogDriver {
         app.pause();
     }
 
-    void pressButtonWithKey(AbstractContainerFixture<?, ?, ?> window, String buttonKey) {
-        pressButton(window, Strings.get(buttonKey));
+    void pressButtonWithKey(AbstractContainerFixture<?, ?, ?> window, Strings.PlainKey buttonKey) {
+        pressButton(window, buttonKey.get());
     }
 
     void pressSave(JOptionPaneFixture alert) {
@@ -249,7 +249,7 @@ final class DialogDriver {
     }
 
     JButtonFixture cancelButton(AbstractContainerFixture<?, ?, ?> window) {
-        return button(window, Strings.get(Strings.BUTTON_CANCEL));
+        return button(window, Strings.BUTTON_CANCEL.get());
     }
 
     /** Moves the window of the button, so that the center of the button is at the point. */
@@ -321,8 +321,8 @@ final class DialogDriver {
         return awaitDialog(() -> preferencesAction.perform(preferencesAction), PreferencesDialog.class);
     }
 
-    void selectTab(DialogFixture dialog, String titleKey) {
-        dialog.list(BaseDialog.TAB_LIST).clickItem(Strings.get(titleKey));
+    void selectTab(DialogFixture dialog, Strings.PlainKey titleKey) {
+        dialog.list(BaseDialog.TAB_LIST).clickItem(titleKey.get());
         app.robot().waitForIdle();
         app.pause();
     }

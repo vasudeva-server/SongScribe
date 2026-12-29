@@ -31,7 +31,11 @@ public final class EntryState {
 
     private EntryChoices choices = EntryChoices.DEFAULT;
 
-    public EntryState() {}
+    private final MessageCenter messageCenter;
+
+    public EntryState(MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
+    }
 
     public EntryChoices choices() {
         return choices;
@@ -59,6 +63,6 @@ public final class EntryState {
 
     private void change(EntryChoices newChoices) {
         choices = newChoices;
-        MessageCenter.post(new EntryStateDidChangeNotification());
+        messageCenter.post(new EntryStateDidChangeNotification());
     }
 }

@@ -62,7 +62,7 @@ final class SplitWordPrompt {
         return confirm(Strings.CONFIRM_TITLE_DELETE_LINE, message);
     }
 
-    private static boolean confirm(String titleKey, LocalizedMessage message) {
+    private static boolean confirm(Strings.PlainKey titleKey, LocalizedMessage message) {
         var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
             titleKey,
             message,

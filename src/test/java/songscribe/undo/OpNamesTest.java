@@ -107,8 +107,8 @@ class OpNamesTest extends UnitTest {
      */
     private record CategoryCase(
         String description,
-        String removeKey,
-        String addKey,
+        Strings.UnaryKey<Number> removeKey,
+        Strings.PlainKey addKey,
         List<ElementType> one,
         List<ElementType> several
     ) {
@@ -184,7 +184,7 @@ class OpNamesTest extends UnitTest {
     private record LyricCase(LyricBefore before, LyricEditCase edit) {
 
         /** The rule {@code OpNames.lyricName} promises, from what the note holds before and after. */
-        String expectedKey() {
+        Strings.PlainKey expectedKey() {
             if (before.holding() != Holding.NOTHING && edit.leaves() == Holding.NOTHING) {
                 return Strings.ACTION_EDIT_OP_REMOVE_LYRIC;
             }

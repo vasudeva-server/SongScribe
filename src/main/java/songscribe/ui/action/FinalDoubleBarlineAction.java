@@ -29,6 +29,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TerminalType;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.undo.OpNames;
 
@@ -39,17 +40,17 @@ import songscribe.undo.OpNames;
 public final class FinalDoubleBarlineAction extends StickyUIAction
     implements UIAction.Reflectable<StaffElement> {
 
-    public static FinalDoubleBarlineAction createAction(MainFrame mainFrame) {
-        return new FinalDoubleBarlineAction(mainFrame);
+    public static FinalDoubleBarlineAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new FinalDoubleBarlineAction(mainFrame, messageCenter);
     }
 
-    private FinalDoubleBarlineAction(MainFrame mainFrame) {
+    private FinalDoubleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_BARLINE_FINAL_DOUBLE.get())
                 .withSvgIcon("final-barline.svg", 30)
                 .withCommand("final-double-barline")
-                .withTooltip(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP)),
+                .withTooltip(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP.get()),
             // The single-element requirement is what disables the entry when nothing is selected;
             // admit() below rules out every selection that is not the terminal.
             ElementTypeAction.NON_DURATION_RULES.requiring(SelectionRequirement.SINGLE)

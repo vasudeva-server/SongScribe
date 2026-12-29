@@ -45,7 +45,6 @@ import org.xml.sax.SAXException;
 
 import songscribe.io.DamagedDocumentException;
 import songscribe.io.HardenedXmlFactories;
-import songscribe.util.Utils;
 
 /**
  * Parses MusicXML text into a {@link ScorePartwise} object graph, and refuses a document that is
@@ -59,6 +58,8 @@ import songscribe.util.Utils;
 final class MusicXmlParser {
 
     private static final Logger LOG = LoggerFactory.getLogger(MusicXmlParser.class);
+
+    private static final MusicXmlVersion SUPPORTED_VERSION = MusicXmlVersion.parse(MusicXmlTags.VERSION_VALUE);
 
     /**
      * The rule name that the W3C XML Schema validator puts first in its message for a value that
@@ -312,15 +313,15 @@ final class MusicXmlParser {
             throw new DamagedDocumentException("missing version attribute");
         }
 
-        int comparison;
+        MusicXmlVersion fileVersion;
 
         try {
-            comparison = Utils.compareVersions(version, MusicXmlTags.VERSION_VALUE);
+            fileVersion = MusicXmlVersion.parse(version);
         } catch (NumberFormatException e) {
             throw new DamagedDocumentException("unparseable version '" + version + '\'');
         }
 
-        if (comparison < 0) {
+        if (fileVersion.compareTo(SUPPORTED_VERSION) < 0) {
             throw new DamagedDocumentException(
                 "unsupported MusicXML version '" + version +
                 "'; requires " + MusicXmlTags.VERSION_VALUE + " or later"

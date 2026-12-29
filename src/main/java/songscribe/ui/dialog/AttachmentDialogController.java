@@ -19,7 +19,7 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -36,6 +36,7 @@ import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
 
@@ -94,15 +95,17 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * @param target live on its element's line
      * @return false for a fermata and a dynamic, which have no editable properties
      */
-    public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target) {
+    public static boolean edit(
+        MainFrame mainFrame, MessageCenter messageCenter, HitTarget.Attachment target
+    ) {
         var markedElement = target.element();
 
         // Exhaustive by sealing: a new attachment kind fails to compile here rather than
         // silently answering "not editable".
         var dialog = switch (target.requireAttachment()) {
-            case AnnotationAttachment ignored -> annotationDialog(mainFrame, markedElement);
+            case AnnotationAttachment ignored -> annotationDialog(mainFrame, messageCenter, markedElement);
             case BeatChangeAttachment ignored -> beatChangeDialog(mainFrame, markedElement);
-            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, markedElement);
+            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, messageCenter, markedElement);
             case FermataAttachment ignored -> null;
             case DynamicAttachment ignored -> null;
         };
@@ -120,8 +123,8 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * {@link songscribe.ui.selection.SelectionCoordinator#requireSingleSelectedElement}, and the
      * selected element's type must be able to hold an annotation ({@link ElementType#canHold}).
      */
-    public static void editAnnotationOnSelection(MainFrame mainFrame) {
-        openOnSelection(mainFrame, AttachmentDialogController::annotationDialog);
+    public static void editAnnotationOnSelection(MainFrame mainFrame, MessageCenter messageCenter) {
+        openOnSelection(mainFrame, element -> annotationDialog(mainFrame, messageCenter, element));
     }
 
     /**
@@ -131,7 +134,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * and its line must take one there ({@link Line#takesBeatChangeAt}).
      */
     public static void editBeatChangeOnSelection(MainFrame mainFrame) {
-        openOnSelection(mainFrame, AttachmentDialogController::beatChangeDialog);
+        openOnSelection(mainFrame, element -> beatChangeDialog(mainFrame, element));
     }
 
     /**
@@ -140,28 +143,33 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * selected element's type must be able to hold a tempo change ({@link ElementType#canHold}),
      * and its line must take one there ({@link Line#takesTempoChangeAt}).
      */
-    public static void editTempoChangeOnSelection(MainFrame mainFrame) {
-        openOnSelection(mainFrame, AttachmentDialogController::tempoChangeDialog);
+    public static void editTempoChangeOnSelection(MainFrame mainFrame, MessageCenter messageCenter) {
+        openOnSelection(mainFrame, element -> tempoChangeDialog(mainFrame, messageCenter, element));
     }
 
     private static void openOnSelection(
         MainFrame mainFrame,
-        BiFunction<MainFrame, StaffElement, MarkDialog<?>> dialogFactory
+        Function<StaffElement, MarkDialog<?>> dialogFactory
     ) {
         var selectedElement = mainFrame.getScoreView().getSelectionCoordinator().requireSingleSelectedElement();
 
-        dialogFactory.apply(mainFrame, selectedElement).show();
+        dialogFactory.apply(selectedElement).show();
     }
 
-    private static AnnotationDialog annotationDialog(MainFrame mainFrame, StaffElement element) {
-        return new AnnotationDialog(mainFrame, new AnnotationController(element).ops());
+    private static AnnotationDialog annotationDialog(
+        MainFrame mainFrame, MessageCenter messageCenter, StaffElement element
+    ) {
+        return new AnnotationDialog(mainFrame, messageCenter, new AnnotationController(element).ops());
     }
 
     private static BeatChangeDialog beatChangeDialog(MainFrame mainFrame, StaffElement element) {
         return new BeatChangeDialog(mainFrame, new BeatChangeController(element).ops());
     }
 
-    private static TempoDialog tempoChangeDialog(MainFrame mainFrame, StaffElement element) {
-        return new TempoDialog(mainFrame, TempoDialog.Subject.CHANGE, new TempoChangeController(element).ops());
+    private static TempoDialog tempoChangeDialog(
+        MainFrame mainFrame, MessageCenter messageCenter, StaffElement element
+    ) {
+        return new TempoDialog(
+            mainFrame, messageCenter, TempoDialog.Subject.CHANGE, new TempoChangeController(element).ops());
     }
 }

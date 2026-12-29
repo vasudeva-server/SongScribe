@@ -32,6 +32,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.NoteFeedback;
@@ -68,53 +69,53 @@ public final class AccidentalAction extends NoteOnlyAction
 
     private final Accidental accidental;
 
-    public static AccidentalAction createFlatAction(MainFrame mainFrame) {
+    public static AccidentalAction createFlatAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new AccidentalAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Accidental.FLAT,
-            presentation(Accidental.FLAT).withCommand("flat").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP)),
+            presentation(Accidental.FLAT).withCommand("flat").withTooltip(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FLAT)
         );
     }
 
-    public static AccidentalAction createDoubleFlatAction(MainFrame mainFrame) {
+    public static AccidentalAction createDoubleFlatAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new AccidentalAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Accidental.DOUBLE_FLAT,
             presentation(Accidental.DOUBLE_FLAT)
                 .withCommand("double-flat")
-                .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT_TOOLTIP))
+                .withTooltip(Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK)),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_FLAT)
         );
     }
 
-    public static AccidentalAction createNaturalAction(MainFrame mainFrame) {
+    public static AccidentalAction createNaturalAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new AccidentalAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Accidental.NATURAL,
             presentation(Accidental.NATURAL)
                 .withCommand("natural")
-                .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_NATURAL_TOOLTIP))
+                .withTooltip(Strings.ACTION_ACCIDENTAL_NATURAL_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, 0)),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_NATURAL)
         );
     }
 
-    public static AccidentalAction createSharpAction(MainFrame mainFrame) {
+    public static AccidentalAction createSharpAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new AccidentalAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Accidental.SHARP,
-            presentation(Accidental.SHARP).withCommand("sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP)),
+            presentation(Accidental.SHARP).withCommand("sharp").withTooltip(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_SHARP)
         );
     }
 
-    public static AccidentalAction createDoubleSharpAction(MainFrame mainFrame) {
+    public static AccidentalAction createDoubleSharpAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new AccidentalAction(
-            mainFrame,
+            mainFrame, messageCenter,
             Accidental.DOUBLE_SHARP,
-            presentation(Accidental.DOUBLE_SHARP).withCommand("double-sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP)),
+            presentation(Accidental.DOUBLE_SHARP).withCommand("double-sharp").withTooltip(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_SHARP)
         );
     }
@@ -129,7 +130,7 @@ public final class AccidentalAction extends NoteOnlyAction
         };
     }
 
-    private static String nameKey(Accidental accidental) {
+    private static Strings.PlainKey nameKey(Accidental accidental) {
         return switch (accidental) {
             case FLAT -> Strings.ACTION_ACCIDENTAL_FLAT;
             case DOUBLE_FLAT -> Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT;
@@ -140,16 +141,16 @@ public final class AccidentalAction extends NoteOnlyAction
     }
 
     private static ActionPresentation presentation(Accidental accidental) {
-        return ActionPresentation.named(Strings.get(nameKey(accidental))).withGlyphIcon(iconText(accidental), ICON_SIZE_PT);
+        return ActionPresentation.named(nameKey(accidental).get()).withGlyphIcon(iconText(accidental), ICON_SIZE_PT);
     }
 
     private AccidentalAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         Accidental accidental,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
-        super(mainFrame, presentation, ACCIDENTAL_RULES, undoOpName);
+        super(mainFrame, messageCenter, presentation, ACCIDENTAL_RULES, undoOpName);
         this.accidental = accidental;
     }
 

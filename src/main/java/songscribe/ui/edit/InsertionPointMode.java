@@ -124,8 +124,11 @@ public final class InsertionPointMode {
 
     private final InsertionMarkerOverlay insertionMarkerOverlay;
 
-    public InsertionPointMode(ScoreView scoreView) {
+    private final MessageCenter messageCenter;
+
+    public InsertionPointMode(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
+        this.messageCenter = messageCenter;
         insertionMarkerOverlay = new InsertionMarkerOverlay(scoreView);
     }
 
@@ -137,7 +140,7 @@ public final class InsertionPointMode {
     public void enter(Client client) {
         var placement = new PendingPlacement(client, new InsertionPointBanner(scoreView, client.bannerText()));
         pending = placement;
-        MessageCenter.post(new InsertionPointModeDidChangeNotification());
+        messageCenter.post(new InsertionPointModeDidChangeNotification());
         syncTargetToMouse(placement);
 
         // The banner goes up after the target sync: a full-bleed banner added first would hide
@@ -180,7 +183,7 @@ public final class InsertionPointMode {
         // Before the notification, as in enter(): the banner hides the score from a lookup of what
         // is under the pointer, which a handler makes.
         placement.banner.drop();
-        MessageCenter.post(new InsertionPointModeDidChangeNotification());
+        messageCenter.post(new InsertionPointModeDidChangeNotification());
         clearTarget(placement);
 
         // The mode is idle first, so that a client can start a new placement from its callback.

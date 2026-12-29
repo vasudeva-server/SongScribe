@@ -27,8 +27,10 @@ import java.util.function.Consumer;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.dom.Line;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,7 +43,11 @@ final class ChangeNotifications {
     private static final class Recorder {
 
         private final List<SongDidChangeNotification> notifications = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageSubscription subscription;
+
+        private Recorder(MessageCenter messageCenter) {
+            subscription = new MessageSubscription(messageCenter, this);
+        }
 
         @Handler
         void songDidChange(SongDidChangeNotification notification) {
@@ -50,10 +56,10 @@ final class ChangeNotifications {
     }
 
     /** Makes {@code edit} to {@code line} in one modification of its song. */
-    static SongDidChangeNotification changeOf(Line line, Consumer<Line> edit) {
-        var recorder = new Recorder();
+    static SongDidChangeNotification changeOf(MessageCenter messageCenter, Line line, Consumer<Line> edit) {
+        var recorder = new Recorder(messageCenter);
 
-        try {
+        try (var undo = new SongUndo(line.getSong(), messageCenter)) {
             line.getSong().withModification(() -> edit.accept(line));
         } finally {
             recorder.subscription.dispose();

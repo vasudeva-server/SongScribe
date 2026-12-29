@@ -25,20 +25,21 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 /** The command that clears the selection. */
 public final class DeselectAction extends ScoreFocusedAction {
 
-    public static DeselectAction createAction(MainFrame mainFrame) {
-        return new DeselectAction(mainFrame);
+    public static DeselectAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new DeselectAction(mainFrame, messageCenter);
     }
 
-    private DeselectAction(MainFrame mainFrame) {
+    private DeselectAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DESELECT))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_DESELECT.get())
                 .withCommand("deselect")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)

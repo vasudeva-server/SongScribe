@@ -48,10 +48,10 @@ class ControlsTest extends UnitTest {
 
     private record ProgramWriteCase(String description, JTextComponent control, ObservableValue<String> view) {}
 
-    static Stream<ProgramWriteCase> programWriteCases() {
+    Stream<ProgramWriteCase> programWriteCases() {
         var properties = Stream.of(Timing.values()).flatMap(timing -> {
-            var field = new BaseTextField();
-            var area = new BaseTextArea();
+            var field = new BaseTextField(messageCenter);
+            var area = new BaseTextArea(messageCenter);
 
             return Stream.of(
                 new ProgramWriteCase("BaseTextField, " + timing, field, Controls.text(field, timing)),
@@ -59,7 +59,7 @@ class ControlsTest extends UnitTest {
             );
         });
 
-        var sharedField = new BaseTextField();
+        var sharedField = new BaseTextField(messageCenter);
         var typedText = Controls.typedText(sharedField);
         Controls.text(sharedField, Timing.ON_COMMIT);
 
@@ -85,7 +85,7 @@ class ControlsTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Timing.class)
     void testTypingNotifiesAsTheTimingSays(Timing timing) throws BadLocationException {
-        var field = new BaseTextField();
+        var field = new BaseTextField(messageCenter);
         var property = Controls.text(field, timing);
         var seen = NotifiedValues.of(new Bindings(), property);
 
@@ -101,7 +101,7 @@ class ControlsTest extends UnitTest {
 
     @Test
     void testTypingNotifiesTheTypedTextBesideAPropertyThatReportsOnCommit() throws BadLocationException {
-        var field = new BaseTextField();
+        var field = new BaseTextField(messageCenter);
         var typedText = Controls.typedText(field);
         var property = Controls.text(field, Timing.ON_COMMIT);
         var bindings = new Bindings();
@@ -118,7 +118,7 @@ class ControlsTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Timing.class)
     void testFocusLossNormalizesTheTextBeforeThePropertyNotifies(Timing timing) throws BadLocationException {
-        var field = new BaseTextField();
+        var field = new BaseTextField(messageCenter);
         var property = Controls.text(field, timing, String::strip);
         var seen = new ArrayList<String>();
         var bindings = new Bindings();

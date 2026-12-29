@@ -44,6 +44,7 @@ import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.LyricConnectorRenderer;
 import songscribe.ui.renderer.LyricTextRenderer;
+import songscribe.ui.renderer.RoundStrokes;
 import songscribe.ui.renderer.ScoreColors;
 import songscribe.ui.renderer.SlideRenderer;
 import songscribe.ui.renderer.SongTempoMarkRenderer;
@@ -52,7 +53,6 @@ import songscribe.ui.renderer.StaffHeaderRenderer;
 import songscribe.ui.renderer.TieRenderer;
 import songscribe.ui.renderer.TrillRenderer;
 import songscribe.ui.renderer.TupletRenderer;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /** The paint of one {@link LineComponent}. */
@@ -139,7 +139,7 @@ class LineRenderer {
             ) {
                 var centerYSs = middleLine.toComponentYSs(staffLineYSs);
                 var staffLine = new Line2D.Double(0, centerYSs, lineWidthSs, centerYSs);
-                GraphicUtils.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
+                RoundStrokes.drawRoundedLine(g2, staffLine, staffLineThicknessSs);
             }
         }
     }

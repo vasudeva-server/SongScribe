@@ -24,7 +24,7 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -41,8 +41,8 @@ public final class LastInsertion {
     @Nullable
     private Insertion lastInsertion = null;
 
-    LastInsertion() {
-        MessageSubscription.addProcessListener(this);
+    LastInsertion(MessageCenter messageCenter) {
+        messageCenter.addProcessListener(this);
     }
 
     /**

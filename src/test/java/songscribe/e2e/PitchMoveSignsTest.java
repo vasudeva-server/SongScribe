@@ -208,7 +208,7 @@ class PitchMoveSignsTest extends E2ETest {
             moveMouseFrom(press, ONE_POSITION_UP);
             var saveChanges = dialogs.awaitAlert(
                 () -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
-            saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+            saveChanges.requireTitle(Strings.CONFIRM_TITLE_SAVE_CHANGES.get());
             assertThat(looks()).as("the move is recorded before the question").isEqualTo(landed);
 
             app.robot().releaseMouseButtons();

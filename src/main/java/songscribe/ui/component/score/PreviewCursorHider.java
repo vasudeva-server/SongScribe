@@ -21,6 +21,7 @@
 package songscribe.ui.component.score;
 
 import java.awt.Point;
+import java.time.Duration;
 
 import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
@@ -39,12 +40,13 @@ final class PreviewCursorHider {
      * Long enough that the arrow stays available while the mouse is in motion, short enough that
      * it is gone by the time the user looks at the ghost they are about to place.
      */
-    private static final int CURSOR_HIDE_DWELL_MS = 100;
+    private static final Duration CURSOR_HIDE_DWELL = Duration.ofMillis(100);
 
     /**
-     * Bounds how late the hide can be: {@link #CURSOR_HIDE_DWELL_MS} plus this.
+     * Bounds how late the hide can be: {@link #CURSOR_HIDE_DWELL} plus this.
      */
-    private static final int CURSOR_HIDE_POLL_MS = 25;
+    private static final Debounce.PollInterval CURSOR_HIDE_POLL =
+        new Debounce.PollInterval(Duration.ofMillis(25));
 
     private final Debounce cursorHideDwell;
 
@@ -55,10 +57,7 @@ final class PreviewCursorHider {
 
     PreviewCursorHider(PreviewElementOverlay previewOverlay) {
         this.previewOverlay = previewOverlay;
-        cursorHideDwell = Debounce.polling(
-            new Debounce.PollTiming(CURSOR_HIDE_DWELL_MS, CURSOR_HIDE_POLL_MS),
-            this::hideCursorOverPreview
-        );
+        cursorHideDwell = Debounce.polling(CURSOR_HIDE_DWELL, CURSOR_HIDE_POLL, this::hideCursorOverPreview);
     }
 
     /**

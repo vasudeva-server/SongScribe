@@ -28,6 +28,7 @@ import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -49,10 +50,10 @@ public class TempoDialog extends MarkDialog<Tempo> {
         SONG(Strings.DIALOG_TEMPO_TITLE, List.of(ConfList.TEMPOS)),
         CHANGE(Strings.DIALOG_TEMPO_CHANGE_TITLE, List.of(ConfList.TEMPO_CHANGES, ConfList.TEMPOS));
 
-        private final String titleKey;
+        private final Strings.PlainKey titleKey;
         private final List<ConfList> descriptionLists;
 
-        Subject(String titleKey, List<ConfList> descriptionLists) {
+        Subject(Strings.PlainKey titleKey, List<ConfList> descriptionLists) {
             this.titleKey = titleKey;
             this.descriptionLists = descriptionLists;
         }
@@ -65,18 +66,22 @@ public class TempoDialog extends MarkDialog<Tempo> {
     private final TempoSection tempoSection;
 
     public TempoDialog(
-        MainFrame mainFrame, Subject subject, DialogOps<? extends @Nullable Tempo, Tempo> ops) {
-        super(mainFrame, Strings.get(subject.titleKey), ops);
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        Subject subject,
+        DialogOps<? extends @Nullable Tempo, Tempo> ops
+    ) {
+        super(mainFrame, subject.titleKey.get(), ops);
 
         tempoSection = new TempoSection(
-            mainFrame, descriptionPrompt(), bindings(), subject.descriptions());
+            mainFrame, messageCenter, descriptionPrompt(), bindings(), subject.descriptions());
         contentPanel.add(BorderLayout.CENTER, tempoSection);
     }
 
     private static OtherValuePrompt descriptionPrompt() {
         return new OtherValuePrompt(
-            Strings.get(Strings.DIALOG_TEMPO_TITLE),
-            Strings.get(Strings.LABEL_TEMPO_OTHER_PROMPT),
+            Strings.DIALOG_TEMPO_TITLE.get(),
+            Strings.LABEL_TEMPO_OTHER_PROMPT.get(),
             TempoMarking.DESCRIPTION_RULE::clean
         );
     }

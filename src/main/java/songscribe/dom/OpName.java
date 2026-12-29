@@ -36,14 +36,12 @@ public final class OpName {
         this.text = text;
     }
 
-    /** @param key a {@link Strings} key whose text is literal */
-    public static OpName of(String key) {
-        return new OpName(Strings.get(key));
+    public static OpName of(Strings.PlainKey key) {
+        return new OpName(key.get());
     }
 
-    /** @param key a {@link Strings} key whose text is a {@code MessageFormat} pattern over {@code args} */
-    public static OpName of(String key, Object... args) {
-        return new OpName(Strings.get(key, args));
+    public static <A> OpName of(Strings.UnaryKey<A> key, A argument) {
+        return new OpName(key.format(argument));
     }
 
     public String text() {

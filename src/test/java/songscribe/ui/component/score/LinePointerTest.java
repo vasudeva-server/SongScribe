@@ -30,7 +30,7 @@ import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeReport;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
@@ -47,8 +47,9 @@ class LinePointerTest extends UnitTest {
     /**
      * A repeat that is not closed, a note and a repeat inside the first one. The only mark that the
      * note can carry is on its missing lyric, so the pointer on the note itself is on no mark.
+     * The note before them is there because a load removes a repeat that stands first in the song.
      */
-    private static final String TWO_FLAGGED_REPEATS_AROUND_A_NOTE = "|: N |:";
+    private static final String TWO_FLAGGED_REPEATS_AROUND_A_NOTE = "N |: N |:";
 
     private static final class HoverCounter {
 
@@ -61,11 +62,14 @@ class LinePointerTest extends UnitTest {
     }
 
     @Test
-    void testLookUpPostsOnceOnEachEntryToAMark() {
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, TWO_FLAGGED_REPEATS_AROUND_A_NOTE);
-        var view = new ScoreView(new SongDocument(song, ChangeReport.EMPTY, null));
+    void testLookUpPostsOnceOnEachEntryToAMark() throws RefusedSongException {
+        var loaded = SongFactory.loadCompactSong(Key.NO_ACCIDENTALS, TWO_FLAGGED_REPEATS_AROUND_A_NOTE);
+        var document = new SongDocument(loaded, null, messageCenter);
+        var song = document.getSong();
+        var view = new ScoreView(document, messageCenter);
         var lineComponent = lineComponentsIn(view).findFirst().orElseThrow();
-        var elements = song.getLine(0).getElements();
+        var line = song.getLine(0);
+        var elements = List.of(line.getElement(1), line.getElement(2), line.getElement(3));
         var report = view.getLintReport();
 
         assertThat(report.marksOn(elements.get(0))).isNotEmpty();
@@ -75,9 +79,9 @@ class LinePointerTest extends UnitTest {
         var unmarked = pointsOn(lineComponent, elements.get(1)).getFirst();
         var secondMark = pointsOn(lineComponent, elements.get(2)).getFirst();
         var firstMark = firstMarkPoints.getFirst();
-        var pointer = new LinePointer(lineComponent);
+        var pointer = new LinePointer(lineComponent, messageCenter);
         var hovers = new HoverCounter();
-        var subscription = new MessageSubscription(hovers);
+        var subscription = new MessageSubscription(messageCenter, hovers);
 
         try {
             pointer.lookUp(unmarked);

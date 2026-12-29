@@ -414,14 +414,14 @@ public final class RangeQueries {
 
         Hairpin.Kind kind();
 
-        default String nameKey() {
+        default Strings.PlainKey nameKey() {
             return switch (kind()) {
                 case CRESCENDO -> Strings.ACTION_HAIRPIN_CRESCENDO;
                 case DIMINUENDO -> Strings.ACTION_HAIRPIN_DIMINUENDO;
             };
         }
 
-        default String tooltipKey() {
+        default Strings.PlainKey tooltipKey() {
             return switch (kind()) {
                 case CRESCENDO -> Strings.ACTION_HAIRPIN_CRESCENDO_TOOLTIP;
                 case DIMINUENDO -> Strings.ACTION_HAIRPIN_DIMINUENDO_TOOLTIP;
@@ -444,7 +444,7 @@ public final class RangeQueries {
         record Extend(Hairpin hairpin) implements Applicable {
 
             @Override
-            public String nameKey() {
+            public Strings.PlainKey nameKey() {
                 return switch (kind()) {
                     case CRESCENDO -> Strings.ACTION_HAIRPIN_CRESCENDO_EXTEND;
                     case DIMINUENDO -> Strings.ACTION_HAIRPIN_DIMINUENDO_EXTEND;
@@ -452,7 +452,7 @@ public final class RangeQueries {
             }
 
             @Override
-            public String tooltipKey() {
+            public Strings.PlainKey tooltipKey() {
                 return switch (kind()) {
                     case CRESCENDO -> Strings.ACTION_HAIRPIN_CRESCENDO_EXTEND_TOOLTIP;
                     case DIMINUENDO -> Strings.ACTION_HAIRPIN_DIMINUENDO_EXTEND_TOOLTIP;

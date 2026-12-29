@@ -25,7 +25,6 @@ import java.awt.Graphics2D;
 import songscribe.engraving.EngravingConstants;
 import songscribe.hit.HitTarget;
 import songscribe.layout.BracketRange;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /** Draws the endings of a staff line. */
@@ -52,7 +51,7 @@ public final class EndingRenderer {
     }
 
     private static void drawBracket(BracketRange bracket, BracketRange.Slot slot, Graphics2D g2) {
-        GraphicUtils.drawPath(g2, bracket.pathSs(), EngravingConstants.VOLTA_BRACKET_SS);
+        RoundStrokes.drawPath(g2, bracket.pathSs(), EngravingConstants.VOLTA_BRACKET_SS);
 
         var labelOriginSs = bracket.labelOriginSs(slot);
         g2.drawGlyphVector(slot.labelGlyphs(), (float) labelOriginSs.getX(), (float) labelOriginSs.getY());

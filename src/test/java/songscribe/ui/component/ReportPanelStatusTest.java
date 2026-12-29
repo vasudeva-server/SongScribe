@@ -101,16 +101,16 @@ class ReportPanelStatusTest extends UnitTest {
     void testTheListedChangesLastUntilTheNextEditLoadUndoOrRedo(NextEventCase testCase) {
         // Made before the panel, which would also hear the edits that they are made from.
         var song = songToEdit();
-        SongWasEditedNotification edit;
-        UndoHistory history;
-
-        try (var undo = new SongUndo(song)) {
+        // Open until the test ends, so that the song announces the undo and the redo too.
+        try (var undo = new SongUndo(song, messageCenter)) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
-            edit = undo.edits().getFirst();
-            history = undo.history();
+            assertStatusAfter(testCase, undo.edits().getFirst(), undo.history());
         }
+    }
 
-        var panel = new ReportPanel(mock(MessagesSplit.class), MockEnvHelper.setupMockEnv().frame().getScoreView());
+    private void assertStatusAfter(NextEventCase testCase, SongWasEditedNotification edit, UndoHistory history) {
+        var scoreView = MockEnvHelper.setupMockEnv(messageCenter).frame().getScoreView();
+        var panel = new ReportPanel(mock(MessagesSplit.class), scoreView, messageCenter);
         var editWithChange = withOneChange(edit);
         panel.lintInputsDidChange(editWithChange);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);

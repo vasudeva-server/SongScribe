@@ -188,15 +188,15 @@ public final class Tie {
             /** The two notes do not sit at one staff position sounding one alteration. */
             NOT_HELD(Strings.REPORT_REASON_TIE_NOT_HELD);
 
-            private final String key;
+            private final Strings.PlainKey key;
 
-            Reason(String key) {
+            Reason(Strings.PlainKey key) {
                 this.key = key;
             }
 
             @Override
             public String text() {
-                return Strings.get(key);
+                return key.get();
             }
         }
     }

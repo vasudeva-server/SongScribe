@@ -75,11 +75,11 @@ public final class OptionDialogs {
         suppressDialogs = suppress;
     }
 
-    public static void showInfoMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
+    public static void showInfoMessage(@Nullable Component parent, Strings.PlainKey titleKey, LocalizedMessage message) {
         showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.INFORMATION);
     }
 
-    public static void showErrorMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
+    public static void showErrorMessage(@Nullable Component parent, Strings.PlainKey titleKey, LocalizedMessage message) {
         showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.ERROR);
     }
 
@@ -91,7 +91,7 @@ public final class OptionDialogs {
         showMessageDialog(null, new AlertText(FATAL_ERROR_TITLE, message), Alert.ERROR);
     }
 
-    public static void showWarningMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
+    public static void showWarningMessage(@Nullable Component parent, Strings.PlainKey titleKey, LocalizedMessage message) {
         showMessageDialog(parent, AlertText.resolve(titleKey, message), Alert.WARNING);
     }
 
@@ -101,7 +101,7 @@ public final class OptionDialogs {
      *     suppressed
      */
     public static <A> A showChoiceDialog(@Nullable Component parent, Choice<A> choice) {
-        var title = Strings.get(choice.titleKey());
+        var title = choice.titleKey().get();
         var message = choice.message().resolve();
         LOG.trace("{}", message);
 
@@ -111,7 +111,7 @@ public final class OptionDialogs {
 
         var actions = Stream.concat(Stream.of(choice.firstAction()), choice.otherActions().stream()).toList();
         var options = Stream.concat(actions.stream().map(Button::labelKey), Stream.of(Strings.BUTTON_CANCEL))
-            .map(labelKey -> new Option(Strings.get(labelKey)))
+            .map(labelKey -> new Option(labelKey.get()))
             .toArray(Option[]::new);
         var defaultIndex = switch (choice.defaultButton()) {
             case FIRST_ACTION -> 0;
@@ -231,7 +231,7 @@ public final class OptionDialogs {
     }
 
     /** A button of a choice dialog that does something, and the answer that pressing it gives. */
-    public record Button<A>(String labelKey, A answer) {}
+    public record Button<A>(Strings.PlainKey labelKey, A answer) {}
 
     /** The button of a choice dialog that pressing Return presses. */
     public enum DefaultButton {
@@ -248,7 +248,7 @@ public final class OptionDialogs {
      * every question.
      */
     public record Choice<A>(
-        String titleKey,
+        Strings.PlainKey titleKey,
         LocalizedMessage message,
         MessageType messageType,
         Button<A> firstAction,
@@ -287,10 +287,10 @@ public final class OptionDialogs {
      * @param suppressedAnswer {@code true} to do the action where the dialog is suppressed
      */
     public record ActionOrCancel(
-        String titleKey,
+        Strings.PlainKey titleKey,
         LocalizedMessage message,
         MessageType messageType,
-        String actionKey,
+        Strings.PlainKey actionKey,
         boolean suppressedAnswer
     ) {}
 
@@ -309,8 +309,8 @@ public final class OptionDialogs {
     /** The resolved text of an alert. */
     private record AlertText(String title, String message) {
 
-        private static AlertText resolve(String titleKey, LocalizedMessage message) {
-            return new AlertText(Strings.get(titleKey), message.resolve());
+        private static AlertText resolve(Strings.PlainKey titleKey, LocalizedMessage message) {
+            return new AlertText(titleKey.get(), message.resolve());
         }
     }
 

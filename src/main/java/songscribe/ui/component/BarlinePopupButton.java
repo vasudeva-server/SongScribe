@@ -27,10 +27,10 @@ import javax.swing.SwingUtilities;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import songscribe.Strings;
+import songscribe.ui.SvgIcons;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SelectableUIAction;
-import songscribe.util.GraphicUtils;
 
 /**
  * The toolbar button that drops out a panel of the barline actions.
@@ -59,11 +59,11 @@ public final class BarlinePopupButton extends BasePopupButton {
         super(
             barlineActions,
             ToolTip.of(new ToolTip.Section(
-                Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))),
+                Strings.TOOLTIP_BARLINES_TITLE.get(), Strings.TOOLTIP_BARLINES.get())),
             () -> barlineActions.stream().anyMatch(SelectableUIAction::isSelected)
         );
         this.anchor = anchor;
-        setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
+        setIcon(SvgIcons.themed(ICON, ICON_SIZE_VIEW_PX));
 
         toolbar = new Toolbar();
 

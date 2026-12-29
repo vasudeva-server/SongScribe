@@ -62,7 +62,7 @@ public record SongTitle(String text) {
 
     /** The title of a song that nobody has named. */
     public static SongTitle untitled() {
-        return new SongTitle(Strings.get(Strings.DOCUMENT_UNTITLED));
+        return new SongTitle(Strings.DOCUMENT_UNTITLED.get());
     }
 
     /**

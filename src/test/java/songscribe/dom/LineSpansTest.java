@@ -451,7 +451,7 @@ class LineSpansTest extends UnitTest {
         var song = line.getSong();
         add(line, testCase.newSpan(), testCase.extent());
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> line.deleteRange(line.effectiveRange(testCase.extent())));
 
             assertThat(rangesOf(line, testCase.kind())).isEmpty();

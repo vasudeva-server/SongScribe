@@ -76,13 +76,16 @@ public final class PlaybackController {
 
     private final ScoreView score;
 
+    private final MessageCenter messageCenter;
+
     private @Nullable Playback playback = null;
 
     /**
      * Calls nothing on {@code score}, so a score view can build its playback before it is complete.
      */
-    public PlaybackController(ScoreView score) {
+    public PlaybackController(ScoreView score, MessageCenter messageCenter) {
         this.score = score;
+        this.messageCenter = messageCenter;
     }
 
     public boolean isPlaying() {
@@ -128,7 +131,7 @@ public final class PlaybackController {
             return;
         }
 
-        MessageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.PLAYING));
+        messageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.PLAYING));
     }
 
     /**
@@ -178,7 +181,7 @@ public final class PlaybackController {
             playback = null;
             bindings.dispose();
             score.setPlayingNote(null);
-            MessageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.STOPPED));
+            messageCenter.post(new PlaybackStateDidChangeNotification(PlaybackState.STOPPED));
         }
 
         private void applyPrefsDuringPlayback() {

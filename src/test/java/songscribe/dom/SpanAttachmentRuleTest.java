@@ -77,7 +77,7 @@ class SpanAttachmentRuleTest extends UnitTest {
             PendingMarksFactory.hairpins(List.of(
                 new PendingHairpin(Hairpin.Kind.CRESCENDO, MarkEnds.in(line, HAIRPIN), UserOffset.NONE))));
 
-        assertDynamicsOnTheEndsOnly(loaded.song().getLine(FIRST_LINE));
+        assertDynamicsOnTheEndsOnly(EditRelay.open(loaded).getLine(FIRST_LINE));
         assertBothInnerRemovalsReported(loaded.report().changes());
     }
 
@@ -101,7 +101,7 @@ class SpanAttachmentRuleTest extends UnitTest {
             PendingMarksFactory.tuplets(List.of(
                 new PendingTuplet(MarkEnds.in(line, TRIPLET), TupletGrade.TRIPLET, ratio, UserOffset.NONE))));
 
-        assertTripletKeptWithFermatasOnlyAroundIt(loaded.song().getLine(FIRST_LINE));
+        assertTripletKeptWithFermatasOnlyAroundIt(EditRelay.open(loaded).getLine(FIRST_LINE));
         assertEveryFermataOfTheTripletReported(loaded.report().changes());
     }
 

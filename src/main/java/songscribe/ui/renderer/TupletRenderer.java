@@ -26,7 +26,6 @@ import songscribe.dom.Tuplet;
 import songscribe.engraving.TupletMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.TupletGeometry;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /** Draws the tuplet marks of a staff line. */
@@ -55,7 +54,7 @@ public final class TupletRenderer {
 
             // Each side is a single path so its arm corner joins cleanly.
             for (var armPathSs : mark.armPathsSs()) {
-                GraphicUtils.drawPath(g2, armPathSs, TupletMetrics.BRACKET_STROKE_SS);
+                RoundStrokes.drawPath(g2, armPathSs, TupletMetrics.BRACKET_STROKE_SS);
             }
 
             g2.drawGlyphVector(

@@ -12,38 +12,25 @@ import songscribe.error.RuntimeError;
 import songscribe.util.LogUtils;
 
 /**
- * The application's message bus. A listener joins and leaves it only through
- * {@link MessageSubscription}. A {@code @Handler} that throws is fatal: it has left the
- * application in an undefined state.
+ * A message bus. A listener joins it for good through {@link #addProcessListener}, or for a
+ * bounded time through a {@link MessageSubscription}. A {@code @Handler} that throws is fatal:
+ * it has left the application in an undefined state.
  */
 public final class MessageCenter {
 
     private static final Logger LOG = LoggerFactory.getLogger(MessageCenter.class);
 
-    /**
-     * The bus holds subscribers weakly, so a process listener stays reachable through
-     * {@link #processListeners}, which is replaced with the bus so that a retired bus releases
-     * its listeners.
-     */
-    private record Installed(MBassador<Message> bus, Queue<Object> processListeners) {
+    private final MBassador<Message> bus;
 
-        Installed(MBassador<Message> bus) {
-            this(bus, new ConcurrentLinkedQueue<>());
-        }
+    /** The bus holds subscribers weakly, so this keeps a process listener reachable. */
+    private final Queue<Object> processListeners = new ConcurrentLinkedQueue<>();
+
+    public MessageCenter() {
+        this(new MBassador<>(MessageCenter::exitOnPublicationError));
     }
 
-    private static volatile Installed installed =
-        new Installed(new MBassador<>(MessageCenter::exitOnPublicationError));
-
-    private MessageCenter() {}
-
-    /**
-     * Replaces the bus process-wide, so the caller owns putting a bus back when it is done:
-     * nothing restores the one this replaces. Subscriptions and process listeners on the
-     * replaced bus are not carried over.
-     */
-    static void setBus(MBassador<Message> bus) {
-        installed = new Installed(bus);
+    MessageCenter(MBassador<Message> bus) {
+        this.bus = bus;
     }
 
     /**
@@ -56,26 +43,33 @@ public final class MessageCenter {
      * @effects before returning, runs every subscriber's handler whose parameter type is the
      *     message's type or a supertype of it
      */
-    public static void post(Message message) {
+    public void post(Message message) {
         if (LogUtils.isTracingMessages(LOG)) {
             LOG.debug("{}", message);
         }
 
-        installed.bus().post(message).now();
+        bus.post(message).now();
     }
 
-    static void subscribe(Object listener) {
-        installed.bus().subscribe(listener);
+    /**
+     * The registration cannot be ended, so pass only a listener that must receive messages for
+     * as long as this bus lives.
+     *
+     * @effects the listener begins receiving messages
+     * @effects the listener stays reachable and registered for the life of this bus, though
+     *          nothing else holds it
+     */
+    public void addProcessListener(Object listener) {
+        processListeners.add(listener);
+        bus.subscribe(listener);
     }
 
-    static void subscribeForProcess(Object listener) {
-        var current = installed;
-        current.processListeners().add(listener);
-        current.bus().subscribe(listener);
+    void subscribe(Object listener) {
+        bus.subscribe(listener);
     }
 
-    static void unsubscribe(Object listener) {
-        installed.bus().unsubscribe(listener);
+    void unsubscribe(Object listener) {
+        bus.unsubscribe(listener);
     }
 
     private static void exitOnPublicationError(PublicationError error) {

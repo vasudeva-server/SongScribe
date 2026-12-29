@@ -26,6 +26,7 @@ import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
 
@@ -50,7 +51,7 @@ class MusicXmlRetiredAccidentalReadTest extends UnitTest {
         var note = element(MusicXmlTags.ACCIDENTAL, NATURAL_FLAT);
         var result = parseResult(scoreWithMeasureBody(middleCEighth(note) + middleCEighth(note)));
 
-        var firstNote = (NoteElement) result.song().getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
+        var firstNote = (NoteElement) EditRelay.open(result).getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
 
         assertThat(firstNote.accidentalState().sounding()).isEqualTo(Accidental.FLAT);
         assertThat(result.report().changes()).containsExactly(new ReportedChange(

@@ -20,6 +20,7 @@
 
 package songscribe.ui.action;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
@@ -31,8 +32,10 @@ import songscribe.ui.component.ScoreView;
  */
 public abstract class ScoreFocusedEditAction extends ScoreFocusedAction {
 
-    protected ScoreFocusedEditAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected ScoreFocusedEditAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, presentation, rules);
     }
 
     @Override

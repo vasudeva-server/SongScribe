@@ -56,7 +56,7 @@ class UndoHistoryTest extends UnitTest {
     void testADocumentStaysModifiedWhenTheHistoryDroppedItsFirstEdit() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             makeEdits(song, EDITS_PAST_THE_HISTORY);
             undoEverything(undo);
 
@@ -69,7 +69,7 @@ class UndoHistoryTest extends UnitTest {
     void testADocumentReturnsToCleanWhenTheHistoryDroppedOnlyTheEditsBeforeItsSave() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             makeEdits(song, 1);
             undo.history().markSaved();
             var savedAdjustment = song.getRowHeightAdjustmentSs();
@@ -90,7 +90,7 @@ class UndoHistoryTest extends UnitTest {
     void testASongStaysModifiedWhenANewEditDiscardsItsSavedStep() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             var history = undo.history();
 
             makeEdits(song, 1);
@@ -114,7 +114,7 @@ class UndoHistoryTest extends UnitTest {
     void testASongIsModifiedWhenTwoEditsRestoreItsSavedContent() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             makeEdits(song, 1);
             undo.history().markSaved();
             var savedAdjustment = song.getRowHeightAdjustmentSs();
@@ -131,7 +131,7 @@ class UndoHistoryTest extends UnitTest {
     void testASongIsCleanWhenItsSavedStepIsUndoneAndRedone() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             var history = undo.history();
 
             makeEdits(song, 1);
@@ -150,7 +150,7 @@ class UndoHistoryTest extends UnitTest {
     void testASongThatItsLoadChangedIsModifiedUntilItIsSaved() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song, ONE_CHANGE)) {
+        try (var undo = new SongUndo(song, ONE_CHANGE, messageCenter)) {
             assertThat(undo.history().isModified()).as("modified after the load").isTrue();
 
             undo.history().markSaved();
@@ -201,7 +201,7 @@ class UndoHistoryTest extends UnitTest {
         var expectedName = testCase.expectedName() != null ? testCase.expectedName() : nameOfTheRowHeightChange();
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             var history = undo.history();
 
             history.withPendingOpName(
@@ -209,12 +209,12 @@ class UndoHistoryTest extends UnitTest {
                 () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(new Ss(1))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, expectedName.text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( expectedName.text()));
 
             history.undo();
 
             assertThat(history.redoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO_LABELED, expectedName.text()));
+                .isEqualTo(Strings.ACTION_EDIT_REDO_LABELED.format( expectedName.text()));
         }
     }
 
@@ -222,7 +222,7 @@ class UndoHistoryTest extends UnitTest {
     void testAnInnerBracketWithNoNameKeepsTheOuterName() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             var history = undo.history();
 
             history.withPendingOpName(
@@ -230,7 +230,7 @@ class UndoHistoryTest extends UnitTest {
                 () -> history.withPendingOpName(null, () -> song.edit(null, () -> song.setRowHeightAdjustmentSs(new Ss(1)))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, PENDING_NAME.text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( PENDING_NAME.text()));
         }
     }
 
@@ -238,11 +238,11 @@ class UndoHistoryTest extends UnitTest {
     void testTheUndoAndRedoCommandsNameNoStepWhenThereIsNone() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             var history = undo.history();
 
-            assertThat(history.undoLabel()).isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO));
-            assertThat(history.redoLabel()).isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO));
+            assertThat(history.undoLabel()).isEqualTo(Strings.ACTION_EDIT_UNDO.get());
+            assertThat(history.redoLabel()).isEqualTo(Strings.ACTION_EDIT_REDO.get());
         }
     }
 

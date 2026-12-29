@@ -38,7 +38,7 @@ public final class TupletPopupButton extends BasePopupButton {
         super(
             actions.tupletActions,
             ToolTip.of(new ToolTip.Section(
-                Strings.get(Strings.TOOLTIP_TUPLET_TITLE), Strings.get(Strings.TOOLTIP_TUPLET))),
+                Strings.TOOLTIP_TUPLET_TITLE.get(), Strings.TOOLTIP_TUPLET.get())),
             () -> false
         );
         tupletActions = actions.tupletActions;

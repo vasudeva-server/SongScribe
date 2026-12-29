@@ -47,11 +47,11 @@ import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Fixtures;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
@@ -169,8 +169,8 @@ final class ScoreDriver {
         start(() -> newDocument(file));
     }
 
-    private static SongDocument newDocument(@Nullable File file) {
-        return new SongDocument(new Song(SongFactory.TEST_LINE_WIDTH), ChangeReport.EMPTY, file);
+    private static SongDocument newDocument(@Nullable File file) throws RefusedSongException {
+        return new SongDocument(SongFactory.loadSong(), file, AppDriver.MESSAGE_CENTER);
     }
 
     /**
@@ -192,7 +192,7 @@ final class ScoreDriver {
     private static SongDocument fixtureDocument(SongFixture fixture, @Nullable File file) throws Exception {
         var loaded = Fixtures.load(fixture.fileName());
 
-        return new SongDocument(loaded.song(), loaded.report(), file);
+        return new SongDocument(loaded, file, AppDriver.MESSAGE_CENTER);
     }
 
     private void start(Callable<SongDocument> source) {

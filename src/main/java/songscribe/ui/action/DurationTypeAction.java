@@ -30,6 +30,7 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The entry of a note duration. It also gives its duration to the selected notes and rests. */
@@ -42,80 +43,82 @@ public final class DurationTypeAction extends ElementTypeAction
     private static final AvailabilityRules PLAIN_DURATION_RULES =
         DURATION_RULES.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    public static DurationTypeAction createThirtySecondNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createThirtySecondNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.DEMI_SEMIQUAVER,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND))
+            ActionPresentation.named(Strings.ACTION_DURATION_THIRTY_SECOND.get())
                 .withGlyphIcon("\uF36B", 18)
                 .withCommand("duration-thirty-second")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1, 0))
         );
     }
 
-    public static DurationTypeAction createSixteenthNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createSixteenthNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.SEMIQUAVER,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_SIXTEENTH))
+            ActionPresentation.named(Strings.ACTION_DURATION_SIXTEENTH.get())
                 .withGlyphIcon("\uF36A", 18)
                 .withCommand("duration-sixteenth")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_2, 0))
         );
     }
 
-    public static DurationTypeAction createEighthNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createEighthNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.QUAVER,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_EIGHTH))
+            ActionPresentation.named(Strings.ACTION_DURATION_EIGHTH.get())
                 .withGlyphIcon("\uF369", 18)
                 .withCommand("duration-eighth")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_EIGHTH_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_EIGHTH_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_3, 0))
         );
     }
 
-    public static DurationTypeAction createQuarterNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createQuarterNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.CROTCHET,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_QUARTER))
+            ActionPresentation.named(Strings.ACTION_DURATION_QUARTER.get())
                 .withGlyphIcon("\uF368", 18)
                 .withCommand("duration-quarter")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_QUARTER_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_QUARTER_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_4, 0))
         );
     }
 
-    public static DurationTypeAction createHalfNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createHalfNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.MINIM,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_HALF))
+            ActionPresentation.named(Strings.ACTION_DURATION_HALF.get())
                 .withGlyphIcon("\uF367", 18)
                 .withCommand("duration-half")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_HALF_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_HALF_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_5, 0))
         );
     }
 
-    public static DurationTypeAction createWholeNoteAction(MainFrame mainFrame) {
+    public static DurationTypeAction createWholeNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DurationTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.SEMIBREVE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_WHOLE))
+            ActionPresentation.named(Strings.ACTION_DURATION_WHOLE.get())
                 .withGlyphIcon("\uF366", 18)
                 .withCommand("duration-whole")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_WHOLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_WHOLE_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_6, 0))
         );
     }
 
-    private DurationTypeAction(MainFrame mainFrame, ElementType type, ActionPresentation presentation) {
-        super(mainFrame, type, presentation, PLAIN_DURATION_RULES);
+    private DurationTypeAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ElementType type, ActionPresentation presentation
+    ) {
+        super(mainFrame, messageCenter, type, presentation, PLAIN_DURATION_RULES);
     }
 
     @Override

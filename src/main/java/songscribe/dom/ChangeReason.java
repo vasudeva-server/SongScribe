@@ -89,15 +89,15 @@ public sealed interface ChangeReason
         WORD_AT_SONG_END(Strings.REPORT_WORDS_SONG_END_DETAIL),
         WORD_CUT(Strings.REPORT_WORDS_DETAIL);
 
-        private final String key;
+        private final Strings.PlainKey key;
 
-        General(String key) {
+        General(Strings.PlainKey key) {
             this.key = key;
         }
 
         @Override
         public String text() {
-            return Strings.get(key);
+            return key.get();
         }
     }
 
@@ -107,15 +107,15 @@ public sealed interface ChangeReason
         NO_LONGER_USABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_VERB_NO_LONGER),
         UNUSABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_VERB_CANNOT);
 
-        private final String verbKey;
+        private final Strings.PlainKey verbKey;
 
-        HairpinEndpoint(String verbKey) {
+        HairpinEndpoint(Strings.PlainKey verbKey) {
             this.verbKey = verbKey;
         }
 
         @Override
         public String text() {
-            return Strings.get(Strings.REPORT_REASON_HAIRPIN_ENDPOINT, Strings.get(verbKey));
+            return Strings.REPORT_REASON_HAIRPIN_ENDPOINT.format( verbKey.get());
         }
     }
 
@@ -128,7 +128,7 @@ public sealed interface ChangeReason
 
         @Override
         public String text() {
-            return Strings.get(Strings.REPORT_REASON_SONG_NUMBER, stated);
+            return Strings.REPORT_REASON_SONG_NUMBER.format( stated);
         }
     }
 
@@ -155,7 +155,7 @@ public sealed interface ChangeReason
                 case WORDS -> Strings.REPORT_REASON_DATE_WORDS;
             };
 
-            return Strings.get(key, stated);
+            return key.format(stated);
         }
     }
 
@@ -174,7 +174,7 @@ public sealed interface ChangeReason
                 case WORDS -> Strings.REPORT_REASON_DATE_WORDS_PART;
             };
 
-            return Strings.get(key, stated);
+            return key.format(stated);
         }
     }
 
@@ -193,7 +193,7 @@ public sealed interface ChangeReason
                 case WORDS -> Strings.REPORT_REASON_DATE_WORDS_DAY;
             };
 
-            return Strings.get(key, stated, date.isoDate());
+            return key.format(stated, date.isoDate());
         }
     }
 
@@ -209,7 +209,7 @@ public sealed interface ChangeReason
                 case WORDS -> Strings.REPORT_REASON_DATE_WORDS_RANGE;
             };
 
-            return Strings.get(key, date.isoDate(), years.firstYear(), years.lastYear());
+            return key.format(date.isoDate(), years.firstYear(), years.lastYear());
         }
     }
 
@@ -220,7 +220,7 @@ public sealed interface ChangeReason
 
         @Override
         public String text() {
-            return Strings.get(Strings.REPORT_UPDATED_DETAIL, grade.number(), ratio.normalNotes());
+            return Strings.REPORT_UPDATED_DETAIL.format( grade.number(), ratio.normalNotes());
         }
     }
 }

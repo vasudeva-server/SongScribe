@@ -28,7 +28,7 @@ private record RemoveNameCase(String description, List<ElementType> types, Strin
 @MethodSource("removeNameCases")
 void testRemoveName(RemoveNameCase testCase) {
     assertThat(OpNames.removeName(testCase.types()))
-        .isEqualTo(Strings.get(testCase.expectedKey()));
+        .isEqualTo(testCase.expectedKey().get());
 }
 ```
 

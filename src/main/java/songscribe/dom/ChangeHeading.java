@@ -55,9 +55,9 @@ public enum ChangeHeading {
     TUPLETS_UPDATED(Strings.REPORT_TUPLETS_UPDATED),
     WORDS_ENDED(Strings.REPORT_WORDS_ENDED);
 
-    private final String key;
+    private final Strings.PlainKey key;
 
-    ChangeHeading(String key) {
+    ChangeHeading(Strings.PlainKey key) {
         this.key = key;
     }
 
@@ -65,6 +65,6 @@ public enum ChangeHeading {
      * The text is plain, not markup.
      */
     public String text() {
-        return Strings.get(key);
+        return key.get();
     }
 }

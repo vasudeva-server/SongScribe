@@ -85,7 +85,7 @@ class BreathMarkLoadPassTest extends UnitTest {
         };
 
         var loaded = SongFactory.loadSong(builders);
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         assertThat(loaded.report().changes()).containsExactly(removedOn(lineIndex));
 
@@ -119,7 +119,7 @@ class BreathMarkLoadPassTest extends UnitTest {
         var loaded = SongFactory.loadSong(builder);
 
         var markIndex = before.size();
-        assertThat(loaded.song().getLine(0).getElement(markIndex).getType().isBreathMark()).isEqualTo(kept);
+        assertThat(EditRelay.open(loaded).getLine(0).getElement(markIndex).getType().isBreathMark()).isEqualTo(kept);
         assertThat(loaded.report().changes())
             .isEqualTo(kept ? List.<ReportedChange>of() : List.of(removedOn(0)));
     }

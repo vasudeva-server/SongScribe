@@ -20,6 +20,7 @@
 
 package songscribe.util;
 
+import java.time.Duration;
 import javax.swing.Timer;
 
 /**
@@ -39,21 +40,21 @@ public abstract class Debounce {
         this.action = action;
     }
 
-    /** The action runs exactly {@code delayMs} after the final trigger. */
-    public static Debounce rescheduling(int delayMs, Runnable action) {
-        return new ReschedulingDebounce(delayMs, action);
+    /** The action runs exactly {@code delay} after the final trigger. */
+    public static Debounce rescheduling(Duration delay, Runnable action) {
+        return new ReschedulingDebounce(delay, action);
     }
 
-    /** The two times of a {@link #polling} deadline. */
-    public record PollTiming(int delayMs, int pollIntervalMs) {}
+    /** How often a {@link #polling} deadline is looked at. */
+    public record PollInterval(Duration length) {}
 
     /**
      * For triggers on a hot path, where {@link Timer#restart()} is too expensive per trigger.
-     * The action runs between {@code delayMs} and {@code delayMs + pollIntervalMs} after the
+     * The action runs between {@code delay} and {@code delay} plus {@code pollInterval} after the
      * final trigger.
      */
-    public static Debounce polling(PollTiming timing, Runnable action) {
-        return new PollingDebounce(timing, action);
+    public static Debounce polling(Duration delay, PollInterval pollInterval, Runnable action) {
+        return new PollingDebounce(delay, pollInterval, action);
     }
 
     public abstract void trigger();
@@ -68,9 +69,9 @@ public abstract class Debounce {
 
         private final Timer timer;
 
-        private ReschedulingDebounce(int delayMs, Runnable action) {
+        private ReschedulingDebounce(Duration delay, Runnable action) {
             super(action);
-            timer = new Timer(delayMs, event -> runAction());
+            timer = new Timer(Math.toIntExact(delay.toMillis()), event -> runAction());
             timer.setRepeats(false);
         }
 
@@ -87,16 +88,14 @@ public abstract class Debounce {
 
     private static final class PollingDebounce extends Debounce {
 
-        private static final long NANOS_PER_MS = 1_000_000L;
-
         private final long delayNanos;
         private final Timer pollTimer;
         private long deadlineNanos;
 
-        private PollingDebounce(PollTiming timing, Runnable action) {
+        private PollingDebounce(Duration delay, PollInterval pollInterval, Runnable action) {
             super(action);
-            delayNanos = timing.delayMs() * NANOS_PER_MS;
-            pollTimer = new Timer(timing.pollIntervalMs(), event -> pollDeadline());
+            delayNanos = delay.toNanos();
+            pollTimer = new Timer(Math.toIntExact(pollInterval.length().toMillis()), event -> pollDeadline());
         }
 
         @Override

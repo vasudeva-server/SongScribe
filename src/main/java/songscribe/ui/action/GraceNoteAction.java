@@ -29,23 +29,24 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The entry of the grace note. */
 public final class GraceNoteAction extends ElementTypeAction {
 
-    public static GraceNoteAction createAction(MainFrame mainFrame) {
-        return new GraceNoteAction(mainFrame);
+    public static GraceNoteAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new GraceNoteAction(mainFrame, messageCenter);
     }
 
-    private GraceNoteAction(MainFrame mainFrame) {
+    private GraceNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.GRACE_QUAVER,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_GRACE))
+            ActionPresentation.named(Strings.ACTION_DURATION_GRACE.get())
                 .withSvgIcon("grace.svg", 26)
                 .withCommand("duration-grace-eighth")
-                .withTooltip(Strings.get(Strings.ACTION_DURATION_GRACE_TOOLTIP))
+                .withTooltip(Strings.ACTION_DURATION_GRACE_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, 0)),
             DURATION_RULES.and(Flag.DISABLE_IN_REST_MODE, Flag.DISABLE_IN_SELECT_MODE)
         );

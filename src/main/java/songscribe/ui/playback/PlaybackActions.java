@@ -26,6 +26,7 @@ import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.action.UIAction;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -46,28 +47,28 @@ public final class PlaybackActions {
     private final PreferenceToggleAction playWithRepeats;
     private final PreferenceToggleAction loopPlayback;
 
-    public PlaybackActions(MainFrame mainFrame) {
-        playStop = new PlayStopAction(mainFrame);
-        rewind = new RewindAction(mainFrame);
+    public PlaybackActions(MainFrame mainFrame, MessageCenter messageCenter) {
+        playStop = new PlayStopAction(mainFrame, messageCenter);
+        rewind = new RewindAction(mainFrame, messageCenter);
         playWithRepeats = new PreferenceToggleAction(
-            mainFrame,
+            mainFrame, messageCenter,
             new PreferenceToggleAction.Definition(
-                Strings.get(Strings.ACTION_PLAY_REPEATS),
+                Strings.ACTION_PLAY_REPEATS.get(),
                 new ActionPresentation.Icon.Glyph("\uF345", ICON_SIZE),
                 "play-with-repeats",
                 PrefsKey.PLAY_WITH_REPEATS,
-                Strings.get(Strings.ACTION_PLAY_REPEATS_TOOLTIP)
+                Strings.ACTION_PLAY_REPEATS_TOOLTIP.get()
             ),
             TOGGLE_RULES
         );
         loopPlayback = new PreferenceToggleAction(
-            mainFrame,
+            mainFrame, messageCenter,
             new PreferenceToggleAction.Definition(
-                Strings.get(Strings.ACTION_PLAY_LOOP),
+                Strings.ACTION_PLAY_LOOP.get(),
                 new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),
                 "loop-playback",
                 PrefsKey.LOOP_PLAYBACK,
-                Strings.get(Strings.ACTION_PLAY_LOOP_TOOLTIP)
+                Strings.ACTION_PLAY_LOOP_TOOLTIP.get()
             ),
             TOGGLE_RULES
         );

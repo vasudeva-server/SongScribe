@@ -72,6 +72,7 @@ import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.SvgIcons;
 import songscribe.ui.ToolTip;
 import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Controls;
@@ -84,7 +85,6 @@ import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.ui.playback.PlaybackVolume;
 import songscribe.ui.playback.ScalePlayer;
-import songscribe.util.GraphicUtils;
 import songscribe.util.LengthUnit;
 
 /**
@@ -117,7 +117,7 @@ public class PreferencesDialog extends BaseDialog {
     public static final String SCALE_LABEL = "scale-label";
 
     public PreferencesDialog(MainFrame mainFrame) {
-        super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE));
+        super(mainFrame, Strings.DIALOG_PREFERENCES_TITLE.get());
 
         var tabbedContent = createTabbedContent(new GeneralTab(), new PlayTab(), new InstrumentsTab());
 
@@ -133,38 +133,38 @@ public class PreferencesDialog extends BaseDialog {
     private final class GeneralTab extends Tab {
 
         private final JRadioButton letterRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_PAGE_SIZE_LETTER)
+            Strings.LABEL_PREFS_PAGE_SIZE_LETTER.get()
         );
         private final JRadioButton a4Radio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_PAGE_SIZE_A4)
+            Strings.LABEL_PREFS_PAGE_SIZE_A4.get()
         );
         private final JRadioButton inchesRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_UNITS_INCHES)
+            Strings.LABEL_PREFS_UNITS_INCHES.get()
         );
         private final JRadioButton centimetersRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_UNITS_CENTIMETERS)
+            Strings.LABEL_PREFS_UNITS_CENTIMETERS.get()
         );
         private final JRadioButton systemRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_APPEARANCE_SYSTEM)
+            Strings.LABEL_PREFS_APPEARANCE_SYSTEM.get()
         );
         private final JRadioButton lightRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_APPEARANCE_LIGHT)
+            Strings.LABEL_PREFS_APPEARANCE_LIGHT.get()
         );
         private final JRadioButton darkRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_APPEARANCE_DARK)
+            Strings.LABEL_PREFS_APPEARANCE_DARK.get()
         );
         private final JRadioButton doNothingRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_STARTUP_ACTION_DO_NOTHING)
+            Strings.LABEL_PREFS_STARTUP_ACTION_DO_NOTHING.get()
         );
         private final JRadioButton showFileChooserRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_STARTUP_ACTION_SHOW_FILE_CHOOSER)
+            Strings.LABEL_PREFS_STARTUP_ACTION_SHOW_FILE_CHOOSER.get()
         );
         private final JRadioButton openMostRecentRadio = new JRadioButton(
-            Strings.get(Strings.LABEL_PREFS_STARTUP_ACTION_OPEN_MOST_RECENT)
+            Strings.LABEL_PREFS_STARTUP_ACTION_OPEN_MOST_RECENT.get()
         );
 
         GeneralTab() {
-            super(Strings.get(Strings.LABEL_PREFS_TAB_GENERAL));
+            super(Strings.LABEL_PREFS_TAB_GENERAL.get());
         }
 
         @Override
@@ -232,7 +232,7 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private JPanel createPageSizeSection() {
-            var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_PAGE_SIZE));
+            var section = new TitledSection(Strings.LABEL_PREFS_SECTION_PAGE_SIZE.get());
             section.add(letterRadio);
             section.add(Gap.NORMAL.vertical());
             section.add(a4Radio);
@@ -241,7 +241,7 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createMeasurementUnitsSection() {
             var section = new TitledSection(
-                Strings.get(Strings.LABEL_PREFS_SECTION_MEASUREMENT_UNITS)
+                Strings.LABEL_PREFS_SECTION_MEASUREMENT_UNITS.get()
             );
             section.add(inchesRadio);
             section.add(Gap.NORMAL.vertical());
@@ -250,7 +250,7 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private JPanel createAppearanceSection() {
-            var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_APPEARANCE));
+            var section = new TitledSection(Strings.LABEL_PREFS_SECTION_APPEARANCE.get());
             var row = new JPanel(new FlowLayout(FlowLayout.CENTER, FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ITEM_GAP.get(), 0));
             row.setBorder(UIUtils.spacingBorder(FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_PADDING));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -262,8 +262,8 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         private JPanel createStartupActionSection() {
-            var section = new TitledSection(Strings.get(Strings.LABEL_PREFS_SECTION_STARTUP_ACTION));
-            section.add(new JLabel(Strings.get(Strings.LABEL_PREFS_STARTUP_ACTION_PROMPT)));
+            var section = new TitledSection(Strings.LABEL_PREFS_SECTION_STARTUP_ACTION.get());
+            section.add(new JLabel(Strings.LABEL_PREFS_STARTUP_ACTION_PROMPT.get()));
             section.add(Gap.NORMAL.vertical());
             section.add(doNothingRadio);
             section.add(Gap.NORMAL.vertical());
@@ -277,7 +277,7 @@ public class PreferencesDialog extends BaseDialog {
             var panel = new JPanel();
             panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
             var iconSize = FlatLafKey.DIALOG_PREFERENCES_GENERAL_APPEARANCE_ICON_SIZE.get();
-            var iconLabel = new JLabel(GraphicUtils.getScaledSVGIcon(iconFile, iconSize));
+            var iconLabel = new JLabel(SvgIcons.scaled(iconFile, iconSize));
             iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
             iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             iconLabel.addMouseListener(new MouseAdapter() {
@@ -300,10 +300,10 @@ public class PreferencesDialog extends BaseDialog {
     private final class PlayTab extends Tab {
 
         private final JCheckBox playInsertingNoteCheck = new JCheckBox(
-            Strings.get(Strings.LABEL_PREFS_PLAY_INSERTED_NOTE)
+            Strings.LABEL_PREFS_PLAY_INSERTED_NOTE.get()
         );
         private final JCheckBox playSelectedNoteCheck = new JCheckBox(
-            Strings.get(Strings.LABEL_PREFS_PLAY_SELECTED_NOTE)
+            Strings.LABEL_PREFS_PLAY_SELECTED_NOTE.get()
         );
 
         private final TickSlider<PlaybackNoteDuration> durationSlider = new TickSlider<>(PlaybackNoteDuration.class);
@@ -311,7 +311,7 @@ public class PreferencesDialog extends BaseDialog {
         private final TickSlider<PlaybackTempo> tempoSlider = new TickSlider<>(PlaybackTempo.class);
 
         PlayTab() {
-            super(Strings.get(Strings.LABEL_PREFS_TAB_PLAY));
+            super(Strings.LABEL_PREFS_TAB_PLAY.get());
         }
 
         @Override
@@ -354,7 +354,7 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createFeedbackSection() {
             var section = new TitledSection(
-                Strings.get(Strings.LABEL_PREFS_SECTION_FEEDBACK)
+                Strings.LABEL_PREFS_SECTION_FEEDBACK.get()
             );
 
             section.add(playInsertingNoteCheck);
@@ -366,7 +366,7 @@ public class PreferencesDialog extends BaseDialog {
 
         private JPanel createPlaybackSection() {
             var section = new TitledSection(
-                Strings.get(Strings.LABEL_PREFS_SECTION_PLAYBACK),
+                Strings.LABEL_PREFS_SECTION_PLAYBACK.get(),
                 FlatLafKey.DIALOG_PREFERENCES_PLAY_PLAYBACK_PADDING.get()
             );
 
@@ -377,7 +377,7 @@ public class PreferencesDialog extends BaseDialog {
             return section;
         }
 
-        private void addSliderRow(TitledSection section, String labelKey, TickSlider<?> slider) {
+        private void addSliderRow(TitledSection section, Strings.PlainKey labelKey, TickSlider<?> slider) {
             var gap = FlatLafKey.DIALOG_PREFERENCES_PLAY_SLIDER_GAP.get();
 
             if (section.getComponentCount() > 0) {
@@ -386,7 +386,7 @@ public class PreferencesDialog extends BaseDialog {
                 section.add(Box.createVerticalStrut(gap));
             }
 
-            section.add(LabeledField.stacked(Strings.get(labelKey), slider));
+            section.add(LabeledField.stacked(labelKey.get(), slider));
         }
 
     }
@@ -410,7 +410,12 @@ public class PreferencesDialog extends BaseDialog {
             ));
 
             /** The lookup keys of one presentation. */
-            private record Keys(String backgroundColor, String label, String tooltipTitle, String tooltipBody) {}
+            private record Keys(
+                String backgroundColor,
+                Strings.PlainKey label,
+                Strings.PlainKey tooltipTitle,
+                Strings.PlainKey tooltipBody
+            ) {}
 
             private final Keys keys;
 
@@ -427,15 +432,15 @@ public class PreferencesDialog extends BaseDialog {
             }
 
             String labelText() {
-                return Strings.get(keys.label());
+                return keys.label().get();
             }
 
             String tooltipTitle() {
-                return Strings.get(keys.tooltipTitle());
+                return keys.tooltipTitle().get();
             }
 
             String tooltip() {
-                return Strings.get(keys.tooltipBody());
+                return keys.tooltipBody().get();
             }
         }
 
@@ -457,7 +462,7 @@ public class PreferencesDialog extends BaseDialog {
         };
 
         InstrumentsTab() {
-            super(Strings.get(Strings.LABEL_PREFS_TAB_INSTRUMENTS));
+            super(Strings.LABEL_PREFS_TAB_INSTRUMENTS.get());
         }
 
         @Override
@@ -465,7 +470,7 @@ public class PreferencesDialog extends BaseDialog {
             var panel = new JPanel(new GridBagLayout());
             var gc = new GridBagConstraints();
 
-            var selectHintLabel = new JLabel(Strings.get(Strings.LABEL_PREFS_INSTRUMENT_SELECT_HINT));
+            var selectHintLabel = new JLabel(Strings.LABEL_PREFS_INSTRUMENT_SELECT_HINT.get());
             gc.gridx = 0;
             gc.gridy = 0;
             gc.weightx = EQUAL_COLUMN_WEIGHT;
@@ -530,7 +535,7 @@ public class PreferencesDialog extends BaseDialog {
         private void showInstruments() {
             switch (MidiController.instruments().get()) {
                 case InstrumentState.Loading _ -> showUnselectable(
-                    new String[] {Strings.get(Strings.LABEL_PREFS_INSTRUMENTS_LOADING)});
+                    new String[] {Strings.LABEL_PREFS_INSTRUMENTS_LOADING.get()});
                 case InstrumentState.Unavailable _ -> showUnselectable(new String[0]);
                 case InstrumentState.Loaded loaded -> showLoaded(loaded);
             }

@@ -182,7 +182,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
         dialog.list(BaseDialog.TAB_LIST)
-            .requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
+            .requireSelection(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION.get());
         dialogs.pressCancel(dialog);
     }
 
@@ -580,7 +580,7 @@ class SongSettingsDialogTest extends E2ETest {
         var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), NO_BREAK_SPACE);
-        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
+        dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).requireDisabled();
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
         dialogs.dismissAlert(dialogs.awaitAlert());
@@ -589,7 +589,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("leaving a blank title restores the title")
             .isEqualTo(title);
-        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
+        dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).requireEnabled();
 
         dialogs.pressCancel(dialog);
     }
@@ -624,7 +624,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(windowHeight(dialog)).as("emptying the year restores the height").isEqualTo(heightWithoutYear);
 
         dialogs.enterText(dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD), TYPED_YEAR);
-        var cancel = dialogs.button(dialog, Strings.get(Strings.BUTTON_CANCEL)).target();
+        var cancel = dialogs.button(dialog, Strings.BUTTON_CANCEL.get()).target();
         var cancelWidth = AppDriver.readOnEventThread(cancel::getWidth);
 
         // The top edge: a button that moves down during the press leaves this point.
@@ -736,7 +736,7 @@ class SongSettingsDialogTest extends E2ETest {
         app.doubleClickAt(score.titleScreenPoint(kind));
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
 
-        dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
+        dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE.get());
         awaitFocusOn(fieldName);
 
         dialogs.pressCancel(dialog);
@@ -797,7 +797,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     /** A font setting row: the tab that shows it, its description label, its Reset button and its role. */
-    private record FontRow(String tab, String label, String resetButton, FontKey fontKey) {}
+    private record FontRow(Strings.PlainKey tab, String label, String resetButton, FontKey fontKey) {}
 
     @Test
     void testResetOnEachFontRowShowsAndCommitsTheBuiltInFontOfItsRole() {
@@ -924,7 +924,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         switch (gesture) {
             case CLICK -> {
-                dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).click();
+                dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).click();
                 dismissDateClearedWarning();
             }
             case ENTER -> {
@@ -1040,7 +1040,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
 
         commitYear(dialog, YEAR_TEXT_OF_ANOTHER_PERSON);
-        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE)));
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE.get()));
         app.pause();
 
         awaitFocusOn(SongSettingsDialog.MUSIC_YEAR_FIELD);
@@ -1087,7 +1087,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private void dismissDateClearedWarning() {
-        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_DATE_CLEARED)));
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.ALERT_TITLE_DATE_CLEARED.get()));
         app.pause();
         assertThat(dialogs.showingAlerts()).as("one warning shows").isEmpty();
     }

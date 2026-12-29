@@ -99,7 +99,7 @@ final class MessagesPanelDriver {
     /** The panel must show. */
     void clickHideButton() {
         var list = reportList();
-        var hideTooltip = Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP);
+        var hideTooltip = Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP.get();
         var button = AppDriver.readOnEventThread(() -> app.robot().finder().find(
             (Container) SwingUtilities.getAncestorOfClass(ReportPanel.class, list),
             new GenericTypeMatcher<>(JButton.class) {

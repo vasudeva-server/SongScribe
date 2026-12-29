@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -42,12 +43,12 @@ public abstract class NoteOnlyAction extends ElementModifierAction<NoteElement> 
         );
 
     protected NoteOnlyAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         ActionPresentation presentation,
         AvailabilityRules rules,
         OpName undoOpName
     ) {
-        super(mainFrame, presentation, rules, undoOpName);
+        super(mainFrame, messageCenter, presentation, rules, undoOpName);
     }
 
     @Override

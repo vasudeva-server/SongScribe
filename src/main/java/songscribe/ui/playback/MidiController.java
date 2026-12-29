@@ -128,11 +128,11 @@ public final class MidiController {
 
     private static final String SOUNDFONT_RESOURCE = "/soundfonts/FluidR3_GM.sf2";
 
-    private static void openMidi(Consumer<? super StartupError> reportError) {
+    private static void openMidi(MessageCenter messageCenter, Consumer<? super StartupError> reportError) {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
-            reportError.accept(new StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
+            reportError.accept(new StartupError.Fatal(Strings.ALERT_SOUND_MISSING.get()));
             publishUnavailable();
             return;
         }
@@ -159,7 +159,7 @@ public final class MidiController {
         });
 
         LOG.info("MIDI initialized");
-        publishLoaded(devices.loaded());
+        publishLoaded(messageCenter, devices.loaded());
     }
 
     public static ObservableValue<InstrumentState> instruments() {
@@ -174,7 +174,7 @@ public final class MidiController {
         return instruments.get().programFor(Prefs.get(PrefsKey.INSTRUMENT));
     }
 
-    private static void publishLoaded(InstrumentState.Loaded loaded) {
+    private static void publishLoaded(MessageCenter messageCenter, InstrumentState.Loaded loaded) {
         // MIDI opens on its own thread, and the binding framework is EDT-only.
         SwingUtilities.invokeLater(() -> {
             // Before the state is published, because a preview can sound as soon as it is, and only a
@@ -184,7 +184,7 @@ public final class MidiController {
                 Prefs.property(PrefsKey.PLAYBACK_VOLUME),
                 () -> applyStoredVolume(loaded.output()));
             instruments.set(loaded);
-            MessageCenter.post(new MidiAvailabilityDidChangeNotification());
+            messageCenter.post(new MidiAvailabilityDidChangeNotification());
         });
     }
 
@@ -205,11 +205,14 @@ public final class MidiController {
      * @return a latch that reaches zero when initialization is complete, in success or failure. An
      *     EDT task that is queued after that sees the outcome.
      */
-    public static CountDownLatch openMidiAsync(Consumer<? super StartupError> reportError) {
+    public static CountDownLatch openMidiAsync(
+        MessageCenter messageCenter,
+        Consumer<? super StartupError> reportError
+    ) {
         var ready = new CountDownLatch(1);
         var thread = new Thread(() -> {
             try {
-                openMidi(reportError);
+                openMidi(messageCenter, reportError);
             } finally {
                 ready.countDown();
             }

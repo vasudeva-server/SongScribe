@@ -25,16 +25,15 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import net.engio.mbassy.listener.Handler;
+import org.jspecify.annotations.Nullable;
 
-import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.Mutation;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.message.notification.SongWasEditedNotification;
+import songscribe.message.mutation.MutationBatch;
 
 /**
- * Takes the edits a song keeps and the batches and reports that the class's bus delivers, for a
- * test that undoes or redoes an edit, or reads its batch or its report.
+ * Takes the edits a song keeps and the batches and reports that it delivers, for a test that undoes
+ * or redoes an edit, or reads its batch or its report. Each recorder takes a song that
+ * {@link EditRelay} opened.
  */
 public final class BatchReplay {
 
@@ -42,16 +41,37 @@ public final class BatchReplay {
     }
 
     /**
-     * Takes the batch of each edit, undo and redo that the class's bus delivers, for a test that
-     * has no song yet. The caller disposes it.
+     * Takes each edit that its song keeps, and the batch of each edit, undo and redo. The caller
+     * disposes it.
      */
-    public static final class MutationRecorder {
+    public static final class BatchRecorder implements EditListener {
+        private final List<DeliveredEdit> edits = new ArrayList<>();
         private final List<List<Mutation>> mutationLists = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final EditRelay relay;
 
-        @Handler
-        void songDidChange(SongDidChangeNotification notification) {
-            mutationLists.add(notification.getBatch().mutations());
+        public BatchRecorder(Song song) {
+            relay = EditRelay.of(song);
+            relay.attach(this);
+        }
+
+        @Override
+        public void refused() {
+        }
+
+        @Override
+        public void replayed(Song song, MutationBatch batch) {
+            mutationLists.add(batch.mutations());
+        }
+
+        @Override
+        public void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label) {
+            mutationLists.add(edit.batch().mutations());
+            edits.add(edit);
+        }
+
+        /** The edits the song kept since this recorder was made, in delivery order. */
+        public List<DeliveredEdit> edits() {
+            return edits;
         }
 
         /** The batches delivered since this recorder was made, replays included, in delivery order. */
@@ -60,44 +80,13 @@ public final class BatchReplay {
         }
 
         public void dispose() {
-            subscription.dispose();
-        }
-    }
-
-    /**
-     * Takes each edit that its song keeps, and what {@link MutationRecorder} takes. The caller
-     * disposes it.
-     */
-    public static final class BatchRecorder {
-        private final List<DeliveredEdit> edits = new ArrayList<>();
-        private final MutationRecorder mutations;
-
-        /**
-         * @param song a song with no recorder yet ({@link Song#recordEditsWith})
-         */
-        public BatchRecorder(Song song) {
-            song.recordEditsWith((edit, _) -> edits.add(edit));
-            mutations = new MutationRecorder();
-        }
-
-        /** The edits the song kept since this recorder was made, in delivery order. */
-        public List<DeliveredEdit> edits() {
-            return edits;
-        }
-
-        List<List<Mutation>> mutationLists() {
-            return mutations.mutationLists();
-        }
-
-        public void dispose() {
-            mutations.dispose();
+            relay.detach(this);
         }
 
         /**
          * Runs {@code body} with a recorder made for {@code song}, and disposes the recorder when
          * the body returns or throws.
          *
-         * @param song a song with no recorder yet ({@link Song#recordEditsWith})
          * @param body the edit and its assertions
          */
         public static void whileRecording(Song song, Consumer<BatchRecorder> body) {
@@ -123,17 +112,21 @@ public final class BatchReplay {
         }
     }
 
-    /**
-     * Takes the change report of each edit that the class's bus delivers, in delivery order. The
-     * caller disposes it.
-     */
-    public static final class ReportRecorder {
+    /** Takes the change report of each edit that its song keeps, in delivery order. */
+    public static final class ReportRecorder implements EditListener {
         private final List<ChangeReport> allReports = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
 
-        @Handler
-        void songWasEdited(SongWasEditedNotification notification) {
-            allReports.add(notification.getReport());
+        @Override
+        public void refused() {
+        }
+
+        @Override
+        public void replayed(Song song, MutationBatch batch) {
+        }
+
+        @Override
+        public void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label) {
+            allReports.add(report);
         }
 
         /** The entries of each non-empty report delivered since this recorder was made. */
@@ -154,7 +147,7 @@ public final class BatchReplay {
          * the reports the edit delivered to {@code verdict}.
          */
         static void whileEditing(Line line, Consumer<? super Line> edit, Consumer<ReportRecorder> verdict) {
-            whileRecording(reports -> {
+            whileRecording(line.getSong(), reports -> {
                 line.getSong().withModification(() -> edit.accept(line));
                 verdict.accept(reports);
             });
@@ -165,24 +158,22 @@ public final class BatchReplay {
             return allReports;
         }
 
-        void dispose() {
-            subscription.dispose();
-        }
-
         /**
-         * Runs {@code body} with a recorder made for it, and disposes the recorder when the body
-         * returns or throws.
+         * Runs {@code body} with a recorder made for {@code song}, and disposes the recorder when
+         * the body returns or throws.
          *
          * @param body the edit and its assertions; reads the reports through the recorder it is
          *             handed
          */
-        public static void whileRecording(Consumer<ReportRecorder> body) {
+        public static void whileRecording(Song song, Consumer<ReportRecorder> body) {
             var recorder = new ReportRecorder();
+            var relay = EditRelay.of(song);
+            relay.attach(recorder);
 
             try {
                 body.accept(recorder);
             } finally {
-                recorder.dispose();
+                relay.detach(recorder);
             }
         }
     }

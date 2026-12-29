@@ -33,7 +33,11 @@ import songscribe.prefs.PrefsValue;
 public enum LengthUnit implements PrefsValue {
 
     INCHES(1),
-    CENTIMETERS(GraphicUtils.CM_PER_INCH);
+    CENTIMETERS(LengthUnit.CM_PER_INCH);
+
+    private static final double CM_PER_INCH = 2.54;
+
+    public static final double MILLIMETERS_PER_INCH = 25.4;
 
     private final double perInch;
 

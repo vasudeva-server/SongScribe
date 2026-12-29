@@ -31,10 +31,15 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
+import songscribe.dom.EditListener;
 import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
+import songscribe.message.mutation.MutationBatch;
 import songscribe.message.notification.DocumentWasSavedNotification;
+import songscribe.message.notification.EditWasRefusedNotification;
+import songscribe.message.notification.EditWasReplayedNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 
 /**
@@ -54,7 +59,7 @@ import songscribe.message.notification.UndoStateDidChangeNotification;
  *
  * <p>EDT only, by contract; no synchronization.
  */
-public final class UndoHistory {
+public final class UndoHistory implements EditListener {
 
     /** The most edits that undo can take back. */
     public static final int UNDO_STACK_MAX_DEPTH = 50;
@@ -78,7 +83,7 @@ public final class UndoHistory {
         }
     }
 
-    private record LabelKeys(String plain, String labeled) {
+    private record LabelKeys(Strings.PlainKey plain, Strings.UnaryKey<Object> labeled) {
 
         static final LabelKeys UNDO = new LabelKeys(Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
         static final LabelKeys REDO = new LabelKeys(Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);
@@ -87,21 +92,44 @@ public final class UndoHistory {
     private final Deque<UndoStep> undoStack = new ArrayDeque<>();
     private final Deque<UndoStep> redoStack = new ArrayDeque<>();
 
+    private final MessageCenter messageCenter;
+
     private CleanPosition cleanPosition;
 
     private @Nullable OpName pendingOpName = null;
 
     /**
-     * @param song       a song with no recorder yet ({@link Song#recordEditsWith})
+     * The history takes the steps of the one song that is opened with it as its
+     * {@link EditListener}.
+     *
      * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
      *                   that no file holds. A song that its load changed differs from its file,
      *                   so it is modified until it is saved
      */
-    public UndoHistory(Song song, ChangeReport loadReport) {
+    public UndoHistory(ChangeReport loadReport, MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
         cleanPosition = loadReport.isEmpty()
             ? new CleanPosition.BeforeEveryStep()
             : new CleanPosition.Unreachable();
-        song.recordEditsWith(this::record);
+    }
+
+    @Override
+    public void refused() {
+        messageCenter.post(new EditWasRefusedNotification());
+    }
+
+    @Override
+    public void replayed(Song song, MutationBatch batch) {
+        messageCenter.post(new EditWasReplayedNotification(song, batch));
+    }
+
+    @Override
+    public void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label) {
+        messageCenter.post(new SongWasEditedNotification(edit.song(), edit.batch(), report));
+
+        // After the post: a handler of the notification that reads the selection range runs before
+        // any reader of the history, and the history's own notification refreshes those readers.
+        record(edit, label);
     }
 
     private void record(DeliveredEdit edit, @Nullable OpName label) {
@@ -119,7 +147,7 @@ public final class UndoHistory {
             };
         }
 
-        MessageCenter.post(new UndoStateDidChangeNotification());
+        messageCenter.post(new UndoStateDidChangeNotification());
     }
 
     private OpName resolveOpName(DeliveredEdit edit, @Nullable OpName label) {
@@ -165,7 +193,7 @@ public final class UndoHistory {
             handleReplayFailure(step, e);
         }
 
-        MessageCenter.post(new UndoStateDidChangeNotification());
+        messageCenter.post(new UndoStateDidChangeNotification());
     }
 
     /** A replay exception is an engine bug that leaves the model mid-step, desynced from both stacks. */
@@ -212,7 +240,7 @@ public final class UndoHistory {
         cleanPosition = lastStep == null
             ? new CleanPosition.BeforeEveryStep()
             : new CleanPosition.After(lastStep);
-        MessageCenter.post(new DocumentWasSavedNotification());
+        messageCenter.post(new DocumentWasSavedNotification());
     }
 
     public boolean canUndo() {
@@ -242,9 +270,9 @@ public final class UndoHistory {
         var step = stack.peek();
 
         if (step == null) {
-            return Strings.get(keys.plain());
+            return keys.plain().get();
         }
 
-        return Strings.get(keys.labeled(), step.opName().text());
+        return keys.labeled().format(step.opName().text());
     }
 }

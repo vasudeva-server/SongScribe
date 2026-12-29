@@ -29,7 +29,7 @@ import songscribe.ui.FlatLafKey;
 final class SongSettingsPreviewSection extends TitledSection {
 
     SongSettingsPreviewSection(JComponent preview) {
-        super(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_PREVIEW));
+        super(Strings.DIALOG_SONG_SETTINGS_SECTION_PREVIEW.get());
         var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();
         add(new SongSettingsPreviewPadding(preview, new Insets(gap, 0, gap, 0)));
     }

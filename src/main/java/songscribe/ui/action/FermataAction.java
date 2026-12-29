@@ -28,6 +28,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -36,16 +37,16 @@ import songscribe.ui.component.MainFrame;
  */
 public final class FermataAction extends NoteOnlyAction {
 
-    public static FermataAction createAction(MainFrame mainFrame) {
-        return new FermataAction(mainFrame);
+    public static FermataAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new FermataAction(mainFrame, messageCenter);
     }
 
-    private FermataAction(MainFrame mainFrame) {
+    private FermataAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FERMATA))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FERMATA.get())
                 .withCommand("fermata")
-                .withTooltip(Strings.get(Strings.ACTION_FERMATA_TOOLTIP)),
+                .withTooltip(Strings.ACTION_FERMATA_TOOLTIP.get()),
             NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA)
         );

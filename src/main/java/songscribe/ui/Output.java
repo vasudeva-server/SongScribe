@@ -47,10 +47,10 @@ public enum Output {
 
     PRINT(Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT);
 
-    private final String titleKey;
-    private final String blockedOutputKey;
+    private final Strings.PlainKey titleKey;
+    private final Strings.PlainKey blockedOutputKey;
 
-    Output(String titleKey, String blockedOutputKey) {
+    Output(Strings.PlainKey titleKey, Strings.PlainKey blockedOutputKey) {
         this.titleKey = titleKey;
         this.blockedOutputKey = blockedOutputKey;
     }

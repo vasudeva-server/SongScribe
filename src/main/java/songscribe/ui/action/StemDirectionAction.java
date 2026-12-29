@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 
 import songscribe.Strings;
 import songscribe.ui.MusicEditOperations;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** A command that sets which way the stems of the selected notes point. */
@@ -34,34 +35,34 @@ public final class StemDirectionAction extends UIAction {
 
     private final Consumer<? super MusicEditOperations> operation;
 
-    public static StemDirectionAction createFlipAction(MainFrame mainFrame) {
+    public static StemDirectionAction createFlipAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new StemDirectionAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_STEM_FLIP))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_STEM_FLIP.get())
                 .withGlyphIcon("\uF374", FLIP_ICON_SIZE)
                 .withCommand("flip-stem-direction")
-                .withTooltip(Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP)),
+                .withTooltip(Strings.ACTION_STEM_FLIP_TOOLTIP.get()),
             MusicEditOperations::flipStemDirection
         );
     }
 
-    public static StemDirectionAction createAutoAction(MainFrame mainFrame) {
+    public static StemDirectionAction createAutoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new StemDirectionAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_STEM_AUTO))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_STEM_AUTO.get())
                 .withCommand("auto-stem-direction")
-                .withTooltip(Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP)),
+                .withTooltip(Strings.ACTION_STEM_AUTO_TOOLTIP.get()),
             MusicEditOperations::autoStemDirection
         );
     }
 
     private StemDirectionAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         ActionPresentation presentation,
         Consumer<? super MusicEditOperations> operation
     ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation,
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.AT_LEAST_ONE)

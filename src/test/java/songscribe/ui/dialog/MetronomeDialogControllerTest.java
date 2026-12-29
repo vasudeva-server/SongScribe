@@ -87,12 +87,12 @@ class MetronomeDialogControllerTest extends UnitTest {
      * @param titleKey   the {@link Strings} key of the title of the refusal
      * @param messageKey the {@link Strings} key of its message
      */
-    private record Refusal(String titleKey, String messageKey) {}
+    private record Refusal(Strings.PlainKey titleKey, Strings.PlainKey messageKey) {}
 
     private static final Refusal OUT_OF_RANGE =
         new Refusal(Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE, Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE);
 
-    private static Refusal redundant(String messageKey) {
+    private static Refusal redundant(Strings.PlainKey messageKey) {
         return new Refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, messageKey);
     }
 

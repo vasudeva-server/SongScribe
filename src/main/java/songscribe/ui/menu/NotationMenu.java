@@ -41,7 +41,7 @@ import songscribe.ui.action.TupletAction;
 final class NotationMenu extends JMenu {
 
     NotationMenu(Actions actions) {
-        super(Strings.get(Strings.MENU_NOTATION));
+        super(Strings.MENU_NOTATION.get());
 
         add(createRadioMenu(Strings.MENU_NOTATION_DURATION, actions.durationActionGroup.getActions()));
         add(new JCheckBoxMenuItem(actions.restAction));
@@ -88,8 +88,8 @@ final class NotationMenu extends JMenu {
         }
     }
 
-    private static JMenu createRadioMenu(String titleKey, List<? extends Action> actions) {
-        var menu = new JMenu(Strings.get(titleKey));
+    private static JMenu createRadioMenu(Strings.PlainKey titleKey, List<? extends Action> actions) {
+        var menu = new JMenu(titleKey.get());
         addRadioItems(menu, actions);
         return menu;
     }
@@ -107,14 +107,14 @@ final class NotationMenu extends JMenu {
     }
 
     private static JMenu createArticulationMenu(Actions actions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_ARTICULATION));
+        var menu = new JMenu(Strings.MENU_NOTATION_ARTICULATION.get());
         menu.add(new JCheckBoxMenuItem(actions.accentAction));
         menu.add(new JCheckBoxMenuItem(actions.staccatoAction));
         return menu;
     }
 
     private static JMenu createTupletMenu(List<TupletAction> tupletActions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        var menu = new JMenu(Strings.MENU_NOTATION_TUPLET.get());
 
         // The submenu must not start empty: it is not established that an empty submenu of the
         // native macOS menu bar opens, and the listener below fills it only when it opens.
@@ -139,14 +139,14 @@ final class NotationMenu extends JMenu {
     }
 
     private static JMenu createStemDirectionMenu(Actions actions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_STEM_DIRECTION));
+        var menu = new JMenu(Strings.MENU_NOTATION_STEM_DIRECTION.get());
         menu.add(actions.flipStemDirectionAction);
         menu.add(actions.autoStemDirectionAction);
         return menu;
     }
 
     private static JMenu createDynamicsMenu(Actions actions) {
-        var menu = new JMenu(Strings.get(Strings.MENU_NOTATION_DYNAMICS));
+        var menu = new JMenu(Strings.MENU_NOTATION_DYNAMICS.get());
         menu.add(actions.hairpinCrescendoAction);
         menu.add(actions.hairpinDiminuendoAction);
 

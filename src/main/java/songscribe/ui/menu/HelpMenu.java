@@ -28,7 +28,7 @@ import songscribe.ui.action.Actions;
 final class HelpMenu extends JMenu {
 
     HelpMenu(Actions actions) {
-        super(Strings.get(Strings.MENU_HELP));
+        super(Strings.MENU_HELP.get());
 
         add(actions.aboutAction);
     }

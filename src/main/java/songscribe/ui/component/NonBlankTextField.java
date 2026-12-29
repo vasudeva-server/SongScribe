@@ -21,6 +21,8 @@ package songscribe.ui.component;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.MessageCenter;
+
 /**
  * A text field that may not be left blank. When focus leaves it blank, an alert says so, and the
  * field gets back the last text with visible content that it was given by {@link #setText} or that
@@ -32,8 +34,8 @@ public class NonBlankTextField extends BaseTextField {
 
     private final NonBlankGuard guard;
 
-    public NonBlankTextField(Columns columns) {
-        super(columns);
+    public NonBlankTextField(MessageCenter messageCenter, Columns columns) {
+        super(messageCenter, columns);
         guard = new NonBlankGuard(this);
         setInputVerifier(guard);
     }

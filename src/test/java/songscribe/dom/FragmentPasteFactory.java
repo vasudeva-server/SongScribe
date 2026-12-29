@@ -57,7 +57,7 @@ final class FragmentPasteFactory {
     static List<ReportedChange> land(FragmentPaste paste, Line line) {
         var entries = new ArrayList<ReportedChange>();
 
-        BatchReplay.ReportRecorder.whileRecording(recorder -> {
+        BatchReplay.ReportRecorder.whileRecording(line.getSong(), recorder -> {
             line.getSong().withModification(paste::land);
             recorder.reports().forEach(entries::addAll);
         });

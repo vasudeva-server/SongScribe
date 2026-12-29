@@ -102,7 +102,7 @@ class SongStartRuleTest extends UnitTest {
         void testADeletionThatLeavesABarlineFirstRemovesItAndMovesItsKeyOntoTheLine(DeletionCase testCase) {
             var song = compactSong(Key.NO_ACCIDENTALS, testCase.notations().toArray(String[]::new));
 
-            ReportRecorder.whileRecording(reports -> {
+            ReportRecorder.whileRecording(song, reports -> {
                 song.withModification(() -> testCase.deletion().accept(song));
 
                 var line = song.getLine(FIRST_LINE);
@@ -122,7 +122,7 @@ class SongStartRuleTest extends UnitTest {
             var fragment = FragmentPasteFactory.captured(source, new ElementRange(1, 3));
             var paste = FragmentPasteFactory.readyPaste(fragment, line, FIRST_NOTE_INDEX);
 
-            ReportRecorder.whileRecording(reports -> {
+            ReportRecorder.whileRecording(song, reports -> {
                 song.withModification(paste::land);
 
                 assertThat(SongReading.typesOf(line))
@@ -179,7 +179,7 @@ class SongStartRuleTest extends UnitTest {
         @MethodSource("loadCases")
         void testEveryLeadingBarLineIsRemovedAndReportedOnItsLine(LoadCase testCase) throws RefusedSongException {
             var loaded = testCase.song().load();
-            var line = loaded.song().getLine(testCase.lineIndex());
+            var line = EditRelay.open(loaded).getLine(testCase.lineIndex());
 
             assertThat(SongReading.typesOf(line)).containsExactlyElementsOf(testCase.typesAfter());
             assertThat(line.getRunningKey()).isEqualTo(testCase.keyAfter());
@@ -270,7 +270,7 @@ class SongStartRuleTest extends UnitTest {
                 addCompactElements(line, "3 3");
             });
 
-            assertThat(SongReading.typesOf(loaded.song().getLine(FIRST_LINE)))
+            assertThat(SongReading.typesOf(EditRelay.open(loaded).getLine(FIRST_LINE)))
                 .containsExactlyElementsOf(TWO_NOTES_AND_FINAL_BAR);
             assertThat(loaded.report().changes())
                 .containsExactly(removed(ChangeReason.General.LEADING_BAR, ReportedChanges.onLine(FIRST_LINE)));

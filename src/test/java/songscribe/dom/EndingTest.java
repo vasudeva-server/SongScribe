@@ -599,7 +599,7 @@ class EndingTest extends UnitTest {
         var line = fixture.line();
         var ending = fixture.ending();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(line));
 
             assertThat(line.spanRegistry().getSpans()).contains(ending);
@@ -623,7 +623,7 @@ class EndingTest extends UnitTest {
         var line = fixture.line();
         var ending = fixture.ending();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(line));
 
             assertThat(line.spanRegistry().getSpans()).doesNotContain(ending);

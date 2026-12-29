@@ -45,9 +45,9 @@ public enum NoteValue {
     public static final int TICKS_PER_QUARTER = 96;
 
     private final int ticks;
-    private final String labelKey;
+    private final Strings.PlainKey labelKey;
 
-    NoteValue(int ticks, String labelKey) {
+    NoteValue(int ticks, Strings.PlainKey labelKey) {
         this.ticks = ticks;
         this.labelKey = labelKey;
     }
@@ -56,7 +56,7 @@ public enum NoteValue {
         return ticks;
     }
 
-    public String labelKey() {
+    public Strings.PlainKey labelKey() {
         return labelKey;
     }
 

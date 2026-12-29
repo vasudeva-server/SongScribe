@@ -34,6 +34,7 @@ import com.uber.nullaway.annotations.Initializer;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.font.InstalledFonts;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.listeners.FamilyListSelectionListener;
@@ -60,7 +61,7 @@ public class FontChooser extends JPanel implements FontContainer {
 
     private final FamilyPane familyPane;
 
-    private final PreviewPane previewPane = new PreviewPane();
+    private final PreviewPane previewPane;
 
     private final StylePane stylePane = new StylePane();
 
@@ -75,8 +76,9 @@ public class FontChooser extends JPanel implements FontContainer {
     private final ListSelectionListener sizePaneListener =
         new SizeListSelectionListener(this);
 
-    public FontChooser(Bindings bindings) {
+    public FontChooser(MessageCenter messageCenter, Bindings bindings) {
         this(
+            messageCenter,
             new Font(
                 Font.SANS_SERIF,
                 Font.PLAIN,
@@ -86,12 +88,13 @@ public class FontChooser extends JPanel implements FontContainer {
         );
     }
 
-    public FontChooser(Font initialFont, Bindings bindings) {
-        this(new DefaultFontSelectionModel(initialFont), bindings);
+    public FontChooser(MessageCenter messageCenter, Font initialFont, Bindings bindings) {
+        this(messageCenter, new DefaultFontSelectionModel(initialFont), bindings);
     }
 
-    public FontChooser(FontSelectionModel model, Bindings bindings) {
-        familyPane = new FamilyPane(bindings);
+    public FontChooser(MessageCenter messageCenter, FontSelectionModel model, Bindings bindings) {
+        familyPane = new FamilyPane(messageCenter, bindings);
+        previewPane = new PreviewPane(messageCenter);
         setSelectionModel(model);
         setLayout(new BorderLayout());
         addComponents();
@@ -161,18 +164,18 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.insets = new Insets(0, 0, gap, 0);
 
         var familyColumn = createColumn();
-        familyColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_FAMILY), familyPane));
+        familyColumn.add(LabeledField.stackedComposite(Strings.LABEL_FONT_FAMILY.get(), familyPane));
         gbc.weightx = 1.0;
         add(familyColumn, gbc);
 
         var styleColumn = createColumn();
-        styleColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_STYLE), stylePane));
+        styleColumn.add(LabeledField.stackedComposite(Strings.LABEL_FONT_STYLE.get(), stylePane));
         gbc.weightx = 0;
         gbc.insets = new Insets(0, gap, gap, 0);
         add(styleColumn, gbc);
 
         var sizeColumn = createColumn();
-        sizeColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_SIZE), sizePane));
+        sizeColumn.add(LabeledField.stackedComposite(Strings.LABEL_FONT_SIZE.get(), sizePane));
         add(sizeColumn, gbc);
 
         gbc.gridy = 1;
@@ -181,7 +184,7 @@ public class FontChooser extends JPanel implements FontContainer {
         gbc.weighty = 0;
         gbc.insets = new Insets(0, 0, 0, 0);
         var previewColumn = createColumn();
-        previewColumn.add(LabeledField.stackedComposite(Strings.get(Strings.LABEL_FONT_PREVIEW), previewPane));
+        previewColumn.add(LabeledField.stackedComposite(Strings.LABEL_FONT_PREVIEW.get(), previewPane));
         add(previewColumn, gbc);
     }
 

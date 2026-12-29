@@ -101,9 +101,9 @@ class SwingFileChooserTest extends E2ETest {
         var chooser = chooseInSaveAs(directory);
 
         var question = dialogs.awaitAlert();
-        question.requireTitle(Strings.get(Strings.DIALOG_SAVE_AS_TITLE));
+        question.requireTitle(Strings.DIALOG_SAVE_AS_TITLE.get());
         assertThat(dialogs.messageOf(question))
-            .isEqualTo(Strings.get(Strings.CONFIRM_REPLACE_FILE, SAVED_NAME));
+            .isEqualTo(Strings.CONFIRM_REPLACE_FILE.format( SAVED_NAME));
         dialogs.pressButtonWithKey(question, Strings.BUTTON_REPLACE);
 
         assertThat(isShowing(chooser)).as("the window closes").isFalse();
@@ -159,8 +159,8 @@ class SwingFileChooserTest extends E2ETest {
         return AppDriver.readOnEventThread(chooser.target()::isShowing);
     }
 
-    private static String description(String nameKey, String patterns) {
-        return Strings.get(Strings.FILTER_DESCRIPTION, Strings.get(nameKey), patterns);
+    private static String description(Strings.PlainKey nameKey, String patterns) {
+        return Strings.FILTER_DESCRIPTION.format( nameKey.get(), patterns);
     }
 
     private static Path existingFile(Path directory) throws IOException {

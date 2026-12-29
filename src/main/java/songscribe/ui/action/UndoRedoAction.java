@@ -27,6 +27,7 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** A command that moves one step through the undo history, and is labeled with that step. */
@@ -35,9 +36,11 @@ abstract class UndoRedoAction extends UIAction {
     /**
      * @param presentation without an accelerator: both actions use Z, with these modifiers
      */
-    UndoRedoAction(MainFrame mainFrame, ActionPresentation presentation, int acceleratorModifiers) {
+    UndoRedoAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, int acceleratorModifiers
+    ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Z, acceleratorModifiers)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)
         );

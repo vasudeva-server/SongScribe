@@ -92,7 +92,7 @@ class SelectionActionStatesTest extends E2ETest {
         score.selectNote(fixture.at(SongFixture.Place.FIRST_NOTE));
 
         var optionPane = dialogs.awaitAlertFromMenu(AppDriver.actions().fallAction);
-        optionPane.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_FALL));
+        optionPane.requireMessage(Strings.ERROR_LINE_FULL_FALL.get());
         dialogs.dismissAlert(optionPane);
         app.pause();
 
@@ -108,7 +108,7 @@ class SelectionActionStatesTest extends E2ETest {
         var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
         score.selectRange(fermataNote, fixture.at(SongFixture.Place.FALL_NOTE));
 
-        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        app.fillMenu(Strings.MENU_NOTATION_TUPLET.get());
         app.clickMenuItem(triplet);
 
         score.selectNote(fermataNote);

@@ -29,6 +29,7 @@ import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -36,14 +37,14 @@ import songscribe.ui.component.ScoreViewController;
 /** The command that pastes the clipboard into the score. */
 public final class PasteAction extends ScoreFocusedEditAction {
 
-    public static PasteAction createAction(MainFrame mainFrame) {
-        return new PasteAction(mainFrame);
+    public static PasteAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new PasteAction(mainFrame, messageCenter);
     }
 
-    private PasteAction(MainFrame mainFrame) {
+    private PasteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_PASTE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_PASTE.get())
                 .withCommand("edit-paste")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING, Flag.DISABLE_WHEN_EDITING_TEXT)

@@ -73,10 +73,10 @@ class SpeedRangeTest extends E2ETest {
         var bareNote = SongFixture.SLOWEST_TEMPO.at(Place.BARE_NOTE);
         var dialog = attachments.openDialog(BEAT_CHANGE, bareNote);
         dialog.comboBox(BeatChangeDialog.DURATION_COMBO).selectItem(BeatUnit.SEMI_BREVE.ordinal());
-        var alert = dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        var alert = dialogs.awaitAlertFromButton(dialog, Strings.LABEL_BUTTON_ADD.get());
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")
-            .contains(Strings.get(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE));
+            .contains(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE.get());
         dialogs.dismissAlert(alert);
 
         assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
@@ -112,7 +112,7 @@ class SpeedRangeTest extends E2ETest {
         var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
 
         var dialog = attachments.openDialog(TEMPO_CHANGE, tempoChangeNote);
-        dismissRefusal(dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)));
+        dismissRefusal(dialogs.awaitAlertFromButton(dialog, Strings.LABEL_BUTTON_REMOVE.get()));
 
         assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
         assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
@@ -205,7 +205,7 @@ class SpeedRangeTest extends E2ETest {
 
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")
-            .contains(Strings.get(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE));
+            .contains(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE.get());
         dialogs.dismissAlert(alert);
     }
 
@@ -216,7 +216,7 @@ class SpeedRangeTest extends E2ETest {
 
     private static final class ClipboardRecorder {
 
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageSubscription subscription = new MessageSubscription(AppDriver.MESSAGE_CENTER, this);
         private volatile boolean changed = false;
 
         @Handler

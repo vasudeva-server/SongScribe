@@ -30,18 +30,19 @@ import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** Play, which is Stop while a song plays. */
 public final class PlayStopAction extends UIAction {
 
-    private static final String PLAY_NAME = Strings.get(Strings.ACTION_PLAY_PLAY);
-    private static final String PLAY_TOOLTIP = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
+    private static final String PLAY_NAME = Strings.ACTION_PLAY_PLAY.get();
+    private static final String PLAY_TOOLTIP = Strings.ACTION_PLAY_PLAY_TOOLTIP.get();
 
-    private static final String STOP_NAME = Strings.get(Strings.ACTION_PLAY_STOP);
-    private static final String STOP_TOOLTIP = Strings.get(Strings.ACTION_PLAY_STOP_TOOLTIP);
+    private static final String STOP_NAME = Strings.ACTION_PLAY_STOP.get();
+    private static final String STOP_TOOLTIP = Strings.ACTION_PLAY_STOP_TOOLTIP.get();
 
-    private static final String BLOCKED_TOOLTIP = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
+    private static final String BLOCKED_TOOLTIP = Strings.ACTION_PLAY_BLOCKED_TOOLTIP.get();
 
     private static final ActionPresentation.Icon PLAY_ICON =
         new ActionPresentation.Icon.Glyph("\uF446", PlaybackActions.ICON_SIZE);
@@ -51,9 +52,9 @@ public final class PlayStopAction extends UIAction {
     // Never disposed: the action lives for the process.
     private final Bindings preferenceBindings = new Bindings();
 
-    PlayStopAction(MainFrame mainFrame) {
+    PlayStopAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ActionPresentation.named(PLAY_NAME)
                 .withIcon(PLAY_ICON)
                 .withCommand("play")

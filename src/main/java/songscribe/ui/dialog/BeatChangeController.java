@@ -61,7 +61,7 @@ public final class BeatChangeController extends MetronomeDialogController<BeatCh
     }
 
     @Override
-    protected String redundantMessageKey() {
+    protected Strings.PlainKey redundantMessageKey() {
         return Strings.ERROR_BEAT_CHANGE_REDUNDANT;
     }
 

@@ -109,7 +109,7 @@ class TupletContentLoadPassTest extends UnitTest {
     void testWhatATupletCannotHoldIsRemovedAndReportedAndTheTupletStays(RemovedCase testCase)
         throws RefusedSongException {
         var loaded = load(testCase.tuplet(), LEADING_LINE, testCase.notation());
-        var line = loaded.song().getLine(LINE);
+        var line = EditRelay.open(loaded).getLine(LINE);
 
         assertThat(typesOf(line)).isEqualTo(THREE_CROTCHETS_AND_TERMINAL);
         assertThat(line.keyAtEndOfLine()).isEqualTo(SONG_KEY);
@@ -155,7 +155,7 @@ class TupletContentLoadPassTest extends UnitTest {
     void testALaterLineThatInheritsItsKeyIsInTheKeyFromBeforeTheRemovedKeyChange() throws RefusedSongException {
         var loaded = load(AROUND_TWO_ELEMENTS, LEADING_LINE, KEY_CHANGE_INSIDE, "3");
 
-        assertThat(loaded.song().getLine(LATER_LINE).getRunningKey()).isEqualTo(SONG_KEY);
+        assertThat(EditRelay.open(loaded).getLine(LATER_LINE).getRunningKey()).isEqualTo(SONG_KEY);
         assertThat(loaded.report().changes()).containsExactly(BAR_AND_KEY_REMOVED);
     }
 
@@ -163,7 +163,7 @@ class TupletContentLoadPassTest extends UnitTest {
     void testALaterKeyChangeThatThenRestatesTheKeyGoesWithNoEntry() throws RefusedSongException {
         var loaded = load(AROUND_TWO_ELEMENTS, LEADING_LINE, KEY_CHANGE_INSIDE, "3 | K:NO_ACCIDENTALS 3");
 
-        assertThat(typesOf(loaded.song().getLine(LATER_LINE))).containsExactly(
+        assertThat(typesOf(EditRelay.open(loaded).getLine(LATER_LINE))).containsExactly(
             ElementType.CROTCHET, ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE);
         assertThat(loaded.report().changes()).containsExactly(BAR_AND_KEY_REMOVED);
     }
@@ -178,7 +178,7 @@ class TupletContentLoadPassTest extends UnitTest {
             },
             SONG_KEY, LEADING_LINE, KEY_CHANGE_INSIDE, "3");
 
-        assertThat(loaded.song().getLine(LATER_LINE).getKey()).isNull();
+        assertThat(EditRelay.open(loaded).getLine(LATER_LINE).getKey()).isNull();
         assertThat(loaded.report().changes()).containsExactly(BAR_AND_KEY_REMOVED);
     }
 
@@ -193,7 +193,7 @@ class TupletContentLoadPassTest extends UnitTest {
                 return PendingMarksFactory.tuplets(List.of(tripletOver(song, AROUND_TWO_ELEMENTS)));
             },
             SONG_KEY, LEADING_LINE, KEY_CHANGE_INSIDE, "3 | K:NO_ACCIDENTALS 3");
-        var laterLine = loaded.song().getLine(LATER_LINE);
+        var laterLine = EditRelay.open(loaded).getLine(LATER_LINE);
 
         assertThat(typesOf(laterLine)).containsExactly(
             ElementType.CROTCHET, ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE);
@@ -211,7 +211,7 @@ class TupletContentLoadPassTest extends UnitTest {
     void testANoteBehindARemovedKeyChangeSoundsAsBeforeAndDrawsItsAccidental() throws RefusedSongException {
         var loaded = load(AROUND_TWO_ELEMENTS, LEADING_LINE, KEY_CHANGE_INSIDE);
         // The first F that stood behind the key change.
-        var accidental = loaded.song().getLine(LINE).noteAt(1).accidentalState();
+        var accidental = EditRelay.open(loaded).getLine(LINE).noteAt(1).accidentalState();
 
         assertThat(accidental.sounding()).isEqualTo(Accidental.SHARP);
         assertThat(accidental.drawn()).isEqualTo(Accidental.SHARP);
@@ -251,7 +251,7 @@ class TupletContentLoadPassTest extends UnitTest {
                 List.of(), List.of(), List.of(), List.of()),
             SONG_KEY, testCase.lines().toArray(String[]::new));
 
-        assertThat(loaded.song().getLine(endingLine).spanRegistry().findEndings()).isEmpty();
+        assertThat(EditRelay.open(loaded).getLine(endingLine).spanRegistry().findEndings()).isEmpty();
         assertThat(loaded.report().changes()).containsExactly(
             BAR_REMOVED,
             new ReportedChange(
@@ -272,7 +272,7 @@ class TupletContentLoadPassTest extends UnitTest {
     void testABarlineDirectlyBeforeOrDirectlyAfterATupletStays() throws RefusedSongException {
         var tuplet = new ElementRange(2, 4);
         var loaded = load(tuplet, LEADING_LINE, "3 | 3 3 3 | 3");
-        var line = loaded.song().getLine(LINE);
+        var line = EditRelay.open(loaded).getLine(LINE);
 
         assertThat(loaded.report().isEmpty()).isTrue();
         assertThat(line.getElement(tuplet.begin() - 1).getType()).isEqualTo(ElementType.SINGLE_BARLINE);

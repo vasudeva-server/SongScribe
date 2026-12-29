@@ -17,45 +17,74 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.ui;
 
-import java.util.List;
+package songscribe.ui;
 
 import songscribe.Strings;
 
 /**
  * A user-facing string named but not resolved: a {@link songscribe.Strings} key together with
- * the arguments its {@code MessageFormat} pattern needs. Resolving is a locale concern that
- * belongs to whoever displays the message, so code deciding <em>what</em> to tell the user
- * produces no text.
+ * the arguments its pattern needs. Resolving is a locale concern that belongs to whoever
+ * displays the message, so code deciding <em>what</em> to tell the user produces no text.
  *
  * <p>An argument can itself be a {@code LocalizedMessage}, which stands for its own resolved
  * text.
- *
- * @param key  a {@link songscribe.Strings} constant, never a raw string literal
- * @param args one argument for each placeholder of {@code key}'s pattern, in the order the
- *             pattern indexes them; none for a pattern with no placeholder
  */
-public record LocalizedMessage(String key, List<Object> args) {
+public sealed interface LocalizedMessage {
 
-    public LocalizedMessage {
-        args = List.copyOf(args);
+    Strings.Key key();
+
+    String resolve();
+
+    static LocalizedMessage of(Strings.PlainKey key) {
+        return new Plain(key);
     }
 
-    public static LocalizedMessage of(String key, Object... args) {
-        return new LocalizedMessage(key, List.of(args));
+    static <A> LocalizedMessage of(Strings.UnaryKey<A> key, A first) {
+        return new Unary<>(key, first);
     }
 
-    public String resolve() {
-        if (args.isEmpty()) {
-            return Strings.get(key);
+    static <A, B> LocalizedMessage of(Strings.BinaryKey<A, B> key, A first, B second) {
+        return new Binary<>(key, first, second);
+    }
+
+    static <A, B, C> LocalizedMessage of(Strings.TernaryKey<A, B, C> key, A first, B second, C third) {
+        return new Ternary<>(key, first, second, third);
+    }
+
+    // The cast is safe because the generator of Strings writes only Number and Object as type
+    // arguments, and a LocalizedMessage is not a Number.
+    @SuppressWarnings("unchecked")
+    private static <A> A resolved(A argument) {
+        return argument instanceof LocalizedMessage nested ? (A) nested.resolve() : argument;
+    }
+
+    record Plain(Strings.PlainKey key) implements LocalizedMessage {
+        @Override
+        public String resolve() {
+            return key.get();
         }
+    }
 
-        var resolvedArgs = args
-            .stream()
-            .map(arg -> arg instanceof LocalizedMessage nested ? nested.resolve() : arg)
-            .toArray();
+    record Unary<A>(Strings.UnaryKey<A> key, A first) implements LocalizedMessage {
+        @Override
+        public String resolve() {
+            return key.format(resolved(first));
+        }
+    }
 
-        return Strings.get(key, resolvedArgs);
+    record Binary<A, B>(Strings.BinaryKey<A, B> key, A first, B second) implements LocalizedMessage {
+        @Override
+        public String resolve() {
+            return key.format(resolved(first), resolved(second));
+        }
+    }
+
+    record Ternary<A, B, C>(Strings.TernaryKey<A, B, C> key, A first, B second, C third)
+        implements LocalizedMessage {
+        @Override
+        public String resolve() {
+            return key.format(resolved(first), resolved(second), resolved(third));
+        }
     }
 }

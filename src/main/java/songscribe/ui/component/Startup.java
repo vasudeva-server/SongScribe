@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.error.RuntimeError;
+import songscribe.message.MessageCenter;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.LocalizedMessage;
@@ -65,7 +66,7 @@ public final class Startup {
      * @param args the files that the command line names; with none, the preference of the user
      *     decides what opens
      */
-    public static void run(String[] args) {
+    public static void run(String[] args, MessageCenter messageCenter) {
         Startup startup;
 
         try {
@@ -78,23 +79,23 @@ public final class Startup {
             throw RuntimeError.exit(FATAL_LOG_MESSAGE, FAILURE_MESSAGE);
         }
 
-        startup.launch(args);
+        startup.launch(args, messageCenter);
     }
 
-    private void launch(String[] args) {
+    private void launch(String[] args, MessageCenter messageCenter) {
         try {
             splashWindow.showSplash();
             var splashShownNanos = System.nanoTime();
 
             // Start MIDI init on a daemon thread so it runs in parallel with font
             // installation and window construction.
-            var midiReadyLatch = MidiController.openMidiAsync(errors::report);
+            var midiReadyLatch = MidiController.openMidiAsync(messageCenter, errors::report);
 
             RecentDocumentsManager.forgetMissingFiles();
 
             // Build the main window while MIDI initializes in the background, but do NOT
             // show it — reveal() will show it after the gate fires on the EDT.
-            var mainFrame = SongScribe.buildMainWindow();
+            var mainFrame = SongScribe.buildMainWindow(messageCenter);
             var startupAction = startupAction(mainFrame, args);
             var directoryNotCreated = Prefs.directoryNotCreated();
 

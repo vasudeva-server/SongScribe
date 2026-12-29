@@ -35,7 +35,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Fixtures;
 import songscribe.UnitTest;
-import songscribe.dom.Song;
+import songscribe.dom.EditRelay;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -185,7 +185,7 @@ class SongFileWriterTest extends UnitTest {
     }
 
     private static void save(Path file) throws IOException {
-        SongFileWriter.write(new Song(SongFactory.TEST_LINE_WIDTH), file.toFile());
+        SongFileWriter.write(EditRelay.blankSong(SongFactory.TEST_LINE_WIDTH), file.toFile());
     }
 
     private static void assertHoldsTheSong(Path file) {

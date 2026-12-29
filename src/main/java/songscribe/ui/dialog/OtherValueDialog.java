@@ -23,6 +23,7 @@ import java.util.function.UnaryOperator;
 
 import songscribe.binding.Property;
 import songscribe.checks.TestName;
+import songscribe.message.MessageCenter;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.component.Columns;
@@ -46,12 +47,19 @@ public final class OtherValueDialog extends StandardDialog<OtherValue, String> {
 
     private static final Columns FIELD_COLUMNS = new Columns(24);
 
-    private final NonBlankTextField field = new NonBlankTextField(FIELD_COLUMNS);
-    private final Property<String> text = Controls.text(field, Timing.WHILE_TYPING);
+    private final NonBlankTextField field;
+    private final Property<String> text;
     private final UnaryOperator<String> normalizer;
 
-    OtherValueDialog(MainFrame mainFrame, OtherValuePrompt prompt, DialogOps<OtherValue, ? super String> ops) {
+    OtherValueDialog(
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        OtherValuePrompt prompt,
+        DialogOps<OtherValue, ? super String> ops
+    ) {
         super(mainFrame, prompt.title(), ops);
+        field = new NonBlankTextField(messageCenter, FIELD_COLUMNS);
+        text = Controls.text(field, Timing.WHILE_TYPING);
         normalizer = prompt.normalizer();
 
         field.setName(VALUE_FIELD);

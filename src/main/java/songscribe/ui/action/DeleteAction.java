@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -32,14 +33,14 @@ import songscribe.ui.component.ScoreViewController;
 /** The command that deletes what is selected. */
 public final class DeleteAction extends ScoreFocusedEditAction {
 
-    public static DeleteAction createAction(MainFrame mainFrame) {
-        return new DeleteAction(mainFrame);
+    public static DeleteAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new DeleteAction(mainFrame, messageCenter);
     }
 
-    private DeleteAction(MainFrame mainFrame) {
+    private DeleteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DELETE)).withCommand("edit-delete"),
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_DELETE.get()).withCommand("edit-delete"),
             AvailabilityRules.DEFAULT.and(
                 Flag.DISABLE_WHEN_PLAYING,
                 // During a grace note entry a lyric is the only selectable thing, so this deletes a

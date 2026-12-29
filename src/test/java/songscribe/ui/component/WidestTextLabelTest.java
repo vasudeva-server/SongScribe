@@ -51,7 +51,7 @@ class WidestTextLabelTest extends UnitTest {
             Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC,
             Strings.LABEL_PREFS_PLAY_SCALE,
             Strings.LABEL_PREFS_STOP_SCALE
-        ).map(Strings::get);
+        ).map(Strings.PlainKey::get);
     }
 
     @ParameterizedTest(name = "{0}")

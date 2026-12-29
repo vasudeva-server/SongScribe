@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -76,7 +77,11 @@ class EditRefusalTest extends UnitTest {
     private static final class EventRecorder {
 
         private final List<String> events = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageSubscription subscription;
+
+        private EventRecorder(MessageCenter messageCenter) {
+            subscription = new MessageSubscription(messageCenter, this);
+        }
 
         @Handler
         void songDidChange(SongDidChangeNotification notification) {
@@ -88,8 +93,8 @@ class EditRefusalTest extends UnitTest {
             events.add(EDIT_WAS_REFUSED);
         }
 
-        static void whileRecording(Consumer<List<String>> body) {
-            var recorder = new EventRecorder();
+        static void whileRecording(MessageCenter messageCenter, Consumer<List<String>> body) {
+            var recorder = new EventRecorder(messageCenter);
 
             try {
                 body.accept(recorder.events);
@@ -190,8 +195,8 @@ class EditRefusalTest extends UnitTest {
         var before = SongReading.from(song);
         var revisionBefore = song.getRevision();
 
-        try (var undo = new SongUndo(song)) {
-            EventRecorder.whileRecording(events -> {
+        try (var undo = new SongUndo(song, messageCenter)) {
+            EventRecorder.whileRecording(messageCenter, events -> {
                 var outcome = song.edit(null, () -> {
                     song.whenAccepted(() -> events.add(FOLLOW_UP));
                     testCase.edit().accept(song);
@@ -223,18 +228,20 @@ class EditRefusalTest extends UnitTest {
     void testAnAcceptedEditRunsItsFollowUpsInTheOrderOfTheCallsBeforeTheSongDidChangeNotification() {
         var song = fastSong();
 
-        EventRecorder.whileRecording(events -> {
-            var outcome = song.edit(null, () -> {
-                // Out of range until the outer bracket ends: only the outermost bracket judges.
-                song.withModification(() -> setTempo(song, SLOWEST_BPM));
-                song.whenAccepted(() -> events.add(FIRST_FOLLOW_UP));
-                setTempo(song, SLIGHTLY_FASTER_BPM);
-                song.whenAccepted(() -> events.add(SECOND_FOLLOW_UP));
-            });
+        try (var undo = new SongUndo(song, messageCenter)) {
+            EventRecorder.whileRecording(messageCenter, events -> {
+                var outcome = song.edit(null, () -> {
+                    // Out of range until the outer bracket ends: only the outermost bracket judges.
+                    song.withModification(() -> setTempo(song, SLOWEST_BPM));
+                    song.whenAccepted(() -> events.add(FIRST_FOLLOW_UP));
+                    setTempo(song, SLIGHTLY_FASTER_BPM);
+                    song.whenAccepted(() -> events.add(SECOND_FOLLOW_UP));
+                });
 
-            assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
-            assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, SONG_DID_CHANGE);
-        });
+                assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
+                assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, SONG_DID_CHANGE);
+            });
+        }
     }
 
     @Test

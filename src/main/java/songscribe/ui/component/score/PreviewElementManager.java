@@ -99,6 +99,8 @@ public final class PreviewElementManager {
 
     private final ScoreView scoreView;
 
+    private final MessageCenter messageCenter;
+
     private final PreviewElementOverlay elementOverlay;
 
     private final GraceGlissandoPreviewOverlay graceGlissandoOverlay;
@@ -118,8 +120,9 @@ public final class PreviewElementManager {
     /**
      * @param scoreView already has its layout and its main panel, because this adds overlays to it
      */
-    public PreviewElementManager(ScoreView scoreView) {
+    public PreviewElementManager(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
+        this.messageCenter = messageCenter;
         elementOverlay = new PreviewElementOverlay(scoreView, this);
         graceGlissandoOverlay = new GraceGlissandoPreviewOverlay(scoreView, this);
         cursorHider = new PreviewCursorHider(elementOverlay);
@@ -182,7 +185,7 @@ public final class PreviewElementManager {
     }
 
     private void reportElementChange() {
-        MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
+        messageCenter.post(new PositionedPreviewDidChangeNotification(null));
         scoreView.editMode().getGraceEntry().previewDidChange();
     }
 
@@ -207,7 +210,7 @@ public final class PreviewElementManager {
         preview = new Unplaced(placed.element());
 
         if (placed.shown()) {
-            MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
+            messageCenter.post(new PositionedPreviewDidChangeNotification(null));
         }
 
         return placed.hover().line();
@@ -215,7 +218,7 @@ public final class PreviewElementManager {
 
     private void reportPlacedPreview() {
         if (preview instanceof Placed placed && placed.shown()) {
-            MessageCenter.post(new PositionedPreviewDidChangeNotification(placed.element()));
+            messageCenter.post(new PositionedPreviewDidChangeNotification(placed.element()));
         }
     }
 
@@ -529,7 +532,7 @@ public final class PreviewElementManager {
 
         // Not between two shown places, because the status bar must not be cleared between two pitches.
         if (wasShown && !isShown) {
-            MessageCenter.post(new PositionedPreviewDidChangeNotification(null));
+            messageCenter.post(new PositionedPreviewDidChangeNotification(null));
         }
 
         // The grace-note paths read the hovered pitch from the preview element itself.

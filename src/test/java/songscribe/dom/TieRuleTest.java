@@ -105,7 +105,7 @@ class TieRuleTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(line));
 
             var first = (NoteElement) line.getElement(ANCHOR);
@@ -175,7 +175,7 @@ class TieRuleTest extends UnitTest {
 
         addWithoutTracking(song, () -> beamOver(line, new ElementRange(ANCHOR, END)));
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> {
                 line.addElement(END, tied);
                 line.addTie(tied);
@@ -226,7 +226,7 @@ class TieRuleTest extends UnitTest {
             .as("the fixture reaches the case only if the tie crosses into the second line")
             .isTrue();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(song));
 
             assertThat(anchor.isTiedToNext()).isFalse();

@@ -33,9 +33,9 @@ public enum MusicSource implements CreditSource {
     OTHER(CreditForm.COLON, Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
 
     private final CreditForm creditForm;
-    private final String labelKey;
+    private final Strings.PlainKey labelKey;
 
-    MusicSource(CreditForm creditForm, String labelKey) {
+    MusicSource(CreditForm creditForm, Strings.PlainKey labelKey) {
         this.creditForm = creditForm;
         this.labelKey = labelKey;
     }
@@ -52,6 +52,6 @@ public enum MusicSource implements CreditSource {
 
     @Override
     public String toString() {
-        return Strings.get(labelKey);
+        return labelKey.get();
     }
 }

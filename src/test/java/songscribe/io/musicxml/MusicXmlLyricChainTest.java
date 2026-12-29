@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.EditRelay;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -228,9 +229,9 @@ class MusicXmlLyricChainTest extends UnitTest {
             .as("the fixture is repaired on its first load")
             .isNotEmpty();
 
-        var reloaded = parseResult(writeToString(loaded.song()));
+        var reloaded = parseResult(writeToString(EditRelay.open(loaded)));
 
         assertThat(reloaded.report().changes()).isEmpty();
-        assertThat(notation(reloaded.song())).isEqualTo(notation(loaded.song()));
+        assertThat(notation(EditRelay.open(reloaded))).isEqualTo(notation(EditRelay.open(loaded)));
     }
 }

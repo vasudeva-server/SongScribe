@@ -60,10 +60,12 @@ public enum SongFormat {
 
     /** The localized name of the format, without its extensions. */
     public String displayName() {
-        return Strings.get(switch (this) {
+        var key = switch (this) {
             case MUSICXML -> Strings.FILTER_MUSICXML;
             case LEGACY -> Strings.FILTER_SONGSCRIBE;
-        });
+        };
+
+        return key.get();
     }
 
     public static SongFormat saveFormat() {

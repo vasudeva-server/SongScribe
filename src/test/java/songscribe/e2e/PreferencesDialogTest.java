@@ -556,10 +556,10 @@ class PreferencesDialogTest extends E2ETest {
 
         assertThat(GuiActionRunner.execute(label::getText))
             .as("the scale label " + when)
-            .isEqualTo(Strings.get(click.labelKey));
+            .isEqualTo(click.labelKey.get());
         assertThat(GuiActionRunner.execute(() -> button.getToolTipText()))
             .as("the scale tooltip " + when)
-            .contains(Strings.get(click.tooltipKey));
+            .contains(click.tooltipKey.get());
     }
 
     private static Rectangle instrumentListBoundsIn(DialogFixture dialog) {
@@ -692,10 +692,10 @@ class PreferencesDialogTest extends E2ETest {
         PLAY(Strings.LABEL_PREFS_PLAY_SCALE, Strings.TOOLTIP_PLAY_INSTRUMENT),
         STOP(Strings.LABEL_PREFS_STOP_SCALE, Strings.TOOLTIP_STOP_INSTRUMENT);
 
-        private final String labelKey;
-        private final String tooltipKey;
+        private final Strings.PlainKey labelKey;
+        private final Strings.PlainKey tooltipKey;
 
-        ScaleClick(String labelKey, String tooltipKey) {
+        ScaleClick(Strings.PlainKey labelKey, Strings.PlainKey tooltipKey) {
             this.labelKey = labelKey;
             this.tooltipKey = tooltipKey;
         }

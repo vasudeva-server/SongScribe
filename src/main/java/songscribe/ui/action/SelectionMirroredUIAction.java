@@ -26,6 +26,7 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -33,8 +34,10 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract class SelectionMirroredUIAction extends MirroredUIAction {
 
-    protected SelectionMirroredUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected SelectionMirroredUIAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, presentation, rules);
     }
 
     @Handler

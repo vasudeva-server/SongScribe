@@ -778,8 +778,8 @@ class MessagesPanelTest extends E2ETest {
 
     private void assertControlsFollow(boolean shown, String when) {
         var button = messagesButton();
-        var showText = Strings.get(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP);
-        var hideText = Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP);
+        var showText = Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP.get();
+        var hideText = Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP.get();
 
         assertThat(panel.isMessagesPanelVisible()).as(when + ": the panel shows").isEqualTo(shown);
         assertThat(GuiActionRunner.execute(button::isSelected)).as(when + ": the button is selected").isEqualTo(shown);

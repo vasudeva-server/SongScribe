@@ -26,11 +26,12 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import songscribe.dom.EditOutcome;
 import songscribe.dom.Key;
@@ -47,6 +48,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeErrorTestHelper;
 import songscribe.font.SourceSans3Font;
 import songscribe.lookandfeel.AppLookAndFeel;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageCenterTestHelper;
 import songscribe.ui.OptionDialogs;
 
@@ -70,8 +72,16 @@ import static org.mockito.Mockito.when;
  * </ul>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@ExtendWith(MessageCenterTestHelper.class)
 public abstract class UnitTest {
+
+    @RegisterExtension
+    final MessageCenterTestHelper messageBus = new MessageCenterTestHelper();
+
+    /**
+     * The bus of this test class. A listener a test builds and never disposes stays registered on
+     * it, and it is discarded with the class.
+     */
+    protected final MessageCenter messageCenter = messageBus.messageCenter();
 
     private static final String FIXED_CLOCK_INSTANT = "2026-01-01T00:00:00Z";
 
@@ -118,6 +128,11 @@ public abstract class UnitTest {
             bannerShown = true;
             SongScribe.logBanner("SongScribe (Unit Tests)");
         }
+    }
+
+    @AfterAll
+    void shutDownMessageBus() {
+        messageBus.shutDown();
     }
 
     @AfterEach

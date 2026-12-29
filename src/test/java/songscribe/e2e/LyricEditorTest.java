@@ -426,7 +426,7 @@ class LyricEditorTest extends E2ETest {
 
         var alert = dialogs.awaitAlert(() -> lyrics.typeNow('_'));
 
-        alert.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_OTHER_LINE));
+        alert.requireMessage(Strings.ERROR_LINE_FULL_OTHER_LINE.get());
         dialogs.dismissAlert(alert);
         app.pause();
         lyrics.assertEditorOn(firstNoteOfSecondLine, "the editor stays open on the note");
@@ -646,8 +646,8 @@ class LyricEditorTest extends E2ETest {
             .isFalse();
 
         var question = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
-        question.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
-        dialogs.pressButton(question, Strings.get(Strings.BUTTON_DONT_SAVE));
+        question.requireTitle(Strings.CONFIRM_TITLE_SAVE_CHANGES.get());
+        dialogs.pressButton(question, Strings.BUTTON_DONT_SAVE.get());
     }
 
     @Test
@@ -658,7 +658,7 @@ class LyricEditorTest extends E2ETest {
 
         assertThat(dialogs.messageOf(alert))
             .as("the typed syllable leaves the song with no error, so Print is not refused")
-            .isEqualTo(Strings.get(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
+            .isEqualTo(Strings.ALERT_PRINT_NOT_IMPLEMENTED.get());
         dialogs.dismissAlert(alert);
     }
 
@@ -773,7 +773,7 @@ class LyricEditorTest extends E2ETest {
     }
 
     private void closeLineFullAlert(JOptionPaneFixture alert) {
-        alert.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_LYRIC));
+        alert.requireMessage(Strings.ERROR_LINE_FULL_LYRIC.get());
         dialogs.dismissAlert(alert);
         app.pause();
     }

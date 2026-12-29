@@ -21,8 +21,8 @@
 package songscribe.dom;
 
 /**
- * The one runner of a load: the whole of turning what a file reader builds into a song open for
- * editing, with the report of every change the load made to what the file said.
+ * The one runner of a load: the whole of turning what a file reader builds into a song ready to
+ * open for editing, with the report of every change the load made to what the file said.
  */
 public final class SongLoad {
 
@@ -43,9 +43,9 @@ public final class SongLoad {
     }
 
     /**
-     * A loaded song, open for editing, with the report of what the load changed. Only {@link
-     * SongLoad#run} makes one, so the song has passed every load stage, and the report is the
-     * report of that load.
+     * A loaded song that is not yet open for editing, with the report of what the load changed.
+     * Only {@link SongLoad#run} makes one, so the song has passed every load stage, and the report
+     * is the report of that load.
      */
     public static final class LoadedSong {
 
@@ -58,12 +58,22 @@ public final class SongLoad {
             this.report = report;
         }
 
-        public Song song() {
-            return song;
-        }
-
         public ChangeReport report() {
             return report;
+        }
+
+        public LineWidth lineWidth() {
+            return song.getLineWidth();
+        }
+
+        /**
+         * Must be called at most one time.
+         *
+         * @invariant the song is open for editing: an edit to it reaches {@code listener}
+         */
+        public Song openForEditing(EditListener listener) {
+            song.openForEditing(listener);
+            return song;
         }
     }
 
@@ -75,9 +85,7 @@ public final class SongLoad {
      *     through {@link Song#report}, in the order reported
      * @invariant the song has at least one line: when {@code build} adds none, the song has one empty
      *     line, and the report has no entry for it
-     * @invariant the song is open for editing: an edit to it records an undo entry and posts a
-     *     {@link songscribe.message.notification.SongDidChangeNotification}
-     * @invariant the load records nothing for undo and posts no notification
+     * @invariant the load records nothing for undo
      * @invariant each note whose offset {@code offsetLimits} limits holds the limited
      *     offset, and the report has one {@link ChangeHeading#NOTE_POSITIONS_CHANGED} entry for it,
      *     naming the note; the report has no such entry for any other note
@@ -105,7 +113,6 @@ public final class SongLoad {
         var song = load.song();
 
         new RawLoad(song, build.build(song)).settle().stamp().place().repair().limitOffsets(offsetLimits);
-        song.openForEditing();
 
         return new LoadedSong(song, load.buildReport());
     }

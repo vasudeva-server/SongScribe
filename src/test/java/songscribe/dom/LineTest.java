@@ -312,7 +312,7 @@ class LineTest extends UnitTest {
 
     @Test
     void testAppendingToTheLastLineOfASongKeepsTheTerminalLast() {
-        var song = new Song(SongFactory.TEST_LINE_WIDTH);
+        var song = EditRelay.blankSong(SongFactory.TEST_LINE_WIDTH);
         var line = lastLine(song);
         var terminal = line.getElement(terminalIndex(song));
 
@@ -521,17 +521,14 @@ class LineTest extends UnitTest {
     }
 
     @Test
-    void testAWriteInALoadLandsWithNoEditOpenAndRecordsNothing() {
+    void testAWriteInALoadLandsWithNoEditOpen() {
         var song = Song.newInLoad(testLayout()).song();
         var note = crotchet();
         addLines(song, draft -> draft.append(note));
         var fermata = new FermataAttachment();
-        BatchRecorder.whileRecording(song, recorder -> {
-            song.getLine(0).write(note, new ElementWrite.PutAttachment(fermata));
+        song.getLine(0).write(note, new ElementWrite.PutAttachment(fermata));
 
-            assertThat(note.findAttachment(fermata.kind())).isSameAs(fermata);
-            assertThat(recorder.mutationLists()).as("batches delivered").isEmpty();
-        });
+        assertThat(note.findAttachment(fermata.kind())).isSameAs(fermata);
     }
 
     /**

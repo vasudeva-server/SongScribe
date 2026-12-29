@@ -12,11 +12,66 @@ public final class Strings {
 
     private Strings() {}
 
-    public static String get(String key) {
-        return BUNDLE.getString(key);
+    private static String formatted(Key key, Object... args) {
+        return MessageFormat.format(BUNDLE.getString(key.name), args);
     }
 
-    public static String get(String key, Object... args) {
-        return MessageFormat.format(BUNDLE.getString(key), args);
+    /** A key of the string bundle. Its type states the arguments of its text. */
+    public abstract static sealed class Key {
+        private final String name;
+
+        private Key(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    public static final class PlainKey extends Key {
+        private PlainKey(String name) {
+            super(name);
+        }
+
+        public String get() {
+            return BUNDLE.getString(toString());
+        }
+    }
+
+    public static final class UnaryKey<A> extends Key {
+        private UnaryKey(String name) {
+            super(name);
+        }
+
+        public String format(A first) {
+            return formatted(this, first);
+        }
+    }
+
+    public static final class BinaryKey<A, B> extends Key {
+        private BinaryKey(String name) {
+            super(name);
+        }
+
+        public String format(A first, B second) {
+            return formatted(this, first, second);
+        }
+
+        /** The text with its placeholders, for an API that takes a pattern. */
+        public String pattern() {
+            return BUNDLE.getString(toString());
+        }
+    }
+
+    public static final class TernaryKey<A, B, C> extends Key {
+        private TernaryKey(String name) {
+            super(name);
+        }
+
+        public String format(A first, B second, C third) {
+            return formatted(this, first, second, third);
+        }
     }
 }

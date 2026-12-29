@@ -27,6 +27,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportStatus;
 
@@ -39,18 +40,18 @@ public final class ToggleMessagesAction extends MirroredUIAction {
 
     private static final int ICON_SIZE = 20;
 
-    public static ToggleMessagesAction createAction(MainFrame mainFrame) {
-        return new ToggleMessagesAction(mainFrame);
+    public static ToggleMessagesAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new ToggleMessagesAction(mainFrame, messageCenter);
     }
 
     // No DISABLE_WHEN_EDITING_TEXT: during an in-place text edit the editor, not the panel, holds
     // focus, so neither showing nor hiding the panel moves it and the edit goes on.
-    private ToggleMessagesAction(MainFrame mainFrame) {
+    private ToggleMessagesAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_MESSAGES))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_WINDOW_MESSAGES.get())
                 .withCommand("window-messages")
-                .withTooltip(Strings.get(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP))
+                .withTooltip(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP.get())
                 .withAccelerator(
                     KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK)
                 ),
@@ -65,7 +66,7 @@ public final class ToggleMessagesAction extends MirroredUIAction {
         setSelected(shown);
 
         var tooltipKey = shown ? Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP : Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP;
-        putValue(SHORT_DESCRIPTION, Strings.get(tooltipKey));
+        putValue(SHORT_DESCRIPTION, tooltipKey.get());
     }
 
     public void setStatus(ReportStatus status) {

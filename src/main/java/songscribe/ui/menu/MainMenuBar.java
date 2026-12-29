@@ -23,6 +23,7 @@ import javax.swing.JMenuBar;
 
 import com.formdev.flatlaf.util.SystemInfo;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 
@@ -31,8 +32,8 @@ import songscribe.ui.component.MainFrame;
  */
 public final class MainMenuBar extends JMenuBar {
 
-    public MainMenuBar(MainFrame mainFrame, Actions actions) {
-        add(new FileMenu(mainFrame, actions));
+    public MainMenuBar(MainFrame mainFrame, MessageCenter messageCenter, Actions actions) {
+        add(new FileMenu(mainFrame, messageCenter, actions));
         add(new EditMenu(actions));
         add(new NotationMenu(actions));
         add(new WindowMenu(actions));

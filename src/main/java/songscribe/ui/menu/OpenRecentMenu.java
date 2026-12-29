@@ -26,6 +26,7 @@ import javax.swing.JMenu;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.message.MessageCenter;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.component.MainFrame;
@@ -37,6 +38,7 @@ import songscribe.ui.component.MainFrame;
 final class OpenRecentMenu extends JMenu {
 
     private final MainFrame mainFrame;
+    private final MessageCenter messageCenter;
     private final Action clearRecentsAction;
 
     // The current generation of per-entry actions. Each subscribes itself to the bus in its
@@ -46,9 +48,10 @@ final class OpenRecentMenu extends JMenu {
 
     private final Bindings processBindings = new Bindings();
 
-    OpenRecentMenu(MainFrame mainFrame, Action clearRecentsAction) {
-        super(Strings.get(Strings.MENU_FILE_OPEN_RECENT));
+    OpenRecentMenu(MainFrame mainFrame, MessageCenter messageCenter, Action clearRecentsAction) {
+        super(Strings.MENU_FILE_OPEN_RECENT.get());
         this.mainFrame = mainFrame;
+        this.messageCenter = messageCenter;
         this.clearRecentsAction = clearRecentsAction;
         rebuild();
         processBindings.onNotify(RecentDocumentsManager.recents(), this::rebuild);
@@ -63,13 +66,13 @@ final class OpenRecentMenu extends JMenu {
 
         if (paths.isEmpty()) {
             openRecentActions = List.of();
-            add(new PlaceholderMenuItem(Strings.get(Strings.MENU_FILE_NO_RECENT_DOCUMENTS)));
+            add(new PlaceholderMenuItem(Strings.MENU_FILE_NO_RECENT_DOCUMENTS.get()));
         } else {
             var labels = recents.labels();
             var recentActions = new ArrayList<OpenRecentAction>(paths.size());
 
             for (var i = 0; i < paths.size(); i++) {
-                var recentAction = new OpenRecentAction(mainFrame, labels.get(i), paths.get(i));
+                var recentAction = new OpenRecentAction(mainFrame, messageCenter, labels.get(i), paths.get(i));
                 recentAction.updateEnabledState();
                 recentActions.add(recentAction);
             }

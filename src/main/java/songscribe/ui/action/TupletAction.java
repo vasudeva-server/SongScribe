@@ -24,6 +24,7 @@ import java.util.Locale;
 
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The command that gives the selection a tuplet of one {@link TupletGrade}. */
@@ -31,17 +32,17 @@ public final class TupletAction extends SelectionMirroredUIAction {
 
     private final TupletGrade grade;
 
-    public static TupletAction createAction(MainFrame mainFrame, TupletGrade grade) {
-        return new TupletAction(mainFrame, grade);
+    public static TupletAction createAction(MainFrame mainFrame, MessageCenter messageCenter, TupletGrade grade) {
+        return new TupletAction(mainFrame, messageCenter, grade);
     }
 
-    private TupletAction(MainFrame mainFrame, TupletGrade grade) {
+    private TupletAction(MainFrame mainFrame, MessageCenter messageCenter, TupletGrade grade) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ActionPresentation.named(getName(grade))
                 .withGlyphIcon("\uF376", 18)
                 .withCommand(grade.name().toLowerCase(Locale.ROOT))
-                .withTooltip(Strings.get(Strings.ACTION_TUPLET_TOOLTIP)),
+                .withTooltip(Strings.ACTION_TUPLET_TOOLTIP.get()),
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.MULTIPLE)
                 .onSelectedLine(LineRule.DISABLES)
@@ -59,14 +60,16 @@ public final class TupletAction extends SelectionMirroredUIAction {
     }
 
     private static String getName(TupletGrade grade) {
-        return Strings.get(switch (grade) {
+        var key = switch (grade) {
             case DUPLET -> Strings.ACTION_TUPLET_DUPLET;
             case TRIPLET -> Strings.ACTION_TUPLET_TRIPLET;
             case QUADRUPLET -> Strings.ACTION_TUPLET_QUADRUPLET;
             case QUINTUPLET -> Strings.ACTION_TUPLET_QUINTUPLET;
             case SEXTUPLET -> Strings.ACTION_TUPLET_SEXTUPLET;
             case SEPTUPLET -> Strings.ACTION_TUPLET_SEPTUPLET;
-        });
+        };
+
+        return key.get();
     }
 
     @Override

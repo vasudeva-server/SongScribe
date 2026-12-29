@@ -223,7 +223,7 @@ class HairpinSweepTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, EDITED));
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> {
                 switch (edit) {
                     case INSERTION -> line.addElement(EDITED_INTERIOR, bar(barType));
@@ -249,7 +249,7 @@ class HairpinSweepTest extends UnitTest {
 
         addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, testCase.hairpin()));
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(line));
 
             assertions.accept(line, reports);

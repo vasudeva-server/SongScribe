@@ -182,7 +182,7 @@ class AttachmentDialogTest extends E2ETest {
         undo.assertUnmodified(cleanTitle, "the fixture loads clean");
 
         var dialog = attachments.openDialog(dialogCase, bare);
-        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        dialogs.pressButton(dialog, Strings.LABEL_BUTTON_ADD.get());
 
         assertThat(attachments.valueAt(dialogCase, bare)).as("Add on an element carrying none writes").isNotNull();
         undo.assertOneUndoStep(dialogCase.undoLabelKeys().add(), cleanTitle);
@@ -197,11 +197,11 @@ class AttachmentDialogTest extends E2ETest {
         var bareNote = SongFixture.THREE_NOTES.at(Place.BARE_NOTE);
         var dialog = attachments.openDialog(TEMPO_CHANGE, bareNote);
 
-        var alert = dialogs.awaitAlertFromButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        var alert = dialogs.awaitAlertFromButton(dialog, Strings.LABEL_BUTTON_ADD.get());
 
         assertThat(dialogs.messageOf(alert))
             .as("the alert gives the reason")
-            .contains(Strings.get(Strings.ERROR_TEMPO_CHANGE_REDUNDANT));
+            .contains(Strings.ERROR_TEMPO_CHANGE_REDUNDANT.get());
         dialogs.dismissAlert(alert);
 
         assertThat(AppDriver.readOnEventThread(dialog.target()::isShowing)).as("the dialog stays open").isTrue();
@@ -267,7 +267,7 @@ class AttachmentDialogTest extends E2ETest {
 
         var dialog = attachments.openDialog(added, bareNote);
         changeTheOpenedValue.accept(dialog);
-        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        dialogs.pressButton(dialog, Strings.LABEL_BUTTON_ADD.get());
 
         assertThat(attachments.valueAt(added, bareNote)).as("the note holds the " + added).isNotNull();
         assertThat(app.isEnabled(added.action().get())).as("the command that edits the mark stays enabled")
@@ -349,7 +349,7 @@ class AttachmentDialogTest extends E2ETest {
         var dialog = attachments.openDialog(ANNOTATION, note);
         dialog.radioButton(AnnotationDialog.BELOW_STAFF_RADIO).click();
         dialog.textBox(AnnotationDialog.TEXT_AREA).setText(FIRST_TYPED_LINE + "\n" + SECOND_TYPED_LINE);
-        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        dialogs.pressButton(dialog, Strings.LABEL_BUTTON_ADD.get());
 
         var saved = attachments.valueAt(ANNOTATION, note);
         assertThat(saved).isInstanceOf(Annotation.class);
@@ -366,7 +366,7 @@ class AttachmentDialogTest extends E2ETest {
         dialog.textBox(AnnotationDialog.TEXT_AREA).setText(FIRST_TYPED_LINE + "\n" + SECOND_TYPED_LINE);
         dialog.radioButton(AnnotationDialog.ABOVE_STAFF_RADIO).click();
         dialog.textBox(AnnotationDialog.TEXT_AREA).requireText(FIRST_TYPED_LINE);
-        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        dialogs.pressButton(dialog, Strings.LABEL_BUTTON_ADD.get());
 
         var saved = attachments.valueAt(ANNOTATION, note);
         assertThat(saved).isInstanceOf(Annotation.class);
@@ -398,7 +398,7 @@ class AttachmentDialogTest extends E2ETest {
         var dialog = attachments.openDialog(ANNOTATION, noteLocation);
         selectLongestText(dialog);
         dialog.radioButton(AnnotationDialog.BELOW_STAFF_RADIO).click();
-        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+        dialogs.pressButton(dialog, Strings.LABEL_BUTTON_ADD.get());
     }
 
     /** The top of a line, in the coordinates of the viewport's view. */

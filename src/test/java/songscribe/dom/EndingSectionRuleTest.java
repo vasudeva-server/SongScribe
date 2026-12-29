@@ -142,7 +142,7 @@ class EndingSectionRuleTest extends UnitTest {
         var fixture = fixtureOf(testCase.anchorIndex(), testCase.lines());
         var song = fixture.song();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(song));
 
             assertThat(fixture.endingLine().spanRegistry().findEndings()).isEmpty();
@@ -159,7 +159,7 @@ class EndingSectionRuleTest extends UnitTest {
         var fixture = fixtureOf(testCase.anchorIndex(), testCase.lines());
         var song = fixture.song();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.edit().accept(song));
 
             assertThat(fixture.endingLine().spanRegistry().findEndings()).singleElement().isSameAs(fixture.ending());

@@ -84,7 +84,7 @@ class SpanLoadPassTest extends UnitTest {
         @MethodSource("addedCases")
         void testAPendingHairpinIsAddedWithItsKindAndBothOffsets(AddedCase testCase) throws RefusedSongException {
             var loaded = load(PITCH + " " + PITCH + " " + PITCH, line -> List.of(pending(testCase.kind(), line, SPAN)));
-            var line = loaded.song().getLine(LINE);
+            var line = EditRelay.open(loaded).getLine(LINE);
 
             assertThat(loaded.report().isEmpty()).isTrue();
             assertThat(line.spanRegistry().findSpans(Hairpin.class)).singleElement().satisfies(hairpin -> {
@@ -105,7 +105,7 @@ class SpanLoadPassTest extends UnitTest {
             throws RefusedSongException {
             var loaded = load(testCase.notation(), line -> List.of(pending(Hairpin.Kind.CRESCENDO, line, SPAN)));
 
-            assertThat(loaded.song().getLine(LINE).spanRegistry().findSpans(Hairpin.class)).isEmpty();
+            assertThat(EditRelay.open(loaded).getLine(LINE).spanRegistry().findSpans(Hairpin.class)).isEmpty();
             assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
                 ChangeHeading.HAIRPINS_REMOVED,
                 testCase.refusal(),
@@ -128,7 +128,8 @@ class SpanLoadPassTest extends UnitTest {
             var loaded = load(FOUR_NOTES,
                 line -> List.of(pending(first, line, SPAN), pending(second, line, OVERLAPPING_SPAN)));
 
-            assertThat(loaded.song().getLine(LINE).spanRegistry().findSpans(Hairpin.class)).singleElement().satisfies(hairpin -> {
+            assertThat(EditRelay.open(loaded)
+                .getLine(LINE).spanRegistry().findSpans(Hairpin.class)).singleElement().satisfies(hairpin -> {
                 assertThat(hairpin.getKind()).isEqualTo(first);
                 assertThat(hairpin.range()).isEqualTo(SPAN);
             });
@@ -219,7 +220,7 @@ class SpanLoadPassTest extends UnitTest {
         void testALoadKeepsEachWellFormedEndingAndReportsEachOneItDrops(EndingsCase testCase)
             throws RefusedSongException {
             var loaded = loadCompactSongWithEndings(testCase.endings(), STARTING_KEY, testCase.notation());
-            var line = loaded.song().getLine(0);
+            var line = EditRelay.open(loaded).getLine(0);
 
             assertThat(line.spanRegistry().findSpans(Ending.class)).extracting(Ending::getEndElement)
                 .containsExactlyInAnyOrderElementsOf(

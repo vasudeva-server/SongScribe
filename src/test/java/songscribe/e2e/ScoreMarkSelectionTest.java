@@ -420,7 +420,7 @@ class ScoreMarkSelectionTest extends E2ETest {
 
         var alert = dialogs.awaitAlert();
         assertThat(dialogs.messageOf(alert)).as("the alert gives the reason")
-            .contains(Strings.get(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE));
+            .contains(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE.get());
         alert.okButton().click();
         app.pause();
 

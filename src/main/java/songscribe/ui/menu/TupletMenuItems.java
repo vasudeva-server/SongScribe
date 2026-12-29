@@ -59,6 +59,6 @@ public final class TupletMenuItems {
     }
 
     static void addNoneItem(JPopupMenu popup) {
-        popup.add(new PlaceholderMenuItem(Strings.get(Strings.MENU_NOTATION_TUPLET_NONE)));
+        popup.add(new PlaceholderMenuItem(Strings.MENU_NOTATION_TUPLET_NONE.get()));
     }
 }

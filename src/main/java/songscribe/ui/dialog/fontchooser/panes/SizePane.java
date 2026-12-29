@@ -105,7 +105,7 @@ public class SizePane extends JPanel implements LabeledField.Composite {
         sizeSpinner.setName(FontDialog.SIZE_SPINNER);
         setupSpinnerEditor(sizeSpinner);
 
-        var spokenName = Strings.get(Strings.LABEL_FONT_SIZE);
+        var spokenName = Strings.LABEL_FONT_SIZE.get();
         sizeSpinner.getAccessibleContext().setAccessibleName(spokenName);
 
         // The text field takes the focus, and a screen reader speaks the name of what has the focus.

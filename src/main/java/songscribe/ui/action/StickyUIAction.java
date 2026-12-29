@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -30,8 +31,10 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract non-sealed class StickyUIAction extends SelectableUIAction {
 
-    protected StickyUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected StickyUIAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, presentation, rules);
     }
 
     @Override

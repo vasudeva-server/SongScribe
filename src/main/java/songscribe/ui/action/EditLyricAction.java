@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 import static java.awt.event.KeyEvent.VK_L;
@@ -41,17 +42,17 @@ public final class EditLyricAction extends UIAction {
             Flag.DISABLE_WHEN_SONG_EMPTY
         );
 
-    public static EditLyricAction createAction(MainFrame mainFrame) {
-        return new EditLyricAction(mainFrame);
+    public static EditLyricAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new EditLyricAction(mainFrame, messageCenter);
     }
 
-    private EditLyricAction(MainFrame mainFrame) {
+    private EditLyricAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_LYRIC))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_LYRIC.get())
                 .withGlyphIcon("\uEF6E", 22)
                 .withCommand("edit-lyric")
-                .withTooltip(Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP))
+                .withTooltip(Strings.ACTION_EDIT_LYRIC_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(VK_L, UIUtils.MENU_SHORTCUT_MASK)),
             RULES
         );

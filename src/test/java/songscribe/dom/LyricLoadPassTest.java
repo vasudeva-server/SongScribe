@@ -92,7 +92,7 @@ class LyricLoadPassTest extends UnitTest {
         throws RefusedSongException {
         var loaded = loadSong(testCase.lines().toArray(LineBuilder[]::new));
 
-        assertThat(notation(testCase.script(), loaded.song())).containsExactlyElementsOf(testCase.expected());
+        assertThat(notation(testCase.script(), EditRelay.open(loaded))).containsExactlyElementsOf(testCase.expected());
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.report());
     }
 
@@ -111,7 +111,7 @@ class LyricLoadPassTest extends UnitTest {
             new Lyric.Syllable(text("b"), SyllableEnd.CONTINUES));
 
         var loaded = loadSong(line -> line.append(note));
-        var lyrics = loaded.song().getLine(FIRST_LINE).getElement(0).getLyrics();
+        var lyrics = EditRelay.open(loaded).getLine(FIRST_LINE).getElement(0).getLyrics();
 
         assertThat(lyrics.values()).allSatisfy(lyric ->
             assertThat(lyric).isInstanceOfSatisfying(Lyric.Syllable.class, syllable ->
@@ -182,7 +182,7 @@ class LyricLoadPassTest extends UnitTest {
         var grace = pairedGrace(Script.LATIN, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
         var host = syllable(Script.BENGALI, "ta", SyllableEnd.WORD_END);
 
-        var song = loadSong(oneLine(grace, host).getFirst()).song();
+        var song = EditRelay.open(loadSong(oneLine(grace, host).getFirst()));
 
         assertThat(notation(Script.LATIN, song)).containsExactly(List.of("la_", "|", ""));
         assertThat(notation(Script.BENGALI, song)).containsExactly(List.of("ta_", "|", ""));

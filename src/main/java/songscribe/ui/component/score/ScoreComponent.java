@@ -36,7 +36,7 @@ import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.dialog.SongSettingsDialog;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 /**
  * Abstract base class for the components that draw the score view's song.
@@ -115,7 +115,7 @@ public abstract class ScoreComponent extends JComponent {
         super.paintComponent(g);
 
         var g2 = (Graphics2D) g;
-        GraphicUtils.setRenderingHints(g2);
+        RenderingQuality.apply(g2);
         render(g2);
     }
 

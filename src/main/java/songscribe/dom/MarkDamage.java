@@ -49,14 +49,14 @@ public enum MarkDamage implements ChangeReason {
      */
     NORMAL_NOTES(Strings.REPORT_REASON_DAMAGED_NORMAL_NOTES);
 
-    private final String key;
+    private final Strings.PlainKey key;
 
-    MarkDamage(String key) {
+    MarkDamage(Strings.PlainKey key) {
         this.key = key;
     }
 
     @Override
     public String text() {
-        return Strings.get(key);
+        return key.get();
     }
 }

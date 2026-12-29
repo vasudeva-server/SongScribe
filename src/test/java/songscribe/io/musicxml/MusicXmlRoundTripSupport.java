@@ -33,6 +33,7 @@ import org.audiveris.proxymusic.ScorePartwise;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.UnitTest;
+import songscribe.dom.EditRelay;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
@@ -539,7 +540,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     static Song parse(String xml) throws Exception {
-        return parseResult(xml).song();
+        return EditRelay.open(parseResult(xml));
     }
 
     static SongLoad.LoadedSong parseResult(String xml) throws Exception {

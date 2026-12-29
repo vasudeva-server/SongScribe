@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -36,14 +37,14 @@ public final class SaveAction extends UIAction {
     // waits for its host.
     static final AvailabilityRules SAVE_RULES = AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING);
 
-    public static SaveAction createAction(MainFrame mainFrame) {
-        return new SaveAction(mainFrame);
+    public static SaveAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new SaveAction(mainFrame, messageCenter);
     }
 
-    private SaveAction(MainFrame mainFrame) {
+    private SaveAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FILE_SAVE.get())
                 .withCommand("save")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK)),
             SAVE_RULES

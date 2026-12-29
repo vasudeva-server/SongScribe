@@ -31,6 +31,7 @@ import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.ReportedChange;
@@ -101,7 +102,7 @@ class LegacyDamagedMarkTest extends UnitTest {
     void testATupletTakesTheNumberTheFileStatesAndANumberNoTupletHasIsReported(NumberCase testCase) throws Exception {
         var loaded = readLegacy(document("0,2" + testCase.number() + ';', ""));
 
-        assertThat(loaded.song().getLine(0).spanRegistry().findSpans(Tuplet.class))
+        assertThat(EditRelay.open(loaded).getLine(0).spanRegistry().findSpans(Tuplet.class))
             .extracting(Tuplet::getGrade)
             .containsExactlyElementsOf(testCase.tuplets());
         assertThat(loaded.report().changes())
@@ -113,7 +114,7 @@ class LegacyDamagedMarkTest extends UnitTest {
     void testADynamicOfAnUnknownTypeIsDroppedAndReported() throws Exception {
         var loaded = readLegacy(document("", emptyTag("dynamic", "type", "UNKNOWN")));
 
-        assertThat(loaded.song().getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
+        assertThat(EditRelay.open(loaded).getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.DYNAMICS_REMOVED, MarkDamage.UNREADABLE, FIRST_LINE));
     }
@@ -121,9 +122,9 @@ class LegacyDamagedMarkTest extends UnitTest {
     @Test
     void testAnAnnotationWithNoTextIsDroppedAndTheRestOfTheLineIsKept() throws Exception {
         var emptyAnnotation = element(AnnotationIO.XML_ANNOTATION, element(AnnotationIO.XML_NAME, ""));
-        var unannotated = readLegacy(document("", "")).song().getLine(0);
+        var unannotated = EditRelay.open(readLegacy(document("", ""))).getLine(0);
 
-        var line = readLegacy(document("", emptyAnnotation)).song().getLine(0);
+        var line = EditRelay.open(readLegacy(document("", emptyAnnotation))).getLine(0);
 
         assertThat(line.elementCount()).isEqualTo(unannotated.elementCount());
         assertThat(line.getElement(0).findAttachment(AttachmentKind.ANNOTATION)).isNull();

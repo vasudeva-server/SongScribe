@@ -20,17 +20,16 @@
 
 package songscribe.ui;
 
+
 import java.util.ArrayList;
 import java.util.List;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.DialogVisibilityDidChangeNotification;
+import songscribe.binding.Bindings;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,12 +40,13 @@ class VisibleDialogsTest extends UnitTest {
     private static final class RecordingListener {
         private final List<Dialogs> received = new ArrayList<>();
         private final List<Boolean> anyAtDelivery = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final Bindings bindings = new Bindings();
 
-        @Handler
-        void onDialogVisibilityDidChange(DialogVisibilityDidChangeNotification notification) {
-            received.add(notification.dialogs());
-            anyAtDelivery.add(VisibleDialogs.any());
+        private RecordingListener() {
+            bindings.onNotify(VisibleDialogs.dialogs(), () -> {
+                received.add(VisibleDialogs.dialogs().get());
+                anyAtDelivery.add(VisibleDialogs.any());
+            });
         }
     }
 
@@ -61,7 +61,7 @@ class VisibleDialogsTest extends UnitTest {
 
     @AfterEach
     void leaveNoWindowCounted() {
-        listener.subscription.dispose();
+        listener.bindings.dispose();
         first.close();
         second.close();
     }

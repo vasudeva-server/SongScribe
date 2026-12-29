@@ -75,7 +75,7 @@ public final class StartingMarkPrompt {
             .orElse(null);
     }
 
-    private static String markNameKey(MetronomeAttachment mark) {
+    private static Strings.PlainKey markNameKey(MetronomeAttachment mark) {
         return switch (mark) {
             case TempoChangeAttachment _ -> Strings.CONFIRM_STARTING_TEMPO_TEMPO;
             case BeatChangeAttachment _ -> Strings.CONFIRM_STARTING_TEMPO_BEAT;

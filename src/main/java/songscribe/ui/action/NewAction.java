@@ -25,6 +25,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -32,14 +33,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class NewAction extends UIAction {
 
-    public static NewAction createAction(MainFrame mainFrame) {
-        return new NewAction(mainFrame);
+    public static NewAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new NewAction(mainFrame, messageCenter);
     }
 
-    private NewAction(MainFrame mainFrame) {
+    private NewAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_NEW))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FILE_NEW.get())
                 .withCommand("new-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)

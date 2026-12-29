@@ -40,7 +40,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
@@ -60,7 +60,7 @@ public final class StatusBar extends ToolbarSurfacePanel {
     private final JLabel baseLabel = new JLabel(EMPTY_CONTENT);
     private final JLabel octaveDurationLabel = new JLabel();
 
-    public StatusBar(ScoreView scoreView, Actions actions) {
+    public StatusBar(ScoreView scoreView, Actions actions, MessageCenter messageCenter) {
         super(new GridBagLayout());
         setOpaque(true);
         setBorder(BorderFactory.createCompoundBorder(
@@ -88,7 +88,7 @@ public final class StatusBar extends ToolbarSurfacePanel {
         zoomConstraints.anchor = GridBagConstraints.LINE_END;
         add(new ZoomStatusBarPanel(scoreView, actions), zoomConstraints);
 
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     @Handler
@@ -119,7 +119,7 @@ public final class StatusBar extends ToolbarSurfacePanel {
         baseLabel.setText(pitch.pitchClass().name());
 
         octaveDurationLabel.setText(
-            Strings.get(Strings.STATUS_BAR_OCTAVE_DURATION, pitch.octave(), getDurationText(note))
+            Strings.STATUS_BAR_OCTAVE_DURATION.format( pitch.octave(), getDurationText(note))
         );
         octaveDurationLabel.setVisible(true);
     }

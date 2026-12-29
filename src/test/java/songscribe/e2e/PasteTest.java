@@ -82,8 +82,8 @@ class PasteTest extends E2ETest {
             app.clickAt(score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
 
             var alert = dialogs.awaitAlert();
-            alert.requireTitle(Strings.get(Strings.ALERT_TITLE_INSERT_ERROR));
-            assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.get(Strings.ERROR_LINE_FULL_PASTE));
+            alert.requireTitle(Strings.ALERT_TITLE_INSERT_ERROR.get());
+            assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.ERROR_LINE_FULL_PASTE.get());
             dialogs.dismissAlert(alert);
 
             assertThat(score.isPlacementPending()).as("the user can pick another point").isTrue();
@@ -107,7 +107,7 @@ class PasteTest extends E2ETest {
             app.clickAt(score.insertionPointBefore(fixture.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
 
             var prompt = dialogs.awaitAlert();
-            prompt.requireTitle(Strings.get(Strings.CONFIRM_TITLE_STARTING_TEMPO));
+            prompt.requireTitle(Strings.CONFIRM_TITLE_STARTING_TEMPO.get());
             dialogs.pressButtonWithKey(prompt, Strings.BUTTON_UPDATE);
 
             assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the note is pasted")

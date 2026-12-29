@@ -41,6 +41,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -58,8 +59,8 @@ class ActionReflectorTest extends UnitTest {
     private static final class RestDescribingAction extends ToggleUIAction
         implements UIAction.EntryChooser<StaffElement>, UIAction.SelectionApplicable<StaffElement> {
 
-        private RestDescribingAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
+        private RestDescribingAction(MainFrame mainFrame, MessageCenter messageCenter) {
+            super(mainFrame, messageCenter, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
         }
 
         @Override
@@ -100,14 +101,14 @@ class ActionReflectorTest extends UnitTest {
 
     @BeforeEach
     void setUp() {
-        var env = MockEnvHelper.setupMockEnv();
-        action = new RestDescribingAction(env.frame());
+        var env = MockEnvHelper.setupMockEnv(messageCenter);
+        action = new RestDescribingAction(env.frame(), messageCenter);
         action.updateEnabledState();
         button = new JToggleButton(action);
         coordinator = env.coordinator();
         // A reflector stays on the message bus for the life of the process, so the reflector of an
         // earlier test still answers each message. It must not reach the action of this test.
-        var reflector = new ActionReflector(coordinator, env.score().editMode().getEntryState());
+        var reflector = new ActionReflector(coordinator, env.score().editMode().getEntryState(), messageCenter);
         reflector.setActions(List.of(action));
         when(env.score().getActionReflector()).thenReturn(reflector);
         lineOfNotes = lineOf(crotchet(), crotchet());
@@ -117,7 +118,7 @@ class ActionReflectorTest extends UnitTest {
         var elementRange = selection == null ? null : selection.elementRange();
         when(coordinator.selection()).thenReturn(selection);
         when(coordinator.getSelectedElementRange()).thenReturn(elementRange);
-        MessageCenter.post(new MusicSelectionDidChangeNotification());
+        messageCenter.post(new MusicSelectionDidChangeNotification());
     }
 
     @Test
@@ -161,7 +162,9 @@ class ActionReflectorTest extends UnitTest {
         select(Selection.Range.single(line, 0));
         assertThat(action.isSelected()).as("lit while the element is a note").isFalse();
 
-        song.withModification(() -> line.setElement(0, crotchetRest()));
+        try (var undo = new SongUndo(song, messageCenter)) {
+            song.withModification(() -> line.setElement(0, crotchetRest()));
+        }
 
         assertThat(action.isSelected()).as("lit when the element is a rest").isTrue();
     }

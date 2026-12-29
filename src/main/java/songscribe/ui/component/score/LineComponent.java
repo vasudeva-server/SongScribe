@@ -52,6 +52,7 @@ import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
+import songscribe.message.MessageCenter;
 import songscribe.lint.LintMark;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
@@ -79,6 +80,8 @@ public class LineComponent extends ScoreComponent
 
     private final Line line;
 
+    private final MessageCenter messageCenter;
+
     /** {@code null} if none is playing. */
     private LineHighlights.@Nullable Playing playing;
 
@@ -97,7 +100,7 @@ public class LineComponent extends ScoreComponent
 
     private final LineSelectionHandler selectionHandler = new LineSelectionHandler(this);
 
-    private final LinePointer linePointer = new LinePointer(this);
+    private final LinePointer linePointer;
 
     private final LineRenderer lineRenderer = new LineRenderer(this);
 
@@ -111,9 +114,11 @@ public class LineComponent extends ScoreComponent
     /** {@code null} before the first preview that displaces this line. */
     private @Nullable DisplacedLayout displacedLayout = null;
 
-    LineComponent(ScoreView scoreView, Line line) {
+    LineComponent(ScoreView scoreView, Line line, MessageCenter messageCenter) {
         super(scoreView);
         this.line = line;
+        this.messageCenter = messageCenter;
+        linePointer = new LinePointer(this, messageCenter);
 
         addMouseMotionListener(this);
 
@@ -500,7 +505,7 @@ public class LineComponent extends ScoreComponent
         return switch (clickHit) {
             case HitTarget.Attribution _ -> openSongSettingsAt(SongSettingsDialog.Section.ATTRIBUTION);
             case HitTarget.SongTempo _ -> {
-                SongTempoController.edit(MainFrame.of(this), getSong());
+                SongTempoController.edit(MainFrame.of(this), messageCenter, getSong());
                 yield true;
             }
             case null, default -> false;
@@ -512,7 +517,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        return AttachmentDialogController.edit(MainFrame.of(this), attachmentHit);
+        return AttachmentDialogController.edit(MainFrame.of(this), messageCenter, attachmentHit);
     }
 
     private boolean editDoubleClickedKeyChange(MouseEvent e) {

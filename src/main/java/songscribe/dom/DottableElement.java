@@ -52,8 +52,8 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
 
         return switch (dots) {
             case NONE -> typeLabel;
-            case ONE -> Strings.get(Strings.LABEL_ELEMENT_DOTTED) + ' ' + typeLabel;
-            case TWO -> Strings.get(Strings.LABEL_ELEMENT_DOUBLE_DOTTED) + ' ' + typeLabel;
+            case ONE -> Strings.LABEL_ELEMENT_DOTTED.get() + ' ' + typeLabel;
+            case TWO -> Strings.LABEL_ELEMENT_DOUBLE_DOTTED.get() + ' ' + typeLabel;
         };
     }
 

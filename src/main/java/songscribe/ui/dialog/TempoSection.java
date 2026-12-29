@@ -37,6 +37,7 @@ import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 import songscribe.dom.TextRule;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
@@ -78,17 +79,23 @@ class TempoSection extends JPanel {
     /**
      * @param bindings disposed with the dialog that shows this section
      */
-    TempoSection(MainFrame mainFrame, OtherValuePrompt prompt, Bindings bindings, List<String> descriptions) {
+    TempoSection(
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        OtherValuePrompt prompt,
+        Bindings bindings,
+        List<String> descriptions
+    ) {
         tempoTypeCombo = BeatUnitCellRenderer.createCombo();
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
         tempoSpinner.setName(TEMPO_SPINNER);
 
         showOnlyDescriptionCheckBox = new JCheckBox(
-            Strings.get(Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION)
+            Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION.get()
         );
         showOnlyDescriptionCheckBox.setName(TEMPO_SHOW_ONLY_DESCRIPTION);
 
-        tempoDescriptionCombo = new OtherValueComboBox(mainFrame, prompt, descriptions);
+        tempoDescriptionCombo = new OtherValueComboBox(mainFrame, messageCenter, prompt, descriptions);
         tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
         beat = Controls.selectedItem(tempoTypeCombo);

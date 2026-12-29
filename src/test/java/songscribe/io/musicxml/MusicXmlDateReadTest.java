@@ -33,6 +33,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReason.DatedPart;
 import songscribe.dom.CreditedName;
+import songscribe.dom.EditRelay;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 
@@ -141,7 +142,7 @@ class MusicXmlDateReadTest extends UnitTest {
     void testEachDateIsJudgedByTheYearsOfItsOwnNameAndOneTheSongDoesNotHoldAsStatedIsReported(DateCase testCase)
         throws Exception {
         var success = parseResult(scoreWithDates(testCase.creators(), testCase.music(), testCase.words()));
-        var attribution = success.song().getMetadata().attribution();
+        var attribution = EditRelay.open(success).getMetadata().attribution();
 
         assertThat(attribution.music().credit().date()).isEqualTo(testCase.expectedMusic());
         assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());

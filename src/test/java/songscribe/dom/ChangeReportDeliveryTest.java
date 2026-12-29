@@ -79,7 +79,7 @@ class ChangeReportDeliveryTest extends UnitTest {
     void testOneEditDeliversOneReportHoldingEveryRemoval() {
         var song = fixtureSong();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> makeEveryKindOfRemoval(song));
 
             assertThat(reports.reports()).singleElement().satisfies(ChangeReportDeliveryTest::assertHoldsEveryRemoval);
@@ -91,7 +91,7 @@ class ChangeReportDeliveryTest extends UnitTest {
         var song = fixtureSong();
         var line = song.getLine(FIRST_LINE);
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> {
                 line.removeRange(ElementRange.single(OPENER_INDEX));
                 song.withModification(() -> trillOver(line, REPLACING_TRILL).addTo());
@@ -109,7 +109,7 @@ class ChangeReportDeliveryTest extends UnitTest {
     void testAnEditThatChangesNothingOnItsOwnDeliversAnEmptyReport() {
         var song = songOfQuavers(LINE_LENGTH);
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> song.getLine(FIRST_LINE).removeRange(ElementRange.single(DELETED_INDEX)));
 
             assertThat(reports.allReports()).singleElement().satisfies(report -> assertThat(report.isEmpty()).isTrue());
@@ -140,7 +140,7 @@ class ChangeReportDeliveryTest extends UnitTest {
     void testReportNeitherThrowsNorRecordsWhileTrackingIsSuspended() {
         var song = fixtureSong();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withoutMutationTracking(() -> makeEveryKindOfRemoval(song));
 
             assertThat(reports.reports()).isEmpty();

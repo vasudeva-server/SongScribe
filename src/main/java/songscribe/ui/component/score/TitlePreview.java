@@ -27,7 +27,7 @@ import javax.swing.JComponent;
 
 import songscribe.dom.Ss;
 import songscribe.ui.ViewScale;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 /**
  * Shows unsaved title or subtitle text as the page draws it, at its natural size: no zoom
@@ -63,7 +63,7 @@ public final class TitlePreview extends JComponent {
         super.paintComponent(g);
 
         var g2 = (Graphics2D) g;
-        GraphicUtils.setRenderingHints(g2);
+        RenderingQuality.apply(g2);
         titleText.draw(g2, block(), getWidth());
     }
 

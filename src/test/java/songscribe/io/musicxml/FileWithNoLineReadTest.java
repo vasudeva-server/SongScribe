@@ -27,6 +27,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.EditRelay;
 import songscribe.dom.Key;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +58,7 @@ class FileWithNoLineReadTest extends UnitTest {
     @MethodSource("readerCases")
     void testADocumentWithNoLineOpensWithOneEmptyLineAndReportsNothing(ReaderCase testCase) throws Exception {
         var result = testCase.read().load();
-        var song = result.song();
+        var song = EditRelay.open(result);
 
         assertThat(song.getLines()).hasSize(1);
         assertThat(song.getLines().getFirst().effectiveElementCount())
@@ -68,6 +69,6 @@ class FileWithNoLineReadTest extends UnitTest {
 
     @Test
     void testTheLineTakesTheKeyThatALegacyDocumentStates() throws Exception {
-        assertThat(readLegacy(LEGACY_DOCUMENT).song().getStartingKey()).isEqualTo(LEGACY_KEY);
+        assertThat(EditRelay.open(readLegacy(LEGACY_DOCUMENT)).getStartingKey()).isEqualTo(LEGACY_KEY);
     }
 }

@@ -34,7 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -153,7 +153,7 @@ class TextMeasurementTest extends UnitTest {
         var graphics = image.createGraphics();
 
         try {
-            GraphicUtils.setRenderingHints(graphics);
+            RenderingQuality.apply(graphics);
             graphics.setColor(Color.WHITE);
             graphics.setFont(font);
             graphics.drawString(text, originX, baselineY);

@@ -20,6 +20,7 @@
 
 package songscribe.ui.component;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import javax.swing.SwingUtilities;
@@ -30,7 +31,7 @@ import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.TieReach;
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
@@ -69,7 +70,7 @@ import songscribe.util.Debounce;
  */
 final class ScoreViewRefresh {
 
-    private static final int REPAINT_DEBOUNCE_DELAY_MS = 300;
+    private static final Duration REPAINT_DEBOUNCE_DELAY = Duration.ofMillis(300);
 
     /**
      * Must stay above {@link HandlerPriority#HIGH}: every other handler of a song change that reads
@@ -81,12 +82,12 @@ final class ScoreViewRefresh {
     private final SelectionCoordinator selectionCoordinator;
     private final Debounce repaintDebounce;
 
-    ScoreViewRefresh(ScoreView score, SelectionCoordinator selectionCoordinator) {
+    ScoreViewRefresh(ScoreView score, SelectionCoordinator selectionCoordinator, MessageCenter messageCenter) {
         this.score = score;
         this.selectionCoordinator = selectionCoordinator;
-        repaintDebounce = Debounce.rescheduling(REPAINT_DEBOUNCE_DELAY_MS, score::repaint);
+        repaintDebounce = Debounce.rescheduling(REPAINT_DEBOUNCE_DELAY, score::repaint);
 
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     @Handler

@@ -32,7 +32,6 @@ import javax.swing.ToolTipManager;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.error.RuntimeError;
-import songscribe.util.Utils;
 
 /** A tooltip of the app: sections, each shown below the one before it. */
 public record ToolTip(List<Section> sections) {
@@ -116,9 +115,7 @@ public record ToolTip(List<Section> sections) {
             var html = "<strong>" + UIUtils.plainTextHtml(heading) + "</strong>";
 
             if (accelerator != null) {
-                var modifiers = Utils.getPlatformModifiersString(accelerator);
-                var keyName = Utils.getPlatformKeyString(accelerator);
-                html += "&nbsp;&nbsp;(" + UIUtils.plainTextHtml(modifiers + keyName) + ')';
+                html += "&nbsp;&nbsp;(" + UIUtils.plainTextHtml(AcceleratorText.of(accelerator)) + ')';
             }
 
             return html + "<br>" + UIUtils.plainTextHtml(description);

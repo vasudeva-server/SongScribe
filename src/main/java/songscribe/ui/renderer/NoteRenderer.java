@@ -34,7 +34,6 @@ import songscribe.layout.DotGeometry;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.NoteGeometry;
 import songscribe.layout.StemGeometry;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /** Renders a note: its head, stem, flags, dots, ledger lines and accidental. */
@@ -96,7 +95,7 @@ public final class NoteRenderer {
         var stemWidthSs = StemMetrics.thicknessSs();
 
         // Both stem directions keep their exact (sub-pixel) position. The score draws glyphs with
-        // FRACTIONALMETRICS_ON (GraphicUtils.setRenderingHints), so the notehead's origin is NOT
+        // FRACTIONALMETRICS_ON (RenderingQuality.apply), so the notehead's origin is NOT
         // snapped to an integer device pixel; rounding the stem to one would shift it off the
         // notehead edge it is meant to sit flush with, and drag beam ends — derived from the same
         // stem center — out of alignment with it.
@@ -166,7 +165,7 @@ public final class NoteRenderer {
 
     private static void drawLedgerLine(Graphics2D g2, NoteGeometry.LedgerExtentSs extent, double ySs) {
         var line = new Line2D.Double(extent.leftSs(), ySs, extent.rightSs(), ySs);
-        GraphicUtils.drawRoundedLine(g2, line, LedgerLine.THICKNESS_SS);
+        RoundStrokes.drawRoundedLine(g2, line, LedgerLine.THICKNESS_SS);
     }
 
     private static void renderAccidental(Graphics2D g2, NoteElement note) {

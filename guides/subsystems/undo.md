@@ -17,7 +17,7 @@ Read `ModificationSession` first.
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `OpName`
-- `EditRecorder`
+- `EditListener`
 - `ModifiedStateDidChangeNotification`
 - `songscribe.undo`
 - `UndoRedoAction`

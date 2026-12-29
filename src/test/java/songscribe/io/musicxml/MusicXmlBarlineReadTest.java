@@ -28,6 +28,7 @@ import org.audiveris.proxymusic.RightLeftMiddle;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.SongFactory;
@@ -65,7 +66,7 @@ class MusicXmlBarlineReadTest extends UnitTest {
                 + plainBarline(BarStyle.LIGHT_HEAVY, endingMark(EndingNumber.SECOND, MusicXmlRoundTripSupport.TYPE_STOP))));
 
         assertThat(result.report().changes()).isEmpty();
-        var line = result.song().getLine(FIRST_LINE_INDEX);
+        var line = EditRelay.open(result).getLine(FIRST_LINE_INDEX);
         assertThat(line.spanRegistry().getSpans()).singleElement().isInstanceOf(Ending.class);
 
         var ending = (Ending) line.spanRegistry().getSpans().get(0);
@@ -80,7 +81,7 @@ class MusicXmlBarlineReadTest extends UnitTest {
             middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)
                 + NEW_SYSTEM_PRINT
                 + shownBarline(RightLeftMiddle.LEFT, BackwardForward.FORWARD) +middleCEighth()));
-        var song = result.song();
+        var song = EditRelay.open(result);
 
         assertThat(typesOf(song.getLine(FIRST_LINE_INDEX).getElements())).contains(ElementType.REPEAT_RIGHT);
         assertThat(typesOf(song.getLine(SECOND_LINE_INDEX).getElements())).contains(ElementType.REPEAT_LEFT);
@@ -114,7 +115,8 @@ class MusicXmlBarlineReadTest extends UnitTest {
         var result = parseResult(scoreWithMeasureBody(
             middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)));
 
-        assertThat(typesOf(result.song().getLine(FIRST_LINE_INDEX).getElements())).contains(ElementType.REPEAT_RIGHT);
+        assertThat(typesOf(EditRelay.open(result).getLine(FIRST_LINE_INDEX).getElements()))
+            .contains(ElementType.REPEAT_RIGHT);
     }
 
     private static List<ElementType> typesOf(List<? extends StaffElement> elements) {

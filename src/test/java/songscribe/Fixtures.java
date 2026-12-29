@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.EditRelay;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
@@ -66,7 +67,7 @@ public final class Fixtures {
 
     /** The parsed song of a fixture, as {@link #load} reads it. */
     public static Song song(String fixtureName) throws URISyntaxException {
-        return load(fixtureName).song();
+        return EditRelay.open(load(fixtureName));
     }
 
     /**

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.UnitTest;
 import songscribe.dom.Ss;
+import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentWasSavedNotification;
 
@@ -44,11 +45,11 @@ class SongDocumentTest extends UnitTest {
 
     @Test
     void testASuccessfulSaveGivesTheDocumentTheFileAndLeavesItUnmodified(@TempDir Path directory) throws IOException {
-        var document = SongDocument.blank();
+        var document = SongDocument.blank(messageCenter);
         var file = directory.resolve("saved.musicxml").toFile();
         modify(document);
 
-        try (var saves = new SavedFileRecorder(document)) {
+        try (var saves = new SavedFileRecorder(document, messageCenter)) {
             document.saveTo(file);
 
             assertThat(saves.files()).containsExactly(file);
@@ -61,7 +62,7 @@ class SongDocumentTest extends UnitTest {
 
     @Test
     void testAFailedSaveKeepsTheFileAndTheModifiedState(@TempDir Path directory) throws IOException {
-        var document = SongDocument.blank();
+        var document = SongDocument.blank(messageCenter);
         var file = directory.resolve("saved.musicxml").toFile();
         document.saveTo(file);
         var unwritable = directory.resolve("missing").resolve("other.musicxml").toFile();
@@ -85,9 +86,9 @@ class SongDocumentTest extends UnitTest {
         private final List<@Nullable File> files = new ArrayList<>();
 
         @MustBeClosed
-        SavedFileRecorder(SongDocument document) {
+        SavedFileRecorder(SongDocument document, MessageCenter messageCenter) {
             this.document = document;
-            subscription = new MessageSubscription(this);
+            subscription = new MessageSubscription(messageCenter, this);
         }
 
         @Handler

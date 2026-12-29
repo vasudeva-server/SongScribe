@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.EditRelay;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRange;
@@ -81,7 +82,7 @@ class OriginalVersionReadTest extends UnitTest {
 
     @Test
     void testTheNotesOfEachLineAndTheHeaderAreRead() throws Exception {
-        var song = readLegacy(originalDocument(HEADER_TAGS, TWO_LINES_OF_TWO_NOTES)).song();
+        var song = EditRelay.open(readLegacy(originalDocument(HEADER_TAGS, TWO_LINES_OF_TWO_NOTES)));
 
         assertThat(notePositions(song.getLine(FIRST_LINE_INDEX)))
             .containsExactly(FIRST_NOTE_POSITION_SP, SECOND_NOTE_POSITION_SP);
@@ -101,7 +102,7 @@ class OriginalVersionReadTest extends UnitTest {
             originalTempoChange(SECOND_LINE_SECOND_NOTE_POSITION, CHANGED_TEMPO_SPEED));
 
         var loaded = readLegacy(document);
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
         var changed = song.getLine(SECOND_LINE_INDEX).getElements().stream()
             .filter(element -> element.findAttachment(AttachmentKind.METRONOME) != null)
             .toList();
@@ -127,7 +128,7 @@ class OriginalVersionReadTest extends UnitTest {
             originalTempoChange(POSITION_AFTER_LAST_NOTE, CHANGED_TEMPO_SPEED));
 
         var loaded = readLegacy(document);
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         for (var index = 0; index < song.lineCount(); index++) {
             assertThat(song.getLine(index).getElements())

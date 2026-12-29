@@ -51,7 +51,7 @@ class DialogControllerTest extends UnitTest {
         var equalTempo = tempo(beat, beatsPerMinute);
         var redescribedTempo = Tempo.DEFAULT;
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             assertThat(controller.ops().submit().apply(redescribedTempo))
                 .as("the refusal of a redundant tempo change")
                 .isInstanceOf(ValidationFailure.class);

@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import songscribe.UnitTest;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 
@@ -153,7 +154,8 @@ class SongRenderer extends UnitTest {
     }
 
     private void renderAll(List<Song> songs, ImageWriter writer) {
-        var view = new ScoreView(SongDocument.blank());
+        var messageCenter = new MessageCenter();
+        var view = new ScoreView(SongDocument.blank(messageCenter), messageCenter);
 
         // Swing lays out only a component tree that has a peer. Packing gives it one without showing it.
         var frame = new JFrame();

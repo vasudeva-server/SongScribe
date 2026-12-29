@@ -31,6 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,8 +46,8 @@ class StickyUIActionTest extends UnitTest {
 
         private int applyCount = 0;
 
-        private CountingAction(MainFrame mainFrame) {
-            super(mainFrame, ActionPresentation.named("counting"), AvailabilityRules.DEFAULT);
+        private CountingAction(MainFrame mainFrame, MessageCenter messageCenter) {
+            super(mainFrame, messageCenter, ActionPresentation.named("counting"), AvailabilityRules.DEFAULT);
         }
 
         @Override
@@ -88,7 +89,7 @@ class StickyUIActionTest extends UnitTest {
 
     @BeforeEach
     void setUp() {
-        action = new CountingAction(MockEnvHelper.setupMockEnv().frame());
+        action = new CountingAction(MockEnvHelper.setupMockEnv(messageCenter).frame(), messageCenter);
         action.updateEnabledState();
         menuItem = new JCheckBoxMenuItem(action);
     }

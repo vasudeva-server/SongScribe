@@ -31,13 +31,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeReport;
+import songscribe.dom.EditRelay;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.MessageCenter;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
+import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -47,7 +48,7 @@ import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 /** How long {@link LastInsertion#get} holds a placed element. */
 class LastInsertionLifetimeTest extends UnitTest {
 
-    private final LastInsertion lastInsertion = new LastInsertion();
+    private final LastInsertion lastInsertion = new LastInsertion(messageCenter);
     private StaffElement placed;
     private Song song;
 
@@ -55,6 +56,8 @@ class LastInsertionLifetimeTest extends UnitTest {
     void setUp() {
         placed = crotchet();
         song = songOfLines(List.of(placed, finalDoubleBarline()));
+        // A song announces its edits through its undo history.
+        EditRelay.of(song).attach(new UndoHistory(ChangeReport.EMPTY, messageCenter));
     }
 
     @Test
@@ -84,13 +87,13 @@ class LastInsertionLifetimeTest extends UnitTest {
         }
     }
 
-    private static Stream<ClearCase> clearCases() {
+    private Stream<ClearCase> clearCases() {
         return Stream.of(
             new ClearCase("a change of the song that places nothing", LastInsertionLifetimeTest::changeSong),
             new ClearCase("a change of mode",
-                _ -> MessageCenter.post(new ModeDidChangeNotification(Mode.SELECT))),
+                _ -> messageCenter.post(new ModeDidChangeNotification(Mode.SELECT))),
             new ClearCase("a change of document",
-                _ -> MessageCenter.post(new DocumentDidLoadNotification(ChangeReport.EMPTY)))
+                _ -> messageCenter.post(new DocumentDidLoadNotification(ChangeReport.EMPTY)))
         );
     }
 

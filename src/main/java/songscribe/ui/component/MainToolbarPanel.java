@@ -29,6 +29,7 @@ import javax.swing.Box;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -42,13 +43,13 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
 
     private static final int MIN_GAP_BEFORE_PLAYBACK_VIEW_PX = 40;
 
-    public MainToolbarPanel(Actions actions, PlaybackActions playbackActions) {
+    public MainToolbarPanel(Actions actions, PlaybackActions playbackActions, MessageCenter messageCenter) {
         super(new BorderLayout());
         // The line below the toolbar belongs to the toolbar, so it runs across the window above
         // both the score and the Messages panel.
         setBorder(new ThemeAwareMatteBorder(Set.of(Side.TOP, Side.BOTTOM), FlatLafKey.TOOLBAR_SEPARATOR_COLOR));
         var toolsPanel = createRowPanel();
-        toolsPanel.add(createUnseparatedToolbarPanel(createModeToolbar(actions)));
+        toolsPanel.add(createUnseparatedToolbarPanel(createModeToolbar(actions, messageCenter)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createDurationToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createDotRestToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createAccidentalToolbar(actions)));
@@ -97,8 +98,8 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
         return toolbar;
     }
 
-    private static Toolbar createModeToolbar(Actions actions) {
-        return toolbarOf(new ModeCycleButton(actions));
+    private static Toolbar createModeToolbar(Actions actions, MessageCenter messageCenter) {
+        return toolbarOf(new ModeCycleButton(actions, messageCenter));
     }
 
     private static Toolbar createDurationToolbar(Actions actions) {

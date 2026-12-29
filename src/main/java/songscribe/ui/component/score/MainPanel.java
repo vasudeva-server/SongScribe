@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Ss;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
@@ -52,7 +53,7 @@ public class MainPanel extends JPanel {
 
     private final ScoreView scoreView;
 
-    public MainPanel(ScoreView scoreView) {
+    public MainPanel(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setOpaque(false);
@@ -67,7 +68,7 @@ public class MainPanel extends JPanel {
         subtitleComponent = new TitleComponent(scoreView, TitleKind.SUBTITLE);
         subtitleComponent.setAlignmentX(CENTER_ALIGNMENT);
 
-        staffPanel = new StaffPanel(scoreView);
+        staffPanel = new StaffPanel(scoreView, messageCenter);
         staffPanel.setAlignmentX(CENTER_ALIGNMENT);
 
         lyricBlocksComponent = new LyricBlocksComponent(scoreView);

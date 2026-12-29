@@ -601,7 +601,7 @@ class KeyInheritanceTest extends UnitTest {
         @Test
         void testALineWhoseOwnKeyEqualsItsInheritedKeyLoadsWithNoKeyOfItsOwn() throws RefusedSongException {
             var loaded = loadSong(SongFactory.noteLine(DOCUMENT_KEY), SongFactory.noteLine(DOCUMENT_KEY), SongFactory.noteLine(OTHER_KEY));
-            var song = loaded.song();
+            var song = EditRelay.open(loaded);
 
             assertThat(song.getLine(FIRST_LINE).getKey()).isEqualTo(DOCUMENT_KEY);
             assertThat(song.getLine(SECOND_LINE).getKey()).isNull();
@@ -611,7 +611,7 @@ class KeyInheritanceTest extends UnitTest {
 
         @Test
         void testADocumentWhoseFirstLineNamesNoKeyLoadsInTheDefaultKey() throws RefusedSongException {
-            var song = loadSong(SongFactory.noteLine()).song();
+            var song = EditRelay.open(loadSong(SongFactory.noteLine()));
 
             assertThat(song.getLine(FIRST_LINE).getKey()).isEqualTo(Key.DEFAULT);
         }

@@ -38,14 +38,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * States the rule that nothing at runtime checks: a class that handles messages registers
- * through {@link MessageSubscription}, either by holding one or by calling
- * {@link MessageSubscription#addProcessListener}. A class declaring {@link Handler} methods
+ * with a bus, either by holding a {@link MessageSubscription} or by calling
+ * {@link MessageCenter#addProcessListener}. A class declaring {@link Handler} methods
  * that does neither is never seen by the bus and fails silently.
  *
  * <p>The scan reads the compiled classes rather than source text so it sees the truth the JVM
  * sees, and loads each class without initializing it — running static initializers would
- * construct the message bus, the action constants and other process-global state as a side
- * effect of the scan.
+ * construct the action constants and other process-global state as a side effect of the scan.
  */
 class SubscriptionOwnershipTest extends UnitTest {
 
@@ -60,7 +59,7 @@ class SubscriptionOwnershipTest extends UnitTest {
      * contains it exactly when the bytes do.
      */
     private static final String HANDLER_INTERNAL_NAME = "net/engio/mbassy/listener/Handler";
-    private static final String SUBSCRIPTION_INTERNAL_NAME = "songscribe/message/MessageSubscription";
+    private static final String MESSAGE_CENTER_INTERNAL_NAME = "songscribe/message/MessageCenter";
     private static final String ADD_PROCESS_LISTENER_METHOD_NAME = "addProcessListener";
 
     private static List<Class<?>> classesNamingHandler() throws IOException {
@@ -127,7 +126,7 @@ class SubscriptionOwnershipTest extends UnitTest {
     }
 
     /**
-     * Whether the class or a superclass calls {@link MessageSubscription#addProcessListener}.
+     * Whether the class or a superclass calls {@link MessageCenter#addProcessListener}.
      * A call site names the method in the constant pool of the class that makes it, and a
      * subclass's pool does not repeat what its superclass's holds, so each is read on its own.
      */
@@ -136,17 +135,17 @@ class SubscriptionOwnershipTest extends UnitTest {
             .filter(current -> current.getName().startsWith(SCANNED_PACKAGE_DIR))
             .map(SubscriptionOwnershipTest::classFileOf)
             .map(SubscriptionOwnershipTest::constantPoolTextOf)
-            .anyMatch(constantPoolText -> constantPoolText.contains(SUBSCRIPTION_INTERNAL_NAME)
+            .anyMatch(constantPoolText -> constantPoolText.contains(MESSAGE_CENTER_INTERNAL_NAME)
                 && constantPoolText.contains(ADD_PROCESS_LISTENER_METHOD_NAME));
     }
 
     @Test
-    void testEveryClassThatHandlesMessagesRegistersThroughMessageSubscription() throws IOException {
+    void testEveryClassThatHandlesMessagesRegistersWithABus() throws IOException {
         var violations = classesNamingHandler().stream()
             .filter(SubscriptionOwnershipTest::handlesMessages)
             .filter(type -> !ownsSubscription(type) && !registersForProcess(type))
             .map(type -> type.getName() + " declares @Handler methods but neither holds a "
-                + "MessageSubscription nor calls MessageSubscription.addProcessListener in its hierarchy")
+                + "MessageSubscription nor calls MessageCenter.addProcessListener in its hierarchy")
             .toList();
 
         assertThat(violations).isEmpty();

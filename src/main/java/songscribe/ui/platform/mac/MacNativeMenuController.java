@@ -28,7 +28,7 @@ import net.engio.mbassy.listener.Handler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 
@@ -52,13 +52,13 @@ public class MacNativeMenuController {
     private final List<MemorySegment> managedItems;
 
     /** Call it once: nothing releases what it creates. */
-    public static void install() {
-        new MacNativeMenuController();
+    public static void install(MessageCenter messageCenter) {
+        new MacNativeMenuController(messageCenter);
     }
 
-    private MacNativeMenuController() {
+    private MacNativeMenuController(MessageCenter messageCenter) {
         managedItems = ObjC.onMainThread(MacNativeMenuController::collectManagedItems);
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     @Handler()

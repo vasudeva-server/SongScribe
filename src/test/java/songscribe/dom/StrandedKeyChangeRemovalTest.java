@@ -102,7 +102,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
         var annotation = bar.findAttachment(AttachmentKind.ANNOTATION);
         var before = SongReading.from(song);
 
-        ReportRecorder.whileRecording(reportRecorder -> {
+        ReportRecorder.whileRecording(song, reportRecorder -> {
             BatchRecorder.whileRecording(song, batchRecorder -> {
                 song.withModification(() -> testCase.edit().edit().accept(song));
 

@@ -11,7 +11,7 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Use only the abbreviations `dpi`, `pdf`, `svg`, `midi`, `abc` and `px`; ask before introducing another.
 - Make the first segment the group, separate groups with blank lines, and insert a new key in alphabetical position within its group.
 - Reference a key through its generated constant: the key uppercased with dots to underscores.
-- Pass a `Strings.*` constant to `Strings.get`, never a raw string literal.
+- Read a string through its constant: `get()` for literal text, `format(...)` for a pattern. The type of the constant states the arguments.
 - Search `strings.properties` for an existing key before adding one, because two keys for one text can come to differ.
 - Write the literal text `Strings.<CONSTANT>` in a Java file under `src/main/java` in the change that adds the key, because the build fails on a key that no production source reads.
 - Delete a key when the code that used it goes, because the build fails with the list of dead keys.
@@ -32,7 +32,7 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Escape a literal leading space: `dialog.song.settings.the.first = \ the first`.
 - Use HTML in a value only for a styled label, never for a tooltip.
 - Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which a `ToolTip.Section` combines.
-- Call `Strings.get(key)` for literal text and `Strings.get(key, args...)` for a `MessageFormat` pattern, because only the varargs form does `MessageFormat` processing.
+- Number the placeholders of a pattern from 0 with no gap, three at most, because the build fails otherwise.
 - Write a number inline in the pattern, as `{0,number,0.00}`, never pre-formatted in Java.
 - Write a plural as a choice: `{0,choice,0#No notes|1#1 note|1<{0} notes}`.
 - Use a curly apostrophe in a pattern value, because a straight `'` quotes literal text and a `{0}` inside it does not expand.

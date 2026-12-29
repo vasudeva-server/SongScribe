@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRange;
 import songscribe.dom.Lyric;
 import songscribe.dom.ReportedChange;
@@ -89,7 +90,7 @@ class LyricNumberReadTest extends UnitTest {
     @MethodSource("numberedScripts")
     void testALyricNumberLoadsAsItsScriptAndWritesBackWithTheSameNumber(NumberedScript numbered)
         throws Exception {
-        var song = parseResult(scoreWithLyricNumbered(numbered.number())).song();
+        var song = EditRelay.open(parseResult(scoreWithLyricNumbered(numbered.number())));
 
         var lyric = song.getLine(FIRST_LINE_INDEX).getElement(0).getLyricForScript(numbered.script());
         assertThat(lyric).as("the lyric loads as the script its number names")
@@ -130,7 +131,7 @@ class LyricNumberReadTest extends UnitTest {
     void testALyricWhoseNumberNamesNoScriptIsDroppedAndReportedOnce(ReaderCase testCase) throws Exception {
         var result = testCase.read().load();
 
-        assertThat(result.song().getLine(FIRST_LINE_INDEX).getElement(0).getLyrics())
+        assertThat(EditRelay.open(result).getLine(FIRST_LINE_INDEX).getElement(0).getLyrics())
             .as("the song loads without the lyric")
             .isEmpty();
         assertThat(result.report().changes()).containsExactly(new ReportedChange(

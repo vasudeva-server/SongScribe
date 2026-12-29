@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import javax.swing.JRootPane;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -37,8 +38,10 @@ public abstract sealed class SelectableUIAction extends UIAction
 
     { putValue(SELECTED_KEY, false); }
 
-    protected SelectableUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected SelectableUIAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, presentation, rules);
     }
 
     @Override

@@ -34,6 +34,7 @@ import songscribe.error.RuntimeError;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -53,10 +54,10 @@ public final class ZoomAction extends UIAction {
     // Never disposed: the action lives for the process.
     private final Bindings bindings = new Bindings();
 
-    public static ZoomAction createZoomInAction(MainFrame mainFrame) {
+    public static ZoomAction createZoomInAction(MainFrame mainFrame, MessageCenter messageCenter) {
         var action = new ZoomAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_IN))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_ZOOM_IN.get())
                 .withGlyphIcon("\uEF18", ZOOM_ICON_SIZE)
                 .withCommand("zoom-in")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
@@ -71,10 +72,10 @@ public final class ZoomAction extends UIAction {
         return action;
     }
 
-    public static ZoomAction createZoomOutAction(MainFrame mainFrame) {
+    public static ZoomAction createZoomOutAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ZoomAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_OUT))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_ZOOM_OUT.get())
                 .withGlyphIcon("\uEF16", ZOOM_ICON_SIZE)
                 .withCommand("zoom-out")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
@@ -83,11 +84,11 @@ public final class ZoomAction extends UIAction {
     }
 
     private ZoomAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         ActionPresentation presentation,
         Function<ZoomPercent, @Nullable ZoomStop> nextStop
     ) {
-        super(mainFrame, presentation, ZOOM_RULES);
+        super(mainFrame, messageCenter, presentation, ZOOM_RULES);
 
         this.nextStop = nextStop;
         bindings.onNotify(getScoreView().zoomPercent(), this::updateEnabledState);

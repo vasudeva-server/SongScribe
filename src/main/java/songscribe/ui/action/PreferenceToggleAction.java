@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -48,8 +49,10 @@ public final class PreferenceToggleAction extends ToggleUIAction {
         }
     }
 
-    public PreferenceToggleAction(MainFrame mainFrame, Definition definition, AvailabilityRules rules) {
-        super(mainFrame, definition.presentation(), rules);
+    public PreferenceToggleAction(
+        MainFrame mainFrame, MessageCenter messageCenter, Definition definition, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, definition.presentation(), rules);
         var prefsKey = definition.prefsKey();
         setSelected(Prefs.get(prefsKey));
 

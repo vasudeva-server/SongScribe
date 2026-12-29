@@ -105,7 +105,7 @@ public final class OpNames {
         return OpName.of(common, types.size());
     }
 
-    private static String removeKey(ElementType.Kind kind) {
+    private static Strings.UnaryKey<Number> removeKey(ElementType.Kind kind) {
         return switch (kind) {
             case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_REMOVE_NOTE;
             case REST -> Strings.ACTION_EDIT_OP_REMOVE_REST;

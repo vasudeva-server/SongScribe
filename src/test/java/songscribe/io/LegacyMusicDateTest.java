@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 
@@ -77,7 +78,8 @@ class LegacyMusicDateTest extends UnitTest {
     void testTheMusicDateHoldsWhatIsADateAndTheLoadReportsWhatIsNot(DateCase testCase) throws Exception {
         var loaded = readLegacy(testCase.document());
 
-        assertThat(loaded.song().getMetadata().attribution().music().credit().date()).isEqualTo(testCase.expected());
+        assertThat(EditRelay.open(loaded)
+            .getMetadata().attribution().music().credit().date()).isEqualTo(testCase.expected());
         assertThat(reasonsReportedUnder(loaded.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }
 

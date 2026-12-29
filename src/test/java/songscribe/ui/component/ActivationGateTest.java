@@ -134,7 +134,7 @@ class ActivationGateTest extends UnitTest {
     @BeforeEach
     void subscribe() {
         recorder.posted.clear();
-        subscription = new MessageSubscription(recorder);
+        subscription = new MessageSubscription(messageCenter, recorder);
     }
 
     @AfterEach
@@ -145,7 +145,7 @@ class ActivationGateTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     void testInstalledGateTakesPressesWhileInTheBackgroundOrArmed(Case testCase) {
-        var gate = new ActivationGate();
+        var gate = new ActivationGate(messageCenter);
         var rootPane = new JRootPane();
         gate.install(rootPane);
 
@@ -157,7 +157,7 @@ class ActivationGateTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("casesBeforeInstall")
     void testInstallShowsWhatHappenedBeforeIt(Case testCase) {
-        var gate = new ActivationGate();
+        var gate = new ActivationGate(messageCenter);
         var rootPane = new JRootPane();
 
         testCase.steps().forEach(step -> apply(gate, rootPane, step));

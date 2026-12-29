@@ -43,6 +43,7 @@ import songscribe.binding.WritableValue;
 import songscribe.dom.MonthStyle;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
+import songscribe.message.MessageCenter;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
@@ -74,7 +75,7 @@ final class SongSettingsDateInputRow extends JPanel {
 
         @Override
         public String toString() {
-            return month == null ? Strings.get(Strings.MONTH_NONE) : MonthStyle.FULL.nameOf(month);
+            return month == null ? Strings.MONTH_NONE.get() : MonthStyle.FULL.nameOf(month);
         }
     }
 
@@ -99,12 +100,11 @@ final class SongSettingsDateInputRow extends JPanel {
     }
 
     private final Supplier<PersonYears> years;
-    private final NumericTextField yearField =
-        new NumericTextField(YEAR_FIELD_COLUMNS, this::yearRange, PartialDate.YEAR_DIGITS);
+    private final NumericTextField yearField;
     private final JComboBox<MonthChoice> monthCombo = uneditableCombo(MonthChoice.all());
     private final JComboBox<DayChoice> dayCombo = uneditableCombo(DayChoice.upTo(DAYS_IN_LONGEST_MONTH));
-    private final ObservableValue<String> typedYear = Controls.typedText(yearField);
-    private final Property<String> year = Controls.text(yearField, Timing.ON_COMMIT);
+    private final ObservableValue<String> typedYear;
+    private final Property<String> year;
     private final Property<MonthChoice> month = Controls.selectedItem(monthCombo);
     private final Property<DayChoice> day = Controls.selectedItem(dayCombo);
 
@@ -118,16 +118,26 @@ final class SongSettingsDateInputRow extends JPanel {
      *     when a property that it read changes, so a name read straight from a control would leave
      *     the month and day lists enabled or disabled for the previous name.
      */
-    SongSettingsDateInputRow(Bindings bindings, Names names, Supplier<PersonYears> years, JLabel yearLabel) {
+    SongSettingsDateInputRow(
+        MessageCenter messageCenter,
+        Bindings bindings,
+        Names names,
+        Supplier<PersonYears> years,
+        JLabel yearLabel
+    ) {
         super(new FlowLayout(FlowLayout.LEFT, 0, 0));
         this.years = years;
+        yearField = new NumericTextField(
+            messageCenter, YEAR_FIELD_COLUMNS, this::yearRange, PartialDate.YEAR_DIGITS);
+        typedYear = Controls.typedText(yearField);
+        year = Controls.text(yearField, Timing.ON_COMMIT);
         setAlignmentX(Component.LEFT_ALIGNMENT);
         yearField.setName(names.year());
         monthCombo.setName(names.month());
         dayCombo.setName(names.day());
         add(LabeledField.beside(yearLabel, yearField));
-        add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_MONTH), monthCombo));
-        add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_DAY), dayCombo));
+        add(LabeledField.beside(Strings.DIALOG_SONG_SETTINGS_MONTH.get(), monthCombo));
+        add(LabeledField.beside(Strings.DIALOG_SONG_SETTINGS_DAY.get(), dayCombo));
 
         // From the year as it is typed, because Swing picks the next control for Tab before the year
         // field commits, and passes over a disabled one.

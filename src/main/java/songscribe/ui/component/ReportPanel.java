@@ -60,7 +60,6 @@ import songscribe.binding.ValueProperty;
 import songscribe.dom.ChangeReport;
 import songscribe.font.MusescoreIconFont;
 import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
@@ -73,8 +72,8 @@ import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
 import songscribe.report.ReportRows;
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.SvgIcons;
 import songscribe.ui.UIUtils;
-import songscribe.util.GraphicUtils;
 
 /**
  * The Messages panel at the right side of the main window: lists what the song changed on its own
@@ -120,16 +119,18 @@ public final class ReportPanel extends JPanel {
 
     private final ScoreView scoreView;
     private final DefaultListModel<ReportRow> model = new DefaultListModel<>();
-    private final JList<ReportRow> list = new ReportList(model, Strings.get(Strings.REPORT_NONE));
+    private final JList<ReportRow> list = new ReportList(model, Strings.REPORT_NONE.get());
 
     private final ValueProperty<ReportStatus> status = new ValueProperty<>(ReportStatus.EMPTY);
 
     private ChangeReport changeReport = ChangeReport.EMPTY;
 
     private final MessagesSplit messagesSplit;
+    private final MessageCenter messageCenter;
 
-    ReportPanel(MessagesSplit messagesSplit, ScoreView scoreView) {
+    ReportPanel(MessagesSplit messagesSplit, ScoreView scoreView, MessageCenter messageCenter) {
         super(new BorderLayout());
+        this.messageCenter = messageCenter;
         this.messagesSplit = messagesSplit;
         this.scoreView = scoreView;
 
@@ -156,12 +157,12 @@ public final class ReportPanel extends JPanel {
             }
         });
 
-        var titleLabel = new JLabel(Strings.get(Strings.REPORT_TITLE));
+        var titleLabel = new JLabel(Strings.REPORT_TITLE.get());
         titleLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "semibold");
 
         var hideButton = new JButton(HIDE_ICON);
         hideButton.setFont(MusescoreIconFont.font());
-        hideButton.setToolTipText(Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP));
+        hideButton.setToolTipText(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP.get());
         hideButton.addActionListener(_ -> messagesSplit.hideMessagesPanel());
         Toolbar.showAsToolbarButton(hideButton);
 
@@ -175,7 +176,7 @@ public final class ReportPanel extends JPanel {
         add(headerPanel, BorderLayout.NORTH);
         add(new JScrollPane(list), BorderLayout.CENTER);
 
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     public ObservableValue<ReportStatus> status() {
@@ -209,7 +210,7 @@ public final class ReportPanel extends JPanel {
 
     private void showSelectedMark() {
         var mark = list.getSelectedValue() instanceof LintRow lintRow ? lintRow.mark() : null;
-        MessageCenter.post(new LintMarkSelectionDidChangeNotification(mark));
+        messageCenter.post(new LintMarkSelectionDidChangeNotification(mark));
     }
 
     private void showRows(ChangeReport report) {
@@ -376,10 +377,10 @@ public final class ReportPanel extends JPanel {
         private final List<WrappingText> parts = List.of(headingText, locationText, descriptionText);
         private final JPanel textPanel = new JPanel();
         private final JLabel badgeLabel = new JLabel();
-        private final Icon lintBadge = GraphicUtils.getScaledSVGIcon(LINT_BADGE, LINT_BADGE_SIZE);
+        private final Icon lintBadge = SvgIcons.scaled(LINT_BADGE, LINT_BADGE_SIZE);
 
         // The themed badge takes the color of the label's foreground, so it follows the selection.
-        private final Icon changeBadge = GraphicUtils.getScaledThemedSVGIcon(CHANGE_BADGE, CHANGE_BADGE_SIZE);
+        private final Icon changeBadge = SvgIcons.themed(CHANGE_BADGE, CHANGE_BADGE_SIZE);
 
         private int cellWidth = 0;
 

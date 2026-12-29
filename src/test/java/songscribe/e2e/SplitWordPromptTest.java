@@ -95,18 +95,18 @@ class SplitWordPromptTest extends E2ETest {
     private JOptionPaneFixture insertALineAfterTheFirst() {
         score.selectLine(ScoreDriver.FIRST_LINE);
 
-        var insertAfter = Strings.get(Strings.MENU_EDIT_INSERT_LINE_AFTER);
+        var insertAfter = Strings.MENU_EDIT_INSERT_LINE_AFTER.get();
         var prompt = dialogs.awaitAlertFromMenu(insertAfter, item -> insertAfter.equals(item.getText()));
-        assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(Strings.CONFIRM_INSERT_LINE_SPLITS_WORD));
+        assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.CONFIRM_INSERT_LINE_SPLITS_WORD.get());
 
         return prompt;
     }
 
-    private JOptionPaneFixture deleteLine(int lineIndex, String messageKey) {
+    private JOptionPaneFixture deleteLine(int lineIndex, Strings.PlainKey messageKey) {
         score.selectLine(lineIndex);
 
         var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
-        assertThat(dialogs.messageOf(prompt)).isEqualTo(Strings.get(messageKey));
+        assertThat(dialogs.messageOf(prompt)).isEqualTo(messageKey.get());
 
         return prompt;
     }

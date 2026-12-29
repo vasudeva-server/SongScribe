@@ -35,6 +35,7 @@ import songscribe.UnitTest;
 import songscribe.dom.Beam;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
@@ -137,7 +138,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     void testASpanOpeningOnOneLineAndClosingOnTheNextIsDropped(CrossLineCase testCase) throws Exception {
         var result = parseResult(scoreWithMeasureBody(testCase.markupSplitBeforeLastNote(NEW_SYSTEM_PRINT)));
 
-        assertThat(result.song().getLines())
+        assertThat(EditRelay.open(result).getLines())
             .as("a line holds its own spans, so a span across two lines has no line to live on")
             .hasSize(CROSS_LINE_COUNT)
             .allSatisfy(line -> assertThat(line.spanRegistry().getSpans()).isEmpty());
@@ -216,7 +217,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
         var result = parseResult(scoreWithMeasureBody(testCase.markup()));
 
         assertThat(result.report().changes()).containsExactly(testCase.expected());
-        assertThat(result.song().getLines().stream()
+        assertThat(EditRelay.open(result).getLines().stream()
             .flatMap(line -> line.getElements().stream())
             .filter(element -> isPlayedElement(element.getType().kind()))
             .count()).isEqualTo(testCase.noteCount());
@@ -229,7 +230,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
                 + NEW_SYSTEM_PRINT
                 + wedge(MusicXmlRoundTripSupport.WEDGE_CRESCENDO) + middleCEighth()
                 + wedge(MusicXmlRoundTripSupport.TYPE_STOP) + middleCEighth()));
-        var song = result.song();
+        var song = EditRelay.open(result);
 
         assertThat(song.getLine(FIRST_LINE).spanRegistry().getSpans()).isEmpty();
         assertThat(song.getLine(SECOND_LINE).spanRegistry().getSpans()).singleElement().isInstanceOf(Hairpin.class);

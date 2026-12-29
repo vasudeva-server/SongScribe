@@ -29,22 +29,23 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The entry of the breath mark. */
 public final class BreathMarkAction extends ElementTypeAction {
 
-    public static BreathMarkAction createAction(MainFrame mainFrame) {
-        return new BreathMarkAction(mainFrame);
+    public static BreathMarkAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new BreathMarkAction(mainFrame, messageCenter);
     }
 
-    private BreathMarkAction(MainFrame mainFrame) {
+    private BreathMarkAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.BREATH_MARK,
-            ActionPresentation.named(Strings.get(Strings.ACTION_BREATH_MARK))
+            ActionPresentation.named(Strings.ACTION_BREATH_MARK.get())
                 .withCommand("breath-mark")
-                .withTooltip(Strings.get(Strings.ACTION_BREATH_MARK_TOOLTIP))
+                .withTooltip(Strings.ACTION_BREATH_MARK_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_COMMA, 0)),
             NON_DURATION_RULES
         );

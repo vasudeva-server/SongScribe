@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
@@ -41,12 +42,12 @@ public abstract sealed class ElementTypeAction extends StickyUIAction
     private final ElementType type;
 
     ElementTypeAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         ElementType type,
         ActionPresentation presentation,
         AvailabilityRules rules
     ) {
-        super(mainFrame, presentation, rules);
+        super(mainFrame, messageCenter, presentation, rules);
         this.type = type;
     }
 

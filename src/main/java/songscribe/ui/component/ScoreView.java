@@ -66,7 +66,6 @@ import songscribe.layout.OpeningNoteOffsetLimits;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintInputsDidChangeNotification;
@@ -162,19 +161,22 @@ public final class ScoreView extends JComponent {
 
     private final ScoreKeyBindings keyBindings;
 
+    private final MessageCenter messageCenter;
+
     /**
      * The view shows {@code document}, but tells no subscriber: call {@link #startDocument}
      * when the subscribers exist.
      */
-    public ScoreView(SongDocument document) {
-        playback = new PlaybackController(this);
+    public ScoreView(SongDocument document, MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
+        playback = new PlaybackController(this, messageCenter);
         this.document = document;
         lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getFont(FontKey.LYRICS));
 
         selectionCoordinator = new SelectionCoordinator(this);
-        var entryState = new EntryState();
-        actionReflector = new ActionReflector(selectionCoordinator, entryState);
-        clipboardManager = new ClipboardManager();
+        var entryState = new EntryState(messageCenter);
+        actionReflector = new ActionReflector(selectionCoordinator, entryState, messageCenter);
+        clipboardManager = new ClipboardManager(messageCenter);
 
         var inputHandler = new ScoreInputHandler(this);
         setLayout(new BorderLayout());
@@ -190,12 +192,12 @@ public final class ScoreView extends JComponent {
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         updateScoreSurroundBackground();
 
-        mainPanel = new MainPanel(this);
+        mainPanel = new MainPanel(this, messageCenter);
         mainPanel.setVisible(true);
         add(mainPanel, BorderLayout.CENTER);
 
         // Not stored: the bus holds the controller strongly, and nothing else calls it.
-        new LintCalloutController(this);
+        new LintCalloutController(this, messageCenter);
 
         addMouseListener(inputHandler);
         addMouseWheelListener(inputHandler);
@@ -206,10 +208,10 @@ public final class ScoreView extends JComponent {
 
         keyBindings = inputHandler.installKeyBindings(this);
 
-        previewManager = new PreviewElementManager(this);
+        previewManager = new PreviewElementManager(this, messageCenter);
 
         // Keep this below the layout and the main panel, because it also adds an overlay.
-        editMode = new EditModeManager(this, entryState, actionReflector, previewManager);
+        editMode = new EditModeManager(this, entryState, actionReflector, previewManager, messageCenter);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);
         controller = new ScoreViewController(
@@ -220,10 +222,10 @@ public final class ScoreView extends JComponent {
         );
 
         // Not stored: the bus holds it strongly, and nothing else calls it.
-        new ScoreViewRefresh(this, selectionCoordinator);
+        new ScoreViewRefresh(this, selectionCoordinator, messageCenter);
         bindings.onNotify(Prefs.property(PrefsKey.PAGE_SIZE), this::relayoutPage);
 
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
 
         showDocument();
     }
@@ -272,15 +274,14 @@ public final class ScoreView extends JComponent {
         return switch (SongFileLoader.load(
             file, PageModel.getSize().defaultLineWidth(), new OpeningNoteOffsetLimits())) {
             case SongLoadResult.Success(var loaded, var format) -> {
-                var song = loaded.song();
-                var lineWidth = song.getLineWidthSs();
+                var lineWidth = loaded.lineWidth().width();
 
                 if (!PageModel.fitsEveryPageSize(lineWidth)) {
                     LOG.error("Refused to open {}: line width {} does not fit the page", file.getName(), lineWidth);
                     yield refuse(LocalizedMessage.of(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
                 }
 
-                setDocument(new SongDocument(song, loaded.report(), format.isSaveFormat() ? file : null));
+                setDocument(new SongDocument(loaded, format.isSaveFormat() ? file : null, messageCenter));
 
                 LOG.info("Song loaded: {}", file.getName());
                 yield true;
@@ -308,7 +309,7 @@ public final class ScoreView extends JComponent {
                 var software = e.software();
                 var name = software != null
                     ? software
-                    : Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER);
+                    : Strings.ALERT_MUSICXML_FOREIGN_OTHER.get();
                 LOG.error("Refused to open '{}': not created by SongScribe (software: {})", file.getName(), software);
                 yield refuse(LocalizedMessage.of(Strings.ALERT_MUSICXML_FOREIGN, name));
             }
@@ -450,7 +451,7 @@ public final class ScoreView extends JComponent {
     }
 
     public void selectionChanged() {
-        MessageCenter.post(new MusicSelectionDidChangeNotification());
+        messageCenter.post(new MusicSelectionDidChangeNotification());
     }
 
     /**
@@ -585,7 +586,7 @@ public final class ScoreView extends JComponent {
         // not say which script it belongs to, so a layout of the old script must not survive it.
         mainPanel.invalidateLineLayouts();
 
-        MessageCenter.post(new ActiveScriptDidChangeNotification());
+        messageCenter.post(new ActiveScriptDidChangeNotification());
     }
 
     /**
@@ -657,7 +658,7 @@ public final class ScoreView extends JComponent {
         }
 
         editMode.getEntryState().reset();
-        MessageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
+        messageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
     }
 
     private void showDocument() {
@@ -697,7 +698,7 @@ public final class ScoreView extends JComponent {
         }
 
         repaint();
-        MessageCenter.post(new ModeDidChangeNotification(newMode));
+        messageCenter.post(new ModeDidChangeNotification(newMode));
     }
 
     /**
@@ -793,7 +794,7 @@ public final class ScoreView extends JComponent {
             return;
         }
 
-        MessageCenter.post(new ZoomWillChangeNotification());
+        messageCenter.post(new ZoomWillChangeNotification());
         runWithoutViewportBlit(pane -> applyZoomPercentAndReanchor(pane.getViewport(), percent, pointer));
         zoomPercent.notifyObservers();
     }
@@ -913,7 +914,7 @@ public final class ScoreView extends JComponent {
         }
 
         selectionCoordinator.clearSelection();
-        LyricEditor.openOn(this, position);
+        LyricEditor.openOn(this, position, messageCenter);
     }
 
     /**

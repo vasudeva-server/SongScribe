@@ -19,23 +19,23 @@
  */
 package songscribe.ui;
 
-import songscribe.message.MessageCenter;
-import songscribe.message.notification.DialogVisibilityDidChangeNotification;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 import songscribe.ui.dialog.BaseDialog;
 
 /**
  * The count of the modal windows that are up: each {@link BaseDialog} and each alert of
- * {@link OptionDialogs}. It posts {@link DialogVisibilityDidChangeNotification} when the first one
- * opens and when the last one closes. The count is of the process, because a modal window blocks
- * the whole application and an alert can show before there is a main window. Use it on the event
- * thread only.
+ * {@link OptionDialogs}. The count is of the process, because a modal window blocks the whole
+ * application and an alert can show before there is a main window. Use it on the event thread only.
  */
 public final class VisibleDialogs {
 
     private static final VisibleDialogs INSTANCE = new VisibleDialogs();
 
     private int count = 0;
+
+    private final ValueProperty<Dialogs> dialogs = new ValueProperty<>(Dialogs.NONE_ON_SCREEN);
 
     private VisibleDialogs() {}
 
@@ -44,6 +44,11 @@ public final class VisibleDialogs {
      */
     public static boolean any() {
         return INSTANCE.count > 0;
+    }
+
+    /** It already agrees with {@link #any()} when an observer of it runs. */
+    public static ObservableValue<Dialogs> dialogs() {
+        return INSTANCE.dialogs;
     }
 
     public static Membership newMembership() {
@@ -62,9 +67,8 @@ public final class VisibleDialogs {
          * actions that open a dialog must be disabled by then. A membership that is already open
          * is left as it is.
          *
-         * @effects posts {@link DialogVisibilityDidChangeNotification} with
-         *     {@link Dialogs#ON_SCREEN} when {@link #any()} was false, and nothing otherwise.
-         *     {@link #any()} already gives the new answer when a handler receives the notification
+         * @effects {@link #dialogs()} changes to {@link Dialogs#ON_SCREEN} when {@link #any()}
+         *     was false, and does not change otherwise
          */
         public void open() {
             if (isOpen) {
@@ -73,20 +77,15 @@ public final class VisibleDialogs {
 
             isOpen = true;
             count++;
-
-            if (count == 1) {
-                MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.ON_SCREEN));
-            }
+            dialogs.set(Dialogs.ON_SCREEN);
         }
 
         /**
-         * Call it only after the window is disposed: a handler of the notification reads it as the
-         * dialog being gone. A membership that is not open is left as it is.
+         * Call it only after the window is disposed: an observer of {@link #dialogs()} reads the
+         * change as the dialog being gone. A membership that is not open is left as it is.
          *
-         * @effects posts {@link DialogVisibilityDidChangeNotification} with
-         *     {@link Dialogs#NONE_ON_SCREEN} when {@link #any()} becomes false, and nothing
-         *     otherwise. {@link #any()} already gives the new answer when a handler receives the
-         *     notification
+         * @effects {@link #dialogs()} changes to {@link Dialogs#NONE_ON_SCREEN} when
+         *     {@link #any()} becomes false, and does not change otherwise
          */
         public void close() {
             if (!isOpen) {
@@ -97,7 +96,7 @@ public final class VisibleDialogs {
             count--;
 
             if (count == 0) {
-                MessageCenter.post(new DialogVisibilityDidChangeNotification(Dialogs.NONE_ON_SCREEN));
+                dialogs.set(Dialogs.NONE_ON_SCREEN);
             }
         }
     }

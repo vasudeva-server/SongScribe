@@ -39,6 +39,7 @@ import songscribe.font.LocalFonts;
 import songscribe.font.SourceSans3Font;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.MusicXmlWriter;
+import songscribe.message.MessageCenter;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.Startup;
@@ -204,7 +205,8 @@ public final class SongScribe {
         warmMusicXml();
 
         // The UI bootstraps on the EDT so the splash can appear immediately.
-        SwingUtilities.invokeLater(() -> Startup.run(args));
+        var messageCenter = new MessageCenter();
+        SwingUtilities.invokeLater(() -> Startup.run(args, messageCenter));
     }
 
     public static void initMinimalTheme() {
@@ -238,13 +240,13 @@ public final class SongScribe {
      * Requires {@link #initMinimalTheme} to have run. Call it once per process, because of
      * {@link PreviewFollower}.
      */
-    public static MainFrame buildMainWindow() {
+    public static MainFrame buildMainWindow(MessageCenter messageCenter) {
         installEagerFonts();
 
-        var mainFrame = new MainFrame();
+        var mainFrame = new MainFrame(messageCenter);
 
         // A process listener is kept by the bus, so nothing here needs to keep it.
-        new PreviewFollower(mainFrame.getScoreView());
+        new PreviewFollower(mainFrame.getScoreView(), messageCenter);
         EntryGesture.install();
 
         return mainFrame;

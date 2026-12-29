@@ -26,6 +26,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -33,14 +34,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class MinimizeWindowAction extends UIAction {
 
-    public static MinimizeWindowAction createAction(MainFrame mainFrame) {
-        return new MinimizeWindowAction(mainFrame);
+    public static MinimizeWindowAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new MinimizeWindowAction(mainFrame, messageCenter);
     }
 
-    private MinimizeWindowAction(MainFrame mainFrame) {
+    private MinimizeWindowAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_MINIMIZE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_WINDOW_MINIMIZE.get())
                 .withCommand("window-minimize")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomWindowAction.WINDOW_RULES

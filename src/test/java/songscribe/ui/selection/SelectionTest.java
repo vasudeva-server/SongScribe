@@ -298,7 +298,7 @@ class SelectionTest extends UnitTest {
         var line = lineOfQuavers(LINE_LENGTH);
         var before = testCase.before();
         var range = new Selection.Range(line, before.anchor(), before.focus());
-        var batch = ChangeNotifications.changeOf(line, testCase.edit()).getBatch();
+        var batch = ChangeNotifications.changeOf(messageCenter, line, testCase.edit()).getBatch();
 
         var spliced = range.after(batch);
 

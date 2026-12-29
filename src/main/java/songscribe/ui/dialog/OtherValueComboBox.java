@@ -30,6 +30,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.ui.component.MainFrame;
@@ -64,7 +65,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
         @Override
         public String toString() {
-            return text.isEmpty() ? Strings.get(Strings.LABEL_NONE) : text;
+            return text.isEmpty() ? Strings.LABEL_NONE.get() : text;
         }
     }
 
@@ -74,7 +75,7 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
 
         @Override
         public String toString() {
-            return Strings.get(Strings.LABEL_OTHER);
+            return Strings.LABEL_OTHER.get();
         }
     }
 
@@ -82,13 +83,17 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     static final int EMPTY_INDEX = 0;
 
     private final MainFrame mainFrame;
+    private final MessageCenter messageCenter;
     private final OtherValuePrompt prompt;
     private final DefaultComboBoxModel<Row> comboModel = new DefaultComboBoxModel<>();
     private final ViewProperty<String> value;
     private boolean emptyChoiceBarred = false;
 
-    OtherValueComboBox(MainFrame mainFrame, OtherValuePrompt prompt, List<String> values) {
+    OtherValueComboBox(
+        MainFrame mainFrame, MessageCenter messageCenter, OtherValuePrompt prompt, List<String> values
+    ) {
         this.mainFrame = mainFrame;
+        this.messageCenter = messageCenter;
         this.prompt = prompt;
         setModel(comboModel);
         comboModel.addElement(new Value(""));
@@ -148,7 +153,8 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
             // hides, and a modal dialog shown there would re-enter the event loop with the
             // drop-down still up.
             SwingUtilities.invokeLater(
-                () -> new OtherValueDialog(mainFrame, prompt, new OtherValueController(this).ops()).show());
+                () -> new OtherValueDialog(
+                    mainFrame, messageCenter, prompt, new OtherValueController(this).ops()).show());
             return;
         }
 

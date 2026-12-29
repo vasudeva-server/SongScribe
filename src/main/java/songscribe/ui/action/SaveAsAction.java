@@ -26,6 +26,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -33,14 +34,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class SaveAsAction extends UIAction {
 
-    public static SaveAsAction createAction(MainFrame mainFrame) {
-        return new SaveAsAction(mainFrame);
+    public static SaveAsAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new SaveAsAction(mainFrame, messageCenter);
     }
 
-    private SaveAsAction(MainFrame mainFrame) {
+    private SaveAsAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE_AS))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FILE_SAVE_AS.get())
                 .withCommand("save-as")
                 .withAccelerator(
                     KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK + UIUtils.MENU_SHORTCUT_MASK)

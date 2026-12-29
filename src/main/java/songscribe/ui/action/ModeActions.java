@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import songscribe.ui.Mode;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -32,13 +33,13 @@ public final class ModeActions {
     private final ModeAction selectModeAction;
     private final ModeAction editModeAction;
 
-    public static ModeActions create(MainFrame mainFrame) {
-        return new ModeActions(mainFrame);
+    public static ModeActions create(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new ModeActions(mainFrame, messageCenter);
     }
 
-    private ModeActions(MainFrame mainFrame) {
-        selectModeAction = ModeAction.createSelectModeAction(mainFrame);
-        editModeAction = ModeAction.createEditModeAction(mainFrame);
+    private ModeActions(MainFrame mainFrame, MessageCenter messageCenter) {
+        selectModeAction = ModeAction.createSelectModeAction(mainFrame, messageCenter);
+        editModeAction = ModeAction.createEditModeAction(mainFrame, messageCenter);
     }
 
     public ModeAction of(Mode mode) {

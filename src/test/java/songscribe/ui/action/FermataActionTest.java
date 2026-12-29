@@ -87,8 +87,8 @@ class FermataActionTest extends UnitTest {
         return line;
     }
 
-    private static FermataAction actionWithSelected(Line line, int index) {
-        var env = MockEnvHelper.setupMockEnv();
+    private FermataAction actionWithSelected(Line line, int index) {
+        var env = MockEnvHelper.setupMockEnv(messageCenter);
         var selection = Selection.Range.single(line, index);
         var coordinator = env.coordinator();
 
@@ -96,6 +96,6 @@ class FermataActionTest extends UnitTest {
         when(coordinator.requireRange()).thenReturn(selection);
         when(coordinator.getRangeSize()).thenReturn(selection.range().size());
 
-        return FermataAction.createAction(env.frame());
+        return FermataAction.createAction(env.frame(), messageCenter);
     }
 }

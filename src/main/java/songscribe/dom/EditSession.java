@@ -25,14 +25,10 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.MessageCenter;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.MutationBatch;
-import songscribe.message.notification.EditWasRefusedNotification;
-import songscribe.message.notification.EditWasReplayedNotification;
-import songscribe.message.notification.SongWasEditedNotification;
 
 /**
  * The recording policy of a song open for editing: bracket, suspension and replay modes, each
@@ -47,6 +43,8 @@ import songscribe.message.notification.SongWasEditedNotification;
 final class EditSession extends ModificationSession {
 
     private final Song song;
+
+    private final EditListener listener;
 
     private final MutationReplayer replayer;
 
@@ -79,8 +77,9 @@ final class EditSession extends ModificationSession {
         }
     }
 
-    EditSession(Song song) {
+    EditSession(Song song, EditListener listener) {
         this.song = song;
+        this.listener = listener;
         this.replayer = new MutationReplayer(song);
     }
 
@@ -186,7 +185,7 @@ final class EditSession extends ModificationSession {
      */
     private void deliver(OpenEdit edit) {
         if (edit.outcome == EditOutcome.REFUSED) {
-            MessageCenter.post(new EditWasRefusedNotification());
+            listener.refused();
             return;
         }
 
@@ -204,16 +203,11 @@ final class EditSession extends ModificationSession {
         }
 
         if (isReplaying()) {
-            MessageCenter.post(new EditWasReplayedNotification(song, batch));
+            listener.replayed(song, batch);
             return;
         }
 
-        var delivered = new DeliveredEdit(this, batch);
-        MessageCenter.post(new SongWasEditedNotification(song, batch, edit.report.build()));
-
-        // After the post: a handler of the notification that reads the selection range runs before
-        // any reader of the history, and the history's own notification refreshes those readers.
-        song.record(delivered, edit.label);
+        listener.edited(new DeliveredEdit(this, batch), edit.report.build(), edit.label);
     }
 
     private boolean owesRules() {

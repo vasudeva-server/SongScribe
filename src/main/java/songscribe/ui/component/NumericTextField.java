@@ -21,6 +21,8 @@ package songscribe.ui.component;
 
 import java.util.function.Supplier;
 
+import songscribe.message.MessageCenter;
+
 /**
  * A text field that accepts digits and refuses to yield focus while what it holds is
  * outside a {@link NumericRange}.
@@ -30,16 +32,18 @@ import java.util.function.Supplier;
  */
 public class NumericTextField extends BaseTextField {
 
-    public NumericTextField(Columns columns, NumericRange range) {
-        this(columns, () -> range, DigitsFilter.NO_MAX_CHARS);
+    public NumericTextField(MessageCenter messageCenter, Columns columns, NumericRange range) {
+        this(messageCenter, columns, () -> range, DigitsFilter.NO_MAX_CHARS);
     }
 
     /**
      * @param range    asked for again at each check, so the range can change while the field shows
      * @param maxChars a write that would make the text longer than this is refused with a beep
      */
-    public NumericTextField(Columns columns, Supplier<NumericRange> range, int maxChars) {
-        super(columns);
+    public NumericTextField(
+        MessageCenter messageCenter, Columns columns, Supplier<NumericRange> range, int maxChars
+    ) {
+        super(messageCenter, columns);
         new DigitsFilter(maxChars).installOn(this);
         NumericRangeVerifier.install(this, range);
     }

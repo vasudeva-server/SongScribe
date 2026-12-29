@@ -91,6 +91,6 @@ public final class KeyDisplay {
         var template = key.isFlatKey()
             ? Strings.MUSIC_KEY_DISPLAY_FLATS
             : Strings.MUSIC_KEY_DISPLAY_SHARPS;
-        return ' ' + Strings.get(template, key.accidentalCount());
+        return ' ' + template.format(key.accidentalCount());
     }
 }

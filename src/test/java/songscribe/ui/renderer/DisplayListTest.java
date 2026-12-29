@@ -39,7 +39,7 @@ import songscribe.UnitTest;
 import songscribe.smufl.BravuraFont;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -240,7 +240,7 @@ class DisplayListTest extends UnitTest {
     private static BufferedImage image(Consumer<Graphics2D> painter) {
         var image = new BufferedImage(IMAGE_SIZE_PX, IMAGE_SIZE_PX, BufferedImage.TYPE_INT_ARGB);
         var g2 = image.createGraphics();
-        GraphicUtils.setRenderingHints(g2);
+        RenderingQuality.apply(g2);
         g2.translate(IMAGE_SIZE_PX / 2, IMAGE_SIZE_PX / 2);
         g2.scale(PX_PER_SS, PX_PER_SS);
         painter.accept(g2);

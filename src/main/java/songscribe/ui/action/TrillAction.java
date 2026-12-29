@@ -22,21 +22,22 @@ package songscribe.ui.action;
 
 import songscribe.Strings;
 import songscribe.dom.Trill;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The command that toggles a {@link Trill} on the selection. */
 public final class TrillAction extends SelectionMirroredUIAction {
 
-    public static TrillAction createAction(MainFrame mainFrame) {
-        return new TrillAction(mainFrame);
+    public static TrillAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new TrillAction(mainFrame, messageCenter);
     }
 
-    private TrillAction(MainFrame mainFrame) {
+    private TrillAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_TRILL))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_TRILL.get())
                 .withCommand("trill")
-                .withTooltip(Strings.get(Strings.ACTION_TRILL_TOOLTIP)),
+                .withTooltip(Strings.ACTION_TRILL_TOOLTIP.get()),
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.AT_LEAST_ONE)
                 .onSelectedLine(LineRule.DISABLES)

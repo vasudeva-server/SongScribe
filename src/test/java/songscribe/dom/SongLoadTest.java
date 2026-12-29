@@ -29,7 +29,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.MutationRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.layout.OpeningNoteOffsetLimits;
@@ -215,7 +214,7 @@ class SongLoadTest extends UnitTest {
             new OrderCase("a glissando that leads to a final barline is judged before the barline is removed",
                 () -> loadSongOfLines(List.of(List.of(crotchetWithGlissando(), finalDoubleBarline(), crotchet()))),
                 loaded -> {
-                    assertThat(loaded.song().getLine(FIRST_LINE).noteAt(0).getSlide()).isNull();
+                    assertThat(EditRelay.open(loaded).getLine(FIRST_LINE).noteAt(0).getSlide()).isNull();
                     assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
                         .containsExactly(ChangeHeading.GLISSANDOS_REMOVED, ChangeHeading.FINAL_BARLINES_REMOVED);
                 }),
@@ -226,14 +225,14 @@ class SongLoadTest extends UnitTest {
                     pairedGrace(null),
                     graceQuaver(),
                     syllable("b", SyllableEnd.WORD_END)))),
-                loaded -> assertThat(notation(loaded.song().getLine(FIRST_LINE)))
+                loaded -> assertThat(notation(EditRelay.open(loaded).getLine(FIRST_LINE)))
                     .containsExactly("a-", "-", "-", "b", "")),
 
             new OrderCase("a tempo change that a removed leading barline leaves on the first element is removed",
                 () -> loadSongOfLines(List.of(List.of(
                     singleBarline(), marked(crotchet(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)), crotchet()))),
                 loaded -> {
-                    assertThat(loaded.song().getLine(FIRST_LINE).getElement(LEADING_ELEMENT_INDEX)
+                    assertThat(EditRelay.open(loaded).getLine(FIRST_LINE).getElement(LEADING_ELEMENT_INDEX)
                         .findAttachment(AttachmentKind.METRONOME)).isNull();
                     assertThat(loaded.report().changes()).containsExactly(
                         new ReportedChange(
@@ -257,7 +256,7 @@ class SongLoadTest extends UnitTest {
                     },
                     DOCUMENT_KEY, TIED_QUAVERS),
                 loaded -> {
-                    var line = loaded.song().getLine(FIRST_LINE);
+                    var line = EditRelay.open(loaded).getLine(FIRST_LINE);
 
                     assertThat(line.noteAt(0).isTiedToNext()).isTrue();
                     assertThat(line.spanRegistry().findSpans(Beam.class)).isEmpty();
@@ -270,7 +269,7 @@ class SongLoadTest extends UnitTest {
             new OrderCase("a song that starts with a breath mark and a barline loses both",
                 () -> loadCompactSong(DOCUMENT_KEY, "B | " + PITCH + " " + PITCH),
                 loaded -> {
-                    assertThat(SongReading.typesOf(loaded.song().getLine(FIRST_LINE)))
+                    assertThat(SongReading.typesOf(EditRelay.open(loaded).getLine(FIRST_LINE)))
                         .containsExactlyElementsOf(TWO_NOTES_AND_TERMINAL);
                     assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
                         .containsExactly(ChangeHeading.BREATH_MARKS_REMOVED, ChangeHeading.LEADING_BARS_REMOVED);
@@ -283,7 +282,7 @@ class SongLoadTest extends UnitTest {
                     crotchet(),
                     marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), SONG_BPM))))),
                 loaded -> {
-                    var line = loaded.song().getLine(FIRST_LINE);
+                    var line = EditRelay.open(loaded).getLine(FIRST_LINE);
 
                     assertThat(line.getElement(1).findAttachment(AttachmentKind.METRONOME)).isNull();
                     assertThat(line.getElement(3).findAttachment(AttachmentKind.METRONOME)).isNull();
@@ -301,7 +300,7 @@ class SongLoadTest extends UnitTest {
             new OrderCase("the final accidental stamp sees a removed final double barline",
                 () -> loadCompactSong(DOCUMENT_KEY, PITCH + "f F " + PITCH),
                 loaded -> {
-                    var adopting = loaded.song().getLine(FIRST_LINE).noteAt(1).chainedAccidental();
+                    var adopting = EditRelay.open(loaded).getLine(FIRST_LINE).noteAt(1).chainedAccidental();
 
                     assertThat(adopting.sounding()).isEqualTo(Accidental.FLAT);
                     assertThat(adopting.type())
@@ -366,7 +365,7 @@ class SongLoadTest extends UnitTest {
             },
             line -> notesAroundKeyChange(line, CHANGED_KEY));
 
-        assertThat(loaded.song().getLine(SECOND_LINE).getElements())
+        assertThat(EditRelay.open(loaded).getLine(SECOND_LINE).getElements())
             .filteredOn(KeyChangeElement.class::isInstance)
             .singleElement()
             .isInstanceOfSatisfying(KeyChangeElement.class, keyChange ->
@@ -374,30 +373,23 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testALoadThatRepairsPostsNothingAndTheFirstEditPostsOneNotificationAndMakesOneStep()
+    void testAfterALoadThatRepairsTheFirstEditPostsOneNotificationAndMakesOneStep()
         throws RefusedSongException {
-        var recorder = new MutationRecorder();
+        var loaded = loadSongThatSeveralStagesRepair();
+        var song = EditRelay.open(loaded);
 
-        try {
-            var loaded = loadSongThatSeveralStagesRepair();
-            var song = loaded.song();
+        assertThat(loaded.report().changes()).as("the load repaired the song").isNotEmpty();
 
-            assertThat(loaded.report().changes()).as("the load repaired the song").isNotEmpty();
-            assertThat(recorder.mutationLists()).as("the load itself posts nothing").isEmpty();
+        try (var undo = new SongUndo(song, loaded.report(), messageCenter)) {
+            song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));
 
-            try (var undo = new SongUndo(song, loaded.report())) {
-                song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));
+            assertThat(undo.edits()).singleElement().satisfies(edit ->
+                assertThat(edit.getBatch().mutations()).isNotEmpty());
+            assertThat(undo.history().canUndo()).isTrue();
 
-                assertThat(recorder.mutationLists()).singleElement().satisfies(mutations ->
-                    assertThat(mutations).isNotEmpty());
-                assertThat(undo.history().canUndo()).isTrue();
+            undo.history().undo();
 
-                undo.history().undo();
-
-                assertThat(undo.history().canUndo()).as("the edit made exactly one step").isFalse();
-            }
-        } finally {
-            recorder.dispose();
+            assertThat(undo.history().canUndo()).as("the edit made exactly one step").isFalse();
         }
     }
 
@@ -453,7 +445,7 @@ class SongLoadTest extends UnitTest {
         throws RefusedSongException {
         var loaded = loadSlowSong(testCase.elements());
 
-        var line = loaded.song().getLine(FIRST_LINE);
+        var line = EditRelay.open(loaded).getLine(FIRST_LINE);
 
         assertThat(line.getElements()).allSatisfy(element ->
             assertThat(element.findAttachment(AttachmentKind.METRONOME)).isNull());

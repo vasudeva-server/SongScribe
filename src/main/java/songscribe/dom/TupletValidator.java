@@ -82,15 +82,15 @@ public final class TupletValidator {
         EDGE_IS_NOT_A_NOTE_OR_REST(Strings.REPORT_REASON_TUPLET_EDGE_NOT_NOTE_OR_REST),
         ONLY_RESTS(Strings.REPORT_REASON_TUPLET_ONLY_RESTS);
 
-        private final String key;
+        private final Strings.PlainKey key;
 
-        Reason(String key) {
+        Reason(Strings.PlainKey key) {
             this.key = key;
         }
 
         @Override
         public String text() {
-            return Strings.get(key);
+            return key.get();
         }
     }
 

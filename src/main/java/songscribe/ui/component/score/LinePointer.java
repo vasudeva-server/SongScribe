@@ -62,8 +62,11 @@ final class LinePointer {
      */
     private @Nullable PointerMark pointerMark = null;
 
-    LinePointer(LineComponent lineComponent) {
+    private final MessageCenter messageCenter;
+
+    LinePointer(LineComponent lineComponent, MessageCenter messageCenter) {
         this.lineComponent = lineComponent;
+        this.messageCenter = messageCenter;
     }
 
     /**
@@ -85,7 +88,7 @@ final class LinePointer {
         pointerMark = looked;
 
         if (hit != null && (previousHit == null || !previousHit.mark().equals(hit.mark()))) {
-            MessageCenter.post(new LintMarkWasHoveredNotification());
+            messageCenter.post(new LintMarkWasHoveredNotification());
         }
 
         return looked;

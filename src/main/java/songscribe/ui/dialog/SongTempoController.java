@@ -23,6 +23,7 @@ import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.dom.Tempo;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -37,9 +38,10 @@ public final class SongTempoController extends SingleValueController<Tempo> {
         this.song = song;
     }
 
-    public static void edit(MainFrame mainFrame, Song song) {
-        new TempoDialog(mainFrame, TempoDialog.Subject.SONG, new SongTempoController(song).ops())
-            .show();
+    public static void edit(MainFrame mainFrame, MessageCenter messageCenter, Song song) {
+        new TempoDialog(
+            mainFrame, messageCenter, TempoDialog.Subject.SONG, new SongTempoController(song).ops()
+        ).show();
     }
 
     @Override

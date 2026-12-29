@@ -30,8 +30,8 @@ import songscribe.layout.LayoutElementMemo;
 import songscribe.layout.PreviewPlacement;
 import songscribe.smufl.BBox;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.renderer.RoundStrokes;
 import songscribe.ui.renderer.ScoreColors;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
@@ -97,7 +97,7 @@ public final class InsertionMarkerOverlay extends LineOverlayComponent {
             try (var _ = GraphicsState.save(g2)) {
                 g2.setColor(ScoreColors.getPreviewElementColor());
                 var line = new Line2D.Double(xSs, topYSs, xSs, bottomYSs);
-                GraphicUtils.drawRoundedLine(g2, line, INSERTION_POINT_THICKNESS_SS);
+                RoundStrokes.drawRoundedLine(g2, line, INSERTION_POINT_THICKNESS_SS);
             }
         }
     }

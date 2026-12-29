@@ -35,7 +35,7 @@ import javax.swing.JComponent;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.error.RuntimeError;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 /**
  * Every text measurement the application makes.
@@ -46,7 +46,7 @@ import songscribe.util.GraphicUtils;
  * (ascent, descent, leading). Sizing a box from the advance where ink is meant clips the glyph.
  * <p>
  * Every answer comes from one measuring instrument, and a second one must not exist: metrics
- * taken without the fractional-metrics hint that {@link GraphicUtils#setRenderingHints} turns
+ * taken without the fractional-metrics hint that {@link RenderingQuality#apply} turns
  * on wrap a paragraph at a different word than the paint pass does.
  * <p>
  * An answer is in the unit the measured font was sized in, which a query cannot know: a font
@@ -83,7 +83,7 @@ public final class TextMeasurement {
             MEASURING_GRAPHICS = config.createCompatibleImage(1, 1).createGraphics();
         }
 
-        GraphicUtils.setRenderingHints(MEASURING_GRAPHICS);
+        RenderingQuality.apply(MEASURING_GRAPHICS);
         SCREEN_FRC = MEASURING_GRAPHICS.getFontRenderContext();
     }
 

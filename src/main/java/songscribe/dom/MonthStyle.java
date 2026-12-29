@@ -32,7 +32,7 @@ public enum MonthStyle {
     FULL {
         @Override
         public String nameOf(Month month) {
-            return Strings.get(switch (month) {
+            var key = switch (month) {
                 case JANUARY -> Strings.MONTH_JANUARY;
                 case FEBRUARY -> Strings.MONTH_FEBRUARY;
                 case MARCH -> Strings.MONTH_MARCH;
@@ -45,7 +45,9 @@ public enum MonthStyle {
                 case OCTOBER -> Strings.MONTH_OCTOBER;
                 case NOVEMBER -> Strings.MONTH_NOVEMBER;
                 case DECEMBER -> Strings.MONTH_DECEMBER;
-            });
+            };
+
+            return key.get();
         }
     },
 
@@ -53,7 +55,7 @@ public enum MonthStyle {
     SHORT {
         @Override
         public String nameOf(Month month) {
-            return Strings.get(switch (month) {
+            var key = switch (month) {
                 case JANUARY -> Strings.MONTH_SHORT_JANUARY;
                 case FEBRUARY -> Strings.MONTH_SHORT_FEBRUARY;
                 case MARCH -> Strings.MONTH_SHORT_MARCH;
@@ -66,7 +68,9 @@ public enum MonthStyle {
                 case OCTOBER -> Strings.MONTH_SHORT_OCTOBER;
                 case NOVEMBER -> Strings.MONTH_SHORT_NOVEMBER;
                 case DECEMBER -> Strings.MONTH_SHORT_DECEMBER;
-            });
+            };
+
+            return key.get();
         }
     };
 

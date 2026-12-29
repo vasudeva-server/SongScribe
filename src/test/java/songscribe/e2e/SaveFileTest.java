@@ -115,9 +115,9 @@ class SaveFileTest extends E2ETest {
 
         var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
 
-        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_PRINT));
+        alert.requireTitle(Strings.ALERT_TITLE_PRINT.get());
         assertThat(dialogs.messageOf(alert))
-            .isEqualTo(Strings.get(Strings.ALERT_OUTPUT_WITH_ERRORS, Strings.get(Strings.ALERT_OUTPUT_PRINT)));
+            .isEqualTo(Strings.ALERT_OUTPUT_WITH_ERRORS.format( Strings.ALERT_OUTPUT_PRINT.get()));
         dialogs.dismissAlert(alert);
     }
 
@@ -158,10 +158,10 @@ class SaveFileTest extends E2ETest {
         // cancels the quit.
         var frame = AppDriver.mainFrame();
         var saveChanges = dialogs.awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
-        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        saveChanges.requireTitle(Strings.CONFIRM_TITLE_SAVE_CHANGES.get());
         dialogs.pressSave(saveChanges);
         var closeAlert = dialogs.awaitAlert();
-        closeAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
+        closeAlert.requireTitle(Strings.ALERT_TITLE_SAVE.get());
         dialogs.pressCancel(closeAlert);
 
         assertThat(Files.readString(file)).as("Cancel on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
@@ -191,7 +191,7 @@ class SaveFileTest extends E2ETest {
     private JOptionPaneFixture confirmationOf(Class<? extends UIAction> actionClass) {
         var confirmation = dialogs.awaitAlertFromMenu(
             actionClass.getSimpleName(), item -> actionClass.isInstance(item.getAction()));
-        confirmation.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
+        confirmation.requireTitle(Strings.ALERT_TITLE_SAVE.get());
 
         return confirmation;
     }
@@ -275,7 +275,7 @@ class SaveFileTest extends E2ETest {
 
         var saveChanges = dialogs.awaitAlertFromMenu(
             testCase.description(), item -> testCase.actionClass().isInstance(item.getAction()));
-        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        saveChanges.requireTitle(Strings.CONFIRM_TITLE_SAVE_CHANGES.get());
         dialogs.pressCancel(saveChanges);
 
         assertThat(AppDriver.readOnEventThread(score::song)).as("the same song is open").isSameAs(song);
@@ -304,7 +304,7 @@ class SaveFileTest extends E2ETest {
 
     private JOptionPaneFixture revertConfirmation() {
         var confirmation = dialogs.awaitAlertFromMenu(REVERT_TO_SAVED, SaveFileTest::isRevertToSaved);
-        confirmation.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
+        confirmation.requireTitle(Strings.CONFIRM_TITLE_REVERT_TO_SAVED.get());
 
         return confirmation;
     }

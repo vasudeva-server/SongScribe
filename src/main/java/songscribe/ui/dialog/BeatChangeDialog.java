@@ -50,7 +50,7 @@ public class BeatChangeDialog extends MarkDialog<BeatChange> {
     private final Property<BeatUnit> beat;
 
     public BeatChangeDialog(MainFrame mainFrame, DialogOps<? extends @Nullable BeatChange, BeatChange> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_BEAT_CHANGE_TITLE), ops);
+        super(mainFrame, Strings.DIALOG_BEAT_CHANGE_TITLE.get(), ops);
 
         var durationCombo = BeatUnitCellRenderer.createCombo();
         durationCombo.setName(DURATION_COMBO);

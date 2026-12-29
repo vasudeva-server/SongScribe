@@ -25,7 +25,7 @@ import javax.swing.Icon;
 
 import songscribe.report.ReportRow;
 import songscribe.report.ReportRows;
-import songscribe.util.GraphicUtils;
+import songscribe.ui.SvgIcons;
 
 /**
  * What the Messages panel lists, named by the most urgent kind of row it holds.
@@ -35,12 +35,12 @@ import songscribe.util.GraphicUtils;
  */
 public enum ReportStatus {
 
-    EMPTY("messages-empty.svg", GraphicUtils::getScaledThemedSVGIcon),
+    EMPTY("messages-empty.svg", SvgIcons::themed),
 
-    CHANGES("messages-change-report.svg", GraphicUtils::getScaledThemedSVGIcon),
+    CHANGES("messages-change-report.svg", SvgIcons::themed),
 
     // The SVG carries its own color, the red of the lint badge on the panel's rows.
-    FINDINGS("messages-lint-error.svg", GraphicUtils::getScaledSVGIcon);
+    FINDINGS("messages-lint-error.svg", SvgIcons::scaled);
 
     private final String iconFile;
     private final BiFunction<String, Integer, ? extends Icon> iconLoader;

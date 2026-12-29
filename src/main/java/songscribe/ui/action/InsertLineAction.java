@@ -28,6 +28,7 @@ import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.LinePlacement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** A command that adds an empty line at one {@link LinePlacement}. */
@@ -35,21 +36,21 @@ public final class InsertLineAction extends UIAction {
 
     private final LinePlacement placement;
 
-    public static InsertLineAction createAddLineAction(MainFrame mainFrame) {
-        return new InsertLineAction(mainFrame, LinePlacement.ADD_AT_END);
+    public static InsertLineAction createAddLineAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.ADD_AT_END);
     }
 
-    public static InsertLineAction createInsertLineBeforeAction(MainFrame mainFrame) {
-        return new InsertLineAction(mainFrame, LinePlacement.INSERT_BEFORE);
+    public static InsertLineAction createInsertLineBeforeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.INSERT_BEFORE);
     }
 
-    public static InsertLineAction createInsertLineAfterAction(MainFrame mainFrame) {
-        return new InsertLineAction(mainFrame, LinePlacement.INSERT_AFTER);
+    public static InsertLineAction createInsertLineAfterAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.INSERT_AFTER);
     }
 
-    private InsertLineAction(MainFrame mainFrame, LinePlacement placement) {
+    private InsertLineAction(MainFrame mainFrame, MessageCenter messageCenter, LinePlacement placement) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ActionPresentation.named(getName(placement))
                 .withCommand(getActionCommand(placement))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, getAcceleratorModifiers(placement))),
@@ -64,11 +65,13 @@ public final class InsertLineAction extends UIAction {
     }
 
     private static String getName(LinePlacement placement) {
-        return Strings.get(switch (placement) {
+        var key = switch (placement) {
             case ADD_AT_END -> Strings.MENU_EDIT_INSERT_LINE_AT_END;
             case INSERT_BEFORE -> Strings.MENU_EDIT_INSERT_LINE_BEFORE;
             case INSERT_AFTER -> Strings.MENU_EDIT_INSERT_LINE_AFTER;
-        });
+        };
+
+        return key.get();
     }
 
     private static String getActionCommand(LinePlacement placement) {

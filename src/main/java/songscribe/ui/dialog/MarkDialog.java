@@ -48,6 +48,8 @@ public abstract class MarkDialog<C extends Copyable<C>> extends StandardDialog<@
     protected final String okButtonLabel(@Nullable C existingChange) {
         var adding = existingChange == null;
 
-        return Strings.get(adding ? Strings.LABEL_BUTTON_ADD : Strings.LABEL_BUTTON_MODIFY);
+        var key = adding ? Strings.LABEL_BUTTON_ADD : Strings.LABEL_BUTTON_MODIFY;
+
+        return key.get();
     }
 }

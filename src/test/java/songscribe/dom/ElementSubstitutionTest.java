@@ -195,7 +195,7 @@ class ElementSubstitutionTest extends UnitTest {
         var line = editableLine(testCase.before());
         var substitution = substitutionAt(line, testCase.index(), testCase.newType());
 
-        ReportRecorder.whileRecording(recorder -> {
+        ReportRecorder.whileRecording(line.getSong(), recorder -> {
             makeThenUndo(line, substitution, resultIndex ->
                 assertThat(line.hasGlissandoInto(1)).isEqualTo(testCase.stays()));
 
@@ -270,7 +270,7 @@ class ElementSubstitutionTest extends UnitTest {
         annotate(line.getElement(CLICKED_INDEX), testCase.onClicked());
         var substitution = substitutionAt(line, CLICKED_INDEX, ElementType.REPEAT_LEFT);
 
-        ReportRecorder.whileRecording(recorder -> {
+        ReportRecorder.whileRecording(line.getSong(), recorder -> {
             line.getSong().withModification(substitution::make);
 
             var kept = line.getElement(NEIGHBOR_INDEX).findAttachment(AttachmentKind.ANNOTATION);

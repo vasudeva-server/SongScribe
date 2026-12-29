@@ -23,6 +23,7 @@ import java.awt.event.ActionEvent;
 import java.nio.file.Path;
 
 import songscribe.lifecycle.Disposable;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -32,9 +33,9 @@ public final class OpenRecentAction extends UIAction implements Disposable {
 
     private final Path path;
 
-    public OpenRecentAction(MainFrame mainFrame, String label, Path path) {
+    public OpenRecentAction(MainFrame mainFrame, MessageCenter messageCenter, String label, Path path) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ActionPresentation.named(label),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );

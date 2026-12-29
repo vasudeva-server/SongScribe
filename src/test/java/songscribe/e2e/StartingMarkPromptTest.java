@@ -66,7 +66,7 @@ class StartingMarkPromptTest extends E2ETest {
     private record MarkCase(
         DialogCase dialogCase,
         SongFixture fixture,
-        String markNameKey,
+        Strings.PlainKey markNameKey,
         BinaryOperator<Tempo> updated
     ) {
 
@@ -157,8 +157,8 @@ class StartingMarkPromptTest extends E2ETest {
         assertThat(remove).as("Remove is left of Update").isLessThan(update);
     }
 
-    private static int buttonLeft(JOptionPaneFixture prompt, String buttonKey) {
-        var button = prompt.buttonWithText(Strings.get(buttonKey)).target();
+    private static int buttonLeft(JOptionPaneFixture prompt, Strings.PlainKey buttonKey) {
+        var button = prompt.buttonWithText(buttonKey.get()).target();
 
         return AppDriver.readOnEventThread(() -> button.getLocationOnScreen().x);
     }
@@ -188,7 +188,7 @@ class StartingMarkPromptTest extends E2ETest {
         var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
         assertThat(dialogs.messageOf(prompt))
             .as("the prompt names the mark")
-            .contains(Strings.get(Strings.CONFIRM_STARTING_TEMPO, Strings.get(testCase.markNameKey())));
+            .contains(Strings.CONFIRM_STARTING_TEMPO.format( testCase.markNameKey().get()));
 
         return prompt;
     }

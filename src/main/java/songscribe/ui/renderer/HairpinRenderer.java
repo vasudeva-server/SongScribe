@@ -34,7 +34,7 @@ import songscribe.util.GraphicsState;
 public final class HairpinRenderer {
 
     // CAP_ROUND is intentional: its cap extends past the endpoint, so both lines overlap at the
-    // narrow tip and fill it solidly. GraphicUtils.drawRoundedLine keeps ends within endpoints,
+    // narrow tip and fill it solidly. RoundStrokes.drawRoundedLine keeps ends within endpoints,
     // which leaves the tip visually unclosed.
     private static final BasicStroke HAIRPIN_STROKE = new BasicStroke(
         (float) HairpinMetrics.STROKE_SS,

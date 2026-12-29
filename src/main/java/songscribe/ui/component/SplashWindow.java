@@ -29,6 +29,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
+import java.time.Year;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -38,10 +39,10 @@ import javax.swing.JWindow;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Version;
+import songscribe.ui.BundledImages;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
-import songscribe.util.GraphicUtils;
-import songscribe.util.Utils;
+import songscribe.util.RenderingQuality;
 
 /**
  * The window that covers the wait while the application starts.
@@ -63,7 +64,7 @@ public class SplashWindow extends JWindow {
     private static BufferedImage splashImage() {
         // The About window rebuilds the content panel on every open; the image never changes.
         if (cachedSplashImage == null) {
-            cachedSplashImage = GraphicUtils.readImageResource("/images/splash.jpg");
+            cachedSplashImage = BundledImages.read("/images/splash.jpg");
         }
 
         return cachedSplashImage;
@@ -83,7 +84,7 @@ public class SplashWindow extends JWindow {
                 // project's unified hints (same as the score) so painted text matches
                 // measurement; child labels inherit these hints from this Graphics.
                 if (g instanceof Graphics2D g2) {
-                    GraphicUtils.setRenderingHints(g2);
+                    RenderingQuality.apply(g2);
                 }
 
                 var x = (getWidth() - image.getWidth()) / 2;
@@ -114,7 +115,7 @@ public class SplashWindow extends JWindow {
             BorderLayout.WEST
         );
         versionRow.add(
-            createLabel("©" + Utils.getCurrentYear() + " Sri Chinmoy Centres International"),
+            createLabel("©" + Year.now().getValue() + " Sri Chinmoy Centres International"),
             BorderLayout.EAST
         );
         infoPanel.add(versionRow);

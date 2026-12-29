@@ -606,7 +606,7 @@ class LineDeletionTest extends UnitTest {
 
         assertThat(anchor.tie()).as("the fixture reaches the case only if the anchor is tied").isNotNull();
 
-        ReportRecorder.whileRecording(reports -> {
+        ReportRecorder.whileRecording(song, reports -> {
             song.withModification(() -> testCase.deletion().accept(song));
 
             assertThat(anchor.isTiedToNext()).isFalse();

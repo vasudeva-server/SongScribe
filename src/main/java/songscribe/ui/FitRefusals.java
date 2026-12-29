@@ -37,7 +37,7 @@ public final class FitRefusals {
     }
 
     /** What the user is told when the edited line has no room. */
-    public record EditedLineFullAlert(String titleKey, LocalizedMessage message) {}
+    public record EditedLineFullAlert(Strings.PlainKey titleKey, LocalizedMessage message) {}
 
     public static EditedLineFullAlert elementDoesNotFitAlert(ElementType.Kind kind) {
         return new EditedLineFullAlert(Strings.ALERT_TITLE_INSERT_ERROR, elementDoesNotFit(kind));

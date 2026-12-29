@@ -20,6 +20,7 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
@@ -28,17 +29,17 @@ import songscribe.ui.dialog.AttachmentDialogController;
  */
 public final class AnnotationAction extends MarkDialogOpenAction {
 
-    public static AnnotationAction createAction(MainFrame mainFrame) {
-        return new AnnotationAction(mainFrame);
+    public static AnnotationAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new AnnotationAction(mainFrame, messageCenter);
     }
 
-    private AnnotationAction(MainFrame mainFrame) {
+    private AnnotationAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ANNOTATION))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_ANNOTATION.get())
                 .withCommand("annotation")
-                .withTooltip(Strings.get(Strings.ACTION_ANNOTATION_TOOLTIP)),
-            AttachmentDialogController::editAnnotationOnSelection
+                .withTooltip(Strings.ACTION_ANNOTATION_TOOLTIP.get()),
+            frame -> AttachmentDialogController.editAnnotationOnSelection(frame, messageCenter)
         );
     }
 

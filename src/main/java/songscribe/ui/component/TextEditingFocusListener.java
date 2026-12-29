@@ -33,13 +33,19 @@ import songscribe.message.notification.TextEditingDidChangeNotification.TextEdit
  */
 final class TextEditingFocusListener implements FocusListener {
 
+    private final MessageCenter messageCenter;
+
+    TextEditingFocusListener(MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
+    }
+
     @Override
     public void focusGained(FocusEvent e) {
-        MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.STARTED));
+        messageCenter.post(new TextEditingDidChangeNotification(TextEditing.STARTED));
     }
 
     @Override
     public void focusLost(FocusEvent e) {
-        MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
+        messageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
     }
 }

@@ -26,7 +26,7 @@ import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
-import songscribe.util.GraphicUtils;
+import songscribe.ui.platform.MainDisplay;
 
 /**
  * The scale at which a document is drawn on the screen at one zoom, with the typed conversions
@@ -135,7 +135,7 @@ public final class ViewScale {
     }
 
     private static double displayFactor() {
-        var physicalDpi = GraphicUtils.physicalDpi();
+        var physicalDpi = MainDisplay.physicalDpi();
         return physicalDpi.isPresent() ? physicalDpi.getAsInt() / DocumentScale.PIXELS_PER_INCH : 1;
     }
 

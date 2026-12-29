@@ -243,8 +243,8 @@ class PlaybackTest extends E2ETest {
         var playWithRepeats = PlaybackDriver.actions().playWithRepeats();
         GuiActionRunner.execute(() -> playWithRepeats.setSelected(false));
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        var playToolTip = Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP);
-        var blockedToolTip = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
+        var playToolTip = Strings.ACTION_PLAY_PLAY_TOOLTIP.get();
+        var blockedToolTip = Strings.ACTION_PLAY_BLOCKED_TOOLTIP.get();
         assertThat(app.isEnabled(PlaybackDriver.actions().playStop())).as("without repeats").isTrue();
         assertThat(playButtonToolTip()).as("the tooltip without repeats")
             .contains(playToolTip)

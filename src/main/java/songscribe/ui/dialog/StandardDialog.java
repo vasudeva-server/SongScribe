@@ -91,7 +91,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
         super(mainFrame, title);
         this.ops = ops;
 
-        okButton = new JButton(Strings.get(Strings.DIALOG_BUTTON_OK));
+        okButton = new JButton(Strings.DIALOG_BUTTON_OK.get());
         okButton.addActionListener(_ -> {
             // Pressing Enter fires the default button directly, without the focus
             // traversal that a mouse click performs, so the focused field's
@@ -107,7 +107,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
         // rule is always valid and its OK never disables.
         bindings().bind(Widgets.enabled(okButton), valid);
 
-        var cancelButton = new JButton(Strings.get(Strings.BUTTON_CANCEL));
+        var cancelButton = new JButton(Strings.BUTTON_CANCEL.get());
         cancelButton.addActionListener(_ -> close());
         dismissWithoutVerifying(cancelButton);
 
@@ -120,7 +120,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
         // Built only when there is something behind it, so there is no state in which Remove is
         // on screen and does nothing — and no dialog family has to hide it for itself.
         if (removal != null) {
-            var removeButton = new JButton(Strings.get(Strings.LABEL_BUTTON_REMOVE));
+            var removeButton = new JButton(Strings.LABEL_BUTTON_REMOVE.get());
             removeButton.addActionListener(_ -> {
                 if (removal.get() == AfterCommit.CLOSE) {
                     close();
@@ -183,7 +183,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
     }
 
     protected String okButtonLabel(I values) {
-        return Strings.get(Strings.DIALOG_BUTTON_OK);
+        return Strings.DIALOG_BUTTON_OK.get();
     }
 
     /**

@@ -33,29 +33,19 @@ import songscribe.lifecycle.Disposable;
  */
 public final class MessageSubscription implements Disposable {
 
+    private final MessageCenter messageCenter;
     private final Object listener;
 
     /** @effects the listener begins receiving messages */
-    public MessageSubscription(Object listener) {
+    public MessageSubscription(MessageCenter messageCenter, Object listener) {
+        this.messageCenter = messageCenter;
         this.listener = listener;
-        MessageCenter.subscribe(listener);
-    }
-
-    /**
-     * The registration cannot be ended, so pass only a listener that must receive messages until
-     * the process exits.
-     *
-     * @effects the listener begins receiving messages
-     * @effects the listener stays reachable and registered for the life of the process, though
-     *          nothing else holds it
-     */
-    public static void addProcessListener(Object listener) {
-        MessageCenter.subscribeForProcess(listener);
+        messageCenter.subscribe(listener);
     }
 
     /** @effects the listener stops receiving messages */
     @Override
     public void dispose() {
-        MessageCenter.unsubscribe(listener);
+        messageCenter.unsubscribe(listener);
     }
 }

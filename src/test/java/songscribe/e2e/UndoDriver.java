@@ -60,8 +60,8 @@ final class UndoDriver {
         return AppDriver.readOnEventThread(() -> history().undoLabel());
     }
 
-    static String undoLabelOf(String opKey) {
-        return Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(opKey));
+    static String undoLabelOf(Strings.PlainKey opKey) {
+        return Strings.ACTION_EDIT_UNDO_LABELED.format( opKey.get());
     }
 
     private String title() {
@@ -86,7 +86,7 @@ final class UndoDriver {
         assertTitleClean(cleanTitle, description);
     }
 
-    void assertOneUndoStep(String opKey, CleanTitle cleanTitle) {
+    void assertOneUndoStep(Strings.PlainKey opKey, CleanTitle cleanTitle) {
         assertThat(undoLabel()).as("the commit adds an undo step").isEqualTo(undoLabelOf(opKey));
         assertThat(title()).as("the commit marks the document modified").isNotEqualTo(cleanTitle.text());
 

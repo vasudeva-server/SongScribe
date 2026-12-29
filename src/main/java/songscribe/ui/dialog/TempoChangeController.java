@@ -57,7 +57,7 @@ public final class TempoChangeController extends MetronomeDialogController<Tempo
     }
 
     @Override
-    protected String redundantMessageKey() {
+    protected Strings.PlainKey redundantMessageKey() {
         return Strings.ERROR_TEMPO_CHANGE_REDUNDANT;
     }
 

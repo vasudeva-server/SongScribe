@@ -20,6 +20,7 @@
 
 package songscribe.ui.action;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -29,7 +30,9 @@ import songscribe.ui.component.MainFrame;
  */
 public abstract non-sealed class MirroredUIAction extends SelectableUIAction {
 
-    protected MirroredUIAction(MainFrame mainFrame, ActionPresentation presentation, AvailabilityRules rules) {
-        super(mainFrame, presentation, rules);
+    protected MirroredUIAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+    ) {
+        super(mainFrame, messageCenter, presentation, rules);
     }
 }

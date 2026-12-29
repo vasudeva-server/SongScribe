@@ -29,6 +29,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
@@ -39,27 +40,27 @@ public final class ArticulationAction extends NoteOnlyAction implements UIAction
 
     private final ArticulationType articulationType;
 
-    public static ArticulationAction createAccentAction(MainFrame mainFrame) {
+    public static ArticulationAction createAccentAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ArticulationAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ArticulationType.ACCENT,
-            ActionPresentation.named(Strings.get(Strings.ACTION_ACCENT))
+            ActionPresentation.named(Strings.ACTION_ACCENT.get())
                 .withGlyphIcon("\uF38C", ICON_SIZE)
                 .withCommand("accent")
-                .withTooltip(Strings.get(Strings.ACTION_ACCENT_TOOLTIP))
+                .withTooltip(Strings.ACTION_ACCENT_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke('>')),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_ACCENT)
         );
     }
 
-    public static ArticulationAction createStaccatoAction(MainFrame mainFrame) {
+    public static ArticulationAction createStaccatoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ArticulationAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ArticulationType.STACCATO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_STACCATO))
+            ActionPresentation.named(Strings.ACTION_STACCATO.get())
                 .withGlyphIcon("\uF38E", ICON_SIZE)
                 .withCommand("staccato")
-                .withTooltip(Strings.get(Strings.ACTION_STACCATO_TOOLTIP))
+                .withTooltip(Strings.ACTION_STACCATO_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke('<')),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_STACCATO)
         );
@@ -71,13 +72,13 @@ public final class ArticulationAction extends NoteOnlyAction implements UIAction
      *     not "fix" it to one.
      */
     private ArticulationAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         ArticulationType articulationType,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation,
             // With no staff selection possible during a grace note entry this only decorates the preview,
             // which becomes the host note the user is placing.

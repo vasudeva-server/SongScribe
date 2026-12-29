@@ -26,19 +26,20 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The command that selects every element of the active line except the song's terminal. */
 public final class SelectAllElementsAction extends UIAction {
 
-    public static SelectAllElementsAction createAction(MainFrame mainFrame) {
-        return new SelectAllElementsAction(mainFrame);
+    public static SelectAllElementsAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new SelectAllElementsAction(mainFrame, messageCenter);
     }
 
-    private SelectAllElementsAction(MainFrame mainFrame) {
+    private SelectAllElementsAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_SELECT_ALL_ELEMENTS))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_SELECT_ALL_ELEMENTS.get())
                 .withCommand("select-all-elements")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A, UIUtils.MENU_SHORTCUT_MASK)),
             AvailabilityRules.DEFAULT

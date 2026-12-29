@@ -44,10 +44,11 @@ import songscribe.message.notification.SongDidChangeNotification;
 /**
  * The document of SongScribe: the header values and the lines of one song.
  *
- * <p>A song is in a load or open for editing. {@code new Song(LineWidth)} gives a song open for editing,
- * with one line. {@link #newInLoad} gives a song with no line, which is in a load until
- * {@link #openForEditing}. In a load, and under {@link #withoutMutationTracking}, a change records
- * nothing for undo and posts nothing, and the song repairs nothing that an edit would repair.
+ * <p>A song is in a load or open for editing. {@code new Song(LineWidth, EditListener)} gives a song
+ * open for editing, with one line. {@link #newInLoad} gives a song with no line, which is in a load
+ * until {@link #openForEditing}. In a load, and under {@link #withoutMutationTracking}, a change
+ * records nothing for undo and reaches no {@link EditListener}, and the song repairs nothing that an
+ * edit would repair.
  *
  * <p>Outside a load and a suspension of mutation tracking, the song has at least one line. A setter
  * that is given the value that the song holds records nothing.
@@ -98,14 +99,12 @@ public final class Song {
 
     private @Nullable ProvisionalInsertion provisionalInsertion = null;
 
-    private @Nullable EditRecorder recorder = null;
-
-    public Song(LineWidth lineWidth) {
+    public Song(LineWidth lineWidth, EditListener listener) {
         storedLayout = StoredLayout.ofNewSong(lineWidth);
-        modifications = new EditSession(this);
+        modifications = new EditSession(this, listener);
 
-        // Tracking is suspended so that setup changes post no SongDidChangeNotification to global
-        // subscribers before this Song is installed in any ScoreView.
+        // Tracking is suspended so that setup changes reach no listener before this Song is
+        // complete.
         withoutMutationTracking(() -> {
             var initialLine = new Line(this);
             initialLine.setKey(Key.DEFAULT);
@@ -131,8 +130,8 @@ public final class Song {
      * Must be called on a song from {@link #newInLoad} that is still in its load. Afterwards the
      * song is open for editing.
      */
-    void openForEditing() {
-        modifications = new EditSession(this);
+    void openForEditing(EditListener listener) {
+        modifications = new EditSession(this, listener);
     }
 
     public Tempo getTempo() {
@@ -295,6 +294,10 @@ public final class Song {
 
     public LineRest getLineRest() {
         return storedLayout.lineRest();
+    }
+
+    LineWidth getLineWidth() {
+        return storedLayout.lineWidth();
     }
 
     public Ss getLineWidthSs() {
@@ -604,25 +607,6 @@ public final class Song {
      */
     public void whenAccepted(Runnable followUp) {
         modifications.whenAccepted(followUp);
-    }
-
-    /**
-     * For the life of the song: a recorder is never removed or replaced.
-     *
-     * @throws IllegalStateException if the song has a recorder
-     */
-    public void recordEditsWith(EditRecorder editRecorder) {
-        if (recorder != null) {
-            throw new IllegalStateException("the song already has an edit recorder");
-        }
-
-        recorder = editRecorder;
-    }
-
-    void record(DeliveredEdit edit, @Nullable OpName label) {
-        if (recorder != null) {
-            recorder.record(edit, label);
-        }
     }
 
     /**

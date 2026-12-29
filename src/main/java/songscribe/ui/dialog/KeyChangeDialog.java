@@ -43,7 +43,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
     private final Property<Key> selectedKey;
 
     public KeyChangeDialog(MainFrame mainFrame, DialogOps<Key, Key> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_KEY_CHANGE_TITLE), ops);
+        super(mainFrame, Strings.DIALOG_KEY_CHANGE_TITLE.get(), ops);
 
         // The fifteen keys are the whole domain and never vary by gesture, so populate() only
         // chooses within the combo's model.
@@ -51,7 +51,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
         keysCombo.setName(KEYS_COMBO);
         selectedKey = Controls.selectedItem(keysCombo);
 
-        contentPanel.add(LabeledField.stacked(Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo));
+        contentPanel.add(LabeledField.stacked(Strings.LABEL_KEY_SELECT_PROMPT.get(), keysCombo));
     }
 
     @Override

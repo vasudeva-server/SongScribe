@@ -31,9 +31,9 @@ public enum LintHeading {
     LYRIC_MISSING(Strings.LINT_LYRICS_MISSING),
     REPEATS_UNBALANCED(Strings.LINT_REPEATS_UNBALANCED);
 
-    private final String key;
+    private final Strings.PlainKey key;
 
-    LintHeading(String key) {
+    LintHeading(Strings.PlainKey key) {
         this.key = key;
     }
 
@@ -41,6 +41,6 @@ public enum LintHeading {
      * @return plain text
      */
     public String text() {
-        return Strings.get(key);
+        return key.get();
     }
 }

@@ -50,6 +50,7 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
@@ -182,7 +183,7 @@ class MusicXmlSchemaTest extends UnitTest {
 
     @Test
     void testANewSongIsWrittenAsAValidDocument() throws Exception {
-        var document = validated(writeToString(new Song(SongFactory.TEST_LINE_WIDTH)));
+        var document = validated(writeToString(EditRelay.blankSong(SongFactory.TEST_LINE_WIDTH)));
 
         assertThat(document.violations).isEmpty();
     }

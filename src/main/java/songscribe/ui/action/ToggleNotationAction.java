@@ -29,6 +29,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.MusicEditOperations;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** A command that adds a notation to the selected notes, or takes it off them. */
@@ -45,13 +46,13 @@ public final class ToggleNotationAction extends UIAction {
     private final Predicate<? super MusicEditOperations> canToggle;
     private final Consumer<? super ToggleNotationAction> operation;
 
-    public static ToggleNotationAction createBeamAction(MainFrame mainFrame) {
+    public static ToggleNotationAction createBeamAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ToggleNotationAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_BEAM_TOGGLE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_BEAM_TOGGLE.get())
                 .withSvgIcon("beam.svg", 28)
                 .withCommand("toggle-beam")
-                .withTooltip(Strings.get(Strings.ACTION_BEAM_TOGGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_BEAM_TOGGLE_TOOLTIP.get())
                 .withAccelerator(BEAM_KEYSTROKE),
             new Behavior(
                 SelectionRequirement.MULTIPLE,
@@ -61,13 +62,13 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createTieAction(MainFrame mainFrame) {
+    public static ToggleNotationAction createTieAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ToggleNotationAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_TIE_TOGGLE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_TIE_TOGGLE.get())
                 .withGlyphIcon("\uF373", 20)
                 .withCommand("toggle-tie")
-                .withTooltip(Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_TIE_TOGGLE_TOOLTIP.get())
                 .withAccelerator(TIE_KEYSTROKE),
             new Behavior(
                 // One note is enough: its tie can cross a line break.
@@ -78,13 +79,13 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame) {
+    public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ToggleNotationAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_GLISSANDO_TOGGLE.get())
                 .withSvgIcon("connecting-glissando.svg", 26)
                 .withCommand("toggle-glissando")
-                .withTooltip(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP.get())
                 .withAccelerator(GLISSANDO_KEYSTROKE),
             new Behavior(
                 // One note is enough: it pairs with the note before it.
@@ -95,13 +96,13 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createFallAction(MainFrame mainFrame) {
+    public static ToggleNotationAction createFallAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new ToggleNotationAction(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_FALL_TOGGLE))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_FALL_TOGGLE.get())
                 .withSvgIcon("fall.svg", 26)
                 .withCommand("toggle-fall")
-                .withTooltip(Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_FALL_TOGGLE_TOOLTIP.get())
                 .withAccelerator(FALL_KEYSTROKE),
             new Behavior(
                 // A fall applies to one note.
@@ -119,9 +120,11 @@ public final class ToggleNotationAction extends UIAction {
         Consumer<? super ToggleNotationAction> operation
     ) {}
 
-    private ToggleNotationAction(MainFrame mainFrame, ActionPresentation presentation, Behavior behavior) {
+    private ToggleNotationAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, Behavior behavior
+    ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation,
             AvailabilityRules.DEFAULT
                 .requiring(behavior.selection())

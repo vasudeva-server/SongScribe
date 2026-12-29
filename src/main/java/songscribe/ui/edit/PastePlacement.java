@@ -51,8 +51,8 @@ public final class PastePlacement implements InsertionPointMode.Client {
     @Override
     public InsertionPointBanner.Text bannerText() {
         return new InsertionPointBanner.Text(
-            Strings.get(Strings.INSERTION_MODE_PASTE_TITLE),
-            Strings.get(Strings.INSERTION_MODE_PASTE_HINT));
+            Strings.INSERTION_MODE_PASTE_TITLE.get(),
+            Strings.INSERTION_MODE_PASTE_HINT.get());
     }
 
     @Override

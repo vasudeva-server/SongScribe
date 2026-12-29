@@ -31,6 +31,7 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.undo.OpNames;
 
@@ -38,66 +39,68 @@ import songscribe.undo.OpNames;
 public final class BarTypeAction extends ElementTypeAction
     implements UIAction.ElementReplaceable<StaffElement> {
 
-    public static BarTypeAction createLeftRepeatAction(MainFrame mainFrame) {
+    public static BarTypeAction createLeftRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new BarTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.REPEAT_LEFT,
-            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT))
+            ActionPresentation.named(Strings.ACTION_REPEAT_LEFT.get())
                 .withGlyphIcon("\uEF68", 24)
                 .withCommand("left-repeat")
-                .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_TOOLTIP))
+                .withTooltip(Strings.ACTION_REPEAT_LEFT_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_L, 0))
         );
     }
 
-    public static BarTypeAction createRightRepeatAction(MainFrame mainFrame) {
+    public static BarTypeAction createRightRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new BarTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.REPEAT_RIGHT,
-            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_RIGHT))
+            ActionPresentation.named(Strings.ACTION_REPEAT_RIGHT.get())
                 .withGlyphIcon("\uF345", 24)
                 .withCommand("right-repeat")
-                .withTooltip(Strings.get(Strings.ACTION_REPEAT_RIGHT_TOOLTIP))
+                .withTooltip(Strings.ACTION_REPEAT_RIGHT_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK))
         );
     }
 
-    public static BarTypeAction createLeftRightRepeatAction(MainFrame mainFrame) {
+    public static BarTypeAction createLeftRightRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new BarTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.REPEAT_LEFT_RIGHT,
-            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT))
+            ActionPresentation.named(Strings.ACTION_REPEAT_LEFT_RIGHT.get())
                 .withGlyphIcon("\uF34B", 24)
                 .withCommand("left-right-repeat")
-                .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP))
+                .withTooltip(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP.get())
         );
     }
 
-    public static BarTypeAction createDoubleBarlineAction(MainFrame mainFrame) {
+    public static BarTypeAction createDoubleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new BarTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.DOUBLE_BARLINE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_DOUBLE))
+            ActionPresentation.named(Strings.ACTION_BARLINE_DOUBLE.get())
                 .withGlyphIcon("\uF347", 24)
                 .withCommand("double-barline")
-                .withTooltip(Strings.get(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP.get())
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, 0))
         );
     }
 
-    public static BarTypeAction createSingleBarlineAction(MainFrame mainFrame) {
+    public static BarTypeAction createSingleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new BarTypeAction(
-            mainFrame,
+            mainFrame, messageCenter,
             ElementType.SINGLE_BARLINE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_SINGLE))
+            ActionPresentation.named(Strings.ACTION_BARLINE_SINGLE.get())
                 .withGlyphIcon("\uF346", 24)
                 .withCommand("single-barline")
-                .withTooltip(Strings.get(Strings.ACTION_BARLINE_SINGLE_TOOLTIP))
+                .withTooltip(Strings.ACTION_BARLINE_SINGLE_TOOLTIP.get())
         );
     }
 
-    private BarTypeAction(MainFrame mainFrame, ElementType type, ActionPresentation presentation) {
-        super(mainFrame, type, presentation, NON_DURATION_RULES);
+    private BarTypeAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ElementType type, ActionPresentation presentation
+    ) {
+        super(mainFrame, messageCenter, type, presentation, NON_DURATION_RULES);
     }
 
     @Override

@@ -43,6 +43,7 @@ import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
+import songscribe.message.MessageCenter;
 import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
@@ -82,7 +83,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
     private static final String ACCEPT_ACTION_KEY = "annotation-accept";
     private static final KeyStroke ENTER = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
 
-    private final NonBlankTextArea textArea = new NonBlankTextArea(new Rows(DOWN_ROWS), TEXT_COLUMNS);
+    private final NonBlankTextArea textArea;
     private final Property<String> text;
     private final Property<Annotation.Alignment> alignment;
     private final Property<Direction> placement;
@@ -91,21 +92,26 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
 
     private AnnotationDraft draft = new AnnotationDraft("", Annotation.DEFAULT_PLACEMENT);
 
-    public AnnotationDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Annotation, Annotation> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_ANNOTATION_TITLE), ops);
+    public AnnotationDialog(
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        DialogOps<? extends @Nullable Annotation, Annotation> ops
+    ) {
+        super(mainFrame, Strings.DIALOG_ANNOTATION_TITLE.get(), ops);
 
+        textArea = new NonBlankTextArea(messageCenter, new Rows(DOWN_ROWS), TEXT_COLUMNS);
         textArea.setName(TEXT_AREA);
         text = Controls.text(textArea, Timing.WHILE_TYPING);
         ((AbstractDocument) textArea.getDocument()).setDocumentFilter(new SingleLineWhileUpFilter());
 
         var presetsButton = new ChevronMenuButton(ConfList.ANNOTATIONS.read(), this::applyPreset);
         presetsButton.setName(PRESETS_BUTTON);
-        presetsButton.setToolTipText(Strings.get(Strings.TOOLTIP_ANNOTATION_PRESETS));
+        presetsButton.setToolTipText(Strings.TOOLTIP_ANNOTATION_PRESETS.get());
 
-        var leftRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_LEFT));
+        var leftRadio = new JRadioButton(Strings.LABEL_ALIGN_LEFT.get());
         leftRadio.setName(ALIGN_LEFT_RADIO);
-        var centerRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_CENTER));
-        var rightRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_RIGHT));
+        var centerRadio = new JRadioButton(Strings.LABEL_ALIGN_CENTER.get());
+        var rightRadio = new JRadioButton(Strings.LABEL_ALIGN_RIGHT.get());
         rightRadio.setName(ALIGN_RIGHT_RADIO);
         alignment = Controls.radioGroup(Annotation.Alignment.class, choice -> switch (choice) {
             case LEFT -> leftRadio;
@@ -113,9 +119,9 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
             case RIGHT -> rightRadio;
         });
 
-        var aboveRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_ABOVE_STAFF));
+        var aboveRadio = new JRadioButton(Strings.DIALOG_ANNOTATION_ABOVE_STAFF.get());
         aboveRadio.setName(ABOVE_STAFF_RADIO);
-        var belowRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_BELOW_STAFF));
+        var belowRadio = new JRadioButton(Strings.DIALOG_ANNOTATION_BELOW_STAFF.get());
         belowRadio.setName(BELOW_STAFF_RADIO);
         placement = Controls.radioGroup(Direction.class, direction -> switch (direction) {
             case UP -> aboveRadio;
@@ -125,14 +131,14 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         requireValid(bindings().computed(() -> Annotation.hasText(text.get())));
         bindings().onNotify(placement, this::placementChanged);
 
-        var alignmentSection = new TitledSection(Strings.get(Strings.DIALOG_ANNOTATION_ALIGNMENT));
+        var alignmentSection = new TitledSection(Strings.DIALOG_ANNOTATION_ALIGNMENT.get());
         alignmentSection.add(leftRadio);
         alignmentSection.add(Gap.NORMAL.vertical());
         alignmentSection.add(centerRadio);
         alignmentSection.add(Gap.NORMAL.vertical());
         alignmentSection.add(rightRadio);
 
-        var verticalSection = new TitledSection(Strings.get(Strings.DIALOG_ANNOTATION_VERTICAL));
+        var verticalSection = new TitledSection(Strings.DIALOG_ANNOTATION_VERTICAL.get());
         verticalSection.add(aboveRadio);
         verticalSection.add(Gap.NORMAL.vertical());
         verticalSection.add(belowRadio);
@@ -147,7 +153,7 @@ public class AnnotationDialog extends MarkDialog<Annotation> {
         sectionRow.add(Gap.LARGE.horizontal());
         sectionRow.add(verticalSection);
 
-        var annotationLabel = new JLabel(Strings.get(Strings.LABEL_ANNOTATION));
+        var annotationLabel = new JLabel(Strings.LABEL_ANNOTATION.get());
         annotationLabel.setLabelFor(textArea);
         var annotationRow = new JPanel(new BorderLayout(
             FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(),

@@ -26,20 +26,21 @@ import javax.swing.KeyStroke;
 import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 /** The command that moves the selected range to the clipboard. */
 public final class CutAction extends RangeEditAction {
 
-    public static CutAction createAction(MainFrame mainFrame) {
-        return new CutAction(mainFrame);
+    public static CutAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new CutAction(mainFrame, messageCenter);
     }
 
-    private CutAction(MainFrame mainFrame) {
+    private CutAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_CUT))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_CUT.get())
                 .withCommand("edit-cut")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, UIUtils.MENU_SHORTCUT_MASK))
         );

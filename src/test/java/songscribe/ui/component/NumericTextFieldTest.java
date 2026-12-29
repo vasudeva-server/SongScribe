@@ -102,7 +102,7 @@ class NumericTextFieldTest extends UnitTest {
     @Test
     void testARangeThatChangesIsAskedForAgain() {
         var range = new AtomicReference<>(RANGE);
-        var field = new NumericTextField(COLUMNS, range::get, MAX_CHARS);
+        var field = new NumericTextField(messageCenter, COLUMNS, range::get, MAX_CHARS);
         field.setText(Integer.toString(WRITTEN_NUMBER));
 
         assertThat(field.getInputVerifier().verify(field)).isTrue();
@@ -115,7 +115,7 @@ class NumericTextFieldTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("writeCases")
     void testOnlyDigitsWithinTheLimitGoIn(WriteCase testCase) {
-        var field = new NumericTextField(COLUMNS, () -> RANGE, MAX_CHARS);
+        var field = new NumericTextField(messageCenter, COLUMNS, () -> RANGE, MAX_CHARS);
         field.setText(BEFORE);
         field.setCaretPosition(BEFORE.length());
         recordedBeep.forget();

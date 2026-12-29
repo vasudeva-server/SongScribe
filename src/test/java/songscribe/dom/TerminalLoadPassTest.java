@@ -61,7 +61,7 @@ class TerminalLoadPassTest extends UnitTest {
         TerminalCase testCase
     ) throws RefusedSongException {
         var loaded = loadCompactSong(STARTING_KEY, testCase.notations());
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.removedOn().stream()
             .map(lineIndex -> new ReportedChange(
@@ -98,7 +98,7 @@ class TerminalLoadPassTest extends UnitTest {
     void testALeftRightRepeatEndingTheSongBecomesARightRepeatAndNothingIsReported() throws RefusedSongException {
         var loaded = loadCompactSong(STARTING_KEY, "3 |: 3 3 :|:");
 
-        assertThat(loaded.song().getLine(0).getElements()).extracting(StaffElement::getType)
+        assertThat(EditRelay.open(loaded).getLine(0).getElements()).extracting(StaffElement::getType)
             .endsWith(ElementType.CROTCHET, ElementType.REPEAT_RIGHT);
         assertThat(loaded.report().isEmpty()).isTrue();
     }
@@ -107,7 +107,7 @@ class TerminalLoadPassTest extends UnitTest {
     void testABarLineEndingTheSongBecomesItsFinalBarLineAndAnEndingOnItStays() throws RefusedSongException {
         var loaded = loadCompactSongWithEnding(
             new ElementRange(ENDING_ANCHOR_INDEX, CLOSING_BAR_INDEX), STARTING_KEY, ENDING_ON_CLOSING_BAR);
-        var line = loaded.song().getLine(0);
+        var line = EditRelay.open(loaded).getLine(0);
 
         assertThat(line.elementCount()).as("the barline is replaced, not followed by a terminal")
             .isEqualTo(CLOSING_BAR_INDEX + 1);

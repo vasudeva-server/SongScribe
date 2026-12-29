@@ -116,7 +116,7 @@ class ChangeReportTest extends E2ETest {
     }
 
     private static List<String> lineRow(LineRange line, ChangeHeading heading, ChangeReason reason) {
-        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, line.firstLineNumber()),
+        return List.of(heading.text(), Strings.REPORT_LOCATION_LINE.format( line.firstLineNumber()),
             reason.text());
     }
 
@@ -255,7 +255,7 @@ class ChangeReportTest extends E2ETest {
         var tupletsBefore = tupletsWithin(first, last);
         assertThat(tupletsBefore).as("the selection holds two tuplets").hasSize(2);
         score.selectRange(first, last);
-        app.fillMenu(Strings.get(Strings.MENU_NOTATION_TUPLET));
+        app.fillMenu(Strings.MENU_NOTATION_TUPLET.get());
         assertThat(app.isEnabled(triplet)).as("the menu offers a number that fits the selection").isTrue();
         assertThat(app.isMenuItemChecked(triplet)).as("two tuplets are not exactly one").isFalse();
 
@@ -312,7 +312,7 @@ class ChangeReportTest extends E2ETest {
     private static List<String> changedRow(ElementLocation note) {
         return List.of(
             ChangeHeading.NOTE_POSITIONS_CHANGED.text(),
-            Strings.get(Strings.REPORT_LOCATION_ELEMENT, note.lineNumber(), note.elementNumber()),
+            Strings.REPORT_LOCATION_ELEMENT.format( note.lineNumber(), note.elementNumber()),
             ChangeReason.General.BEAMED_NOTE_TOO_CLOSE.text());
     }
 

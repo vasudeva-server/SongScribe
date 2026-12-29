@@ -33,6 +33,7 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
+import songscribe.dom.EditRelay;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
@@ -127,7 +128,8 @@ class ReportRowsTest extends UnitTest {
 
     @Test
     void testChangeRowsWithNoPlaceComeFirstThenByFirstLineAndTiesKeepTheReportOrder() {
-        var rows = ReportRows.from(lintReportOf(new Song(SongFactory.TEST_LINE_WIDTH)), MIXED_CHANGES).rows();
+        var song = EditRelay.blankSong(SongFactory.TEST_LINE_WIDTH);
+        var rows = ReportRows.from(lintReportOf(song), MIXED_CHANGES).rows();
         var changes = rows.stream().map(row -> ((ChangeRow) row).change()).toList();
 
         assertThat(changes).containsExactlyElementsOf(MIXED_CHANGES_IN_ROW_ORDER);
@@ -156,10 +158,10 @@ class ReportRowsTest extends UnitTest {
         return Stream.of(
             new LocationCase("a change with no place names none", null, null),
             new LocationCase("a change on one line names that line",
-                ON_THE_THIRD_LINE, Strings.get(Strings.REPORT_LOCATION_LINE, ON_THE_THIRD_LINE.firstLineNumber())),
+                ON_THE_THIRD_LINE, Strings.REPORT_LOCATION_LINE.format( ON_THE_THIRD_LINE.firstLineNumber())),
             new LocationCase("a change over several lines names the first and the last",
                 FROM_THE_FIRST_LINE_TO_THE_SECOND,
-                Strings.get(Strings.REPORT_LOCATION_LINE_RANGE,
+                Strings.REPORT_LOCATION_LINE_RANGE.format(
                     FROM_THE_FIRST_LINE_TO_THE_SECOND.firstLineNumber(),
                     FROM_THE_FIRST_LINE_TO_THE_SECOND.lastLineNumber())),
             new LocationCase("a change on an element names the element and its line",
@@ -210,7 +212,7 @@ class ReportRowsTest extends UnitTest {
     }
 
     private static String locationOf(ElementLocation location) {
-        return Strings.get(Strings.REPORT_LOCATION_ELEMENT, location.lineNumber(), location.elementNumber());
+        return Strings.REPORT_LOCATION_ELEMENT.format( location.lineNumber(), location.elementNumber());
     }
 
     private static ReportedChange change(ChangeReason reason, @Nullable ReportedPlace where) {

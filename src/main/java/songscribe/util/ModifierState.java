@@ -22,12 +22,8 @@ package songscribe.util;
 import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Platform;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public final class ModifierState {
-
-    private static final Logger LOG = LoggerFactory.getLogger(ModifierState.class);
 
     private ModifierState() {
     }
@@ -44,20 +40,16 @@ public final class ModifierState {
     private static final int VK_OPTION_LEFT  = 0x3A;  // Left Option (Alt)
     private static final int VK_OPTION_RIGHT = 0x3D;  // Right Option (Alt)
     private static final int VK_MENU = 0x12; // Windows VK_MENU for Alt
+    private static final int KEY_IS_DOWN = 0x8000;
 
     private static boolean isMacAltPressed() {
-        try {
-            var left  = ApplicationServices.INSTANCE.CGEventSourceKeyState(
-                kCGEventSourceStateCombinedSessionState, VK_OPTION_LEFT) != 0;
+        var left  = ApplicationServices.INSTANCE.CGEventSourceKeyState(
+            kCGEventSourceStateCombinedSessionState, VK_OPTION_LEFT) != 0;
 
-            var right = ApplicationServices.INSTANCE.CGEventSourceKeyState(
-                kCGEventSourceStateCombinedSessionState, VK_OPTION_RIGHT) != 0;
+        var right = ApplicationServices.INSTANCE.CGEventSourceKeyState(
+            kCGEventSourceStateCombinedSessionState, VK_OPTION_RIGHT) != 0;
 
-            return left || right;
-        } catch (Exception e) {
-            LOG.error("macOS keyboard polling error: ", e);
-            return false;
-        }
+        return left || right;
     }
 
     @SuppressWarnings("InterfaceNeverImplemented")
@@ -69,7 +61,7 @@ public final class ModifierState {
 
     private static boolean isWindowsAltPressed() {
         var state = User32.INSTANCE.GetAsyncKeyState(VK_MENU);
-        return (state & 0x8000) != 0;
+        return (state & KEY_IS_DOWN) != 0;
     }
 
     public static boolean isAltPressed() {

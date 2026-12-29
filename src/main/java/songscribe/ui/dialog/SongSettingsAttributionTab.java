@@ -55,6 +55,7 @@ import songscribe.font.AttributionFonts;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.TextBlock;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -69,8 +70,8 @@ import songscribe.ui.component.Columns;
 import songscribe.ui.component.Rows;
 import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.renderer.AttributionRenderer;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
+import songscribe.util.RenderingQuality;
 
 /** The Attribution tab: the attribution of a song, and the two fonts that it is set in. */
 final class SongSettingsAttributionTab extends BaseDialog.Tab {
@@ -80,19 +81,19 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private static final Columns PLACE_FIELD_COLUMNS = new Columns(27);
     private static final Columns COMPOSER_FIELD_COLUMNS = new Columns(27);
 
-    private final BaseTextField placeField = new BaseTextField(PLACE_FIELD_COLUMNS);
-    private final BaseTextField composerField = new BaseTextField(COMPOSER_FIELD_COLUMNS);
-    private final BaseTextArea lyricistField = new BaseTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
+    private final BaseTextField placeField;
+    private final BaseTextField composerField;
+    private final BaseTextArea lyricistField;
     private final JComboBox<LyricsSource> lyricsSourceCombo =
         new JComboBox<>(LyricsSource.values());
     private final JComboBox<MusicSource> musicSourceCombo =
         new JComboBox<>(MusicSource.values());
     private final JCheckBox differentDateCheckbox = new JCheckBox(
-        Strings.get(Strings.DIALOG_SONG_SETTINGS_DIFFERENT_DATE)
+        Strings.DIALOG_SONG_SETTINGS_DIFFERENT_DATE.get()
     );
     private final JPanel wordsDatePanel = new JPanel();
     private final JCheckBox unofficialTranslationCheck = new JCheckBox(
-        Strings.get(Strings.DIALOG_SONG_SETTINGS_UNOFFICIAL_TRANSLATION)
+        Strings.DIALOG_SONG_SETTINGS_UNOFFICIAL_TRANSLATION.get()
     );
 
     // The unofficial-translation checkbox and the gap above it, as one thing that can be
@@ -101,7 +102,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // can decide — building the row conditionally would mean reaching for the document.
     private final JPanel translationRow = new JPanel();
     private final JCheckBox arrangementCheck = new JCheckBox(
-        Strings.get(Strings.DIALOG_SONG_SETTINGS_ARRANGEMENT)
+        Strings.DIALOG_SONG_SETTINGS_ARRANGEMENT.get()
     );
     private final AttributionPreviewWidget attributionPreview;
 
@@ -111,12 +112,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // Every text property commits on focus loss rather than while typing: the preview
     // re-packs the dialog when its height changes, and a preview following each keystroke
     // would resize the window under the user mid-word.
-    private final Property<String> place =
-        Controls.text(placeField, Timing.ON_COMMIT, Attribution.PLACE_RULE::cleanEachLine);
-    private final Property<String> composer =
-        Controls.text(composerField, Timing.ON_COMMIT, text -> new CreditedName(text).text());
-    private final Property<String> lyricist =
-        Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).text());
+    private final Property<String> place;
+    private final Property<String> composer;
+    private final Property<String> lyricist;
     private final Property<LyricsSource> lyricsSource = Controls.selectedItem(lyricsSourceCombo);
     private final Property<MusicSource> musicSource = Controls.selectedItem(musicSourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
@@ -128,63 +126,77 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     // dialog.super(...) completes before any field initializer here runs, so the inherited
     // bindings() already answers.
-    private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(
-        bindings(),
-        new SongSettingsDateInputRow.Names(
-            SongSettingsDialog.MUSIC_YEAR_FIELD,
-            SongSettingsDialog.MUSIC_MONTH_COMBO,
-            SongSettingsDialog.MUSIC_DAY_COMBO
-        ),
-        () -> getComposer().years(),
-        dateLabels.first()
-    );
-    private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
-        bindings(),
-        new SongSettingsDateInputRow.Names(
-            SongSettingsDialog.WORDS_YEAR_FIELD,
-            SongSettingsDialog.WORDS_MONTH_COMBO,
-            SongSettingsDialog.WORDS_DAY_COMBO
-        ),
-        () -> getLyricist().years(),
-        new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_YEAR))
-    );
+    private final SongSettingsDateInputRow musicDate;
+    private final SongSettingsDateInputRow wordsDate;
 
     private final ColumnLabels fontLabels = columnLabels(new ColumnLabelKeys(
         Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
-    private final FontSettingRow attributionFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        new FontSettingRow.Spec(
-            fontLabels.first(),
-            FontKey.ATTRIBUTION,
-            new FontSettingRow.Names(
-                SongSettingsDialog.ATTRIBUTION_FONT_LABEL,
-                SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON
-            )
-        )
-    );
-    private final FontSettingRow subAttributionFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        new FontSettingRow.Spec(
-            fontLabels.second(),
-            FontKey.SUB_ATTRIBUTION,
-            new FontSettingRow.Names(
-                SongSettingsDialog.SUB_ATTRIBUTION_FONT_LABEL,
-                SongSettingsDialog.SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON
-            )
-        )
-    );
+    private final FontSettingRow attributionFontRow;
+    private final FontSettingRow subAttributionFontRow;
 
     // Whether the song carries a translation, which decides both whether the
     // unofficial-translation checkbox is shown at all and whether the preview renders the
     // translation credit. Set by populate on every opening.
     private final ValueProperty<Boolean> hasTranslation = new ValueProperty<>(false);
 
-    SongSettingsAttributionTab(SongSettingsDialog dialog) {
-        dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
+    SongSettingsAttributionTab(SongSettingsDialog dialog, MessageCenter messageCenter) {
+        dialog.super(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION.get());
+        placeField = new BaseTextField(messageCenter, PLACE_FIELD_COLUMNS);
+        composerField = new BaseTextField(messageCenter, COMPOSER_FIELD_COLUMNS);
+        lyricistField = new BaseTextArea(messageCenter, LYRICIST_ROWS, LYRICIST_COLUMNS);
+        place = Controls.text(placeField, Timing.ON_COMMIT, Attribution.PLACE_RULE::cleanEachLine);
+        composer = Controls.text(composerField, Timing.ON_COMMIT, text -> new CreditedName(text).text());
+        lyricist = Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).text());
+        musicDate = new SongSettingsDateInputRow(
+            messageCenter,
+            bindings(),
+            new SongSettingsDateInputRow.Names(
+                SongSettingsDialog.MUSIC_YEAR_FIELD,
+                SongSettingsDialog.MUSIC_MONTH_COMBO,
+                SongSettingsDialog.MUSIC_DAY_COMBO
+            ),
+            () -> getComposer().years(),
+            dateLabels.first()
+        );
+        wordsDate = new SongSettingsDateInputRow(
+            messageCenter,
+            bindings(),
+            new SongSettingsDateInputRow.Names(
+                SongSettingsDialog.WORDS_YEAR_FIELD,
+                SongSettingsDialog.WORDS_MONTH_COMBO,
+                SongSettingsDialog.WORDS_DAY_COMBO
+            ),
+            () -> getLyricist().years(),
+            new JLabel(Strings.DIALOG_SONG_SETTINGS_YEAR.get())
+        );
+        attributionFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            new FontSettingRow.Spec(
+                fontLabels.first(),
+                FontKey.ATTRIBUTION,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.ATTRIBUTION_FONT_LABEL,
+                    SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON
+                )
+            )
+        );
+        subAttributionFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            new FontSettingRow.Spec(
+                fontLabels.second(),
+                FontKey.SUB_ATTRIBUTION,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_LABEL,
+                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON
+                )
+            )
+        );
         var initialPreviewState = buildPreviewState();
         attributionPreview = new AttributionPreviewWidget(initialPreviewState);
         placeField.setName(SongSettingsDialog.PLACE_FIELD);
@@ -265,7 +277,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     private JPanel createWordsSection() {
         var section = new TitledSection(
-            Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
+            Strings.ATTRIBUTION_ROLE_WORDS.get()
         );
 
         var labels = columnLabels(
@@ -294,7 +306,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     private JPanel createMusicSection() {
         var section = new TitledSection(
-            Strings.get(Strings.ATTRIBUTION_ROLE_MUSIC)
+            Strings.ATTRIBUTION_ROLE_MUSIC.get()
         );
 
         var horizontalGap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
@@ -335,7 +347,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     private JPanel createFontsSection() {
         var section = new TitledSection(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS)
+            Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS.get()
         );
 
         section.add(attributionFontRow);
@@ -354,11 +366,11 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private record ColumnLabels(JLabel first, JLabel second) {}
 
     /** The {@code Strings} keys of the texts of {@link ColumnLabels}. */
-    private record ColumnLabelKeys(String first, String second) {}
+    private record ColumnLabelKeys(Strings.PlainKey first, Strings.PlainKey second) {}
 
     private static ColumnLabels columnLabels(ColumnLabelKeys keys) {
-        var firstText = Strings.get(keys.first());
-        var secondText = Strings.get(keys.second());
+        var firstText = keys.first().get();
+        var secondText = keys.second().get();
         var texts = List.of(firstText, secondText);
 
         return new ColumnLabels(new WidestTextLabel(firstText, texts), new WidestTextLabel(secondText, texts));
@@ -524,7 +536,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             super.paintComponent(g);
 
             var g2 = (Graphics2D) g;
-            GraphicUtils.setRenderingHints(g2);
+            RenderingQuality.apply(g2);
 
             // The renderer draws in staff spaces, as it does in the score. There is no ScoreView
             // here to establish that transform.

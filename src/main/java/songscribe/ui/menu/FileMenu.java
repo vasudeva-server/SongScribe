@@ -24,6 +24,7 @@ import javax.swing.JMenu;
 import com.formdev.flatlaf.util.SystemInfo;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.QuitAction;
 import songscribe.ui.component.MainFrame;
@@ -31,12 +32,12 @@ import songscribe.ui.component.MainFrame;
 /** The File menu. */
 final class FileMenu extends JMenu {
 
-    FileMenu(MainFrame mainFrame, Actions actions) {
-        super(Strings.get(Strings.MENU_FILE));
+    FileMenu(MainFrame mainFrame, MessageCenter messageCenter, Actions actions) {
+        super(Strings.MENU_FILE.get());
 
         add(actions.newAction);
         add(actions.openAction);
-        add(new OpenRecentMenu(mainFrame, actions.clearRecentsAction));
+        add(new OpenRecentMenu(mainFrame, messageCenter, actions.clearRecentsAction));
         add(actions.closeWindowAction);
 
         addSeparator();
@@ -55,7 +56,7 @@ final class FileMenu extends JMenu {
 
         if (!SystemInfo.isMacOS) {
             addSeparator();
-            var quitAction = QuitAction.createQuitAction(mainFrame);
+            var quitAction = QuitAction.createQuitAction(mainFrame, messageCenter);
             quitAction.updateEnabledState();
             add(quitAction);
         }

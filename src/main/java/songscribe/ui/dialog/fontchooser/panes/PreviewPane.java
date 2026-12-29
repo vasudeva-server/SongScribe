@@ -28,15 +28,17 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.BaseTextArea;
 import songscribe.ui.dialog.LabeledField;
 
 public class PreviewPane extends JScrollPane implements LabeledField.Composite {
 
-    private final JTextArea previewText = new BaseTextArea();
+    private final JTextArea previewText;
 
-    public PreviewPane() {
-        previewText.setText(Strings.get(Strings.LABEL_FONT_PREVIEW_TEXT));
+    public PreviewPane(MessageCenter messageCenter) {
+        previewText = new BaseTextArea(messageCenter);
+        previewText.setText(Strings.LABEL_FONT_PREVIEW_TEXT.get());
         previewText.setMargin(new Insets(5, 5, 5, 5));
         setPreferredSize(new Dimension(200, 80));
         setViewportView(previewText);

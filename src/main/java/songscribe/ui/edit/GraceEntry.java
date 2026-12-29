@@ -43,6 +43,7 @@ import songscribe.error.RuntimeError;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.InsertionPlacement;
 import songscribe.layout.LayoutElementMemo;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.GraceEntryDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -53,7 +54,6 @@ import songscribe.ui.component.score.PointerLookup;
 import songscribe.ui.component.score.Press;
 import songscribe.ui.component.score.PreviewElementManager;
 
-import static songscribe.message.MessageCenter.post;
 
 /**
  * The entry of a grace note and its host, from the press that places the grace note until the grace
@@ -205,11 +205,15 @@ public final class GraceEntry {
 
     private final EntryState entryState;
 
+    private final MessageCenter messageCenter;
+
     public GraceEntry(
         ActionReflector actionReflector,
         PreviewElementManager previewManager,
-        EntryState entryState
+        EntryState entryState,
+        MessageCenter messageCenter
     ) {
+        this.messageCenter = messageCenter;
         this.actionReflector = actionReflector;
         this.previewManager = previewManager;
         this.entryState = entryState;
@@ -446,7 +450,7 @@ public final class GraceEntry {
         // UIAction.enableFromGraceEntry disables the actions lacking ENABLED_DURING_GRACE_ENTRY.
         activeGrace = new ButtonHeld(provisional, lineComponent, new PlacingPress(e), new DragOutcome.Undecided());
 
-        post(new GraceEntryDidChangeNotification());
+        messageCenter.post(new GraceEntryDidChangeNotification());
 
         // The reset of the entry state above placed a preview under the pointer, and none may show
         // until the grace note waits for its host.
@@ -577,7 +581,7 @@ public final class GraceEntry {
         // UIAction.enableFromGraceEntry enables the actions lacking ENABLED_DURING_GRACE_ENTRY again.
         activeGrace = null;
 
-        post(new GraceEntryDidChangeNotification());
+        messageCenter.post(new GraceEntryDidChangeNotification());
 
         // An abort posts no song change. A pairing posts one while the entry is still in
         // progress, when the preview has no position. The host preview's connecting glissando

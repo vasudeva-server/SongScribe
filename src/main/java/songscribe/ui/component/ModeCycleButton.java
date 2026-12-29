@@ -24,7 +24,7 @@ import javax.swing.JButton;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.message.MessageSubscription;
+import songscribe.message.MessageCenter;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.ToolTip;
@@ -39,7 +39,7 @@ public final class ModeCycleButton extends JButton {
     private final CycleModeAction cycleModeAction;
     private final ModeActions modeActions;
 
-    public ModeCycleButton(Actions actions) {
+    public ModeCycleButton(Actions actions, MessageCenter messageCenter) {
         cycleModeAction = actions.cycleModeAction;
         modeActions = actions.modeActions;
         var selectModeAction = modeActions.of(Mode.SELECT);
@@ -55,7 +55,7 @@ public final class ModeCycleButton extends JButton {
         updateEnabled(selectModeAction);
         selectModeAction.addPropertyChangeListener(_ -> updateEnabled(selectModeAction));
 
-        MessageSubscription.addProcessListener(this);
+        messageCenter.addProcessListener(this);
     }
 
     @Handler

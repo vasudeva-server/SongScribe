@@ -35,6 +35,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
+import songscribe.dom.EditRelay;
 import songscribe.dom.NoteElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,7 +128,7 @@ class MusicXmlBeamTest extends UnitTest {
 
         var result = parseResult(writeToString(song));
 
-        var read = result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans();
+        var read = EditRelay.open(result).getLine(FIRST_LINE_INDEX).spanRegistry().getSpans();
         assertThat(read).singleElement().isInstanceOf(Beam.class);
         assertThat(read.getFirst().range()).isEqualTo(written.getFirst().range());
         assertThat(result.report().changes()).isEmpty();

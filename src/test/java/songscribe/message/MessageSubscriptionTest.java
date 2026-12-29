@@ -41,7 +41,11 @@ class MessageSubscriptionTest extends UnitTest {
 
     private static final class RecordingListener {
         private final List<ProbeMessage> received = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageSubscription subscription;
+
+        RecordingListener(MessageCenter messageCenter) {
+            subscription = new MessageSubscription(messageCenter, this);
+        }
 
         @Handler
         void onProbe(ProbeMessage message) {
@@ -51,17 +55,17 @@ class MessageSubscriptionTest extends UnitTest {
 
     @Test
     void testAListenerReceivesMessagesUntilItsSubscriptionIsDisposed() {
-        var listener = new RecordingListener();
+        var listener = new RecordingListener(messageCenter);
         var deliveredMessage = new ProbeMessage();
 
         try {
-            MessageCenter.post(deliveredMessage);
+            messageCenter.post(deliveredMessage);
             assertThat(listener.received).containsExactly(deliveredMessage);
         } finally {
             listener.subscription.dispose();
         }
 
-        MessageCenter.post(new ProbeMessage());
+        messageCenter.post(new ProbeMessage());
         assertThat(listener.received).containsExactly(deliveredMessage);
     }
 
@@ -76,7 +80,7 @@ class MessageSubscriptionTest extends UnitTest {
     @Test
     void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() {
         var received = new ArrayList<ProbeMessage>();
-        MessageSubscription.addProcessListener(new ProcessListener(received));
+        messageCenter.addProcessListener(new ProcessListener(received));
         var control = subscribeUnheldListener();
 
         for (var attempt = 0; attempt < MAX_GC_ATTEMPTS && control.get() != null; attempt++) {
@@ -89,12 +93,12 @@ class MessageSubscriptionTest extends UnitTest {
             .isNull();
 
         var message = new ProbeMessage();
-        MessageCenter.post(message);
+        messageCenter.post(message);
         assertThat(received).containsExactly(message);
     }
 
-    private static WeakReference<RecordingListener> subscribeUnheldListener() {
-        return new WeakReference<>(new RecordingListener());
+    private WeakReference<RecordingListener> subscribeUnheldListener() {
+        return new WeakReference<>(new RecordingListener(messageCenter));
     }
 
     private static final class ProcessListener {

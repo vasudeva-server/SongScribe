@@ -49,10 +49,10 @@ public final class PlatformFileDialog {
     /** @return the chosen file, or null if the user cancels */
     public static @Nullable File showOpenDialog(MainFrame mainFrame) {
         var chooser = newChooser();
-        chooser.setDialogTitle(Strings.get(Strings.DIALOG_OPEN_TITLE));
+        chooser.setDialogTitle(Strings.DIALOG_OPEN_TITLE.get());
         chooser.setDialogType(SystemFileChooser.OPEN_DIALOG);
 
-        var allSupported = newFilter(Strings.get(Strings.FILTER_ALL_SUPPORTED), SongFormat.allExtensions());
+        var allSupported = newFilter(Strings.FILTER_ALL_SUPPORTED.get(), SongFormat.allExtensions());
         chooser.addChoosableFileFilter(allSupported);
 
         for (var format : SongFormat.values()) {
@@ -80,7 +80,7 @@ public final class PlatformFileDialog {
      */
     public static @Nullable File showSaveDialog(MainFrame mainFrame, String suggestedFileName) {
         var chooser = newChooser();
-        chooser.setDialogTitle(Strings.get(Strings.DIALOG_SAVE_AS_TITLE));
+        chooser.setDialogTitle(Strings.DIALOG_SAVE_AS_TITLE.get());
         chooser.setDialogType(SystemFileChooser.SAVE_DIALOG);
         chooser.setFileFilter(newFilter(
             SongFormat.saveFormat().displayName(),
@@ -112,11 +112,11 @@ public final class PlatformFileDialog {
 
         var button = context.showMessageDialog(
             JOptionPane.WARNING_MESSAGE,
-            Strings.get(Strings.CONFIRM_REPLACE_FILE, saved.getName()),
+            Strings.CONFIRM_REPLACE_FILE.format( saved.getName()),
             null,
             CANCEL_BUTTON,
-            Strings.get(Strings.BUTTON_REPLACE),
-            Strings.get(Strings.BUTTON_CANCEL)
+            Strings.BUTTON_REPLACE.get(),
+            Strings.BUTTON_CANCEL.get()
         );
 
         // A dismissed alert gives -1, so only the Replace button approves
@@ -129,7 +129,7 @@ public final class PlatformFileDialog {
             .collect(Collectors.joining(", "));
 
         return new SystemFileChooser.FileNameExtensionFilter(
-            Strings.get(Strings.FILTER_DESCRIPTION, name, patterns),
+            Strings.FILTER_DESCRIPTION.format( name, patterns),
             extensions.toArray(String[]::new)
         );
     }

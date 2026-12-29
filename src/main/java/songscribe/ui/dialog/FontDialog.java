@@ -24,6 +24,7 @@ import java.awt.Font;
 import javax.swing.JComponent;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.checks.TestName;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.MainFrame;
@@ -39,10 +40,11 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     private static final int EXTRA_PREVIEW_HEIGHT = 200;
 
-    private final FontChooser chooser = new FontChooser(bindings());
+    private final FontChooser chooser;
 
-    FontDialog(MainFrame mainFrame, DialogOps<FontChoice, Font> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_FONT_CHOOSER_TITLE), ops);
+    FontDialog(MainFrame mainFrame, MessageCenter messageCenter, DialogOps<FontChoice, Font> ops) {
+        super(mainFrame, Strings.DIALOG_FONT_CHOOSER_TITLE.get(), ops);
+        chooser = new FontChooser(messageCenter, bindings());
 
         contentPanel.add(chooser, BorderLayout.CENTER);
     }
@@ -53,9 +55,9 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
         return chooser;
     }
 
-    public static Font showDialog(MainFrame mainFrame, Font initialFont) {
+    public static Font showDialog(MainFrame mainFrame, MessageCenter messageCenter, Font initialFont) {
         var controller = new FontDialogController(initialFont);
-        var dialog = new FontDialog(mainFrame, controller.ops());
+        var dialog = new FontDialog(mainFrame, messageCenter, controller.ops());
         dialog.show();
         return controller.getSelectedFont();
     }

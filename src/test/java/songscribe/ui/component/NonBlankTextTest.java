@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
+import songscribe.message.MessageCenter;
 import songscribe.ui.OptionDialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,10 +60,10 @@ class NonBlankTextTest extends UnitTest {
 
         AREA;
 
-        JTextComponent create() {
+        JTextComponent create(MessageCenter messageCenter) {
             return switch (this) {
-                case FIELD -> new NonBlankTextField(COLUMNS);
-                case AREA -> new NonBlankTextArea(ROWS, COLUMNS);
+                case FIELD -> new NonBlankTextField(messageCenter, COLUMNS);
+                case AREA -> new NonBlankTextArea(messageCenter, ROWS, COLUMNS);
             };
         }
     }
@@ -144,7 +145,7 @@ class NonBlankTextTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("guardCases")
     void testTheTextAfterFocusLeaves(KindCase testCase) {
-        var component = testCase.kind().create();
+        var component = testCase.kind().create(messageCenter);
 
         for (var step : testCase.guardCase().steps()) {
             switch (step) {

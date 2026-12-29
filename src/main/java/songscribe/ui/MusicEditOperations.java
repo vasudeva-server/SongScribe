@@ -320,7 +320,7 @@ public final class MusicEditOperations {
         return EditResult.MODIFIED;
     }
 
-    private static String lineFullMessage(Slide slide) {
+    private static Strings.PlainKey lineFullMessage(Slide slide) {
         return switch (slide) {
             case FALL -> Strings.ERROR_LINE_FULL_FALL;
             case GLISSANDO -> Strings.ERROR_LINE_FULL_GLISSANDO;

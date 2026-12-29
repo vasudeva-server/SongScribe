@@ -23,6 +23,7 @@ import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -30,14 +31,14 @@ import songscribe.ui.component.MainFrame;
  */
 public final class ClearRecentsAction extends UIAction {
 
-    public static ClearRecentsAction createAction(MainFrame mainFrame) {
-        return new ClearRecentsAction(mainFrame);
+    public static ClearRecentsAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new ClearRecentsAction(mainFrame, messageCenter);
     }
 
-    private ClearRecentsAction(MainFrame mainFrame) {
+    private ClearRecentsAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_CLEAR_RECENTS)).withCommand("clear-recents"),
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_EDIT_CLEAR_RECENTS.get()).withCommand("clear-recents"),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );
     }

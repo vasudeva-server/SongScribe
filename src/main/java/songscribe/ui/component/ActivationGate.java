@@ -22,6 +22,7 @@ package songscribe.ui.component;
 
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.time.Duration;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 
@@ -45,13 +46,15 @@ import songscribe.util.Debounce;
  *     no more presses.
  */
 public final class ActivationGate {
-    private static final int RAISE_WITHOUT_PRESS_DELAY_MS = 300;
+    private static final Duration RAISE_WITHOUT_PRESS_DELAY = Duration.ofMillis(300);
+    private final MessageCenter messageCenter;
     private final JPanel glassPane;
     private final Debounce raiseWithoutPressDebounce;
     private boolean backgrounded;
     private boolean overlayArmed;
 
-    public ActivationGate() {
+    public ActivationGate(MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
         glassPane = new JPanel(null);
         glassPane.setOpaque(false);
         glassPane.setVisible(false);
@@ -68,7 +71,7 @@ public final class ActivationGate {
         });
 
         // A raise, for example by Cmd+Tab, can come with no press to end the background state.
-        raiseWithoutPressDebounce = Debounce.rescheduling(RAISE_WITHOUT_PRESS_DELAY_MS, this::endBackgroundState);
+        raiseWithoutPressDebounce = Debounce.rescheduling(RAISE_WITHOUT_PRESS_DELAY, this::endBackgroundState);
     }
 
     /** Call after the frame is visible and its content is fully initialized. */
@@ -90,7 +93,7 @@ public final class ActivationGate {
         backgrounded = true;
         updateGlassPane();
 
-        MessageCenter.post(new ApplicationDidEnterBackgroundNotification());
+        messageCenter.post(new ApplicationDidEnterBackgroundNotification());
     }
 
     /**
@@ -146,7 +149,7 @@ public final class ActivationGate {
         updateGlassPane();
 
         if (!holdsMouseInput()) {
-            MessageCenter.post(new MouseInputDidBecomeAvailableNotification(cause));
+            messageCenter.post(new MouseInputDidBecomeAvailableNotification(cause));
         }
     }
 

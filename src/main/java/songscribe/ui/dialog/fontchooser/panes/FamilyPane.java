@@ -37,6 +37,7 @@ import com.formdev.flatlaf.icons.FlatSearchIcon;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.component.BaseTextField;
 import songscribe.ui.dialog.FontDialog;
@@ -49,13 +50,13 @@ public class FamilyPane extends JPanel implements LabeledField.Composite {
 
     private final FamilyListModel familyListModel = new FamilyListModel();
 
-    public FamilyPane(Bindings bindings) {
+    public FamilyPane(MessageCenter messageCenter, Bindings bindings) {
         initializeList();
         setMinimumSize(new Dimension(80, 100));
         setPreferredSize(new Dimension(240, 160));
 
         setLayout(new GridBagLayout());
-        addSearchField(bindings);
+        addSearchField(messageCenter, bindings);
         addScrollPane();
     }
 
@@ -70,16 +71,16 @@ public class FamilyPane extends JPanel implements LabeledField.Composite {
         familyList.setSelectionModel(new RequiredSelectionModel());
     }
 
-    private void addSearchField(Bindings bindings) {
+    private void addSearchField(MessageCenter messageCenter, Bindings bindings) {
         var gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.insets = new Insets(0, 0, 5, 0);
         gridBagConstraints.weightx = 1.0;
 
-        var searchField = new BaseTextField();
+        var searchField = new BaseTextField(messageCenter);
         searchField.setName(FontDialog.SEARCH_FIELD);
         searchField.setMargin(new Insets(4, 4, 4, 4));
-        var searchLabel = Strings.get(Strings.LABEL_FONT_SEARCH);
+        var searchLabel = Strings.LABEL_FONT_SEARCH.get();
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, searchLabel);
         searchField.getAccessibleContext().setAccessibleName(searchLabel);
         searchField.putClientProperty(

@@ -48,9 +48,9 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         ARRANGEMENT(Strings.ATTRIBUTION_ROLE_ARRANGEMENT),
         TRANSLATION(Strings.ATTRIBUTION_ROLE_TRANSLATION);
 
-        private final String labelKey;
+        private final Strings.PlainKey labelKey;
 
-        Role(String labelKey) {
+        Role(Strings.PlainKey labelKey) {
             this.labelKey = labelKey;
         }
     }
@@ -159,7 +159,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
                 lines.add(heading);
                 addLinesOf(name, lines);
             } else {
-                addLinesOf(Strings.get(Strings.ATTRIBUTION_CREDIT_LINE, heading, name), lines);
+                addLinesOf(Strings.ATTRIBUTION_CREDIT_LINE.format( heading, name), lines);
             }
         });
 
@@ -171,14 +171,14 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
     }
 
     private static String joined(Set<Role> roles) {
-        var next = Strings.get(Strings.ATTRIBUTION_ROLES_NEXT);
-        var last = Strings.get(Strings.ATTRIBUTION_ROLES_LAST);
+        var next = Strings.ATTRIBUTION_ROLES_NEXT.pattern();
+        var last = Strings.ATTRIBUTION_ROLES_LAST.pattern();
 
         // The start, the middle and the end of a list, then a list of two. The empty pattern gives a
         // list of three no pattern of its own.
         var format = ListFormat.getInstance(new String[] {next, next, last, last, ""});
 
-        return format.format(roles.stream().map(role -> Strings.get(role.labelKey)).toList());
+        return format.format(roles.stream().map(role -> role.labelKey.get()).toList());
     }
 
     private List<String> detailLines() {
@@ -188,12 +188,11 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
         var musicDate = music.credit().date();
 
         if (wordsDate instanceof PartialDate.Stated ofWords && musicDate instanceof PartialDate.Stated ofMusic) {
-            lines.add(Strings.get(
-                Strings.ATTRIBUTION_DATE_BOTH,
+            lines.add(Strings.ATTRIBUTION_DATE_BOTH.format(
                 ofWords.displayText(MonthStyle.SHORT),
                 ofMusic.displayText(MonthStyle.SHORT)));
         } else if (wordsDate instanceof PartialDate.Stated ofWords) {
-            lines.add(Strings.get(Strings.ATTRIBUTION_DATE_WORDS, ofWords.displayText(MonthStyle.FULL)));
+            lines.add(Strings.ATTRIBUTION_DATE_WORDS.format( ofWords.displayText(MonthStyle.FULL)));
         } else if (musicDate instanceof PartialDate.Stated ofMusic) {
             lines.add(ofMusic.displayText(MonthStyle.FULL));
         }

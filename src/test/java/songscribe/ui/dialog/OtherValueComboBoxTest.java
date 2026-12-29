@@ -41,10 +41,10 @@ class OtherValueComboBoxTest extends UnitTest {
     private static final String FIRST_CHOICE = "Andante";
     private static final String ADDED_VALUE = "Poco a poco accelerando";
 
-    private static OtherValueComboBox combo() {
+    private OtherValueComboBox combo() {
         var prompt = new OtherValuePrompt("title", "label", text -> text);
 
-        return new OtherValueComboBox(mock(MainFrame.class), prompt, List.of(FIRST_CHOICE, "Allegro"));
+        return new OtherValueComboBox(mock(MainFrame.class), messageCenter, prompt, List.of(FIRST_CHOICE, "Allegro"));
     }
 
     @Test
@@ -131,8 +131,8 @@ class OtherValueComboBoxTest extends UnitTest {
 
     private static Stream<ShownTextCase> shownTextCases() {
         return Stream.of(
-            new ShownTextCase("the (none) label", Strings.get(Strings.LABEL_NONE), true),
-            new ShownTextCase("the Other… label", Strings.get(Strings.LABEL_OTHER), true),
+            new ShownTextCase("the (none) label", Strings.LABEL_NONE.get(), true),
+            new ShownTextCase("the Other… label", Strings.LABEL_OTHER.get(), true),
             new ShownTextCase("an original value", FIRST_CHOICE, true),
             new ShownTextCase("the added value", ADDED_VALUE, true),
             new ShownTextCase("a text that no row has", "Largo", false)
@@ -148,11 +148,15 @@ class OtherValueComboBoxTest extends UnitTest {
         assertThat(combo.showsText(testCase.text())).isEqualTo(testCase.shown());
     }
 
+    static Stream<Strings.PlainKey> commandRowLabelKeys() {
+        return Stream.of(Strings.LABEL_OTHER, Strings.LABEL_NONE);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {Strings.LABEL_OTHER, Strings.LABEL_NONE})
-    void testValueThatReadsAsACommandRowLabelIsSelectedAsAValue(String labelKey) {
+    @MethodSource("commandRowLabelKeys")
+    void testValueThatReadsAsACommandRowLabelIsSelectedAsAValue(Strings.PlainKey labelKey) {
         var combo = combo();
-        var label = Strings.get(labelKey);
+        var label = labelKey.get();
 
         combo.value().set(label);
 

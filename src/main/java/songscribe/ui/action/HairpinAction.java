@@ -25,6 +25,7 @@ import javax.swing.Action;
 
 import songscribe.Strings;
 import songscribe.dom.Hairpin;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
@@ -33,22 +34,22 @@ public final class HairpinAction extends UIAction {
 
     private final Hairpin.Kind kind;
 
-    public static HairpinAction createCrescendoAction(MainFrame mainFrame) {
-        return new HairpinAction(mainFrame, Hairpin.Kind.CRESCENDO);
+    public static HairpinAction createCrescendoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new HairpinAction(mainFrame, messageCenter, Hairpin.Kind.CRESCENDO);
     }
 
-    public static HairpinAction createDiminuendoAction(MainFrame mainFrame) {
-        return new HairpinAction(mainFrame, Hairpin.Kind.DIMINUENDO);
+    public static HairpinAction createDiminuendoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new HairpinAction(mainFrame, messageCenter, Hairpin.Kind.DIMINUENDO);
     }
 
-    private HairpinAction(MainFrame mainFrame, Hairpin.Kind kind) {
+    private HairpinAction(MainFrame mainFrame, MessageCenter messageCenter, Hairpin.Kind kind) {
         // No DISABLE_IN_REST_MODE: with a selection, that flag turns an action off for any rest in
         // it, and a hairpin must stay enabled for a selection with a rest between two notes.
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(new HairpinResolution.Ineligible(kind).nameKey()))
+            mainFrame, messageCenter,
+            ActionPresentation.named(new HairpinResolution.Ineligible(kind).nameKey().get())
                 .withCommand(kind == Hairpin.Kind.CRESCENDO ? "add-crescendo" : "add-diminuendo")
-                .withTooltip(Strings.get(new HairpinResolution.Ineligible(kind).tooltipKey())),
+                .withTooltip(new HairpinResolution.Ineligible(kind).tooltipKey().get()),
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.AT_LEAST_ONE)
                 .onSelectedLine(LineRule.DISABLES)
@@ -78,8 +79,8 @@ public final class HairpinAction extends UIAction {
     }
 
     private void applyLabel(HairpinResolution resolution) {
-        putValue(Action.NAME, Strings.get(resolution.nameKey()));
-        putValue(Action.SHORT_DESCRIPTION, Strings.get(resolution.tooltipKey()));
+        putValue(Action.NAME, resolution.nameKey().get());
+        putValue(Action.SHORT_DESCRIPTION, resolution.tooltipKey().get());
     }
 
     @Override

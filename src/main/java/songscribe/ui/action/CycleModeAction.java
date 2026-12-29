@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The command that switches the score view to its other mode. */
@@ -31,13 +32,15 @@ public final class CycleModeAction extends UIAction {
 
     private final ModeActions modeActions;
 
-    public static CycleModeAction createAction(MainFrame mainFrame, ModeActions modeActions) {
-        return new CycleModeAction(mainFrame, modeActions);
+    public static CycleModeAction createAction(
+        MainFrame mainFrame, MessageCenter messageCenter, ModeActions modeActions
+    ) {
+        return new CycleModeAction(mainFrame, messageCenter, modeActions);
     }
 
-    private CycleModeAction(MainFrame mainFrame, ModeActions modeActions) {
+    private CycleModeAction(MainFrame mainFrame, MessageCenter messageCenter, ModeActions modeActions) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             ActionPresentation.unnamed()
                 .withCommand("cycle-mode")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0)),

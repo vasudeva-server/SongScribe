@@ -27,6 +27,7 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -37,14 +38,14 @@ public final class ZoomWindowAction extends UIAction {
     // Changes the window only; the document is untouched.
     static final AvailabilityRules WINDOW_RULES = AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    public static ZoomWindowAction createAction(MainFrame mainFrame) {
-        return new ZoomWindowAction(mainFrame);
+    public static ZoomWindowAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new ZoomWindowAction(mainFrame, messageCenter);
     }
 
-    private ZoomWindowAction(MainFrame mainFrame) {
+    private ZoomWindowAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_ZOOM))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_WINDOW_ZOOM.get())
                 .withCommand("window-zoom")
                 .withAccelerator(
                     KeyStroke.getKeyStroke(KeyEvent.VK_Z, UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK)

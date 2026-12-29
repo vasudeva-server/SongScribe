@@ -42,7 +42,11 @@ class MessageCenterTest extends UnitTest {
 
     private static final class PrioritizedListener {
         private final List<String> order = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageSubscription subscription;
+
+        PrioritizedListener(MessageCenter messageCenter) {
+            subscription = new MessageSubscription(messageCenter, this);
+        }
 
         @Handler(priority = HandlerPriority.BELOW_LOW)
         void belowLow(OuterMessage message) {
@@ -72,12 +76,18 @@ class MessageCenterTest extends UnitTest {
 
     private static final class NestingListener {
         private final List<String> order = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
+        private final MessageCenter messageCenter;
+        private final MessageSubscription subscription;
+
+        NestingListener(MessageCenter messageCenter) {
+            this.messageCenter = messageCenter;
+            subscription = new MessageSubscription(messageCenter, this);
+        }
 
         @Handler
         void onOuter(OuterMessage message) {
             order.add("outer begins");
-            MessageCenter.post(new InnerMessage());
+            messageCenter.post(new InnerMessage());
             order.add("outer ends");
         }
 
@@ -89,10 +99,10 @@ class MessageCenterTest extends UnitTest {
 
     @Test
     void testHandlersRunFromHigherPriorityToLower() {
-        var listener = new PrioritizedListener();
+        var listener = new PrioritizedListener(messageCenter);
 
         try {
-            MessageCenter.post(new OuterMessage());
+            messageCenter.post(new OuterMessage());
 
             assertThat(listener.order)
                 .containsExactly("ABOVE_HIGH", "HIGH", "MEDIUM", "LOW", "BELOW_LOW");
@@ -103,10 +113,10 @@ class MessageCenterTest extends UnitTest {
 
     @Test
     void testAPostFromInsideAHandlerCompletesBeforeTheOuterPostResumes() {
-        var listener = new NestingListener();
+        var listener = new NestingListener(messageCenter);
 
         try {
-            MessageCenter.post(new OuterMessage());
+            messageCenter.post(new OuterMessage());
 
             assertThat(listener.order).containsExactly("outer begins", "inner", "outer ends");
         } finally {

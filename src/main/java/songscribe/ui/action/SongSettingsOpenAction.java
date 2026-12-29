@@ -24,6 +24,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.SongSettingsController;
 import songscribe.ui.dialog.SongSettingsDialog;
@@ -35,21 +36,21 @@ import static songscribe.ui.UIUtils.MENU_SHORTCUT_MASK;
  */
 public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsDialog> {
 
-    public static SongSettingsOpenAction createAction(MainFrame mainFrame) {
-        return new SongSettingsOpenAction(mainFrame);
+    public static SongSettingsOpenAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
+        return new SongSettingsOpenAction(mainFrame, messageCenter);
     }
 
-    private SongSettingsOpenAction(MainFrame mainFrame) {
+    private SongSettingsOpenAction(MainFrame mainFrame, MessageCenter messageCenter) {
         super(
-            mainFrame,
-            ActionPresentation.named(Strings.get(Strings.ACTION_SONG_SETTINGS))
+            mainFrame, messageCenter,
+            ActionPresentation.named(Strings.ACTION_SONG_SETTINGS.get())
                 .withCommand("song-settings")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, MENU_SHORTCUT_MASK)),
             frame -> {
                 var scoreView = frame.getScoreView();
                 var controller = new SongSettingsController(scoreView.getSong(), scoreView.getActiveScript());
 
-                return new SongSettingsDialog(frame, controller.ops());
+                return new SongSettingsDialog(frame, messageCenter, controller.ops());
             },
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );

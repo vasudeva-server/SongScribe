@@ -199,7 +199,7 @@ public record BracketRange(double x1Ss, double x2Ss, BracketRange.Closure closur
         var topInkYSs = outlineSs.getMinY() - halfStrokeSs;
         var rightInkXSs = x2Ss + halfStrokeSs;
 
-        // GraphicUtils.drawPath ends the ink exactly on the end of the path, so the lower end of a
+        // RoundStrokes.drawPath ends the ink exactly on the end of the path, so the lower end of a
         // leg does not reach past the outline.
         var legHeightSs = outlineSs.getMaxY() - topInkYSs;
 

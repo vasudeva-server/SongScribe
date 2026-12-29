@@ -31,6 +31,7 @@ import javax.swing.plaf.basic.BasicSplitPaneUI;
 
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
+import songscribe.message.MessageCenter;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 
@@ -50,9 +51,9 @@ public final class MessagesSplit {
 
     private final ValueProperty<Boolean> panelShown = new ValueProperty<>(false);
 
-    MessagesSplit(ScoreView scoreView) {
+    MessagesSplit(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
-        reportPanel = new ReportPanel(this, scoreView);
+        reportPanel = new ReportPanel(this, scoreView, messageCenter);
         splitPane.setLeftComponent(scoreView.getScrollPane());
         splitPane.setRightComponent(reportPanel);
 

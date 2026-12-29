@@ -32,50 +32,55 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Widgets;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 /** The Fonts tab: the fonts of the lyrics and of the annotations. */
 final class SongSettingsFontTab extends BaseDialog.Tab {
 
-    private final FontSettingRow lyricsFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        FontSettingRow.Spec.captionedFont(
-            FontKey.LYRICS,
-            new FontSettingRow.Names(
-                SongSettingsDialog.LYRICS_FONT_LABEL,
-                SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
-            )
-        )
-    );
+    private final FontSettingRow lyricsFontRow;
     private final ScoreTextPreview lyricsFontPreview = new ScoreTextPreview(
-        Strings.get(Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS)
+        Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS.get()
     );
 
-    private final FontSettingRow annotationFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        FontSettingRow.Spec.captionedFont(
-            FontKey.ANNOTATION,
-            new FontSettingRow.Names(
-                SongSettingsDialog.ANNOTATION_FONT_LABEL,
-                SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
-            )
-        )
-    );
+    private final FontSettingRow annotationFontRow;
     private final ScoreTextPreview annotationFontPreview = new ScoreTextPreview(
-        Strings.get(Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION)
+        Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION.get()
     );
 
-    SongSettingsFontTab(SongSettingsDialog dialog) {
+    SongSettingsFontTab(SongSettingsDialog dialog, MessageCenter messageCenter) {
         dialog.super(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS),
+            Strings.DIALOG_SONG_SETTINGS_TAB_FONTS.get(),
             FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PADDING
+        );
+        lyricsFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            FontSettingRow.Spec.captionedFont(
+                FontKey.LYRICS,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.LYRICS_FONT_LABEL,
+                    SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
+                )
+            )
+        );
+        annotationFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            FontSettingRow.Spec.captionedFont(
+                FontKey.ANNOTATION,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.ANNOTATION_FONT_LABEL,
+                    SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
+                )
+            )
         );
 
         var dialogBindings = bindings();
@@ -88,7 +93,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         var previewPadding = FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING.get();
 
         var lyricsSection = new TitledSection(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION)
+            Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION.get()
         );
         lyricsSection.add(lyricsFontRow);
         lyricsSection.add(Gap.LARGE.vertical());
@@ -99,7 +104,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         addSectionGap();
 
         var annotationSection = new TitledSection(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ANNOTATION)
+            Strings.DIALOG_SONG_SETTINGS_SECTION_ANNOTATION.get()
         );
         annotationSection.add(annotationFontRow);
         annotationSection.add(Gap.LARGE.vertical());
@@ -112,7 +117,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
      * Sample text, drawn as the score draws text.
      *
      * <p>Not a {@link JLabel}: its UI re-imposes the platform text-antialiasing hint over the hints
-     * of {@link GraphicUtils#setRenderingHints}, which looks unlike the score.
+     * of {@link RenderingQuality#apply}, which looks unlike the score.
      */
     private static final class ScoreTextPreview extends JComponent {
 
@@ -132,7 +137,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
             g2.setColor(getBackground());
             g2.fillRect(0, 0, getWidth(), getHeight());
 
-            GraphicUtils.setRenderingHints(g2);
+            RenderingQuality.apply(g2);
             g2.setFont(getFont());
             g2.setColor(getForeground());
 

@@ -31,7 +31,6 @@ import songscribe.engraving.SlideMetrics;
 import songscribe.hit.HitTarget;
 import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
-import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
 /**
@@ -148,7 +147,7 @@ public final class SlideRenderer {
             invariants.layoutYToComponentYSs(glissando.startYSs()),
             glissando.endXSs(),
             invariants.layoutYToComponentYSs(glissando.endYSs()));
-        GraphicUtils.drawRoundedLine(g2, line, SlideMetrics.GLISSANDO_STROKE_SS);
+        RoundStrokes.drawRoundedLine(g2, line, SlideMetrics.GLISSANDO_STROKE_SS);
     }
 
     private static void drawFallGlyph(LineInvariants invariants, SlideLayout.Fall fall, Graphics2D g2) {

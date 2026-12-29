@@ -25,6 +25,7 @@ import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.dom.SongMetadata;
 import songscribe.font.DocumentFonts;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -80,14 +81,19 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         ATTRIBUTION,
     }
 
-    private final SongSettingsFontTab fontTab = new SongSettingsFontTab(this);
-    private final SongSettingsTitleTab titleTab = new SongSettingsTitleTab(this);
-    private final SongSettingsAttributionTab attributionTab = new SongSettingsAttributionTab(this);
+    private final SongSettingsFontTab fontTab;
+    private final SongSettingsTitleTab titleTab;
+    private final SongSettingsAttributionTab attributionTab;
 
     private DocumentFonts shownFonts = DocumentFonts.defaultFonts();
 
-    public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettings> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_SONG_SETTINGS_TITLE), ops);
+    public SongSettingsDialog(
+        MainFrame mainFrame, MessageCenter messageCenter, DialogOps<SongSettingsInput, SongSettings> ops
+    ) {
+        super(mainFrame, Strings.DIALOG_SONG_SETTINGS_TITLE.get(), ops);
+        fontTab = new SongSettingsFontTab(this, messageCenter);
+        titleTab = new SongSettingsTitleTab(this, messageCenter);
+        attributionTab = new SongSettingsAttributionTab(this, messageCenter);
 
         var tabbedContent = createTabbedContent(titleTab, attributionTab, fontTab);
 

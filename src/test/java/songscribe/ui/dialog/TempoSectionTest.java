@@ -44,10 +44,11 @@ class TempoSectionTest extends UnitTest {
     // Not the default tempo's beat, so that controls left untouched cannot answer with it.
     private static final BeatUnit BEAT = BeatUnit.QUAVER;
 
-    private static TempoSection tempoSection() {
+    private TempoSection tempoSection() {
         var prompt = new OtherValuePrompt("title", "label", text -> text);
 
-        return new TempoSection(mock(MainFrame.class), prompt, new Bindings(), List.of("Andante", "Allegro"));
+        return new TempoSection(
+            mock(MainFrame.class), messageCenter, prompt, new Bindings(), List.of("Andante", "Allegro"));
     }
 
     private static Tempo metronome(String description) {

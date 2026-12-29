@@ -138,7 +138,7 @@ final class AttachmentDialogDriver {
      * @param add    the operation an Add records
      * @param change the operation a changed OK records
      */
-    record UndoLabelKeys(String add, String change) {
+    record UndoLabelKeys(Strings.PlainKey add, Strings.PlainKey change) {
     }
 
     /**
@@ -189,7 +189,7 @@ final class AttachmentDialogDriver {
     }
 
     static String modifyLabel() {
-        return Strings.get(Strings.LABEL_BUTTON_MODIFY);
+        return Strings.LABEL_BUTTON_MODIFY.get();
     }
 
     static String selectLongestText(DialogFixture dialog) {

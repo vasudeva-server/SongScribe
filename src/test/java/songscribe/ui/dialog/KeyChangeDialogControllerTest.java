@@ -172,12 +172,12 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testAKeyEditIsNamedAddOrRemoveOnlyForAKeyChangeInsideALineAndEditKeyOtherwise(UndoLabelCase testCase) {
         var song = testCase.song().get();
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo(song, messageCenter)) {
             commit(testCase.site().apply(song), testCase.key());
 
             assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
             assertThat(undo.history().undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName().text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( testCase.expectedName().text()));
         }
     }
 
@@ -332,10 +332,10 @@ class KeyChangeDialogControllerTest extends UnitTest {
      * Commits {@code key} at {@code site}, and asserts that the line then holds {@code expected} and
      * that one undo, the only one there is, restores it.
      */
-    private static void assertCommitIsOneUndoStep(Line line, KeyChangeSite site, Key key, LineContents expected) {
+    private void assertCommitIsOneUndoStep(Line line, KeyChangeSite site, Key key, LineContents expected) {
         var before = LineContents.from(line);
 
-        try (var undo = new SongUndo(line.getSong())) {
+        try (var undo = new SongUndo(line.getSong(), messageCenter)) {
             commit(site, key);
 
             assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(expected);

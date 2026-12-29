@@ -24,9 +24,9 @@ import java.util.List;
 import javax.swing.JMenuItem;
 
 import songscribe.Strings;
+import songscribe.ui.SvgIcons;
 import songscribe.ui.ToolTip;
 import songscribe.ui.action.UIAction;
-import songscribe.util.GraphicUtils;
 
 /** The toolbar button that opens the menu of the staff annotations. */
 public final class StaffAnnotationPopupButton extends BasePopupButton {
@@ -37,7 +37,7 @@ public final class StaffAnnotationPopupButton extends BasePopupButton {
         super(
             staffAnnotationActions,
             ToolTip.of(new ToolTip.Section(
-                Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE), Strings.get(Strings.TOOLTIP_STAFF_ANNOTATIONS))),
+                Strings.TOOLTIP_STAFF_ANNOTATIONS_TITLE.get(), Strings.TOOLTIP_STAFF_ANNOTATIONS.get())),
             () -> false
         );
 
@@ -45,6 +45,6 @@ public final class StaffAnnotationPopupButton extends BasePopupButton {
             popup().add(new JMenuItem(action));
         }
 
-        setIcon(GraphicUtils.getScaledThemedSVGIcon("plus.svg", ICON_SIZE_VIEW_PX));
+        setIcon(SvgIcons.themed("plus.svg", ICON_SIZE_VIEW_PX));
     }
 }

@@ -37,12 +37,15 @@ import songscribe.ui.binding.RoutesTextWrites;
  */
 public class BaseTextField extends JTextField implements RoutesTextWrites {
 
-    public BaseTextField() {
-        this(new Columns(0));
+    private final MessageCenter messageCenter;
+
+    public BaseTextField(MessageCenter messageCenter) {
+        this(messageCenter, new Columns(0));
     }
 
-    public BaseTextField(Columns columns) {
+    public BaseTextField(MessageCenter messageCenter, Columns columns) {
         super(columns.value());
+        this.messageCenter = messageCenter;
         addFocusListener(new FocusListener() {
 
             @Override
@@ -63,7 +66,7 @@ public class BaseTextField extends JTextField implements RoutesTextWrites {
      * {@link TextEditing#STARTED} when the editing starts.
      */
     protected void editingFocusGained(FocusEvent e) {
-        MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.STARTED));
+        messageCenter.post(new TextEditingDidChangeNotification(TextEditing.STARTED));
     }
 
     /**
@@ -71,7 +74,7 @@ public class BaseTextField extends JTextField implements RoutesTextWrites {
      * {@link TextEditing#ENDED} when the editing ends.
      */
     protected void editingFocusLost(FocusEvent e) {
-        MessageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
+        messageCenter.post(new TextEditingDidChangeNotification(TextEditing.ENDED));
     }
 
     /** @param text {@code null} to empty the field */

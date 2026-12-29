@@ -103,18 +103,18 @@ public enum ElementType {
         BREATH_MARK(Strings.LABEL_ELEMENT_CATEGORY_BREATH_MARK),
         KEY_CHANGE(Strings.LABEL_ELEMENT_CATEGORY_KEY_CHANGE);
 
-        private final String labelKey;
+        private final Strings.PlainKey labelKey;
 
-        Kind(String labelKey) {
+        Kind(Strings.PlainKey labelKey) {
             this.labelKey = labelKey;
         }
 
-        public String labelKey() {
+        public Strings.PlainKey labelKey() {
             return labelKey;
         }
 
         private String label() {
-            return Strings.get(labelKey);
+            return labelKey.get();
         }
     }
 
@@ -346,7 +346,7 @@ public enum ElementType {
             return kindWord;
         }
 
-        return Strings.get(value.labelKey()) + ' ' + kindWord;
+        return value.labelKey().get() + ' ' + kindWord;
     }
 
     /**

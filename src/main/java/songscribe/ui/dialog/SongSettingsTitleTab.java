@@ -46,6 +46,7 @@ import songscribe.dom.ViewPx;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
@@ -79,47 +80,21 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     // Title of song panel. The controls stay fields because the layout code adds
     // them; everything read or written after the build goes through the property
     // over each one.
-    private final NumericTextField numberField =
-        new NumericTextField(NUMBER_FIELD_COLUMNS, SONG_NUMBER_RANGE);
-    private final NonBlankTextArea titleField =
-        new NonBlankTextArea(new Rows(SongTitle.MAX_LINES), TITLE_FIELD_COLUMNS);
-    private final Property<String> number = Controls.text(numberField, Timing.WHILE_TYPING);
-    private final Property<String> title =
-        Controls.text(titleField, Timing.WHILE_TYPING, SongTitle::cleanedText);
+    private final NumericTextField numberField;
+    private final NonBlankTextArea titleField;
+    private final Property<String> number;
+    private final Property<String> title;
 
-    private final FontSettingRow titleFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        FontSettingRow.Spec.captionedFont(
-            FontKey.TITLE,
-            new FontSettingRow.Names(
-                SongSettingsDialog.TITLE_FONT_LABEL,
-                SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.TITLE_FONT_RESET_BUTTON
-            )
-        )
-    );
+    private final FontSettingRow titleFontRow;
     private final SpinnerNumberModel takeFirstWordsSpinnerModel =
         new SpinnerNumberModel(TAKE_FIRST_WORDS_DEFAULT, TAKE_FIRST_WORDS_MIN, TAKE_FIRST_WORDS_MAX, 1);
 
-    private final JButton takeButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAKE));
+    private final JButton takeButton = new JButton(Strings.DIALOG_SONG_SETTINGS_TAKE.get());
     private final TitlePreview titlePreview = new TitlePreview(TitleKind.TITLE);
 
-    private final BaseTextField subtitleField = new BaseTextField(TITLE_FIELD_COLUMNS);
-    private final Property<String> subtitle =
-        Controls.text(subtitleField, Timing.WHILE_TYPING, text -> new SongSubtitle(text).text());
-    private final FontSettingRow subtitleFontRow = new FontSettingRow(
-        getMainFrame(),
-        bindings(),
-        FontSettingRow.Spec.captionedFont(
-            FontKey.SUBTITLE,
-            new FontSettingRow.Names(
-                SongSettingsDialog.SUBTITLE_FONT_LABEL,
-                SongSettingsDialog.SUBTITLE_FONT_CHOOSE_BUTTON,
-                SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON
-            )
-        )
-    );
+    private final BaseTextField subtitleField;
+    private final Property<String> subtitle;
+    private final FontSettingRow subtitleFontRow;
     private final TitlePreview subtitlePreview = new TitlePreview(TitleKind.SUBTITLE);
 
     // The page-colored rows the two previews sit in. Fields rather than locals in
@@ -143,8 +118,42 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     private List<String> lyricWords = List.of();
     private final ValueProperty<Ss> wrapWidthSs = new ValueProperty<>(new Ss(0));
 
-    SongSettingsTitleTab(SongSettingsDialog dialog) {
-        dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
+    SongSettingsTitleTab(SongSettingsDialog dialog, MessageCenter messageCenter) {
+        dialog.super(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE.get());
+        numberField = new NumericTextField(messageCenter, NUMBER_FIELD_COLUMNS, SONG_NUMBER_RANGE);
+        titleField = new NonBlankTextArea(
+            messageCenter, new Rows(SongTitle.MAX_LINES), TITLE_FIELD_COLUMNS);
+        number = Controls.text(numberField, Timing.WHILE_TYPING);
+        title = Controls.text(titleField, Timing.WHILE_TYPING, SongTitle::cleanedText);
+        titleFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            FontSettingRow.Spec.captionedFont(
+                FontKey.TITLE,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.TITLE_FONT_LABEL,
+                    SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.TITLE_FONT_RESET_BUTTON
+                )
+            )
+        );
+        subtitleField = new BaseTextField(messageCenter, TITLE_FIELD_COLUMNS);
+        subtitle = Controls.text(
+            subtitleField, Timing.WHILE_TYPING, text -> new SongSubtitle(text).text());
+        subtitleFontRow = new FontSettingRow(
+            getMainFrame(),
+            messageCenter,
+            bindings(),
+            FontSettingRow.Spec.captionedFont(
+                FontKey.SUBTITLE,
+                new FontSettingRow.Names(
+                    SongSettingsDialog.SUBTITLE_FONT_LABEL,
+                    SongSettingsDialog.SUBTITLE_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON
+                )
+            )
+        );
         titleField.setName(SongSettingsDialog.TITLE_FIELD);
         numberField.setName(SongSettingsDialog.NUMBER_FIELD);
         subtitleField.setName(SongSettingsDialog.SUBTITLE_FIELD);
@@ -273,16 +282,16 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
 
     private JPanel createTitleSection() {
         var section = new TitledSection(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_TITLE_OF_SONG)
+            Strings.DIALOG_SONG_SETTINGS_SECTION_TITLE_OF_SONG.get()
         );
         section.add(LabeledField.scrolled(
-            new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SONG_TITLE)),
+            new JLabel(Strings.DIALOG_SONG_SETTINGS_SONG_TITLE.get()),
             titleField
         ));
 
         section.add(Gap.NORMAL.vertical());
 
-        section.add(LabeledField.beside(Strings.get(Strings.DIALOG_SONG_SETTINGS_NUMBER), numberField));
+        section.add(LabeledField.beside(Strings.DIALOG_SONG_SETTINGS_NUMBER.get(), numberField));
 
         section.add(Gap.NORMAL.vertical());
 
@@ -297,11 +306,11 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
 
     private JPanel createSubtitleSection() {
         var section = new TitledSection(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_SUBTITLE)
+            Strings.DIALOG_SONG_SETTINGS_SECTION_SUBTITLE.get()
         );
 
         section.add(LabeledField.filled(
-            new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SUBTITLE)),
+            new JLabel(Strings.DIALOG_SONG_SETTINGS_SUBTITLE.get()),
             subtitleField
         ));
 
@@ -335,7 +344,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         panel.add(takeButton);
 
         panel.add(new JLabel(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_THE_FIRST)
+            Strings.DIALOG_SONG_SETTINGS_THE_FIRST.get()
         ));
 
         var spinner = new JSpinner(takeFirstWordsSpinnerModel);
@@ -346,7 +355,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
 
         panel.add(spinner);
         panel.add(new JLabel(
-            Strings.get(Strings.DIALOG_SONG_SETTINGS_WORDS_FROM_LYRICS)
+            Strings.DIALOG_SONG_SETTINGS_WORDS_FROM_LYRICS.get()
         ));
 
         return panel;

@@ -301,7 +301,7 @@ class ZoomTest extends E2ETest {
     }
 
     private static String textOf(ZoomPercent percent) {
-        return Strings.get(Strings.STATUS_ZOOM_PERCENT, percent.value());
+        return Strings.STATUS_ZOOM_PERCENT.format( percent.value());
     }
 
     private void openPercentMenu() {

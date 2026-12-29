@@ -24,6 +24,7 @@ import javax.swing.JTextArea;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.binding.BoundText;
 import songscribe.ui.binding.RoutesTextWrites;
 
@@ -33,18 +34,18 @@ import songscribe.ui.binding.RoutesTextWrites;
  */
 public class BaseTextArea extends JTextArea implements RoutesTextWrites {
 
-    public BaseTextArea() {
-        this(new Rows(0), new Columns(0));
+    public BaseTextArea(MessageCenter messageCenter) {
+        this(messageCenter, new Rows(0), new Columns(0));
     }
 
-    public BaseTextArea(Rows rows, Columns columns) {
+    public BaseTextArea(MessageCenter messageCenter, Rows rows, Columns columns) {
         super(rows.value(), columns.value());
 
         // A text area keeps Tab for itself. With null the area inherits the traversal keys of its
         // parent, and BasicTextUI.updateFocusTraversalKeys leaves a value that the client set.
         setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
         setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
-        addFocusListener(new TextEditingFocusListener());
+        addFocusListener(new TextEditingFocusListener(messageCenter));
         setCaret(new SelectionHidingCaret());
     }
 

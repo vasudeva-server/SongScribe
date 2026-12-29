@@ -31,6 +31,7 @@ import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRange;
@@ -69,7 +70,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws Exception {
         var loaded = LegacySongLoader.read(
             Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
-        var song = loaded.song();
+        var song = EditRelay.open(loaded);
 
         var expected = List.of(
             List.of("Ja-", "tra", "pa-", "the", "na-", "", "i-", "ba", "pe-", "lam", "to-", "mar", "pra-",
@@ -209,7 +210,7 @@ class LegacyLyricsImporterTest extends UnitTest {
             (song, changes) -> LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), changes),
             testCase.lines().toArray(LineBuilder[]::new));
 
-        assertThat(notation(loaded.song())).containsExactlyElementsOf(testCase.expected());
+        assertThat(notation(EditRelay.open(loaded))).containsExactlyElementsOf(testCase.expected());
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.report());
     }
 

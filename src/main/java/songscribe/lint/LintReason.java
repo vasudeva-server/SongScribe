@@ -52,10 +52,10 @@ public enum LintReason {
 
     private final LintRule rule;
     private final LintHeading heading;
-    private final String descriptionKey;
+    private final Strings.PlainKey descriptionKey;
     private final Function<StaffElement, LintMark> markOn;
 
-    LintReason(LintRule rule, LintHeading heading, String descriptionKey, Function<StaffElement, LintMark> markOn) {
+    LintReason(LintRule rule, LintHeading heading, Strings.PlainKey descriptionKey, Function<StaffElement, LintMark> markOn) {
         this.rule = rule;
         this.heading = heading;
         this.descriptionKey = descriptionKey;
@@ -71,7 +71,7 @@ public enum LintReason {
     }
 
     String description() {
-        return Strings.get(descriptionKey);
+        return descriptionKey.get();
     }
 
     LintMark markOn(StaffElement element) {

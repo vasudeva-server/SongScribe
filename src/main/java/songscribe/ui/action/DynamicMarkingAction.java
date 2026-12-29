@@ -29,6 +29,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /** The toggle of one dynamic marking on a note. */
@@ -36,68 +37,68 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
 
     private final DynamicType dynamicType;
 
-    public static DynamicMarkingAction createPianissimoAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createPianissimoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.PIANISSIMO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_PP)).withCommand("dynamic-pp"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_PP.get()).withCommand("dynamic-pp"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_PP)
         );
     }
 
-    public static DynamicMarkingAction createPianoAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createPianoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.PIANO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_P)).withCommand("dynamic-p"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_P.get()).withCommand("dynamic-p"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_P)
         );
     }
 
-    public static DynamicMarkingAction createMezzoPianoAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createMezzoPianoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.MEZZO_PIANO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MP)).withCommand("dynamic-mp"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_MP.get()).withCommand("dynamic-mp"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_MP)
         );
     }
 
-    public static DynamicMarkingAction createMezzoForteAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createMezzoForteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.MEZZO_FORTE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MF)).withCommand("dynamic-mf"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_MF.get()).withCommand("dynamic-mf"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_MF)
         );
     }
 
-    public static DynamicMarkingAction createForteAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createForteAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.FORTE,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_F)).withCommand("dynamic-f"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_F.get()).withCommand("dynamic-f"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_F)
         );
     }
 
-    public static DynamicMarkingAction createFortissimoAction(MainFrame mainFrame) {
+    public static DynamicMarkingAction createFortissimoAction(MainFrame mainFrame, MessageCenter messageCenter) {
         return new DynamicMarkingAction(
-            mainFrame,
+            mainFrame, messageCenter,
             DynamicType.FORTISSIMO,
-            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_FF)).withCommand("dynamic-ff"),
+            ActionPresentation.named(Strings.ACTION_DYNAMIC_FF.get()).withCommand("dynamic-ff"),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FF)
         );
     }
 
     private DynamicMarkingAction(
-        MainFrame mainFrame,
+        MainFrame mainFrame, MessageCenter messageCenter,
         DynamicType dynamicType,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
         super(
-            mainFrame,
+            mainFrame, messageCenter,
             presentation,
             NoteOnlyAction.RULES.requiring(SelectionRequirement.SINGLE),
             undoOpName

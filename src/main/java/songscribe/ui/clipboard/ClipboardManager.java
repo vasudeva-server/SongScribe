@@ -32,7 +32,13 @@ import songscribe.message.notification.ClipboardDidChangeNotification;
  */
 public final class ClipboardManager {
 
+    private final MessageCenter messageCenter;
+
     private @Nullable Fragment fragment;
+
+    public ClipboardManager(MessageCenter messageCenter) {
+        this.messageCenter = messageCenter;
+    }
 
     /** The clipboard must hold content. */
     public Fragment requireFragment() {
@@ -50,6 +56,6 @@ public final class ClipboardManager {
     /** @param fragment {@code null} empties the clipboard */
     public void setFragment(@Nullable Fragment fragment) {
         this.fragment = fragment;
-        MessageCenter.post(new ClipboardDidChangeNotification());
+        messageCenter.post(new ClipboardDidChangeNotification());
     }
 }

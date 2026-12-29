@@ -38,6 +38,7 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.ui.binding.Widgets;
@@ -54,7 +55,7 @@ final class FontSettingRow extends JPanel {
     record Spec(JLabel caption, FontKey fontKey, Names names) {
 
         static Spec captionedFont(FontKey fontKey, Names names) {
-            return new Spec(new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_FONT)), fontKey, names);
+            return new Spec(new JLabel(Strings.DIALOG_SONG_SETTINGS_FONT.get()), fontKey, names);
         }
     }
 
@@ -67,7 +68,7 @@ final class FontSettingRow extends JPanel {
     private final FontKey fontKey;
     private final ValueProperty<DocumentFont> font;
 
-    FontSettingRow(MainFrame mainFrame, Bindings bindings, Spec spec) {
+    FontSettingRow(MainFrame mainFrame, MessageCenter messageCenter, Bindings bindings, Spec spec) {
         super(new GridBagLayout());
         fontKey = spec.fontKey();
         font = new ValueProperty<>(fontKey.builtInFont());
@@ -99,10 +100,10 @@ final class FontSettingRow extends JPanel {
         constraints.fill = GridBagConstraints.HORIZONTAL;
         add(description, constraints);
 
-        var chooseButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_CHOOSE));
+        var chooseButton = new JButton(Strings.DIALOG_SONG_SETTINGS_CHOOSE.get());
         chooseButton.setName(names.choose());
-        chooseButton.addActionListener(_ -> choose(mainFrame));
-        var resetButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_RESET));
+        chooseButton.addActionListener(_ -> choose(mainFrame, messageCenter));
+        var resetButton = new JButton(Strings.DIALOG_SONG_SETTINGS_RESET.get());
         resetButton.setName(names.reset());
         resetButton.addActionListener(_ -> font.set(fontKey.builtInFont()));
 
@@ -149,9 +150,9 @@ final class FontSettingRow extends JPanel {
         return FontDescription.full(font.resolve());
     }
 
-    private void choose(MainFrame mainFrame) {
+    private void choose(MainFrame mainFrame, MessageCenter messageCenter) {
         var seed = font.get().resolve();
-        var chosen = FontDialog.showDialog(mainFrame, seed);
+        var chosen = FontDialog.showDialog(mainFrame, messageCenter, seed);
 
         // The chooser hands back the seed when the user changes nothing, and the seed is a substitute
         // when the stated font is not installed; writing it would replace the stated name.

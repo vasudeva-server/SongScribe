@@ -491,7 +491,7 @@ class GraceEntryTest extends E2ETest {
         app.clickAt(score.insertionPointBefore(
             SongFixture.FULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
-        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM));
+        optionPane.requireMessage(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM.get());
         dialogs.dismissAlert(optionPane);
         app.pause();
 
@@ -513,7 +513,7 @@ class GraceEntryTest extends E2ETest {
         app.clickAt(score.insertionPointBefore(
             SongFixture.OVERFULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
-        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_NO_ROOM));
+        optionPane.requireMessage(Strings.ERROR_GRACE_NOTE_NO_ROOM.get());
         dialogs.dismissAlert(optionPane);
         app.pause();
 
@@ -723,7 +723,7 @@ class GraceEntryTest extends E2ETest {
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
 
         var optionPane = dialogs.awaitAlert();
-        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_SAME_PITCH));
+        optionPane.requireMessage(Strings.ERROR_GRACE_NOTE_SAME_PITCH.get());
         dialogs.dismissAlert(optionPane);
 
         assertThat(score.elementsOf(FIRST_LINE))

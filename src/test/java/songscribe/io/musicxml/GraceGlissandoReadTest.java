@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
 
@@ -86,7 +87,7 @@ class GraceGlissandoReadTest extends UnitTest {
     @MethodSource("readerCases")
     void testAGlissandoFromAGraceNoteAtALinesEndToTheNextLineIsRemovedAndItsLineReported(ReaderCase testCase) throws Exception {
         var result = testCase.read().load();
-        var grace = result.song().getLine(FIRST_LINE_INDEX).getElement(GRACE_INDEX);
+        var grace = EditRelay.open(result).getLine(FIRST_LINE_INDEX).getElement(GRACE_INDEX);
 
         assertThat(grace).isInstanceOfSatisfying(NoteElement.class, note -> {
             assertThat(note.getType().isGraceNote()).as("the line's grace note").isTrue();

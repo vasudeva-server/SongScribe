@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.error.RuntimeError;
 import songscribe.smufl.BBox;
 import songscribe.ui.component.ScoreView;
-import songscribe.util.GraphicUtils;
+import songscribe.util.RenderingQuality;
 
 /**
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
@@ -237,7 +237,7 @@ public abstract class LineOverlayComponent extends JComponent {
 
         try {
             // InsertionMarkerOverlay draws directly on these graphics and sets no hints of its own.
-            GraphicUtils.setRenderingHints(g2);
+            RenderingQuality.apply(g2);
 
             // The ink is in the line's coordinate space; this component's graphics origin is its
             // own top-left, so shift back to where the line's origin falls.
