@@ -21,6 +21,8 @@
 package songscribe.ui.component;
 
 import java.io.File;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -44,8 +46,8 @@ public final class Startup {
 
     private static final Logger LOG = LoggerFactory.getLogger(Startup.class);
 
-    private static final long MIN_SPLASH_DURATION_MS = 2_000;
-    private static final long MIDI_INIT_TIMEOUT_MS = 5_000;
+    private static final Duration MIN_SPLASH_DURATION = Duration.ofSeconds(2);
+    private static final Duration MIDI_INIT_TIMEOUT = Duration.ofSeconds(5);
 
     /** Far enough off every screen that the pre-warm dialog is never seen. */
     private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
@@ -58,7 +60,12 @@ public final class Startup {
 
     private Startup() {}
 
-    /** Call once per process, on the event thread. */
+    /**
+     * Call once per process, on the event thread.
+     *
+     * @param args the files that the command line names; with none, the preference of the user
+     *     decides what opens
+     */
     public static void run(String[] args) {
         Startup startup;
 
@@ -78,7 +85,7 @@ public final class Startup {
     private void launch(String[] args) {
         try {
             splashWindow.showSplash();
-            var splashShownAtMs = System.currentTimeMillis();
+            var splashShownAt = Instant.now();
 
             // Start MIDI init on a daemon thread so it runs in parallel with font
             // installation and window construction.
@@ -103,7 +110,7 @@ public final class Startup {
             }
 
             var gate = new Thread(
-                () -> runStartupGate(splashShownAtMs, midiReadyLatch, () -> reveal(mainFrame, startupAction)),
+                () -> runStartupGate(splashShownAt, midiReadyLatch, () -> reveal(mainFrame, startupAction)),
                 "startup-gate"
             );
             gate.setDaemon(true);
@@ -139,19 +146,15 @@ public final class Startup {
      * Runs on the {@code "startup-gate"} thread. The splash never flashes by, and a broken MIDI
      * device never stops the window from appearing.
      */
-    private static void runStartupGate(long splashShownAtMs, CountDownLatch midiReadyLatch, Runnable reveal) {
-        var elapsedMs = System.currentTimeMillis() - splashShownAtMs;
-        var floorMs = remainingMs(MIN_SPLASH_DURATION_MS, elapsedMs);
-
+    private static void runStartupGate(Instant splashShownAt, CountDownLatch midiReadyLatch, Runnable reveal) {
         try {
-            Thread.sleep(floorMs);
+            Thread.sleep(remaining(MIN_SPLASH_DURATION, splashShownAt));
         } catch (InterruptedException ignored) {}
 
-        var elapsedAfterFloor = System.currentTimeMillis() - splashShownAtMs;
-        var capMs = remainingMs(MIDI_INIT_TIMEOUT_MS, elapsedAfterFloor);
+        var midiWait = remaining(MIDI_INIT_TIMEOUT, splashShownAt);
 
         try {
-            midiReadyLatch.await(capMs, TimeUnit.MILLISECONDS);
+            midiReadyLatch.await(midiWait.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException ignored) {}
 
         SwingUtilities.invokeLater(reveal);
@@ -196,7 +199,14 @@ public final class Startup {
         return dummy;
     }
 
-    private static long remainingMs(long limitMs, long elapsedMs) {
-        return Math.clamp(limitMs - elapsedMs, 0, limitMs);
+    private static Duration remaining(Duration limit, Instant start) {
+        var left = limit.minus(Duration.between(start, Instant.now()));
+
+        if (left.isNegative()) {
+            return Duration.ZERO;
+        }
+
+        // Instant.now() is the wall clock, which can step back and leave more than the limit.
+        return left.compareTo(limit) > 0 ? limit : left;
     }
 }

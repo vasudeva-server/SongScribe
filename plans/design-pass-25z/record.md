@@ -8,9 +8,11 @@ Run by `/design-pass 25z` — register row `25z`, *Main window*.
 
 - `src/main/java/songscribe/ui/component/MainFrame.java`
 - `src/main/java/songscribe/ui/component/ComponentNames.java`
+- `src/main/java/songscribe/ui/component/Startup.java`
+- `src/main/java/songscribe/ui/component/MessagesSplit.java`
 
-Tests: no unit test class is named for a type of the target. A unit test of the target goes in
-`src/test/java/songscribe/ui/component/`. The e2e tests whose subjects are in the target, with the
+Tests: the unit test `src/test/java/songscribe/ui/component/SongDocumentTest.java`, and
+`src/test/java/songscribe/ui/component/MainFrameAccess.java`, the route of the e2e tests to `MainFrame`. The e2e tests whose subjects are in the target, with the
 untriaged ones that *Findings claimed* names:
 
 - `src/test/java/songscribe/e2e/SaveFileTest.java`
@@ -26,9 +28,9 @@ untriaged ones that *Findings claimed* names:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | `findings-2.md` covers step 2 only, because two of its items create a type. Step 3 writes `findings-3.md`. `CLAUDE.md:18` still calls `MainFrame` a singleton; only the user can authorize the change to "main window". |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
@@ -167,8 +169,8 @@ each turned out to be. Deleted from that file when claimed.
 - `ui/playback/PlaybackActions` (`:49`) holds the four playback actions in final fields.
   Its constructor builds them and then calls `updateEnabledState` on each, so no action can be read before it is set.
   `MainFrame` builds it after the score view and before `initContent()` (`ui/component/MainFrame.java:234-237`), and
-  gives it out with `playbackActions()` (`:937`), which only the e2e tests call: pass 26f11 kept that method on
-  purpose. `MainToolbarPanel` takes it in its constructor (`ui/component/MainToolbarPanel.java:42`). `Actions`
+  gives it out with the package-private `playbackActions()`, which the e2e tests reach through
+  `MainFrameAccess`: pass 26f11 kept that method on purpose. `MainToolbarPanel` takes it in its constructor (`ui/component/MainToolbarPanel.java:42`). `Actions`
   has the same form. `PreferenceToggleAction` is final: a new toggle of a preference is an
   instance of it, and not a subclass.
 - There are two lookups of a pointer at rest, `ui/component/score/PointerLookup`.
@@ -193,15 +195,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
 
-- **→ Step 5.** These members of `MainFrame` are wider than their production callers need, and step 2 found the
-  callers with `ide_find_references`: `MIN_WINDOW_HEIGHT` is public for `e2e/MenuButtonTest` alone;
-  `openRequestedFiles` is public for `e2e/OpenFileTest` alone, beside the system's handler in `MainFrame`;
-  `showWindow` is public for `e2e/AppDriver` alone, beside `Startup`; `getActions()` has one
-  production caller, `score/ScoreComponent`, and `e2e/AppDriver`; `resolveUnsavedChanges`
-  and `updateTitle` are package-private with callers in `MainFrame` only.
-
 ## Domain promises decided
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 7 asks the user about this
 list before the review starts.
+
+None.

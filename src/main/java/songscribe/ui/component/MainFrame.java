@@ -84,11 +84,17 @@ import songscribe.ui.playback.PlaybackActions;
 import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
 
+/**
+ * The main window, in which the user works on one song.
+ *
+ * <p>EDT only. Build one per process: it registers with the system, the message bus and the
+ * shutdown, and nothing removes those registrations.
+ */
 public class MainFrame extends JFrame {
 
     private static final Logger LOG = LoggerFactory.getLogger(MainFrame.class);
 
-    public static final int MIN_WINDOW_HEIGHT = 500;
+    private static final int MIN_WINDOW_HEIGHT = 500;
 
     private final ScoreView scoreView;
     private final MessagesSplit messagesSplit;
@@ -192,7 +198,7 @@ public class MainFrame extends JFrame {
      * Call once per process, on the event thread. Until then the window does not ignore the click
      * that brings the application to the front. Until then no file that the system asks for opens.
      */
-    public void showWindow() {
+    void showWindow() {
         setVisible(true);
 
         if (titlePanel != null) {
@@ -223,9 +229,12 @@ public class MainFrame extends JFrame {
         });
     }
 
+    /**
+     * Call once, after {@link #showWindow} and in the same event. A double-click on a song can
+     * launch the app, and that song opens in a later event: this method must find it still waiting,
+     * so that the startup action does not replace or cover it.
+     */
     void performStartupAction() {
-        // A double-click on a song can launch the app, and the startup action would replace or
-        // cover that song.
         if (openRequests.isWaiting()) {
             return;
         }
@@ -451,7 +460,11 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(minSize.width, MIN_WINDOW_HEIGHT));
     }
 
-    boolean resolveUnsavedChanges() {
+    /**
+     * @return whether the caller may replace or close the song: false when a pending entry cannot be
+     *     finished, when the user cancels, or when the save that the user asks for does not happen
+     */
+    private boolean resolveUnsavedChanges() {
         if (!scoreView.finishPendingEntry()) {
             return false;
         }
@@ -485,7 +498,7 @@ public class MainFrame extends JFrame {
         CANCEL
     }
 
-    void updateTitle() {
+    private void updateTitle() {
         var name = scoreView.getDocument().displayName();
 
         if (scoreView.getUndoHistory().isModified()) {
@@ -529,10 +542,11 @@ public class MainFrame extends JFrame {
         return messagesSplit;
     }
 
-    public PlaybackActions playbackActions() {
+    PlaybackActions playbackActions() {
         return playbackActions;
     }
 
+    /** Asks about unsaved changes first, so the caller does not. */
     public void newFile() {
         if (!resolveUnsavedChanges()) {
             return;
@@ -548,6 +562,7 @@ public class MainFrame extends JFrame {
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
     }
 
+    /** {@code files} can name files that do not exist: the user is told of them. */
     void openNamedFiles(List<File> files) {
         var existingFiles = new ArrayList<File>();
         var missingFiles = new ArrayList<File>();
@@ -594,6 +609,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Asks about unsaved changes first. A file that opens joins the recent files, and one that does
+     * not open leaves them, so the caller does not check first that the file exists.
+     */
     public void openFile(File file) {
         openFirstOf(List.of(file));
     }
@@ -602,14 +621,11 @@ public class MainFrame extends JFrame {
      * For files that the system asks the app to open, which can happen while a window blocks the
      * app. They open when no window does, each request in its turn. {@code files} must not be empty.
      */
-    public void openRequestedFiles(List<File> files) {
+    void openRequestedFiles(List<File> files) {
         openRequests.add(files);
     }
 
-    /**
-     * The files that the system asks the app to open wait while {@code chooser} runs. Call on the
-     * EDT only.
-     */
+    /** The files that the system asks the app to open wait while {@code chooser} runs. */
     public <T extends @Nullable Object> T holdOpenRequests(Supplier<T> chooser) {
         return openRequests.holdWhile(chooser);
     }
@@ -648,6 +664,13 @@ public class MainFrame extends JFrame {
         }
     }
 
+    /**
+     * Do not refuse a save during playback, although the Save command is off then: the question
+     * about unsaved changes saves through this method before a quit, a new song or another file.
+     *
+     * @return whether the song was written; on false, the user has canceled or has been told of the
+     *     failure
+     */
     public boolean save() {
         if (!scoreView.confirmOutput(Output.SAVE)) {
             return false;
@@ -658,7 +681,6 @@ public class MainFrame extends JFrame {
         return file == null ? chooseFileAndWrite() : writeSong(file);
     }
 
-    /** A file that is written is the file of the document afterwards; a failure leaves the document alone. */
     private boolean writeSong(File file) {
         try {
             scoreView.getDocument().saveTo(file);

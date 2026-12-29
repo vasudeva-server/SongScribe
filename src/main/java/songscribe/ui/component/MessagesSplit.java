@@ -34,14 +34,17 @@ import songscribe.binding.ValueProperty;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 
-/** The score beside the Messages panel, which can be shown and hidden. */
+/**
+ * The score beside the Messages panel, which can be shown and hidden.
+ *
+ * <p>EDT only.
+ */
 public final class MessagesSplit {
 
     private final ScoreView scoreView;
     private final ReportPanel reportPanel;
     private final JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
 
-    /** The theme's divider size for a shown Messages panel. */
     private final int messagesDividerSize;
 
     private final ValueProperty<Boolean> panelShown = new ValueProperty<>(false);

@@ -80,6 +80,7 @@ import songscribe.ui.action.TempoChangeAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.MainFrameAccess;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.MidiController;
@@ -375,7 +376,7 @@ final class AppDriver {
         ResultTracker.showRunLog();
 
         requireMidi(midiReady);
-        GuiActionRunner.execute(() -> AppDriver.mainFrame().showWindow());
+        GuiActionRunner.execute(() -> MainFrameAccess.showWindow(AppDriver.mainFrame()));
         startWindowBounds = readOnEventThread(() -> AppDriver.mainFrame().getBounds());
         frameInitialized = true;
     }

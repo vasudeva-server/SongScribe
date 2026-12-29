@@ -46,7 +46,6 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.ComponentNames;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.Toolbar;
 import songscribe.ui.component.TupletPopupButton;
@@ -303,7 +302,7 @@ class MenuButtonTest extends E2ETest {
     private void makeRoomBelowTheMainWindow() {
         GuiActionRunner.execute(() -> {
             var frame = AppDriver.mainFrame();
-            frame.setSize(frame.getWidth(), MainFrame.MIN_WINDOW_HEIGHT);
+            frame.setSize(frame.getWidth(), frame.getMinimumSize().height);
             frame.validate();
         });
         app.robot().waitForIdle();
