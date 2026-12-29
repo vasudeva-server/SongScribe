@@ -31,11 +31,11 @@ reviewed.
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
 - `ui/component`: `ActivationGate`, `AttachedPopup`, `BarlinePopupButton`, `BasePopupButton`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
-  `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
-  `LyricEditor`, `MainToolbarPanel`, `MaxLinesFilter`, `ModeCycleButton`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
+  `ComponentNames`, `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
+  `LyricEditor`, `MainFrame`, `MainToolbarPanel`, `MaxLinesFilter`, `MessagesSplit`, `ModeCycleButton`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `ScoreInputHandler`, `ScoreKeyBindings`, `ScoreView`, `ScoreViewController`, `ScoreViewRefresh`,
-  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StaffAnnotationPopupButton`, `StartingMarkPrompt`, `StartupError`,
+  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StaffAnnotationPopupButton`, `StartingMarkPrompt`, `Startup`, `StartupError`,
   `StartupErrorQueue`, `StatusBar`, `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `Toolbar`,
   `ToolbarButton`, `ToolbarSurfacePanel`, `ToolbarToggleButton`, `TupletPopupButton`, `WidestTextLabel`, `ZoomAnchor`,
   `ZoomStatusBarPanel`

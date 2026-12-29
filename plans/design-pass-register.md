@@ -94,7 +94,7 @@ time, each pass in its own worktree.
 that waits for a row of another lane does not hold back the rows below it in its
 own lane.
 
-**Rows 25z, 28e and 30 run while no pass of another lane is open.**
+**Rows 28e and 30 run while no pass of another lane is open.**
 The UI rows read their types throughout, as *Dependencies up the table* states,
 so a change to one of those types reaches the files of every lane.
 
@@ -122,7 +122,7 @@ decides which free row of a lane is taken first. It does not make a row wait.
   `PrefsValue`;
 - the pass of that row moves code into or out of its types;
 - it is an aggregate, which holds or starts every system above it: rows
-  25z, 28e and 30.
+  28e and 30.
 
 **A row that only reads a type of an unreviewed row does not wait.** Its pass
 reviews its system against that type as it is, and the later pass, when it changes
@@ -143,8 +143,7 @@ row in the same pass. The two passes can run at the same time: the one that merg
 later corrects the conflict.
 
 The *Notes* cells do not name these types, which the UI rows read throughout:
-`MainFrame` (row 25z), `RuntimeError` (30), and
-`Strings` and the utilities of row 28e.
+`RuntimeError` (row 30), and `Strings` and the utilities of row 28e.
 
 Two consequences worth stating once:
 
@@ -238,8 +237,7 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 25z | Main window | `ui/component`: `MainFrame`, `ComponentNames` | 🔄 | Score view | *Independent.* It reads `PlatformFileDialog` (23j), `SaveAction` (24g), `Actions` (24j), `Prefs` (28a), `MusicEditOperations` (26f1), `MacWindowControls` (26f2), `Output` (26f7), and `MainMenuBar` and `MacNativeMenuController` (26f9). It also builds `SplashWindow`, whose row, 25h, no pass takes. `ComponentNames` is here because it names the components of the main window. *Up the table:* `MidiController` (26f10), `PlaybackController` (26f11) and `SongScribe` (30). |
-| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | Closing | After 25z, which owns a static sender on the message bus: this pass makes the bus an object. The utilities are swept as encountered. |
+| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | ⏳ | Closing | *Independent.* This pass makes the message bus an object. The utilities are swept as encountered. |
 | 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | Closing | After every row above it: it starts each of their systems, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked · - skipped: no pass takes the

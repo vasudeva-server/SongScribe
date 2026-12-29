@@ -30,9 +30,9 @@ the reason for it is still in hand.
   boundary, four production members stop being back doors:
   `OptionDialogs.setSuppressDialogs`,
   `RuntimeError.setExitHandlerForTesting`, `RuntimeError.resetAlertShownForTesting`
-  and `SongScribe.logBanner`. None is dead: `UnitTest`, `E2ETest` and
+  and `SongScribe.logBanner`. None is dead: `UnitTest`, the e2e `AppDriver` and
   `RuntimeErrorTestHelper` call the first three, and `logBanner` is `public` for
-  `UnitTest` and `E2ETest` alone — no caller outside its own class is production.
+  `UnitTest` and `AppDriver` alone — no caller outside its own class is production.
   They are test-only production surface rather than removable code, and the
   boundary this pass installs is what the test bases should be using instead.
 
@@ -58,7 +58,11 @@ the reason for it is still in hand.
   per-class swap then go, and each test class builds its own `MessageCenter`. Pass 14c decided
   that a request with one handler is a method call (no command goes through the bus), so the
   senders left are the notification posters. `SongScribe.buildMainWindow` calls `new MainFrame()`,
-  so pass 28e adds the `MessageCenter` as a parameter of that constructor.
+  so pass 28e adds the `MessageCenter` as a parameter of that constructor (`ui/component/MainFrame.java:124`).
+  `MainFrame` subscribes itself as a process listener in the last statement of the constructor (`:172`), so that no
+  handler meets a frame that is not complete: keep it there. `ui/component/Startup` and `ui/component/MessagesSplit`
+  neither subscribe nor post. Pass 25z deleted the static instance of `MainFrame`: do not add one to carry the
+  `MessageCenter`. A component of the score finds its window with `MainFrame.of` (`:264`).
   `ui/component/score/PreviewElementManager` is an object that `ScoreView`
   builds, so `ScoreView` hands the `MessageCenter` to its constructor here. `ui/VisibleDialogs` posts, and it is a
   singleton that the static `ui/OptionDialogs` and `ui/dialog/BaseDialog` use, so it has no constructor call to hand
@@ -89,14 +93,23 @@ the reason for it is still in hand.
   text `Strings.<CONSTANT>` (`codegen/src/main/java/songscribe/codegen/CheckConstantUse.java`). The match is
   textual on purpose: javac inlines the constants, and an annotation processor sees only the units that are
   compiled again.
-- **→ Pass 30.** The warm-up of the first dialog is `Startup.preWarmDialogPeer` (`ui/component/Startup.java:188`).
+- **→ Pass 28e.** 24 files under `src/test/java` call `Objects.requireNonNull`, which
+  `guides/conventions/null-handling.md:47` forbids in favor of a null guard. The review of pass 25z found them when it
+  corrected the call in `e2e/AppDriver`. It did not judge each call.
+- **→ Pass 28e.** `GraphicUtils.readImageResource` answers an image or throws `RuntimeError.missingResource`, because its
+  two callers, `MainFrame` and `SplashWindow`, read bundled images. Do not make it `@Nullable` again.
+- **→ Pass 30.** `SongScribe.main` calls `Startup.run` (`ui/component/Startup.java:68`), which owns the launch: the splash,
+  the wait for MIDI, the startup errors and the first action. It exits the app at `:78`, when the theme does not
+  initialize, and through `RuntimeError.exit` at `:138`, for a fatal startup error. No test reaches `Startup.run`, because
+  the e2e process builds its own window in `AppDriver`. A change to it needs a real launch of the app to verify it.
+- **→ Pass 30.** The warm-up of the first dialog is `Startup.preWarmDialogPeer` (`ui/component/Startup.java:174`).
   The theme and the fonts of startup are in `SongScribe`: `initMinimalTheme` (`SongScribe.java:210`), which `Startup`
   and the e2e `AppDriver` call, and `installEagerFonts` (`:232`). Pass 26f4 refused `AppearanceManager` for them, because
   neither the fonts nor the debug inspectors are appearance, and it refused to move the warm-up to `SongScribe`.
 - **→ Pass 28e.** `Utils.getPlatformKeyString` (`util/Utils.java:106`) casts only the key codes that equal their character,
   and answers `KeyEvent.getKeyText` for any other code that it does not list. The tests are in `ui/ToolTipTest`.
 - **→ Pass 28e.** `ActivationGate` posts on the message bus (`ui/component/ActivationGate.java:93`, `:149`) and is an
-  object that `MainFrame` builds (`ui/component/MainFrame.java:162`), so its constructor takes the `MessageCenter`.
+  object that `MainFrame` builds (`ui/component/MainFrame.java:166`), so its constructor takes the `MessageCenter`.
 - **→ Any pass that runs `e2e/SongSettingsDialogTest`.** `testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing` failed
   once in pass 23a, because Song Settings was built and filled but was not on the screen, and no dialog was counted as
   open. It passed in a repeat of the same order (`--seed=-6220091651649374027`). The cause is not known, and pass 23g did
@@ -119,7 +132,7 @@ the reason for it is still in hand.
   the `MessageCenter` to their constructors: `ScoreViewRefresh` (`ui/component/ScoreView.java:224`), `ActionReflector`
   (`:176`), `LintCalloutController` (`:199`) and `LastInsertion`, which `EditModeManager` builds
   (`ui/edit/EditModeManager.java:38`). `ScoreView` also subscribes itself (`:227`).
-- **→ Pass 30.** Only `SongScribe.buildMainWindow` builds a `PreviewFollower` (`SongScribe.java:246`), and `ScoreView` does
+- **→ Pass 30.** Only `SongScribe.buildMainWindow` builds a `PreviewFollower` (`SongScribe.java:247`), and `ScoreView` does
   not. Pass 26b put it there on purpose: a `ScoreView` with no main window, as a headless conversion makes it, must
   subscribe no preview handler.
 - **→ The work that adds a control for the script shown.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:578`)
