@@ -491,8 +491,7 @@ public class MainFrame extends JFrame {
             new OptionDialogs.Button<>(Strings.BUTTON_SAVE, UnsavedChanges.SAVE),
             List.of(new OptionDialogs.Button<>(Strings.BUTTON_DONT_SAVE, UnsavedChanges.DISCARD)),
             UnsavedChanges.CANCEL,
-            OptionDialogs.DefaultButton.FIRST_ACTION,
-            UnsavedChanges.CANCEL
+            OptionDialogs.DefaultButton.FIRST_ACTION
         );
 
         return switch (OptionDialogs.showChoiceDialog(this, choice)) {
@@ -647,8 +646,7 @@ public class MainFrame extends JFrame {
             Strings.CONFIRM_TITLE_REVERT_TO_SAVED,
             LocalizedMessage.of(Strings.CONFIRM_REVERT_TO_SAVED),
             OptionDialogs.MessageType.QUESTION,
-            Strings.BUTTON_REVERT,
-            false
+            Strings.BUTTON_REVERT
         ));
 
         if (!OptionDialogs.showChoiceDialog(this, choice)) {

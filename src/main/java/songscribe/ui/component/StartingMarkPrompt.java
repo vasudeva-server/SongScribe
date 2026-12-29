@@ -66,8 +66,7 @@ public final class StartingMarkPrompt {
             List.of(new OptionDialogs.Button<>(
                 Strings.LABEL_BUTTON_REMOVE, Optional.of(StartingMark.Answer.REMOVE))),
             cancel,
-            OptionDialogs.DefaultButton.CANCEL,
-            cancel
+            OptionDialogs.DefaultButton.CANCEL
         );
 
         return OptionDialogs.showChoiceDialog(null, choice)

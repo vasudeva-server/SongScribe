@@ -43,9 +43,9 @@ import songscribe.error.UserMessage;
  * The alerts of the application, which the user acknowledges, and its choice dialogs, which the
  * user answers with one button.
  *
- * <p>A dialog is suppressed until {@link #enableDialogs()} states that a person is at the
- * display: no window is shown. A suppressed choice dialog answers its
- * {@link Choice#suppressedAnswer()}.
+ * <p>Until {@link #enableDialogs()} states that a person is at the display, no window is shown:
+ * an alert is only logged, and a choice dialog throws {@link IllegalStateException}, because
+ * nobody can answer it.
  *
  * <p>An error alert that is shown beeps, and the message of every alert is logged at the level of
  * its kind, so a caller does neither.
@@ -96,9 +96,8 @@ public final class OptionDialogs {
     }
 
     /**
-     * @return the answer of the action pressed, {@link Choice#cancelAnswer()} if Cancel was pressed
-     *     or the window was dismissed, or {@link Choice#suppressedAnswer()} if the dialog is
-     *     suppressed
+     * @return the answer of the action pressed, or {@link Choice#cancelAnswer()} if Cancel was
+     *     pressed or the window was dismissed
      */
     public static <A> A showChoiceDialog(@Nullable Component parent, Choice<A> choice) {
         var title = choice.titleKey().get();
@@ -106,7 +105,7 @@ public final class OptionDialogs {
         LOG.trace("{}", message);
 
         if (isSuppressed()) {
-            return choice.suppressedAnswer();
+            throw new IllegalStateException("Nobody is at the display to answer: " + message);
         }
 
         var actions = Stream.concat(Stream.of(choice.firstAction()), choice.otherActions().stream()).toList();
@@ -254,8 +253,7 @@ public final class OptionDialogs {
         Button<A> firstAction,
         List<Button<A>> otherActions,
         A cancelAnswer,
-        DefaultButton defaultButton,
-        A suppressedAnswer
+        DefaultButton defaultButton
     ) {
         public Choice {
             otherActions = List.copyOf(otherActions);
@@ -274,8 +272,7 @@ public final class OptionDialogs {
                 new Button<>(content.actionKey(), true),
                 List.of(),
                 false,
-                DefaultButton.FIRST_ACTION,
-                content.suppressedAnswer()
+                DefaultButton.FIRST_ACTION
             );
         }
     }
@@ -284,14 +281,12 @@ public final class OptionDialogs {
      * The content of a question that does one action or cancels it.
      *
      * @param actionKey the key of the label of the action's button
-     * @param suppressedAnswer {@code true} to do the action where the dialog is suppressed
      */
     public record ActionOrCancel(
         Strings.PlainKey titleKey,
         LocalizedMessage message,
         MessageType messageType,
-        Strings.PlainKey actionKey,
-        boolean suppressedAnswer
+        Strings.PlainKey actionKey
     ) {}
 
     /** The icon of a choice dialog. */

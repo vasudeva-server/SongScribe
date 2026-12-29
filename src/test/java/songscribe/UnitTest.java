@@ -27,7 +27,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -63,8 +62,7 @@ import static org.mockito.Mockito.when;
  *     when a {@code @Handler} on it throws;</li>
  * <li>the shipped fonts and the light look and feel, installed before any test builds a song or a
  *     control;</li>
- * <li>modal error dialogs suppressed, so a test that reaches an alert fails or continues
- *     instead of blocking on a dialog nobody can dismiss;</li>
+ * <li>no dialog on screen: an alert is only logged, and a choice dialog throws;</li>
  * <li>a failure when a background thread throws and nothing joins it.</li>
  * </ul>
  */
@@ -96,8 +94,6 @@ public abstract class UnitTest {
      */
     private static final double UNCONSTRAINED_LINE_WIDTH_SS = 10_000.0;
 
-    private static volatile boolean bannerShown = false;
-
     // Do not move this into @BeforeAll: a subclass's static initializer runs before @BeforeAll,
     // but after this block, and it can reach what is set up here.
     static {
@@ -117,14 +113,6 @@ public abstract class UnitTest {
         // queued it, so any class can meet a control that reads the theme. A field initializer of
         // a subclass can read it too.
         AppLookAndFeel.LIGHT.install();
-    }
-
-    @BeforeAll
-    static void logBannerOnce() {
-        if (!bannerShown) {
-            bannerShown = true;
-            SongScribe.logBanner("SongScribe (Unit Tests)");
-        }
     }
 
     @AfterEach

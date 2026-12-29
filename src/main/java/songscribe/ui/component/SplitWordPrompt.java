@@ -67,8 +67,7 @@ final class SplitWordPrompt {
             titleKey,
             message,
             OptionDialogs.MessageType.QUESTION,
-            Strings.BUTTON_CONTINUE,
-            false
+            Strings.BUTTON_CONTINUE
         ));
 
         return OptionDialogs.showChoiceDialog(null, choice);

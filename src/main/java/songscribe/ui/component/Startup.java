@@ -94,7 +94,7 @@ public final class Startup {
         startup.launch(theme, namedFiles, messageCenter);
     }
 
-    public static Theme initMinimalTheme() {
+    static Theme initMinimalTheme() {
         // Every component measures its text under the antialiasing hint it gets from the UI
         // defaults. On macOS the toolkit suggests LCD, which FlatLaf passes on, but macOS paints
         // grayscale text, whose glyph widths differ: text measured under LCD paints wider than
@@ -121,7 +121,7 @@ public final class Startup {
     /** Call it once per process, because of {@link PreviewFollower}. */
     // The theme parameter is never read: it is the proof that the theme was initialized.
     @SuppressWarnings("unused")
-    public static MainFrame buildMainWindow(Theme theme, MessageCenter messageCenter) {
+    static MainFrame buildMainWindow(Theme theme, MessageCenter messageCenter) {
         installEagerFonts();
 
         var mainFrame = new MainFrame(messageCenter);
@@ -259,7 +259,7 @@ public final class Startup {
     }
 
     /** That the minimal theme is initialized. */
-    public static final class Theme {
+    static final class Theme {
 
         private Theme() {}
     }

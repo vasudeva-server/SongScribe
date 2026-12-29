@@ -62,7 +62,10 @@ public final class AppDirectories {
         return homeDotFolder().resolve("logs");
     }
 
-    /** The {@code .songscribe} folder of the home folder. The old preferences file is in it on every platform. */
+    /**
+     * The {@code .songscribe} folder of the home folder. Do not move it: the old preferences file
+     * is read from it on every platform.
+     */
     public static Path homeDotFolder() {
         return Path.of(userHome(), DOT_DIR_NAME);
     }

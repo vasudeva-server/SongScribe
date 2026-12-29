@@ -38,10 +38,12 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.Startup;
 import songscribe.util.AppDirectories;
 
+/** The entry point of the application. */
 public final class SongScribe {
 
     private static final String LOG_DIR_PROPERTY = "songscribe.log.dir";
     private static final String LOG_LEVEL_PROPERTY = "songscribe.log.level";
+    private static final int BANNER_WIDTH = 40;
 
     private SongScribe() {}
 
@@ -88,19 +90,15 @@ public final class SongScribe {
         }
     }
 
-    public static void logBanner(String appName) {
+    private static void logBanner() {
         var log = LoggerFactory.getLogger(SongScribe.class);
-        var border = "*".repeat(40);
+        var border = "*".repeat(BANNER_WIDTH);
         log.info(border);
-        log.info("* {} {}", appName, Version.PUBLIC_VERSION);
+        log.info("* SongScribe {}", Version.PUBLIC_VERSION);
         log.info(border);
         log.info("Log level: {}", System.getProperty(LOG_LEVEL_PROPERTY, "INFO"));
     }
 
-    /**
-     * A failure here is not fatal: the save and open paths report their own failures. The catch
-     * is {@link Throwable} because a one-time setup fails as an {@link ExceptionInInitializerError}.
-     */
     private static void warmMusicXml() {
         var warmUp = new Thread(() -> {
             // The reader goes first: the most recent document can reopen at launch, on the event
@@ -117,6 +115,8 @@ public final class SongScribe {
         try {
             warmUp.run();
         } catch (Throwable e) {
+            // A one-time setup fails as an ExceptionInInitializerError. It is not fatal: the save
+            // and open paths report their own failures.
             LoggerFactory.getLogger(SongScribe.class).warn("{} warm-up failed", subject, e);
         }
     }
@@ -145,7 +145,7 @@ public final class SongScribe {
         // which indicates more than one property has changed.
         System.setProperty("swing.actions.reconfigureOnNull", "true");
 
-        logBanner("SongScribe");
+        logBanner();
 
         warmMusicXml();
 

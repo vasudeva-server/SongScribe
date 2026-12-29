@@ -27,6 +27,13 @@ import org.slf4j.LoggerFactory;
 /**
  * Raises fatal errors: logs each one, then runs the reaction of the process.
  *
+ * <p>Call each factory as {@code throw RuntimeError.exit(...)}, so that the compiler and NullAway
+ * see the code after it as unreachable. A log message goes to the log alone. The user reads a
+ * {@link UserMessage}: a fixed one where the factory takes none.
+ *
+ * <p>Do not raise off the event thread while holding a lock that the event thread can wait for,
+ * because the reaction can wait for the event thread.
+ *
  * <p>A fatal error asks the user nothing about unsaved changes, and runs no task of the quit
  * sequence but the ones that run at every exit.
  *
@@ -52,13 +59,12 @@ public final class RuntimeError {
         reaction = newReaction;
     }
 
-    /** Always call as {@code throw RuntimeError.exit(...)}, so the compiler and NullAway see the code after it as unreachable. */
-    public static RuntimeException exit(String message) {
-        return logAndExit(message, FATAL_USER_MESSAGE, null);
+    public static RuntimeException exit(String logMessage) {
+        return logAndExit(logMessage, FATAL_USER_MESSAGE, null);
     }
 
-    public static RuntimeException exit(String message, Throwable cause) {
-        return logAndExit(message, FATAL_USER_MESSAGE, cause);
+    public static RuntimeException exit(String logMessage, Throwable cause) {
+        return logAndExit(logMessage, FATAL_USER_MESSAGE, cause);
     }
 
     public static RuntimeException exit(String logMessage, UserMessage userMessage) {
@@ -69,7 +75,6 @@ public final class RuntimeError {
         return logAndExit(logMessage, userMessage, cause);
     }
 
-    /** The dynamic detail goes to the log; the user sees a fixed message. Always call as {@code throw}. */
     public static RuntimeException missingResource(String logMessage) {
         return logAndExit(logMessage, MISSING_RESOURCE_USER_MESSAGE, null);
     }

@@ -23,15 +23,21 @@ package songscribe.ui.component;
 import java.io.File;
 import java.util.List;
 
+import songscribe.message.MessageCenter;
 import songscribe.ui.playback.PlaybackActions;
 
 /**
  * The route for the e2e tests, which are in another package, to the package members of
- * {@link MainFrame}.
+ * {@link MainFrame} and of {@link Startup}.
  */
 public final class MainFrameAccess {
 
     private MainFrameAccess() {}
+
+    /** Call once per process, on the event thread. */
+    public static MainFrame buildMainWindow(MessageCenter messageCenter) {
+        return Startup.buildMainWindow(Startup.initMinimalTheme(), messageCenter);
+    }
 
     public static void showWindow(MainFrame mainFrame) {
         mainFrame.showWindow();

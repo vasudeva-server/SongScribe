@@ -385,8 +385,7 @@ public final class ScoreViewController {
             Strings.CONFIRM_TITLE_PASTE,
             LocalizedMessage.of(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK),
             OptionDialogs.MessageType.WARNING,
-            Strings.BUTTON_REMOVE_AND_PASTE,
-            false
+            Strings.BUTTON_REMOVE_AND_PASTE
         ));
         return OptionDialogs.showChoiceDialog(null, choice);
     }

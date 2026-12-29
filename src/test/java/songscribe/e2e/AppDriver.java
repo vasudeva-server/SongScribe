@@ -67,7 +67,6 @@ import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
-import songscribe.SongScribe;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.message.MessageCenter;
@@ -87,7 +86,6 @@ import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.MainFrameAccess;
 import songscribe.ui.component.SongDocument;
-import songscribe.ui.component.Startup;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.MidiController;
 
@@ -397,13 +395,12 @@ final class AppDriver {
         OptionDialogs.enableDialogs();
         FailOnThreadViolationRepaintManager.install();
         OpenDialogGuard.install();
-        SongScribe.logBanner("SongScribe (E2E Tests)");
 
         var midiReady = MidiController.openMidiAsync(MESSAGE_CENTER,
             error -> LoggerFactory.getLogger(AppDriver.class).warn("Startup error: {}", error));
 
         var frame = readOnEventThread(
-            () -> Startup.buildMainWindow(Startup.initMinimalTheme(), MESSAGE_CENTER)
+            () -> MainFrameAccess.buildMainWindow(MESSAGE_CENTER)
         );
 
         // The log window takes the theme only after the theme starts, and it stays behind the main

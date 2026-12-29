@@ -37,8 +37,7 @@ public enum Output {
                 super.alertKeys.title(),
                 LocalizedMessage.of(Strings.ALERT_OUTPUT_SAVE_ANYWAY, super.warning()),
                 OptionDialogs.MessageType.WARNING,
-                Strings.BUTTON_SAVE,
-                true
+                Strings.BUTTON_SAVE
             ));
 
             return OptionDialogs.showChoiceDialog(parent, choice);
@@ -66,8 +65,7 @@ public enum Output {
      * No lyric editor is open, because its text is not in the song that {@code lintReport} judges.
      * <p>
      * When this returns {@code false}, the user was already told why, so the caller shows
-     * nothing more. Where dialogs are suppressed, a lint finding still allows a save and refuses
-     * every other output.
+     * nothing more.
      */
     public boolean confirm(Component parent, LintReport lintReport) {
         return lintReport.isEmpty() || confirmWithFindings(parent);

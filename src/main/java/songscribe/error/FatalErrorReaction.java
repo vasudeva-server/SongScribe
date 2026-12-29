@@ -30,5 +30,11 @@ public interface FatalErrorReaction {
         return new AssertionError("System.exit returned");
     };
 
+    /**
+     * Runs on the thread that raised the error, and can be called again while an earlier call
+     * runs.
+     *
+     * @return what the raise throws, when the process is not yet ended
+     */
     Error react(UserMessage userMessage);
 }
