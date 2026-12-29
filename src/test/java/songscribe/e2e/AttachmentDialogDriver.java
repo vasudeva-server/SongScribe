@@ -97,13 +97,13 @@ final class AttachmentDialogDriver {
 
     static final CarriedAttachment CARRIED_BEAT_CHANGE = new CarriedAttachment(
         BEAT_CHANGE,
-        SongFixture.LENIENT_TUPLETS,
-        SongFixture.LENIENT_TUPLETS.at(Place.BEAT_CHANGE_NOTE));
+        SongFixture.MARKED_TRIPLETS,
+        SongFixture.MARKED_TRIPLETS.at(Place.BEAT_CHANGE_NOTE));
 
     static final CarriedAttachment CARRIED_TEMPO_CHANGE = new CarriedAttachment(
         TEMPO_CHANGE,
-        SongFixture.LENIENT_TUPLETS,
-        SongFixture.LENIENT_TUPLETS.at(Place.TEMPO_CHANGE_NOTE));
+        SongFixture.MARKED_TRIPLETS,
+        SongFixture.MARKED_TRIPLETS.at(Place.TEMPO_CHANGE_NOTE));
 
     /**
      * One kind of attachment and the dialog that edits it.

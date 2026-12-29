@@ -43,7 +43,8 @@ public final class ModeCycleButton extends JButton {
         cycleModeAction = actions.cycleModeAction;
         modeActions = actions.modeActions;
         var selectModeAction = modeActions.of(Mode.SELECT);
-        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
+        Toolbar.showAsToolbarButtonOfSize(this, Toolbar.BUTTON_DIMENSION);
+        setName(cycleModeAction.getActionCommand());
 
         updateButton(cycleModeAction.getCurrentAction());
 

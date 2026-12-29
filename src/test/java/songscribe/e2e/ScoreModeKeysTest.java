@@ -25,12 +25,12 @@ import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Mode;
 import songscribe.ui.action.ModeAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
  * The keys of the score's two modes: the shortcut that switches between edit mode and select
@@ -65,10 +65,9 @@ class ScoreModeKeysTest extends E2ETest {
         app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
 
         assertThat(mode()).as("the click switches to select mode").isEqualTo(Mode.SELECT);
-        // The mode cycle button takes the action command of the current mode as its name.
-        assertThatCode(() -> app.requireButtonOf(AppDriver.actions().modeActions.of(Mode.SELECT)))
-            .as("the mode button shows select mode")
-            .doesNotThrowAnyException();
+        assertThat(score.modeCycleButtonToolTip())
+            .as("the tooltip of the mode button")
+            .contains(Strings.get(Strings.ACTION_MODE_SELECT_TOOLTIP));
     }
 
     @Test

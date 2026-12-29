@@ -27,16 +27,10 @@ import songscribe.ui.component.score.TitleKind;
  * both refer to these constants, so a changed name cannot leave a test looking for the old one.
  */
 public final class ComponentNames {
-    public static final String SCORE = "score";
-    public static final String LINE_PREFIX = "line-";
-    public static final String TITLE_PREFIX = "title-";
+    private static final String TITLE_PREFIX = "title-";
     public static final String LYRIC_BLOCKS = "lyric-blocks";
     public static final String TITLE_BAR_LABEL = "title-bar-label";
     public static final String ZOOM_PERCENT_BUTTON = "btn-zoom-percent";
-
-    public static String line(int index) {
-        return LINE_PREFIX + index;
-    }
 
     public static String title(TitleKind kind) {
         return TITLE_PREFIX + kind;

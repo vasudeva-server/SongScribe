@@ -38,7 +38,7 @@ import songscribe.message.mutation.TieRemoval;
 
 /**
  * The section rule of {@link Ending} ({@link Ending#closesOpenSection}): an ending whose split
- * an edit leaves closing no open section is removed.
+ * an edit or a load repair leaves closing no open section is removed.
  * <p>
  * The rule judges every ending in the song, not only those on the lines the batch touched: an
  * edit on one line can open or close the section of an ending any number of lines later, and a
@@ -59,8 +59,15 @@ final class EndingSectionRule implements ModificationRule {
             return;
         }
 
-        // Removing an ending changes no element, so one model built after the batch's
-        // mutations stays true for the whole run.
+        removeEndingsWithoutOpenSection(song);
+    }
+
+    /**
+     * A modification bracket is open on {@code song}, or {@code song} is in a load. Each ending
+     * removed is reported with {@link ChangeReason.General#ENDING_NO_OPEN_SECTION}.
+     */
+    static void removeEndingsWithoutOpenSection(Song song) {
+        // Removing an ending changes no element, so one model stays true for the whole run.
         var sections = RepeatSections.from(song);
 
         for (var line : song.getLines()) {

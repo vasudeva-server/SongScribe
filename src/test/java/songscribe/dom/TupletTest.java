@@ -66,8 +66,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * the reason, and so does a replacement that leaves the bracket only rests. Every other edit keeps
  * it, including an insertion at the anchor's index or just past the end element, a swap of one
  * element that carries no time for another, a swap of a note for a rest of the same value or back
- * while a pitched note remains, and an insertion or a deletion of grace notes only, strictly inside
- * the bracket. Also {@link Tuplet#performedTicks}, which scales a written duration to the time it is
+ * while a pitched note remains, an insertion of a grace note strictly inside the bracket, and a
+ * deletion strictly inside the bracket of elements that take no time. Also {@link Tuplet#performedTicks}, which scales a written duration to the time it is
  * performed in.
  *
  * <p>And whether only the number is drawn ({@link Tuplet#isNumberOnly()}), which needs the tuplet
@@ -289,6 +289,10 @@ class TupletTest extends UnitTest {
                 TupletTest::notesFixture, line -> line.addElement(INTERIOR_INDEX, graceQuaver())),
             new KeptCase("deleting only a grace note strictly inside it",
                 TupletTest::graceFixture, line -> line.removeRange(ElementRange.single(GRACE_INDEX))),
+            new KeptCase("deleting only a barline strictly inside it",
+                TupletTest::barlineFixture, line -> line.removeRange(ElementRange.single(BARLINE_INDEX))),
+            new KeptCase("deleting only a key change strictly inside it",
+                TupletTest::keyChangeFixture, line -> line.removeRange(ElementRange.single(KEY_CHANGE_INDEX))),
             new KeptCase("deleting an element before the bracket",
                 TupletTest::notesFixture, line -> line.removeRange(ElementRange.single(BEFORE_INDEX))),
             new KeptCase("deleting the element just past the end",

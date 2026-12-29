@@ -30,7 +30,9 @@ import songscribe.dom.TupletGrade;
  * What the tuplet menu shows for a selection: the grades it enables and the one it checks.
  *
  * @param validGrades  empty when the selection can take no grade, as when it holds only some of
- *                     the elements of one tuplet
+ *                     the elements of one tuplet. It holds {@code checkedGrade} when that is not
+ *                     {@code null}, also when the beat now in force would not give that grade to a
+ *                     new tuplet.
  * @param checkedGrade the grade of the tuplet that the selection is exactly, grace notes at its
  *                     ends aside; {@code null} when the selection is not exactly a tuplet
  */

@@ -19,6 +19,7 @@ Read `LineSpans` first.
 - `LineJudgedPendingSpan`
 - `MarkEnds`
 - `TupletLoadPass`
+- `TupletContentLoadPass`
 - `PendingTuplet`
 
 ## Rules

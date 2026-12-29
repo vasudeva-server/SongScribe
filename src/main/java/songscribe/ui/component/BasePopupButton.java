@@ -46,15 +46,16 @@ public abstract class BasePopupButton extends JToggleButton {
 
     /**
      * @param actions the actions of the popup. The button is enabled while one of them is enabled
-     * @param selectedAtRest whether the button is selected while its popup is closed. It must be a
-     *     pure recomputation from the actions
+     * @param selectedAtRest whether the button is selected while its popup is closed. It is asked
+     *     again only when one of the actions changes or the popup opens or closes, so it must
+     *     depend on the actions alone.
      */
     protected BasePopupButton(
         List<? extends UIAction> actions, ToolTip toolTip, BooleanSupplier selectedAtRest
     ) {
         this.actions = List.copyOf(actions);
         this.selectedAtRest = selectedAtRest;
-        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
+        Toolbar.showAsToolbarButtonOfSize(this, Toolbar.BUTTON_DIMENSION);
         setToolTipText(toolTip.html());
         attachedPopup = new AttachedPopup(this, () -> new Point(popupX(), popupY()));
         addActionListener(_ -> handleClick());
@@ -75,7 +76,10 @@ public abstract class BasePopupButton extends JToggleButton {
         return attachedPopup.menu();
     }
 
-    /** See {@link AttachedPopup#restyleWith}. */
+    /**
+     * A new theme resets the look of the popup, so {@code restyling} runs now and after each theme
+     * change. A second call replaces the first.
+     */
     protected final void restylePopupWith(Runnable restyling) {
         attachedPopup.restyleWith(restyling);
     }
@@ -85,7 +89,7 @@ public abstract class BasePopupButton extends JToggleButton {
      *     opening
      */
     protected int popupX() {
-        return getParent().getInsets().left;
+        return Toolbar.faceLeftViewPx(this);
     }
 
     /**

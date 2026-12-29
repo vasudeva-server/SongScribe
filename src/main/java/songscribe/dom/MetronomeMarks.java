@@ -100,7 +100,10 @@ final class MetronomeMarks {
         line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.METRONOME));
     }
 
-    private static void remove(Song song, PlacedMark placed, ChangeReason reason) {
+    /**
+     * The removal is reported.
+     */
+    static void remove(Song song, PlacedMark placed, ChangeReason reason) {
         var location = placed.location();
         var line = song.getLine(location.lineIndex());
 

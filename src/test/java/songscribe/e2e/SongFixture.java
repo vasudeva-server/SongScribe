@@ -164,16 +164,6 @@ enum SongFixture {
         Place.BARE_NOTE, onFirstLine(2))),
 
     /**
-     * Two triplets of eighth notes. The second note of the first triplet has a beat change, and
-     * the second note of the second triplet a tempo change. A load keeps a triplet with a mark after
-     * its anchor, and a strict re-validation drops it.
-     */
-    LENIENT_TUPLETS("lenient-tuplets", Map.of(
-        Place.BEAT_CHANGE_NOTE, onFirstLine(1),
-        Place.BARE_NOTE, onFirstLine(3),
-        Place.TEMPO_CHANGE_NOTE, onFirstLine(4))),
-
-    /**
      * A note with no lyric, a left repeat with no right repeat, and two notes with a lyric, the
      * last annotated "D.C. al Fine".
      */
@@ -189,6 +179,15 @@ enum SongFixture {
     /** Two notes on each of more lines than the score view shows at once. */
     MANY_LINES("many-lines", Map.of(
         Place.SECOND_NOTE_OF_THIRD_LINE, onThirdLine(1))),
+
+    /**
+     * A quarter note, two triplets of eighth notes, and a quarter note. The first note of the first
+     * triplet has a beat change, and the first note of the second triplet a tempo change.
+     */
+    MARKED_TRIPLETS("marked-triplets", Map.of(
+        Place.BEAT_CHANGE_NOTE, onFirstLine(1),
+        Place.TEMPO_CHANGE_NOTE, onFirstLine(4),
+        Place.BARE_NOTE, onFirstLine(7))),
 
     /**
      * The song of {@link #TIE_ACROSS_LINE_BREAK} with a lyric on the last note of the first line.

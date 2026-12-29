@@ -215,7 +215,7 @@ class PrefsStoreTest extends UnitTest {
         var text = '"' + UNREADABLE + '"';
 
         return Stream.of(
-            new UnreadableCase("text for a yes/no value", PrefsKey.FIRST_RUN, text),
+            new UnreadableCase("text for a yes/no value", PrefsKey.PLAY_INSERTED_NOTE, text),
             new UnreadableCase("text for a number", PrefsKey.MESSAGES_PANEL_WIDTH, text),
             new UnreadableCase("a fraction for a whole number", PrefsKey.MESSAGES_PANEL_WIDTH, "40.7"),
             new UnreadableCase("a number past the range of an int", PrefsKey.MESSAGES_PANEL_WIDTH, "4294967297"),
@@ -243,7 +243,7 @@ class PrefsStoreTest extends UnitTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "{\"firstRun\": ", "not JSON", "[1]", "3"})
+    @ValueSource(strings = {"", "{\"playInsertedNote\": ", "not JSON", "[1]", "3"})
     void testAFileThatHoldsNoJsonObjectLeavesEveryKeyAtItsDefaultAndIsReplacedAtTheNextWrite(String content)
         throws IOException {
         Files.writeString(prefsFile(), content, StandardCharsets.UTF_8);

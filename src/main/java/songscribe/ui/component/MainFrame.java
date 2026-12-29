@@ -118,8 +118,6 @@ public class MainFrame extends JFrame {
     @Nullable
     private static SplashWindow splashWindow = null;
 
-    public String appName;
-
     private final ScoreView scoreView;
     private final Actions actions;
 
@@ -202,12 +200,6 @@ public class MainFrame extends JFrame {
             rootPane.putClientProperty("apple.awt.windowTitleVisible", false);
         }
 
-        appName = Strings.get(Strings.APP_SONGWRITER);
-
-        if (Prefs.get(PrefsKey.FIRST_RUN)) {
-            firstRun();
-        }
-
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         addWindowListener(
@@ -222,7 +214,7 @@ public class MainFrame extends JFrame {
         installShutdownTasks();
         MessageSubscription.addProcessListener(this);
 
-        setTitle(appName);
+        setTitle(Strings.get(Strings.APP_SONGWRITER));
         setAppIcon();
 
         scoreView = new ScoreView(SongDocument.blank());
@@ -490,10 +482,6 @@ public class MainFrame extends JFrame {
 
         splashWindow.closeSplash();
         splashWindow = null;
-    }
-
-    private void firstRun() {
-        Prefs.put(PrefsKey.FIRST_RUN, false);
     }
 
     private void installBackgroundHandlers() {
@@ -833,7 +821,7 @@ public class MainFrame extends JFrame {
         );
     }
 
-    public void setFrameSize() {
+    private void setFrameSize() {
         var size = getLayout().preferredLayoutSize(this);
         var scrollBarWidth = ((Integer) UIManager.get("ScrollBar.width"));
         var maxBounds = GraphicsEnvironment.getLocalGraphicsEnvironment()

@@ -387,7 +387,10 @@ public abstract class UIAction extends AbstractAction {
 
     /** The call does not make this the action of {@code button}. */
     public void configureButton(AbstractButton button) {
+        // The setter clears the text of the button, and a font icon is that text.
+        button.setHideActionText(true);
         showFaceOn(button);
+        button.setName(getActionCommand());
         button.setEnabled(isEnabled());
 
         var selected = (Boolean) getValue(SELECTED_KEY);
@@ -400,29 +403,10 @@ public abstract class UIAction extends AbstractAction {
     }
 
     /**
-     * For a button that has a tooltip, an enabled state and a selected state of its own, which
-     * stay as they are. The call does not make this the action of {@code button}.
+     * For a button that has a name, a tooltip, an enabled state and a selected state of its own,
+     * which stay as they are. The call does not make this the action of {@code button}.
      */
     public void showFaceOn(AbstractButton button) {
-        showIcon(button);
-        button.setActionCommand(getActionCommand());
-        button.setName(getActionCommand());
-    }
-
-    /**
-     * A button whose action is a {@code UIAction} must call this from its
-     * {@code actionPropertyChanged}, because Swing carries neither the font icon nor the app's
-     * tooltip to a button.
-     */
-    public void showPropertyChange(AbstractButton button, String propertyName) {
-        if (propertyName.equals(FONT_ICON_KEY)) {
-            configureButton(button);
-        } else if (propertyName.equals(SHORT_DESCRIPTION)) {
-            ToolTip.describe(button, this);
-        }
-    }
-
-    private void showIcon(AbstractButton button) {
         var fontIcon = (FontIcon) getValue(FONT_ICON_KEY);
 
         if (fontIcon != null) {
@@ -436,6 +420,19 @@ public abstract class UIAction extends AbstractAction {
                 button.setIcon(icon);
                 button.setText(null);
             }
+        }
+    }
+
+    /**
+     * A button whose action is a {@code UIAction} must call this from its
+     * {@code actionPropertyChanged}, because Swing carries neither the font icon nor the app's
+     * tooltip to a button.
+     */
+    public void showPropertyChange(AbstractButton button, String propertyName) {
+        if (propertyName.equals(FONT_ICON_KEY)) {
+            showFaceOn(button);
+        } else if (propertyName.equals(SHORT_DESCRIPTION)) {
+            ToolTip.describe(button, this);
         }
     }
 

@@ -95,7 +95,7 @@ final class NotationMenu extends JMenu {
     }
 
     private static JMenu createBarlineMenu(Actions actions) {
-        var menu = createRadioMenu(Strings.MENU_NOTATION_BARLINES, actions.barlineActions);
+        var menu = createRadioMenu(Strings.MENU_NOTATION_BARLINES, actions.drawableBarlineActions);
 
         menu.addSeparator();
 

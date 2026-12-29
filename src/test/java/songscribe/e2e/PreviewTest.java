@@ -526,6 +526,12 @@ class PreviewTest extends E2ETest {
         var listener = new TextListener(shownNames);
         GuiActionRunner.execute(() -> pitchLabel.addPropertyChangeListener(TEXT_PROPERTY, listener));
 
+        var durationWords = String.join(
+            " ",
+            Strings.get(Strings.LABEL_ELEMENT_DOTTED),
+            Strings.get(Strings.LABEL_NOTE_VALUE_QUARTER),
+            Strings.get(Strings.LABEL_ELEMENT_CATEGORY_NOTE));
+
         try {
             for (var staffPosition : HOVERED) {
                 hoverAt(staffPosition);
@@ -544,20 +550,23 @@ class PreviewTest extends E2ETest {
                 assertThat(score.isGhostShowing()).as("the score shows the preview").isTrue();
                 assertThat(score.previewHover()).as("the preview has a place").isNotNull();
                 assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
-                var label = AppDriver.readOnEventThread(preview::label);
-                var duration = label.substring(0, 1).toUpperCase() + label.substring(1);
                 assertThat(shownTextsOf(statusBar))
                     .as("the status bar names the dot and the duration, with a capital")
-                    .anySatisfy(text -> assertThat(text).endsWith(duration));
+                    .anySatisfy(text -> {
+                        assertThat(text).endsWithIgnoringCase(durationWords);
+                        assertThat(text.charAt(text.length() - durationWords.length())).isUpperCase();
+                    });
             }
         } finally {
             GuiActionRunner.execute(() -> pitchLabel.removePropertyChangeListener(TEXT_PROPERTY, listener));
         }
 
+        var hoveredLetters = HOVERED.stream()
+            .map(position -> DiatonicPitch.at(position.value()).pitchClass().name())
+            .toList();
         assertThat(shownNames)
             .as("the status bar names each new pitch once and is never cleared between two")
-            .hasSize(HOVERED.size())
-            .allSatisfy(name -> assertThat(name).isNotBlank());
+            .containsExactlyElementsOf(hoveredLetters);
     }
 
     @Test

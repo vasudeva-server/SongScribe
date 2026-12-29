@@ -212,10 +212,31 @@ public final class RecordedChange {
         return new RecordedChange(ChangeHeading.NOTE_POSITIONS_CHANGED, reason, note);
     }
 
+    /**
+     * For a breath mark with no note or rest before it.
+     */
     static RecordedChange breathMarkRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.BREATH_MARKS_REMOVED,
             ChangeReason.General.BREATH_MARK_HOST,
+            ChangeLines.on(line));
+    }
+
+    /**
+     * @param removedKey the key change that was removed with the bar, or {@code null} when none was
+     */
+    static RecordedChange tupletBarRemoved(Line line, @Nullable KeyChangeElement removedKey) {
+        var reason = removedKey == null
+            ? ChangeReason.General.BAR_INSIDE_TUPLET
+            : ChangeReason.General.BAR_INSIDE_TUPLET_KEY;
+
+        return new RecordedChange(ChangeHeading.BARLINES_REMOVED, reason, ChangeLines.on(line));
+    }
+
+    static RecordedChange tupletBreathMarkRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.BREATH_MARKS_REMOVED,
+            ChangeReason.General.BREATH_MARK_INSIDE_TUPLET,
             ChangeLines.on(line));
     }
 

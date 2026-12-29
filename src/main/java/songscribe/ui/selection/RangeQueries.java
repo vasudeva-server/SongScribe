@@ -20,6 +20,8 @@
 
 package songscribe.ui.selection;
 
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
@@ -382,19 +384,25 @@ public final class RangeQueries {
     /**
      * The edit can apply every grade offered. A selection that holds a tuplet and more, or crosses
      * an end of one, is offered the grades that fit the whole selection. A selection of only a part
-     * of a tuplet is offered none.
+     * of a tuplet is offered none. A selection that is exactly a tuplet is also offered the grade of
+     * that tuplet, which is judged by its own ratio and not by the beat in force.
      */
     public static TupletMenuState tupletMenuState(ElementRangeInLine elementRange) {
         return switch (tupletOverlap(elementRange)) {
             case TupletOverlap.NoSite _, TupletOverlap.Inside _ -> TupletMenuState.NONE;
-            case TupletOverlap.NoTuplet(var site) -> menuStateAt(site, null);
-            case TupletOverlap.Matches(var site, var tuplet) -> menuStateAt(site, tuplet.getGrade());
-            case TupletOverlap.Overlaps(var site) -> menuStateAt(site, null);
+            case TupletOverlap.NoTuplet(var site) -> new TupletMenuState(gradesForNewTuplet(site), null);
+            case TupletOverlap.Matches(var site, var tuplet) -> {
+                var ownGrade = tuplet.getGrade();
+                var offered = EnumSet.of(ownGrade);
+                offered.addAll(gradesForNewTuplet(site));
+                yield new TupletMenuState(offered, ownGrade);
+            }
+            case TupletOverlap.Overlaps(var site) -> new TupletMenuState(gradesForNewTuplet(site), null);
         };
     }
 
-    private static TupletMenuState menuStateAt(Tuplet.Site site, @Nullable TupletGrade checkedGrade) {
-        return new TupletMenuState(Tuplet.gradesFitting(site, TupletValidator.Strictness.STRICT), checkedGrade);
+    private static Set<TupletGrade> gradesForNewTuplet(Tuplet.Site site) {
+        return Tuplet.gradesFitting(site, TupletValidator.Strictness.STRICT);
     }
 
     /**

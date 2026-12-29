@@ -19,9 +19,7 @@
  */
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
@@ -48,9 +46,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * Redundancy is a property of the derivation: a derived <em>M</em> that says nothing drops the
  * tuplet, while a stated <em>M</em> that is otherwise valid is kept even if unconventional.
  * {@link #validateStated} is the path for a stated ratio, {@link #validate} for a derived one.
- *
- * <p>A {@link TempoMap} is built for one song, so judging many tuplets of one song goes through
- * {@link #sitesFrom}, which gives one map to every site of the run.
  */
 public final class TupletValidator {
 
@@ -70,7 +65,7 @@ public final class TupletValidator {
 
         STRICT,
 
-        /** For loading: an existing document is not improved by dropping a tuplet. */
+        /** For a load, which then takes out of the tuplet what {@link #STRICT} refuses inside it. */
         LENIENT
     }
 
@@ -305,52 +300,6 @@ public final class TupletValidator {
         return null;
     }
 
-    /**
-     * @param endIndex in the anchor's line, at or after the anchor
-     */
-    public record Anchored<T>(T tuplet, int endIndex) {}
-
-    @FunctionalInterface
-    public interface AnchoredTuplets<T> {
-
-        /**
-         * @return every tuplet anchored at that element, in the order in which {@link #sitesFrom}
-         *     is to give their sites; empty when there is none
-         */
-        List<Anchored<T>> anchoredAt(Line line, int index);
-    }
-
-    public record Sited<T>(T tuplet, Tuplet.Site site) {}
-
-    /**
-     * Pass the song's first element to cover the whole song.
-     *
-     * @param from must exist in {@code song}
-     */
-    public static <T> List<Sited<T>> sitesFrom(
-        Song song, ElementLocation from, AnchoredTuplets<T> tuplets
-    ) {
-        var sited = new ArrayList<Sited<T>>();
-        var tempoMap = TempoMap.from(song);
-        var firstIndex = from.elementIndex();
-
-        for (var lineIndex = from.lineIndex(); lineIndex < song.lineCount(); lineIndex++) {
-            var line = song.getLine(lineIndex);
-
-            for (var index = firstIndex; index < line.elementCount(); index++) {
-                for (var anchored : tuplets.anchoredAt(line, index)) {
-                    var range = new ElementRange(index, anchored.endIndex());
-                    var site = new Tuplet.Site(line, range, tempoMap);
-                    sited.add(new Sited<>(anchored.tuplet(), site));
-                }
-            }
-
-            firstIndex = 0;
-        }
-
-        return sited;
-    }
-
     private static final class SpanMeasure {
 
         private final ElementRange span;
@@ -379,7 +328,7 @@ public final class TupletValidator {
 
             if (isAtEnd && !type.isDuration()) {
                 placementFaults.add(PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST);
-            } else if (type.isBar() || type.isBreathMark()) {
+            } else if (Tuplet.forbidsInside(type)) {
                 placementFaults.add(PlacementFault.BAR_OR_BREATH_MARK);
             }
         }

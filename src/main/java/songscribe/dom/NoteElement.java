@@ -188,14 +188,6 @@ public final class NoteElement extends DottableElement {
         return beam == null ? naturalDirection() : beam.direction();
     }
 
-    /**
-     * A grace note always answers {@code NONE}, whatever {@link #setDots} gave it.
-     */
-    @Override
-    public Dots dots() {
-        return getType().isGraceNote() ? Dots.NONE : super.dots();
-    }
-
     public @Nullable Slide getSlide() {
         return slide;
     }

@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 
 import songscribe.dom.TupletGrade;
 import songscribe.ui.Mode;
@@ -56,8 +57,9 @@ public final class Actions {
     public final ActionGroup<AccidentalAction> accidentalActionGroup;
 
     public final List<BarTypeAction> repeatActions;
-    public final List<BarTypeAction> barlineActions;
+    public final List<BarTypeAction> drawableBarlineActions;
     public final FinalDoubleBarlineAction finalDoubleBarlineAction;
+    public final List<SelectableUIAction> barlineActions;
 
     public final BreathMarkAction breathMarkAction;
 
@@ -176,10 +178,12 @@ public final class Actions {
             register(BarTypeAction.createLeftRightRepeatAction(mainFrame))
         );
         finalDoubleBarlineAction = register(FinalDoubleBarlineAction.createAction(mainFrame));
-        barlineActions = List.of(
+        drawableBarlineActions = List.of(
             register(BarTypeAction.createDoubleBarlineAction(mainFrame)),
             register(BarTypeAction.createSingleBarlineAction(mainFrame))
         );
+        barlineActions = Stream.<SelectableUIAction>concat(
+            drawableBarlineActions.stream(), Stream.of(finalDoubleBarlineAction)).toList();
         breathMarkAction = register(BreathMarkAction.createAction(mainFrame));
 
         makeEndingAction = register(new FirstSecondEndingAction(mainFrame));

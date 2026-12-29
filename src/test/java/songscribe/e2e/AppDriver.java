@@ -649,8 +649,7 @@ final class AppDriver {
     }
 
     /**
-     * @param action one of {@link songscribe.ui.action.Actions#barlineActions}, or
-     *     {@link songscribe.ui.action.Actions#finalDoubleBarlineAction}
+     * @param action one of {@link songscribe.ui.action.Actions#barlineActions}
      */
     void clickBarlineButton(UIAction action) {
         var name = commandOf(action);

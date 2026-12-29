@@ -58,7 +58,6 @@ import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.ToolTip;
 import songscribe.ui.UIUtils;
-import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.dialog.AttachmentDialogController;
@@ -115,7 +114,6 @@ public class LineComponent extends ScoreComponent
     LineComponent(ScoreView scoreView, Line line) {
         super(scoreView);
         this.line = line;
-        setName(ComponentNames.line(line.index()));
 
         addMouseMotionListener(this);
 

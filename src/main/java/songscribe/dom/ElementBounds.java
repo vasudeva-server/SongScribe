@@ -26,25 +26,15 @@ package songscribe.dom;
 record ElementBounds(
     double rightSs,
     double headTopSs,
-    double headBottomSs,
-    double upStemTipSs,
-    double downStemTipSs
+    double headBottomSs
 ) {
-    static ElementBounds symmetric(Size glyphSize, double topSs) {
+    static ElementBounds ofSize(Size glyphSize, double topSs) {
         var bottomSs = topSs + glyphSize.heightSs();
 
-        return new ElementBounds(glyphSize.widthSs(), topSs, bottomSs, topSs, bottomSs);
+        return new ElementBounds(glyphSize.widthSs(), topSs, bottomSs);
     }
 
     double headHeightSs() {
         return headBottomSs - headTopSs;
-    }
-
-    double heightUpSs() {
-        return headBottomSs - upStemTipSs;
-    }
-
-    double heightDownSs() {
-        return downStemTipSs - headTopSs;
     }
 }

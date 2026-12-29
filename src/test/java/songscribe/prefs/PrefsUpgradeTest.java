@@ -77,7 +77,7 @@ class PrefsUpgradeTest extends UnitTest {
         var units = PrefsKey.UNITS.storedName();
         var centimeters = PrefsKey.UNITS.encode(LengthUnit.CENTIMETERS);
         var inches = PrefsKey.UNITS.encode(LengthUnit.INCHES);
-        var firstRun = PrefsKey.FIRST_RUN.storedName();
+        var playWithRepeats = PrefsKey.PLAY_WITH_REPEATS.storedName();
         var no = new JsonPrimitive(false);
 
         return Stream.of(
@@ -88,11 +88,11 @@ class PrefsUpgradeTest extends UnitTest {
             new StoreCase("metric that is false gives no unit", Map.of(METRIC, no), Map.of(), true),
             new StoreCase(
                 "a removed preference is dropped",
-                Map.of("titleFont", metric, firstRun, no), Map.of(firstRun, no), true),
+                Map.of("titleFont", metric, playWithRepeats, no), Map.of(playWithRepeats, no), true),
             new StoreCase(
                 "a renamed preference is dropped under its old name",
-                Map.of("playInsertingNote", no, firstRun, no), Map.of(firstRun, no), true),
-            new StoreCase("a current store stays as it is", Map.of(firstRun, no), Map.of(firstRun, no), false)
+                Map.of("playInsertingNote", no, playWithRepeats, no), Map.of(playWithRepeats, no), true),
+            new StoreCase("a current store stays as it is", Map.of(playWithRepeats, no), Map.of(playWithRepeats, no), false)
         );
     }
 
@@ -136,7 +136,6 @@ class PrefsUpgradeTest extends UnitTest {
             Map.of(PrefsKey.INSTRUMENT.storedName(), new JsonPrimitive("quick"));
 
         return Stream.of(
-            new ImportCase("first run", "firstrun=false", entry(PrefsKey.FIRST_RUN, false)),
             new ImportCase(
                 "play an inserted note", "playinsertingnote=false", entry(PrefsKey.PLAY_INSERTED_NOTE, false)),
             new ImportCase("play with repeats", "withrepeat=true", entry(PrefsKey.PLAY_WITH_REPEATS, true)),
@@ -152,11 +151,11 @@ class PrefsUpgradeTest extends UnitTest {
                 entry(PrefsKey.PLAYBACK_NOTE_DURATION, noteDuration)),
             new ImportCase("a number of no instrument", "instrument=" + PROGRAM_PAST_THE_LAST, Map.of()),
             new ImportCase("text for a number", "instrument=quick", Map.of()),
-            new ImportCase("text for a yes/no value", "firstrun=quick", Map.of()),
+            new ImportCase("text for a yes/no value", "withrepeat=quick", Map.of()),
             new ImportCase("a name of no constant", "durationshortitude=quick", Map.of()),
             new ImportCase(
                 "a stored value wins",
-                entry(PrefsKey.FIRST_RUN, true), "firstrun=false", entry(PrefsKey.FIRST_RUN, true)),
+                entry(PrefsKey.PLAY_WITH_REPEATS, true), "withrepeat=false", entry(PrefsKey.PLAY_WITH_REPEATS, true)),
             new ImportCase(
                 "a stored value that its preference cannot read wins",
                 unreadableInstrument, "instrument=" + STORED_INSTRUMENT.number(), unreadableInstrument)
@@ -179,7 +178,7 @@ class PrefsUpgradeTest extends UnitTest {
 
     @Test
     void testAnOldPropertiesFileWithADamagedEscapeStaysAndGivesNoValue() throws IOException {
-        Files.writeString(oldPropsFile(), "firstrun=\\uZZZZ\n", StandardCharsets.UTF_8);
+        Files.writeString(oldPropsFile(), "withrepeat=\\uZZZZ\n", StandardCharsets.UTF_8);
         var store = new HashMap<String, JsonElement>();
 
         var changed = new PrefsUpgrade(store).apply(oldPropsFile());

@@ -24,7 +24,7 @@ import songscribe.error.RuntimeError;
 
 /**
  * A note, a grace note or a rest: an element with a note value. A note and a rest take augmentation
- * dots. A grace note always answers {@link Dots#NONE}, whatever is written to it.
+ * dots. A grace note never has dots, whatever is written to it.
  */
 public abstract sealed class DottableElement extends StaffElement permits NoteElement, RestElement {
 
@@ -43,10 +43,10 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
     }
 
     void setDots(Dots dots) {
-        this.dots = dots;
+        this.dots = getType().isGraceNote() ? Dots.NONE : dots;
     }
 
-    /** The name in lower case, as {@link ElementType#label()} gives it, after the word for the dots. */
+    /** The name in lower case. */
     public String label() {
         var typeLabel = getType().label();
 
@@ -69,11 +69,11 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
 
     @Override
     protected void copySubtypeStateFrom(StaffElement source) {
-        dots = ((DottableElement) source).dots();
+        setDots(((DottableElement) source).dots());
     }
 
     @Override
     protected void applySubtypeConversionFrom(StaffElement source) {
-        dots = dotsOf(source);
+        setDots(dotsOf(source));
     }
 }

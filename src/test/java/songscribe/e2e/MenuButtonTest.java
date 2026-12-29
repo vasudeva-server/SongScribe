@@ -26,7 +26,9 @@ import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
+import com.formdev.flatlaf.util.UIScale;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
@@ -41,6 +43,7 @@ import songscribe.ui.Appearance;
 import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.Toolbar;
 import songscribe.ui.dialog.AnnotationDialog;
 
@@ -48,8 +51,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The buttons that show a menu: clicks open and close the menu in turn, a click opens it again after
- * Escape, a menu that is closed during a theme change takes the colors of the new theme, and the
- * barline button stays selected over a chosen barline while its menu opens and closes.
+ * Escape, a menu that is closed during a theme change takes the colors of the new theme, the menu of
+ * the zoom button and that of the staff annotation button start at the left edge of the visible face
+ * of the button, and the barline button is selected while its menu is open and stays selected over a
+ * chosen barline after it closes.
  */
 class MenuButtonTest extends E2ETest {
 
@@ -57,6 +62,8 @@ class MenuButtonTest extends E2ETest {
 
     /** A menu that a click wrongly opens again is on the screen before this ends. */
     private static final int REOPENING_MS = 500;
+
+    private static final String TOOLBAR_FACE_INSETS_KEY = "Button.toolbar.spacingInsets";
 
     private final AppearanceDriver appearance = new AppearanceDriver(app);
     private final DialogDriver dialogs = new DialogDriver(app);
@@ -75,7 +82,15 @@ class MenuButtonTest extends E2ETest {
 
     @Test
     void testClicksOnTheBarlineButtonOpenAndCloseItsMenuInTurn() {
-        assertClicksOpenAndCloseTheMenuInTurn(barlineButton());
+        var button = barlineButton();
+
+        openMenuOf(button);
+        assertSelected(button, "the button is selected while its menu is open");
+
+        closeMenuOf(button);
+        assertNotSelected(button, "the button is not selected after a click closes its menu");
+
+        openAndCloseMenuOf(button);
     }
 
     @Test
@@ -101,7 +116,8 @@ class MenuButtonTest extends E2ETest {
         openMenuOf(button);
 
         app.robot().pressAndReleaseKey(KeyEvent.VK_ESCAPE);
-        assertMenuStaysClosed(button, "Escape closes the menu");
+        assertNoMenuOf(button, "Escape closes the menu");
+        assertNotSelected(button, "the button is not selected after Escape closes its menu");
 
         openMenuOf(button);
         closeMenuOf(button);
@@ -141,15 +157,42 @@ class MenuButtonTest extends E2ETest {
         assertSelected(button, "the button stays selected after its menu closes");
     }
 
+    @Test
+    void testAMenuStartsAtTheLeftEdgeOfTheVisibleFaceOfItsButton() {
+        // The staff annotation button is enabled only while an element is selected.
+        score.selectNote(SongFixture.THREE_NOTES.at(Place.BARE_NOTE));
+        makeRoomBelowTheMainWindow();
+        var faceLeft = AppDriver.readOnEventThread(
+            () -> UIScale.scale(UIManager.getInsets(TOOLBAR_FACE_INSETS_KEY).left));
+        assertThat(faceLeft).as("the face starts inside the edge of the button").isGreaterThan(0);
+
+        assertThat(menuLeftFrom(zoomButton())).as("the left edge of the zoom menu").isEqualTo(faceLeft);
+        assertThat(menuLeftFrom(staffAnnotationButton()))
+            .as("the left edge of the staff annotation menu")
+            .isEqualTo(faceLeft);
+    }
+
+    /** The left edge of the open menu of {@code button}, measured from that of the button. */
+    private int menuLeftFrom(AbstractButton button) {
+        var menu = openMenuOf(button);
+        var left = AppDriver.readOnEventThread(
+            () -> menu.getLocationOnScreen().x - button.getLocationOnScreen().x);
+        closeMenuOf(button);
+
+        return left;
+    }
+
     private void assertSelected(AbstractButton button, String promise) {
         assertThat(AppDriver.readOnEventThread(button::isSelected)).as(promise).isTrue();
     }
 
+    private void assertNotSelected(AbstractButton button, String promise) {
+        assertThat(AppDriver.readOnEventThread(button::isSelected)).as(promise).isFalse();
+    }
+
     private void assertClicksOpenAndCloseTheMenuInTurn(AbstractButton button) {
-        openMenuOf(button);
-        closeMenuOf(button);
-        openMenuOf(button);
-        closeMenuOf(button);
+        openAndCloseMenuOf(button);
+        openAndCloseMenuOf(button);
     }
 
     private JPopupMenu openAndCloseMenuOf(AbstractButton button) {
@@ -174,20 +217,13 @@ class MenuButtonTest extends E2ETest {
 
     private void closeMenuOf(AbstractButton button) {
         click(button);
-        assertMenuStaysClosed(button, "a click on the button closes its open menu");
+        assertNoMenuOf(button, "a click on the button closes its open menu");
     }
 
     private void assertNoMenuOf(AbstractButton button, String promise) {
         Pause.pause(REOPENING_MS);
         app.robot().waitForIdle();
         assertThat(showingMenuOf(button)).as(promise).isEmpty();
-    }
-
-    private void assertMenuStaysClosed(AbstractButton button, String promise) {
-        assertNoMenuOf(button, promise);
-        assertThat(AppDriver.readOnEventThread(button::isSelected))
-            .as("the button is not selected when its menu is closed")
-            .isFalse();
     }
 
     private void click(AbstractButton button) {
@@ -226,6 +262,10 @@ class MenuButtonTest extends E2ETest {
 
     private BarlinePopupButton barlineButton() {
         return app.robot().finder().findByType(BarlinePopupButton.class);
+    }
+
+    private StaffAnnotationPopupButton staffAnnotationButton() {
+        return app.robot().finder().findByType(StaffAnnotationPopupButton.class);
     }
 
     private JButton zoomButton() {

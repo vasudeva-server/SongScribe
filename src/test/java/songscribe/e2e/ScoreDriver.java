@@ -293,9 +293,12 @@ final class ScoreDriver {
         return AppDriver.readOnEventThread(modeCycleButton()::isEnabled);
     }
 
-    /** The component name of the mode cycle button is the action command of the current mode. */
+    String modeCycleButtonToolTip() {
+        return AppDriver.readOnEventThread(modeCycleButton()::getToolTipText);
+    }
+
     private AbstractButton modeCycleButton() {
-        return app.requireButtonOf(AppDriver.readOnEventThread(AppDriver.actions().cycleModeAction::getCurrentAction));
+        return app.requireButtonOf(AppDriver.actions().cycleModeAction);
     }
 
     void enterRestMode() {
@@ -424,7 +427,7 @@ final class ScoreDriver {
     }
 
     static ElementTypeAction barlineAction(ElementType type) {
-        return AppDriver.chosenIn(AppDriver.actions().barlineActions, EntryChoices.DEFAULT.withType(type));
+        return AppDriver.chosenIn(AppDriver.actions().drawableBarlineActions, EntryChoices.DEFAULT.withType(type));
     }
 
     static ElementTypeAction repeatAction(ElementType type) {

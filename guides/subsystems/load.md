@@ -11,6 +11,7 @@ Read `SongLoad` first.
 - `ElementInLine`
 - `AttachmentLoadPass`
 - `GlissandoLoadPass`
+- `TupletContentLoadPass`
 - `TerminalLoadPass`
 - `BreathMarkLoadPass`
 - `RefusedSongException`

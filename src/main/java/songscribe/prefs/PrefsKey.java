@@ -63,7 +63,6 @@ public final class PrefsKey<T> {
     /** A stored entry whose value is not text is left out. */
     public static final PrefsKey<Map<String, String>> FILE_DIALOG_STATE =
         register("fileDialogState", new MapKind<>(new TextKind()), Map.of());
-    public static final PrefsKey<Boolean> FIRST_RUN = yesNo("firstRun", true);
     public static final PrefsKey<MidiProgram> INSTRUMENT =
         register("instrument", new MidiProgramKind(), new MidiProgram(0));
     public static final PrefsKey<Boolean> LOOP_PLAYBACK = yesNo("loopPlayback", false);

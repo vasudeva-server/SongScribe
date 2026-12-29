@@ -79,7 +79,7 @@ import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
  */
 class AttachmentDialogTest extends E2ETest {
 
-    /** The two triplets of {@link SongFixture#LENIENT_TUPLETS}. */
+    /** The two triplets of {@link SongFixture#MARKED_TRIPLETS}. */
     private static final int FIXTURE_TUPLETS = 2;
 
     private static final String FIRST_TYPED_LINE = "dolce";

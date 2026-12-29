@@ -86,9 +86,9 @@ final class AttachedPopup {
         });
     }
 
-    /** A popup that opens at the bottom left corner of {@code button}. */
+    /** A popup that opens below {@code button}, at the left edge of its visible face. */
     static AttachedPopup below(AbstractButton button) {
-        return new AttachedPopup(button, () -> new Point(0, button.getHeight()));
+        return new AttachedPopup(button, () -> new Point(Toolbar.faceLeftViewPx(button), button.getHeight()));
     }
 
     JPopupMenu menu() {

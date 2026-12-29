@@ -22,6 +22,8 @@ package songscribe.ui.component;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -29,6 +31,7 @@ import javax.swing.JPanel;
 
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ThemeAwareMatteBorder.Side;
 import songscribe.ui.playback.PlaybackActions;
 
@@ -37,7 +40,7 @@ import songscribe.ui.playback.PlaybackActions;
  */
 public final class MainToolbarPanel extends ToolbarSurfacePanel {
 
-    private static final int TOOLBAR_MARGIN = 40;
+    private static final int MIN_GAP_BEFORE_PLAYBACK_VIEW_PX = 40;
 
     public MainToolbarPanel(Actions actions, PlaybackActions playbackActions) {
         super(new BorderLayout());
@@ -51,11 +54,11 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createAccidentalToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createArticulationToolbar(actions)));
         toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createModifyNoteToolbar(actions)));
-        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createBarlineToolbar(actions, this)));
-        toolsPanel.add(createUnseparatedToolbarPanel(createStaffAnnotationToolbar(actions)));
+        toolsPanel.add(createToolbarPanel(Set.of(Side.RIGHT), createRepeatAndBarlineToolbar(actions, this)));
+        toolsPanel.add(createUnseparatedToolbarPanel(createAnnotationAndMessagesToolbar(actions)));
         add(toolsPanel, BorderLayout.WEST);
 
-        add(Box.createHorizontalStrut(TOOLBAR_MARGIN), BorderLayout.CENTER);
+        add(Box.createHorizontalStrut(MIN_GAP_BEFORE_PLAYBACK_VIEW_PX), BorderLayout.CENTER);
 
         add(createToolbarPanel(Set.of(Side.LEFT), createPlaybackToolbar(playbackActions)), BorderLayout.EAST);
     }
@@ -76,7 +79,15 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
         return panel;
     }
 
+    private static List<ToolbarToggleButton> toggleButtonsOf(List<? extends UIAction> actions) {
+        return actions.stream().map(ToolbarToggleButton::new).toList();
+    }
+
     private static Toolbar toolbarOf(JComponent... buttons) {
+        return toolbarOf(List.of(buttons));
+    }
+
+    private static Toolbar toolbarOf(List<? extends JComponent> buttons) {
         var toolbar = new Toolbar();
 
         for (var button : buttons) {
@@ -91,13 +102,7 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
     }
 
     private static Toolbar createDurationToolbar(Actions actions) {
-        var toolbar = new Toolbar();
-
-        for (var action : actions.durationActionGroup.getActions()) {
-            toolbar.add(new ToolbarToggleButton(action));
-        }
-
-        return toolbar;
+        return toolbarOf(toggleButtonsOf(actions.durationActionGroup.getActions()));
     }
 
     private static Toolbar createDotRestToolbar(Actions actions) {
@@ -135,19 +140,14 @@ public final class MainToolbarPanel extends ToolbarSurfacePanel {
         );
     }
 
-    private static Toolbar createBarlineToolbar(Actions actions, JComponent popupAnchor) {
-        var toolbar = new Toolbar();
+    private static Toolbar createRepeatAndBarlineToolbar(Actions actions, JComponent popupAnchor) {
+        var buttons = new ArrayList<JComponent>(toggleButtonsOf(actions.repeatActions));
+        buttons.add(new BarlinePopupButton(actions, popupAnchor));
 
-        for (var action : actions.repeatActions) {
-            toolbar.add(new ToolbarToggleButton(action));
-        }
-
-        toolbar.add(new BarlinePopupButton(actions, popupAnchor));
-
-        return toolbar;
+        return toolbarOf(buttons);
     }
 
-    private static Toolbar createStaffAnnotationToolbar(Actions actions) {
+    private static Toolbar createAnnotationAndMessagesToolbar(Actions actions) {
         return toolbarOf(
             new StaffAnnotationPopupButton(actions.staffAnnotationActions),
             new ToolbarToggleButton(actions.toggleMessagesAction)

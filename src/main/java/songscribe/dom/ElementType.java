@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.engraving.NotePartScales;
 import songscribe.engraving.Staff;
-import songscribe.engraving.StemMetrics;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.smufl.StemmedNotehead;
@@ -114,7 +113,7 @@ public enum ElementType {
             return labelKey;
         }
 
-        public String label() {
+        private String label() {
             return Strings.get(labelKey);
         }
     }
@@ -159,10 +158,6 @@ public enum ElementType {
         };
     }
 
-    public double getElementHeightSs(Direction direction) {
-        return direction.isUp() ? bounds.heightUpSs() : bounds.heightDownSs();
-    }
-
     /**
      * The right edge of this type's own glyph — the notehead alone for a note — measured from
      * the origin rather than as a bounding-box width, so that a glyph whose ink starts right of
@@ -187,10 +182,6 @@ public enum ElementType {
 
     public double getNoteheadBottomOffsetSs() {
         return bounds.headBottomSs();
-    }
-
-    public double getTopYOffsetSs(Direction direction) {
-        return direction.isUp() ? bounds.upStemTipSs() : bounds.headTopSs();
     }
 
     public Kind kind() {
@@ -347,11 +338,8 @@ public enum ElementType {
         };
     }
 
-    /**
-     * A grace note omits its value word. Dots are the element's, not the type's, so a caller
-     * that shows a dotted element uses {@link DottableElement#label()}.
-     */
-    public String label() {
+    /** A grace note omits its value word. */
+    String label() {
         var kindWord = kind.label();
 
         if (value == null || kind == Kind.GRACE_NOTE) {
@@ -482,47 +470,25 @@ public enum ElementType {
      */
     private static ElementBounds computeBounds(Kind kind, ElementAppearance appearance) {
         return switch (appearance) {
-            // A stemmed notehead is the only appearance whose bounds reach past the glyph,
-            // so it is the only one that needs the stem.
-            case NoteheadAppearance(StemmedNotehead notehead) ->
-                computeStemmedNoteBoundsSs(notehead, partScales(kind));
+            case NoteheadAppearance(var notehead) ->
+                computeGlyphBoundsSs(notehead.glyph(), partScales(kind).head());
 
-            // A semibreve carries no stem, so its bounds are its glyph's, exactly as a
-            // rest's are.
-            case NoteheadAppearance(WholeNotehead notehead) ->
-                computeGlyphBoundsSs(notehead.glyph());
+            case GlyphAppearance glyph ->
+                computeGlyphBoundsSs(glyph.glyph(), NotePartScales.FULL_SIZE.head());
 
-            case GlyphAppearance glyph -> computeGlyphBoundsSs(glyph.glyph());
-
-            case BarAppearance bar -> ElementBounds.symmetric(
+            case BarAppearance bar -> ElementBounds.ofSize(
                 new Size(bar.widthSs(), Staff.STAFF_HEIGHT_SS), -Staff.STAFF_HALF_SS);
 
             case KeySignatureAppearance ignored -> computeKeySignatureBoundsSs();
         };
     }
 
-    private static ElementBounds computeStemmedNoteBoundsSs(
-        StemmedNotehead notehead, NotePartScales scales
-    ) {
-        var headBBox = SMuFLMetadata.bboxSs(notehead.glyph()).scale(scales.head());
-        var anchors = SMuFLMetadata.stemAnchors(notehead);
-        var stemLengthSs = StemMetrics.standardLengthSs(scales);
-
-        return new ElementBounds(
-            headBBox.rightSs(),
-            headBBox.topSs(),
-            headBBox.bottomSs(),
-            anchors.stemUpSE().scale(scales.head()).ySs() - stemLengthSs,
-            anchors.stemDownNW().scale(scales.head()).ySs() + stemLengthSs
-        );
-    }
-
-    private static ElementBounds computeGlyphBoundsSs(SMuFLGlyph glyph) {
-        var bbox = SMuFLMetadata.bboxSs(glyph);
+    private static ElementBounds computeGlyphBoundsSs(SMuFLGlyph glyph, double scale) {
+        var bbox = SMuFLMetadata.bboxSs(glyph).scale(scale);
         // Width is the glyph's right edge from the origin, not the bbox width, so that
         // rightSs means the same thing for every glyph-bearing type (see
         // getElementWidthSs()). The two differ only when bBoxSW's x is non-zero.
-        return ElementBounds.symmetric(new Size(bbox.rightSs(), bbox.heightSs()), bbox.topSs());
+        return ElementBounds.ofSize(new Size(bbox.rightSs(), bbox.heightSs()), bbox.topSs());
     }
 
     /**
@@ -540,7 +506,7 @@ public enum ElementType {
             .min()
             .orElseThrow();
 
-        return ElementBounds.symmetric(
+        return ElementBounds.ofSize(
             new Size(narrowestAccidentalSs, Staff.STAFF_HEIGHT_SS), -Staff.STAFF_HALF_SS);
     }
 }

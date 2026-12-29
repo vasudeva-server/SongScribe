@@ -182,7 +182,6 @@ public final class ScoreView extends JComponent {
         addKeyListener(inputHandler);
         addFocusListener(inputHandler);
         bindings.onNotify(zoomPercent, this::fitLyricEditorToZoom);
-        setName(ComponentNames.SCORE);
 
         scorePanel = new ScorePanel(this);
         scrollPane = new JScrollPane(scorePanel);

@@ -37,13 +37,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.loadCompactSong;
 import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.ratioOf;
+import static songscribe.dom.TempoSongs.SLOWER_BPM;
+import static songscribe.dom.TempoSongs.beatChange;
+import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * {@link TupletLoadPass#run}: the one place a read tuplet becomes a {@link Tuplet}. A stated ratio
  * is kept when the validator accepts it, an absent one is derived and reported, and a tuplet the
  * validator rejects is dropped with the validator's reason. An added tuplet carries the offset the
  * file stated. A later tuplet replaces an earlier one that starts on the same note, and the one
- * replaced is reported.
+ * replaced is reported. A tempo change or a beat change on an added tuplet after its first element
+ * is removed and reported, and does not count for the ratio of a later tuplet.
  */
 class TupletLoadPassTest extends UnitTest {
 
@@ -83,6 +87,15 @@ class TupletLoadPassTest extends UnitTest {
     private static final TupletNormalTime THREE_CROTCHETS =
         ratioOf(DOTTED_BEAT_QUINTUPLET_NORMAL_NOTES, NoteValue.QUARTER);
 
+    private static final int DEFAULT_BEAT_QUINTUPLET_NORMAL_NOTES = 4;
+    private static final TupletNormalTime FOUR_CROTCHETS =
+        ratioOf(DEFAULT_BEAT_QUINTUPLET_NORMAL_NOTES, NoteValue.QUARTER);
+
+    /** {@link #FIVE_NOTES} behind {@link #THREE_NOTES}. */
+    private static final ElementRange FIVE_NOTE_SPAN_BEHIND_TRIPLET = FIVE_NOTE_SPAN.shiftedBy(SPAN.size());
+
+    private static final int MIDDLE_NOTE = SPAN.begin() + 1;
+
     private static final UserOffset OFFSET = new UserOffset(new Ss(0.75), new Ss(1.5));
 
     /**
@@ -113,6 +126,21 @@ class TupletLoadPassTest extends UnitTest {
             this(description, THREE_NOTES, SPAN, TupletGrade.TRIPLET, statedRatio, line -> {}, TWO_CROTCHETS,
                 expectedReport);
         }
+
+        /**
+         * A triplet of two crotchets' time over {@link #SPAN} of {@link #THREE_NOTES}, whose note at
+         * {@code markedIndex} has {@code mark}, which the pass removes.
+         */
+        AddedCase(String description, int markedIndex, MetronomeAttachment mark, ChangeHeading heading) {
+            this(description, THREE_NOTES, SPAN, TupletGrade.TRIPLET, TWO_CROTCHETS,
+                line -> line.getElement(markedIndex).putAttachment(mark), TWO_CROTCHETS,
+                List.of(markRemoved(heading)));
+        }
+    }
+
+    private static ReportedChange markRemoved(ChangeHeading heading) {
+        return new ReportedChange(
+            heading, ChangeReason.General.METRONOME_MARK_INSIDE_TUPLET, ReportedChanges.onLine(LINE));
     }
 
     /**
@@ -141,6 +169,8 @@ class TupletLoadPassTest extends UnitTest {
             assertThat(tuplet.getRatio()).isEqualTo(testCase.expectedRatio());
             assertThat(tuplet.getUserOffset()).isEqualTo(OFFSET);
         });
+        assertThat(line.getElements(testCase.span()).stream().skip(1))
+            .allSatisfy(element -> assertThat(element.findAttachment(AttachmentKind.METRONOME)).isNull());
     }
 
     static Stream<AddedCase> addedCases() {
@@ -160,8 +190,51 @@ class TupletLoadPassTest extends UnitTest {
                 List.of(new ReportedChange(
                     ChangeHeading.TUPLETS_UPDATED,
                     new ChangeReason.RatioDerived(TupletGrade.QUINTUPLET, THREE_CROTCHETS),
-                    ReportedChanges.onLine(LINE))))
+                    ReportedChanges.onLine(LINE)))),
+            new AddedCase("a tempo change on the middle note is removed",
+                MIDDLE_NOTE, tempoChange(BeatUnit.CROTCHET, SLOWER_BPM), ChangeHeading.TEMPO_CHANGES_REMOVED),
+            new AddedCase("a tempo change on the last note is removed",
+                SPAN.end(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM), ChangeHeading.TEMPO_CHANGES_REMOVED),
+            new AddedCase("a beat change on the middle note is removed",
+                MIDDLE_NOTE, beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET),
+                ChangeHeading.BEAT_CHANGES_REMOVED)
         );
+    }
+
+    @Test
+    void testARemovedTempoChangeDoesNotGiveItsBeatToALaterTuplet() throws RefusedSongException {
+        var loaded = loadWithTuplets(
+            THREE_NOTES + " " + FIVE_NOTES,
+            line -> {
+                line.getElement(MIDDLE_NOTE)
+                    .putAttachment(new TempoChangeAttachment(SongFactory.DOTTED_BEAT_TEMPO));
+
+                return List.of(
+                    pendingOver(line, SPAN, TWO_CROTCHETS),
+                    pendingOver(line, FIVE_NOTE_SPAN_BEHIND_TRIPLET, TupletGrade.QUINTUPLET, null));
+            });
+
+        assertThat(loaded.report().changes()).containsExactly(
+            markRemoved(ChangeHeading.TEMPO_CHANGES_REMOVED),
+            new ReportedChange(
+                ChangeHeading.TUPLETS_UPDATED,
+                new ChangeReason.RatioDerived(TupletGrade.QUINTUPLET, FOUR_CROTCHETS),
+                ReportedChanges.onLine(LINE)));
+    }
+
+    @Test
+    void testADroppedTupletKeepsTheTempoChangeInsideIt() throws RefusedSongException {
+        var mark = tempoChange(BeatUnit.CROTCHET, SLOWER_BPM);
+        var loaded = loadWithTuplets(THREE_NOTES, line -> {
+            line.getElement(MIDDLE_NOTE).putAttachment(mark);
+
+            return List.of(pendingOver(line, SPAN, SAME_COUNT));
+        });
+
+        assertThat(loaded.song().getLine(LINE).getElement(MIDDLE_NOTE).findAttachment(AttachmentKind.METRONOME))
+            .isSameAs(mark);
+        assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
+            .containsExactly(ChangeHeading.TUPLETS_REMOVED);
     }
 
     @ParameterizedTest(name = "{0}")

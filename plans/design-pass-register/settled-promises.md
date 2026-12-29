@@ -465,6 +465,11 @@ when the user changes the decision.
   the same way, so a tuplet's bracket always starts and stops on a main note or a rest.
 - A loaded tuplet whose number is not a tuplet grade, or whose ratio cannot be read, is dropped and
   reported; its notes stay and the file opens.
+- A load takes a barline, a repeat, a breath mark, a tempo change or a beat change out of the inside of a tuplet, and
+  reports the removal. The tuplet stays. A key change behind such a barline goes with it. The
+  later notes sound as before, and their accidental signs are added or removed to fit the key now in force: after a
+  key change to one sharp goes from a song with no sharps or flats, a later F♯ still sounds F♯ and shows a sharp
+  sign. A repeat goes although the song then plays in a different order.
 - A fermata may not be placed on a note inside an existing tuplet: the command is disabled there. Where a fermata
   and a tuplet still meet, the tuplet stays, and the fermata is removed. A load or a paste reports the removal,
   with the reason "A fermata inside a tuplet makes its timing impossible to determine." A new tuplet over a note
@@ -474,7 +479,9 @@ when the user changes the decision.
   it. Where the selection crosses one end, the notes of the old tuplet outside the selection become ordinary
   notes. A selection of only some of the notes inside one tuplet offers nothing.
 - The tuplet menu checks a number only when the selection is exactly that tuplet. A click on the checked
-  number does nothing.
+  number does nothing. That number is available and not gray, in the Notation menu and in the toolbar, also
+  when the beat of the song changed after the tuplet was made and the app would not offer the number for a new
+  tuplet. A change of the beat never removes a tuplet: it keeps its own ratio.
 - The horizontal place of a tuplet's number depends on its bracket. In a bracket, the ink of the number is
   centered in the gap, for every digit. With no bracket, above or below a beam, the number is drawn from half
   the width of its ink left of the center of the beam, with no correction for where the ink of the digit
@@ -498,6 +505,8 @@ when the user changes the decision.
 - On Windows and Linux the File, Edit, Notation and Window menus are at the top of the main window, with Quit in
   File and Preferences in Edit. A Help menu comes last, with About in it (GitHub issue #227). On macOS, About is only
   in the application menu.
+- A menu that a button opens below itself, in the toolbar or in the status bar, starts at the left edge of the
+  visible face of the button, the rounded area that turns gray or blue, and not at the invisible edge of the button.
 - The accidental group of the toolbar has four buttons: double flat, flat, natural and sharp. The double sharp
   is only in the Accidental menu and on its shortcut.
 

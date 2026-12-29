@@ -661,11 +661,7 @@ class LineTest extends UnitTest {
             new MarkCase("a note that holds a tempo change", PLAIN_NOTE, tempoChange(), true, false),
             new MarkCase("a note that holds a beat change", PLAIN_NOTE, beatChange(), false, true),
             new MarkCase("the first note of a tuplet", TRIPLET_START, NO_MARK, true, true),
-            new MarkCase("a later note of a tuplet", LATER_TRIPLET_NOTE, NO_MARK, false, false),
-            new MarkCase("a later note of a tuplet that holds a tempo change",
-                LATER_TRIPLET_NOTE, tempoChange(), true, false),
-            new MarkCase("a later note of a tuplet that holds a beat change",
-                LATER_TRIPLET_NOTE, beatChange(), false, true)
+            new MarkCase("a later note of a tuplet", LATER_TRIPLET_NOTE, NO_MARK, false, false)
         );
     }
 

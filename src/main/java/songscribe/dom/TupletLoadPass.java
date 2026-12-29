@@ -22,15 +22,13 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Turns the tuplets a reader found into the song's tuplets, or drops them.
  *
  * <p>The one place a read {@link PendingTuplet} becomes a {@link Tuplet}. A stated ratio is
  * trusted and checked only for self-consistency; an absent one is derived from the beat in
- * effect. Anything that fails is dropped, and nothing is repaired into something the file did
- * not say.
+ * effect. Anything that fails is dropped, and no ratio is repaired into one the file did not say.
  *
  * <p>It is a pass rather than reader work because the beat at a tuplet's anchor may still be
  * redefined by a tempo change later in the file, so neither reader can judge a tuplet while it
@@ -44,9 +42,8 @@ final class TupletLoadPass {
     /**
      * Adds to {@code song} every pending tuplet that can stand, and records what it did.
      *
-     * <p>Each pending tuplet is judged under {@link TupletValidator.Strictness#LENIENT}: the rules
-     * on a metronome mark and on a bar or breath mark inside the tuplet constrain creation, not a
-     * document that already exists.
+     * <p>Each pending tuplet is judged under {@link TupletValidator.Strictness#LENIENT}: a mark, a
+     * bar or a breath mark that it cannot hold is taken out, and is no reason to drop it.
      * A stated ratio stands when {@link Tuplet#spanningStated} accepts it, and an absent one is
      * the ratio {@link Tuplet#spanning} derives, each at the beat in effect at the tuplet's anchor.
      * An added tuplet takes the pending tuplet's offset as its
@@ -64,38 +61,48 @@ final class TupletLoadPass {
      *     records one replaced, with {@link ChangeReason.General#REPLACED}, at the place in that
      *     order of the one that replaces it; a pending tuplet added with its stated ratio and not
      *     replaced is not recorded
+     * @effects no element of an added tuplet after its first has a tempo change or a beat change;
+     *     each one removed is recorded with
+     *     {@link ChangeReason.General#METRONOME_MARK_INSIDE_TUPLET}
      */
     static void run(Song song, List<PendingTuplet> pendingTuplets) {
-        var startLineIndex = song.firstNonEmptyLineIndex();
-
-        if (startLineIndex == null) {
-            return;
-        }
-
         var byAnchor = new IdentityHashMap<StaffElement, List<PendingTuplet>>();
 
         for (var pending : pendingTuplets) {
             byAnchor.computeIfAbsent(pending.ends().anchor(), _ -> new ArrayList<>()).add(pending);
         }
 
-        for (var sited : TupletValidator.sitesFrom(
-            song, new ElementLocation(startLineIndex, 0), (line, index) -> pendingAnchoredAt(byAnchor, line, index))
-        ) {
-            place(song, sited);
+        var tempoMap = TempoMap.from(song);
+
+        for (var line : song.getLines()) {
+            for (var element : line.getElements()) {
+                for (var pending : byAnchor.getOrDefault(element, List.of())) {
+                    var site = new Tuplet.Site(line, pending.ends().range(), tempoMap);
+
+                    if (place(song, pending, site) && removeForbiddenMarks(song, site)) {
+                        tempoMap = TempoMap.from(song);
+                    }
+                }
+            }
         }
     }
 
-    private static void place(Song song, TupletValidator.Sited<PendingTuplet> sited) {
-        var pending = sited.tuplet();
-        var site = sited.site();
+    /**
+     * @return whether the tuplet was added
+     */
+    private static boolean place(Song song, PendingTuplet pending, Tuplet.Site site) {
         var grade = pending.grade();
         var statedRatio = pending.statedRatio();
         var spanning = statedRatio == null
             ? Tuplet.spanning(site, grade, TupletValidator.Strictness.LENIENT)
             : Tuplet.spanningStated(site, grade, statedRatio, TupletValidator.Strictness.LENIENT);
 
-        switch (spanning) {
-            case Spanning.Refused<Tuplet> refused -> song.report(refused.entryAt(ChangeLines.on(site.line())));
+        return switch (spanning) {
+            case Spanning.Refused<Tuplet> refused -> {
+                song.report(refused.entryAt(ChangeLines.on(site.line())));
+
+                yield false;
+            }
 
             case Spanning.Spanned(var tuplet, _) -> {
                 tuplet.setUserOffset(pending.offset());
@@ -104,15 +111,33 @@ final class TupletLoadPass {
                 if (statedRatio == null) {
                     song.report(RecordedChange.tupletUpdated(site.line(), tuplet));
                 }
+
+                yield true;
             }
-        }
+        };
     }
 
-    private static List<TupletValidator.Anchored<PendingTuplet>> pendingAnchoredAt(
-        Map<StaffElement, List<PendingTuplet>> byAnchor, Line line, int index
-    ) {
-        return byAnchor.getOrDefault(line.getElement(index), List.of()).stream()
-            .map(pending -> new TupletValidator.Anchored<>(pending, pending.ends().range().end()))
-            .toList();
+    /**
+     * @param site the site of an added tuplet
+     * @return whether a mark was removed, which makes the site's tempo map out of date
+     */
+    private static boolean removeForbiddenMarks(Song song, Tuplet.Site site) {
+        var line = site.line();
+        var range = site.range();
+        var removed = false;
+
+        for (var index = range.begin(); index <= range.end(); index++) {
+            var mark = line.getElement(index).findAttachment(AttachmentKind.METRONOME);
+
+            if (mark != null && Tuplet.forbidsMetronomeMarkAt(range, index)) {
+                MetronomeMarks.remove(
+                    song,
+                    new TempoMap.PlacedMark(new ElementLocation(line.index(), index), mark),
+                    ChangeReason.General.METRONOME_MARK_INSIDE_TUPLET);
+                removed = true;
+            }
+        }
+
+        return removed;
     }
 }

@@ -85,6 +85,9 @@ public final class SongLoad {
      *     has one {@link ChangeHeading#DYNAMICS_REMOVED} entry with
      *     {@link ChangeReason.General#DYNAMIC_INSIDE_HAIRPIN} for each dynamic the load removed
      *     for that reason
+     * @invariant no tuplet holds a bar, a repeat or a breath mark inside it, or a tempo change or a
+     *     beat change after its first element, and the report has one entry for each that the load
+     *     removed
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
@@ -188,6 +191,12 @@ public final class SongLoad {
          *       gives a host no carrier of a word, it repairs the lyrics of grace note and host
          *       together, and it refuses a pair whose lyrics conflict. A glissando that a repair
          *       removes is no reason to refuse the file.</li>
+         *   <li>The bars and breath marks inside a tuplet are removed after the marks are placed,
+         *       because a pending ending or hairpin names its ends as element instances, and after the
+         *       glissando stage, because the removal can put a note behind a glissando that the file
+         *       leads to a barline.</li>
+         *   <li>That removal precedes the lyric stage, because the lyric stage ends a word at each
+         *       repeat.</li>
          *   <li>The terminal stage runs after the placements, so a span on a final barline it removes,
          *       or on a last element it replaces, is judged by the span sweep and reported.</li>
          *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
@@ -206,6 +215,7 @@ public final class SongLoad {
             throws SamePitchGracePairException, ConflictingHostSyllableException, SpeedOutOfRangeException {
             AttachmentLoadPass.run(song);
             GlissandoLoadPass.run(song);
+            TupletContentLoadPass.run(song);
             TerminalLoadPass.run(song);
             LyricLoadPass.repair(song);
             BreathMarkLoadPass.run(song);

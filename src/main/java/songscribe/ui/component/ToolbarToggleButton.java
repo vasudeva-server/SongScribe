@@ -30,7 +30,7 @@ public final class ToolbarToggleButton extends JToggleButton {
 
     public ToolbarToggleButton(UIAction action) {
         super(action);
-        Toolbar.initButton(this, Toolbar.BUTTON_DIMENSION);
+        Toolbar.showAsToolbarButtonOfSize(this, Toolbar.BUTTON_DIMENSION);
     }
 
     @Override

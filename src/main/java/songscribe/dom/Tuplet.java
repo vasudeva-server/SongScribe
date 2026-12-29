@@ -72,10 +72,18 @@ public final class Tuplet extends Span<StaffElement> {
     /**
      * A tempo change or a beat change never stands on a tuplet after its first element. On the first
      * element it takes effect where the tuplet starts, so a section can open with a tuplet at a new
-     * tempo. An older file can hold a tuplet that breaks this rule.
+     * tempo.
      */
     static boolean forbidsMetronomeMarkAt(ElementRange tupletRange, int elementIndex) {
         return tupletRange.contains(elementIndex) && elementIndex != tupletRange.begin();
+    }
+
+    /**
+     * Whether an element of {@code type} never stands strictly inside a tuplet: a bar, which
+     * includes a repeat, or a breath mark.
+     */
+    static boolean forbidsInside(ElementType type) {
+        return type.isBar() || type.isBreathMark();
     }
 
     /**
@@ -160,7 +168,8 @@ public final class Tuplet extends Span<StaffElement> {
      *       the inserted element is a grace note, which adds no time. An insertion at the
      *       anchor's own index, or just past the end element, keeps it.</li>
      *   <li>A deletion that overlaps the bracket removes it, unless every element it deletes is
-     *       a grace note strictly inside the bracket.</li>
+     *       strictly inside the bracket and takes no time: a grace note, a bar, a breath mark or a
+     *       key change.</li>
      *   <li>A replacement removes it when a pair inside the bracket changes the group's time:
      *       one element of the pair is a duration element and the other is not, or the two
      *       differ in note value or in dot count. A note swapped for a rest of the same value
@@ -188,7 +197,7 @@ public final class Tuplet extends Span<StaffElement> {
                     && !insertion.inserted().getType().isGraceNote());
 
             case ElementChange.Deletion deletion -> interiorChangedWhen(
-                range.overlaps(deletion.range()) && !deletesOnlyInteriorGraceNotes(deletion, range));
+                range.overlaps(deletion.range()) && !deletesOnlyUntimedInterior(deletion, range));
 
             case ElementChange.Replacement replacement -> outcomeForReplacement(replacement, range);
 
@@ -241,12 +250,12 @@ public final class Tuplet extends Span<StaffElement> {
                 || DottableElement.dotsOf(oldElement) != DottableElement.dotsOf(newElement));
     }
 
-    private static boolean deletesOnlyInteriorGraceNotes(ElementChange.Deletion deletion, ElementRange range) {
+    private static boolean deletesOnlyUntimedInterior(ElementChange.Deletion deletion, ElementRange range) {
         var deleted = deletion.range();
 
         return range.begin() < deleted.begin()
             && deleted.end() < range.end()
-            && deletion.deletedElements().stream().allMatch(element -> element.getType().isGraceNote());
+            && deletion.deletedElements().stream().noneMatch(element -> element.getType().isDuration());
     }
 
     /**

@@ -52,6 +52,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.dupletOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.SpanFactory.tripletOver;
@@ -457,6 +458,9 @@ class RangeQueriesTest extends UnitTest {
             new TupletSelectionCase("exactly one triplet",
                 RangeQueriesTest::lineWithTripletOverFirstThree, FIRST_THREE,
                 GRADES_OF_THREE_QUAVERS, TupletGrade.TRIPLET),
+            new TupletSelectionCase("exactly one duplet that the beat in force would not give",
+                RangeQueriesTest::lineWithDupletOverTwoQuavers, FIRST_TWO,
+                Set.of(TupletGrade.DUPLET), TupletGrade.DUPLET),
             new TupletSelectionCase("a grace note before three quavers",
                 () -> songLineOf(graceQuaver(), quaver(), quaver(), quaver()), FIRST_FOUR,
                 GRADES_OF_THREE_QUAVERS, null),
@@ -475,6 +479,13 @@ class RangeQueriesTest extends UnitTest {
 
     private static Line lineWithTripletOverFirstThree() {
         return quaversWithTriplets(FOUR_QUAVERS, FIRST_THREE);
+    }
+
+    private static Line lineWithDupletOverTwoQuavers() {
+        var line = lineOfQuavers(FIRST_TWO.end() + 1);
+        addInEdit(line.getSong(), () -> dupletOver(line, FIRST_TWO, NoteValue.EIGHTH));
+
+        return line;
     }
 
     private static Line quaversWithTriplets(int quaverCount, ElementRange... triplets) {

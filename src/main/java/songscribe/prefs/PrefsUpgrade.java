@@ -43,7 +43,7 @@ final class PrefsUpgrade {
 
     private static final List<String> OBSOLETE_KEYS = List.of(
         "annotationFont", "annotationFontSize", "attributionFont", "attributionFontSize", "autoSaveAfterStripShortA",
-        "banglaFont", "banglaFontSize", "colorizeNote", "control", "defaultProfile", "exportDpi", "footnoteFont",
+        "banglaFont", "banglaFontSize", "colorizeNote", "control", "defaultProfile", "exportDpi", "firstRun", "footnoteFont",
         "footnoteFontSize", "imageExportFilter", "lastSeenWhatsNewVersion", "lyricsFont", "lyricsFontSize",
         "messagesPanelHeight", "messagesPanelVisible", OBSOLETE_METRIC_KEY, "playInsertingNote", "showTips",
         "stripShortA", "subAttributionFont", "subAttributionFontSize", "subtitleFont", "subtitleFontSize",
@@ -58,8 +58,7 @@ final class PrefsUpgrade {
         Map.entry("tempochange", PrefsKey.PLAYBACK_TEMPO),
         Map.entry("playcontinuously", PrefsKey.LOOP_PLAYBACK),
         Map.entry("durationshortitude", PrefsKey.PLAYBACK_NOTE_DURATION),
-        Map.entry("instrument", PrefsKey.INSTRUMENT),
-        Map.entry("firstrun", PrefsKey.FIRST_RUN)
+        Map.entry("instrument", PrefsKey.INSTRUMENT)
     );
 
     private final Map<String, JsonElement> store;

@@ -20,11 +20,11 @@
 
 package songscribe.ui.component;
 
-import java.util.ArrayList;
-import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 import songscribe.Strings;
 import songscribe.ui.ToolTip;
@@ -41,7 +41,6 @@ public final class BarlinePopupButton extends BasePopupButton {
     private static final int ICON_SIZE_VIEW_PX = 30;
 
     private static final int POPUP_GAP_VIEW_PX = 2;
-    private static final String POPUP_BORDER_CORNER_RADIUS_KEY = "Popup.borderCornerRadius";
     private static final int POPUP_BORDER_CORNER_RADIUS_VIEW_PX = 8;
 
     private static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
@@ -56,35 +55,29 @@ public final class BarlinePopupButton extends BasePopupButton {
      *     the button, or the popup can overlap them
      */
     public BarlinePopupButton(Actions actions, JComponent anchor) {
-        var hostedActions = barlinesThenFinal(actions);
+        var barlineActions = actions.barlineActions;
         super(
-            hostedActions,
+            barlineActions,
             ToolTip.of(new ToolTip.Section(
                 Strings.get(Strings.TOOLTIP_BARLINES_TITLE), Strings.get(Strings.TOOLTIP_BARLINES))),
-            () -> hostedActions.stream().anyMatch(SelectableUIAction::isSelected)
+            () -> barlineActions.stream().anyMatch(SelectableUIAction::isSelected)
         );
         this.anchor = anchor;
         setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
 
         toolbar = new Toolbar();
 
-        for (var action : hostedActions) {
+        for (var action : barlineActions) {
             var button = new ToolbarToggleButton(action);
             button.addActionListener(_ -> popup().setVisible(false));
             toolbar.add(button);
         }
 
         var popup = popup();
-        popup.putClientProperty(POPUP_BORDER_CORNER_RADIUS_KEY, POPUP_BORDER_CORNER_RADIUS_VIEW_PX);
+        popup.putClientProperty(
+            FlatClientProperties.POPUP_BORDER_CORNER_RADIUS, POPUP_BORDER_CORNER_RADIUS_VIEW_PX);
         popup.add(toolbar);
         restylePopupWith(this::updatePopupUI);
-    }
-
-    private static List<SelectableUIAction> barlinesThenFinal(Actions actions) {
-        var barlines = new ArrayList<SelectableUIAction>(actions.barlineActions);
-        barlines.add(actions.finalDoubleBarlineAction);
-
-        return List.copyOf(barlines);
     }
 
     private void updatePopupUI() {

@@ -47,8 +47,11 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
 
 /**
- * Status bar pinned at the bottom of the main window. In insert mode, describes the current
- * preview element.
+ * Status bar pinned at the bottom of the main window. In insert mode, it names the current preview
+ * element. For a note, that is the letter and the octave of its staff position and the name of its
+ * duration with its dots, never its accidental, because a preview note that adopts what is in force
+ * has no pitch until it is placed. For a rest, it is the name alone. For any other element, it shows
+ * nothing. Each name starts with a capital.
  */
 public final class StatusBar extends ToolbarSurfacePanel {
 
@@ -111,10 +114,6 @@ public final class StatusBar extends ToolbarSurfacePanel {
         octaveDurationLabel.setVisible(false);
     }
 
-    /**
-     * Names the note by the letter, octave and duration of its staff position, never its
-     * accidental: a preview note that adopts what is in force has no pitch until it is placed.
-     */
     private void setNoteContent(NoteElement note) {
         var pitch = DiatonicPitch.at(note.getStaffPosition().value());
         baseLabel.setText(pitch.pitchClass().name());

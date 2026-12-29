@@ -35,7 +35,7 @@ public final class ToolbarButton extends JButton {
 
     ToolbarButton(UIAction action, Dimension size) {
         super(action);
-        Toolbar.initButton(this, size);
+        Toolbar.showAsToolbarButtonOfSize(this, size);
     }
 
     @Override

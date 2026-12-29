@@ -34,12 +34,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType.Kind;
 import songscribe.dom.SongFactory.LineBuilder;
-import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.loadCompactSong;
-import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
-import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -52,8 +48,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * What {@link BreathMarkLoadPass#run} promises about a freshly parsed song: every breath mark
  * that does not follow a duration element is removed, a run of consecutive breath marks keeps at
- * most its first, and each line that loses a breath mark is reported once, in line order, before
- * any span that the removal takes.
+ * most its first, and each line that loses a breath mark is reported once, in line order.
  */
 class BreathMarkLoadPassTest extends UnitTest {
 
@@ -169,26 +164,6 @@ class BreathMarkLoadPassTest extends UnitTest {
             removedOn(FIRST_LOSING_LINE_INDEX),
             removedOn(SECOND_LOSING_LINE_INDEX)
         );
-    }
-
-    /** Two notes, two breath marks and a note: the second breath mark is removed. */
-    private static final String TUPLET_AROUND_BREATH_MARKS = "3 3 B B 3";
-
-    /** From the first note of {@link #TUPLET_AROUND_BREATH_MARKS} to its last. */
-    private static final ElementRange TUPLET = new ElementRange(0, 4);
-
-    @Test
-    void testTheEntryForARemovedBreathMarkPrecedesTheEntryForTheTupletItsRemovalTakes()
-        throws RefusedSongException {
-        var loaded = loadCompactSong(
-            song -> PendingMarksFactory.tuplets(
-                List.of(new PendingTuplet(
-                    MarkEnds.in(song.getLine(FIRST_LOSING_LINE_INDEX), TUPLET), TupletGrade.TRIPLET,
-                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), UserOffset.NONE))),
-            Key.NO_ACCIDENTALS, TUPLET_AROUND_BREATH_MARKS);
-
-        assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
-            .containsExactly(ChangeHeading.BREATH_MARKS_REMOVED, ChangeHeading.TUPLETS_REMOVED);
     }
 
     /** The entry the pass records for line {@code lineIndex} when it loses a breath mark. */
