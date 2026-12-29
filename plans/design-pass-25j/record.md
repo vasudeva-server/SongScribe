@@ -36,11 +36,11 @@ name types of the target.
 | 2 Class design | ✅ | ✅ | — | For the report of step 9: the hover shade of the mode button is now that of the other push buttons of the toolbar (`Button.toolbar`), not that of the toggle buttons beside it |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ✅ | n/a | — | New e2e method, compiled and not run: `MenuButtonTest.testTheBarlineButtonStaysSelectedOverAChosenBarlineWhileItsMenuOpensAndCloses` |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | The review is complete, and it leaves no finding open. 21 findings were fixed, and two more that the fix agents found. The advisor declined two (`MainToolbarPanel` stays public, and `MenuButtonTest` keeps its two ways to click), narrowed the one on the name methods of `ElementType`, and approved `hideActionText` in `UIAction.configureButton`. Decisions of the user, all in *Settled promises*: a menu below a button starts at the visible face (the zoom menu moves 2 pixels to the right); a load removes a bar, a repeat, a breath mark, a tempo change and a beat change from the inside of a tuplet and reports each (`TupletContentLoadPass`, `TupletLoadPass`); the own number of a selected tuplet is always available. An edit that deletes only a bar, a breath mark or a key change inside a tuplet now keeps the tuplet. No test ran in the review. For step 8: the tests or helpers of `MenuButtonTest`, `ScoreModeKeysTest`, `PreviewTest` and `AttachmentDialogTest` changed, with `AppDriver` and `ScoreDriver`. |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
+| 7 Review | ✅ | n/a | — | The review is complete, and it leaves no finding open. 21 findings were fixed, and two more that the fix agents found. The advisor declined two (`MainToolbarPanel` stays public, and `MenuButtonTest` keeps its two ways to click), narrowed the one on the name methods of `ElementType`, and approved `hideActionText` in `UIAction.configureButton`. Decisions of the user, all in *Settled promises*: a menu below a button starts at the visible face (the zoom menu moves 2 pixels to the right); a load removes a bar, a repeat, a breath mark, a tempo change and a beat change from the inside of a tuplet and reports each (`TupletContentLoadPass`, `TupletLoadPass`); the own number of a selected tuplet is always available. An edit that deletes only a bar, a breath mark or a key change inside a tuplet now keeps the tuplet. No test ran in the review. For step 8: the tests or helpers of `MenuButtonTest`, `ScoreModeKeysTest`, `PreviewTest` and `AttachmentDialogTest` changed, with `AppDriver` and `ScoreDriver`. |
+| 8a Suite gate | ✅ | n/a | — | |
+| 8b Visual gate | ✅ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the

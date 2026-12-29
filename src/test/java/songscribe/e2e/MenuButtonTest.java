@@ -21,9 +21,12 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
+import java.util.Arrays;
 import java.util.Optional;
 import javax.swing.AbstractButton;
+import javax.swing.Action;
 import javax.swing.JButton;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -38,6 +41,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.ElementType;
+import songscribe.dom.TupletGrade;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
 import songscribe.ui.component.BarlinePopupButton;
@@ -45,6 +49,7 @@ import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StaffAnnotationPopupButton;
 import songscribe.ui.component.Toolbar;
+import songscribe.ui.component.TupletPopupButton;
 import songscribe.ui.dialog.AnnotationDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,7 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Escape, a menu that is closed during a theme change takes the colors of the new theme, the menu of
  * the zoom button and that of the staff annotation button start at the left edge of the visible face
  * of the button, and the barline button is selected while its menu is open and stays selected over a
- * chosen barline after it closes.
+ * chosen barline after it closes. A choice from the tuplet menu or the staff annotation menu runs
+ * its command.
  */
 class MenuButtonTest extends E2ETest {
 
@@ -69,6 +75,7 @@ class MenuButtonTest extends E2ETest {
     private final DialogDriver dialogs = new DialogDriver(app);
     private final AttachmentDialogDriver attachments =
         new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
+    private final UndoDriver undo = new UndoDriver(app);
 
     @BeforeEach
     void loadASong() {
@@ -170,6 +177,49 @@ class MenuButtonTest extends E2ETest {
         assertThat(menuLeftFrom(staffAnnotationButton()))
             .as("the left edge of the staff annotation menu")
             .isEqualTo(faceLeft);
+    }
+
+    @Test
+    void testATripletChosenFromTheTupletMenuIsCheckedInItAndUndoTakesItOff() {
+        makeRoomBelowTheMainWindow();
+        score.selectRange(
+            SongFixture.THREE_NOTES.at(Place.FIRST_NOTE), SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
+        var button = app.robot().finder().findByType(TupletPopupButton.class);
+        var triplet = AppDriver.actions().tupletAction(TupletGrade.TRIPLET);
+
+        choose(openMenuOf(button), triplet);
+
+        var item = itemOf(openMenuOf(button), triplet);
+        assertThat(AppDriver.readOnEventThread(item::isSelected)).as("the triplet is checked").isTrue();
+        closeMenuOf(button);
+
+        undo.undo();
+        assertThat(undo.canUndo()).as("the triplet was one undo step").isFalse();
+        assertThat(AppDriver.readOnEventThread(triplet::isSelected)).as("undo takes the triplet off").isFalse();
+    }
+
+    @Test
+    void testAnItemOfTheStaffAnnotationMenuOpensItsDialog() {
+        makeRoomBelowTheMainWindow();
+        // The staff annotation button is enabled only while an element is selected.
+        score.selectNote(SongFixture.THREE_NOTES.at(Place.BARE_NOTE));
+
+        choose(openMenuOf(staffAnnotationButton()), AppDriver.annotationAction());
+
+        dialogs.pressCancel(dialogs.awaitDialog(AnnotationDialog.class));
+    }
+
+    private void choose(JPopupMenu menu, Action action) {
+        app.robot().click(itemOf(menu, action));
+        app.pause();
+    }
+
+    private static JMenuItem itemOf(JPopupMenu menu, Action action) {
+        return AppDriver.readOnEventThread(() -> Arrays.stream(menu.getComponents())
+            .filter(component -> component instanceof JMenuItem item && item.getAction() == action)
+            .map(JMenuItem.class::cast)
+            .findFirst()
+            .orElseThrow());
     }
 
     /** The left edge of the open menu of {@code button}, measured from that of the button. */
