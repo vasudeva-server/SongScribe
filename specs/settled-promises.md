@@ -110,6 +110,9 @@ of its subject. Replace a line only when the user changes the decision.
 - A melisma or a hyphen can pass a rest, but a rest never holds a syllable. A file in which a rest holds
   one, which an old SongScribe could write, opens without that syllable, and the Messages panel has one
   entry for each line that lost one: "One or more syllables were on rests and were removed."
+- A melisma that does not continue through a rest to another note stops at the note before the rest
+  (GitHub issue #789, not done yet: a melisma can still end on the rest).
+- Undo and Redo are disabled while the lyric editor is open. They do not close it.
 - A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
   ends on the same note as before. This holds for an edit and for a load.
 - The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,
