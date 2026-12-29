@@ -1,6 +1,6 @@
 ---
 name: check
-description: Adversarial contract-driven review — design, contracts and API, correctness and efficiency, test conformance. It fixes what it finds and commits. Use only when the user asks for /check, or when step 7 of a design pass calls for it.
+description: Adversarial contract-driven review — design, contracts and API, correctness and efficiency, test conformance. It fixes what it finds and commits. Use only when the user asks for /check.
 model: opus
 effort: medium
 ---
@@ -24,8 +24,7 @@ test against whether the design could have enforced it instead. Nothing in this
 skill is judged by how many lines or branches ran.
 
 Once the review is done and fixes are applied, commit the work, per *Close the
-review*, and stop: the user decides what runs next. In pass mode, the design pass
-goes on after the commit.
+review*, and stop: the user decides what runs next.
 
 ### The main session directs, and the agents read
 
@@ -40,7 +39,7 @@ request to run them: call the `Workflow` tool, and do not ask first.
 | Script | Does | Called in |
 |---|---|---|
 | `workflows/review.js` | collects, diagnoses and confirms, and writes `plans/check-findings.md` | Phase 2 |
-| `workflows/fix.js` | makes the fixes, then does the final check | Phase 4 |
+| `workflows/fix.js` | makes the fixes, then checks them and runs the unit tests | Phase 4 |
 
 - **Pass the absolute path of the script as `scriptPath`**, in the working tree of
   the review, and `args` as a JSON object, never as a string. Load a deferred tool
@@ -82,6 +81,7 @@ are relative to `.claude/skills/check/`.
 | `reference/fix.md` | the fix agents |
 | `reference/check-findings.md` | all of them, and you before Phase 3 |
 | `reference/design-flaws.md` | all of them, the advisor, and you before Phase 3 |
+| `reference/pixels.md` | the confirming agent, the agent of the final check, and you before a comparison |
 
 ### Continue an earlier review, or refuse to start over it
 
@@ -90,14 +90,12 @@ Before anything else, check whether `$ARGUMENTS` is `continue`, and whether
 
 **`/check continue`** picks up the review that the file holds. If the file does
 not exist, say so and stop. Otherwise skip Phases 1 and 2, read the file, and go
-on by its **Status** line. A **Scope** line that holds `--pass <row>` puts this
-session in pass mode, and the working tree does not have to be clean.
+on by its **Status** line.
 
 - **Open questions** — start at Step 1 of Phase 3. A finding that has an
   **Answer:** or a **Decision:** line is settled already.
 - **Approved** — start at Phase 4. Every fix in the file is settled.
-- **Fixed** — in pass mode, do what is left of *Close the review*. Otherwise tell
-  the user that every fix in the file is made, and stop.
+- **Fixed** — tell the user that every fix in the file is made, and stop.
 
 If the file has no Status line, take the status from its sections: `Open
 questions` when no heading is marked ⏳ or ✅, `Fixed` when every one is marked ✅,
@@ -125,19 +123,6 @@ This phase lists files. It never prints a diff and never opens a file.
   production counterparts; skip Contract & API and Correctness & Efficiency.
   Design still runs because a test that strains is evidence about the production
   design, and that diagnosis is the whole reason to audit tests separately.
-- **`--pass <row>`** — **pass mode**: the review of the design pass that took
-  `<row>` of the register, in the worktree of that pass. The session of the pass runs
-  it as step 7. The user can also start it alone.
-  - It needs a clean working tree (`git status --porcelain` prints nothing), a
-    branch other than `develop`, and `plans/design-pass-<row>/record.md`. If one is
-    missing, say so and stop.
-  - It takes no scope token, no path filter and no other flag, because the review
-    covers the whole pass. If one is given, say so and stop.
-  - The scope is what the branch added since it left `develop`, as the fallback of
-    Mode A resolves it. If the branch has no commit of its own, say so and stop.
-  - *Partition the scope*, *Run the review*, *Step 1* of Phase 3, *The final check*
-    and *Close the review* each state what differs in pass mode. Everything else runs
-    as in any review, and the questions for the user are asked in this session.
 
 ### Path filter
 
@@ -234,11 +219,10 @@ Split the resolved files into three subsets:
   counterpart** (e.g. `SongTitleTest` → `songscribe.dom.SongTitle`). Find
   the counterpart by its file name. Where the name finds none, write that, and
   the agents find it from the test.
-- **Doc scope** — every changed `guides/**/*.md` and `plans/*.md` except
-  `plans/check-findings.md` and `plans/check-yield.md`, which are this skill's own
-  output, plus every file in `guides/subsystems/` or `guides/concepts/` that names
-  a type in the production scope. Mode B resolves no changed files, so there the
-  scope is the guides that name a type alone.
+- **Doc scope** — every changed `guides/**/*.md`, plus every file in
+  `guides/subsystems/` or `guides/concepts/` that names a type in the production
+  scope. Mode B resolves no changed files, so there the scope is the guides that
+  name a type alone.
 
 The doc scope is collected because a contract can be duplicated into prose, and
 prose is where that copy survives: nothing compiles it, no reference lookup finds
@@ -250,18 +234,23 @@ Any scope may be empty. If all three are empty, say so and stop.
 scope together. A production counterpart that is in neither is not counted. The
 count decides the form of Phase 2.
 
-**In pass mode, the reviewers get no path of the pass's documents**, so that their
-diagnosis is their own. The documents are everything in
-`plans/design-pass-<row>/`, and `plans/design-pass-register.md`, which holds what
-the pass settled. Leave them out of the doc scope, and append
-`-- . ':!plans/design-pass-*'` to the diff command, which excludes both.
+**The reviewers get no path of a plan**, so that their diagnosis is their own and not
+the belief of whoever wrote the code. Put no file of `plans/` in a scope, and add the
+pathspec `':!plans'` to the diff command: after the path filter where there is one, and
+otherwise as `-- . ':!plans'`.
+
+**Collect the decision documents for the confirming agent instead**: each changed file
+under `plans/` that still exists, and each plan that the user names as the one that the
+code was built from. Leave out `plans/check-findings.md` and `plans/check-yield.md`, which
+are this skill's own output, and `plans/open-findings.md`. In Mode B, only a plan that the
+user names is one.
 
 Make a new, empty **run directory** in the session's scratchpad. It stays outside
 the repository, because a report inside `plans/` would enter the doc scope of the
 next review. Write `scope.md` into it: the mode, the diff command, the file count,
 the three subsets with repo-relative paths, the batches where there are any, and,
-in Mode C, the rule that the working tree is judged. In pass mode, write the mode
-as Mode A, and name neither the flag nor the row.
+in Mode C, the rule that the working tree is judged. Do not name a decision document
+in it.
 
 ## Phase 2: Collect, Diagnose, Confirm
 
@@ -328,7 +317,7 @@ Call `Workflow` with the absolute path of `workflows/review.js` and these `args`
 | `hasProduction`, `hasTests` | whether that scope holds a file |
 | `productionBatches`, `testBatches` | 2 where `scope.md` splits that scope, and otherwise 1 |
 | `testsOnly` | whether the flag is given |
-| `passFindings` | in pass mode, the absolute path of each `plans/design-pass-<row>/findings-*.md`, for *Findings that the pass settled* in `confirm.md`. Otherwise an empty list |
+| `decisionDocuments` | the absolute path of each decision document, for *Structures that a document settled* in `confirm.md`, or an empty list |
 
 It returns a `status`, the `sources` that ran, and the number of `findings` and of
 open `questions`:
@@ -346,10 +335,9 @@ spending an agent on it crowds out the quietest ones. The fix agents apply the
 Java style rules.
 
 **Coverage and mutation testing do not run as part of this skill.** That is a
-statement about *this skill*, not a ranking of the two tools. Coverage is a
-required step of a design pass (`/design-pass`), where the whole
-package's contracts have just been written and a claim of completeness can be
-checked against what actually ran. In the review of a diff, a ranked list of
+statement about *this skill*, not a ranking of the two tools. Coverage fits work
+that has just written the contracts of a whole package, where a claim of
+completeness can be checked against what actually ran. In a review, a ranked list of
 uncovered regions is a to-do list, and it produces the green-chasing that the
 contract regime exists to remove. See **Diagnostics: coverage and mutation** in
 `guides/conventions/testing-common.md`.
@@ -394,11 +382,11 @@ or question, with `Edit`. Say in it whether the user, the advisor or you gave it
 answer that exists only in the conversation is lost to a new session and to the agent
 that writes the fixes.
 
-**In pass mode, write each answer of the user about how the app acts also into
-*Settled promises*** in `plans/design-pass-register/settled-promises.md`, one line for
-each, as soon as you have it. The findings file is deleted at the end of the review,
-and a later pass asks again for a decision that is not in that list. This holds for an
-answer in Phase 4 too.
+**Write each answer of the user about how the app acts or looks, or about music, also
+into `specs/settled-promises.md`**, one line for each, under the heading of its subject,
+as soon as you have it. Replace a line only when the user changes that decision. The
+findings file does not outlive the review, and a later review asks again for a decision
+that is not in that list. This holds for an answer in Phase 4 too.
 
 Then write a **Decision:** line under every finding: approved, or declined with
 the reason. A line under *Dropped findings* is settled and needs none. A confirmed finding is declined only when the user's answer makes it
@@ -454,6 +442,12 @@ earlier group starts when that group is done.
 
 ### Run the fixes
 
+**Before the first run, record the tree that the fixes start from.** When the file has no
+**Before the fixes** line, take a snapshot with the command in *Safety* in
+`~/.claude/rules/development.md`, and run `git rev-parse stash@{0}` in the same Bash call.
+Write the hash into a **Before the fixes** line after the other opening lines. The final
+check compares the tree with it, to see the fixes and nothing else.
+
 **Read `plans/check-findings.md`, and call `Workflow`** with the absolute path of
 `workflows/fix.js` and these `args`:
 
@@ -499,13 +493,9 @@ groups need it again.
 
 ### The final check
 
-*Final check* is the last section. Its agent compiles both trees and runs the unit
-tests.
-
-**In pass mode, the final check only compiles**, with `./scripts/compile.sh
---test`. Run no unit test, no e2e test and no pixel comparison, because the design
-pass runs them after this review. When the agent returns `DONE`, go to *Close the
-review*. The rest of this section does not apply.
+*Final check* is the last section. **Its agent made none of the fixes, and it is the only
+reader of them**: it compares the diff with the sections, corrects what is wrong or
+missing, compiles both trees and runs the unit tests.
 
 After it returns `DONE`, run the e2e methods that the section names, by the rules
 for e2e runs in `.claude/rules/development.md`. Only the main session runs them, never
@@ -519,12 +509,9 @@ only what those rules allow. Each correction is a revision under *Stop on an e2e
 test after two failed revisions* in the same file. Write the count for each test
 into the section, and stop as that rule states.
 
-When a fix changes what the app draws on the page, run
-`./scripts/compare-rendering.sh` with the commit that the review started from, and
-judge its report by *Pixels are compared, never looked at* in the
-`step-*-suite-and-visual-gates.md` of `.claude/skills/design-pass/reference/`. A
-regression goes back through the script, as an e2e failure does. Only an
-intended change goes to the user, with its two images.
+When the section names a pixel comparison, read `reference/pixels.md`, and run and judge
+it as that file states. A regression goes back through the script, as an e2e failure
+does. Only an intended change goes to the user, with its two images.
 
 ### Close the review
 
@@ -532,8 +519,8 @@ Every review ends here, one that found nothing or declined every finding include
 
 1. **Set the Status line to `Fixed`**, when `plans/check-findings.md` exists.
 2. **Append the yield line**, as *The yield line* states.
-3. **Commit, and report**, as *Outside pass mode* or *In pass mode* states. Each
-   commit that they name is the user's standing request, so do not ask before it.
+3. **Commit, and report**, as *Commit and report* states. Each commit that it names is
+   the user's standing request, so do not ask before it.
 
 #### The yield line
 
@@ -544,7 +531,7 @@ of confirmed findings for each source that ran:
 
 ```markdown
 - 2026-03-14 | `HEAD~3..HEAD` | 14 files | Correctness & Efficiency 3 | Contract Mechanics 1 | Test Conformance 2 | Diagnosis: Design 2, Contract & API 4
-- 2026-03-15 | `--pass 31` | 6 files | Single reviewer: Design 2, Contract & API 1, Correctness & Efficiency 0, Test Conformance 3
+- 2026-03-15 | none | 6 files | Single reviewer: Design 2, Contract & API 1, Correctness & Efficiency 0, Test Conformance 3
 ```
 
 Copy the file count and the counts from the **Yield** line of
@@ -552,7 +539,7 @@ Copy the file count and the counts from the **Yield** line of
 take the file count from `scope.md`, and write 0 for each source that ran. When
 `/check continue` resumes a review whose line is already there, do not add it again.
 
-#### Outside pass mode
+#### Commit and report
 
 Commit every change in the working tree except `plans/check-findings.md`: start the
 agent that commits, with the argument *"Commit every changed and untracked file
@@ -561,7 +548,8 @@ it is this skill's working state and a new review refuses to start while it
 exists.
 
 When the review made no fix, commit only the yield line, with the argument
-*"Commit only `plans/check-yield.md`."* The other changes in the tree are the
+*"Commit only `plans/check-yield.md`."* Name `specs/settled-promises.md` in it too when
+this review wrote an answer there. The other changes in the tree are the
 user's own work, which the review did not touch. Then say that the review found
 nothing, or say in one sentence for each finding why it was declined, and stop.
 
@@ -572,22 +560,3 @@ language that `reference/check-findings.md` asks for. Name each decision that th
 advisor made, with its reason in one sentence, and each declined finding. Where a
 fix is a workaround, say that the flaw remains. This report is needed, because the
 user has not seen the findings.
-
-#### In pass mode
-
-1. Read the **Settled** line and the **Result:** paragraphs, or the **Decision:**
-   lines when no fix was made, and write the summary into the *Notes* of
-   step 7, the review, in `plans/design-pass-<row>/record.md`: what changed, each
-   decision that the advisor made, and each declined finding, in five lines or
-   fewer. Where a fix is a workaround, say that the flaw remains. When the review
-   found nothing, write that.
-2. Delete `plans/check-findings.md`, when it exists. The design pass has no use for
-   it, and it would block the next review in this worktree.
-3. Start the agent that commits, with the argument *"Commit every changed and untracked
-   file."*
-4. **When the session of the pass runs the review**, give no summary, and go on with
-   *When the review is complete* in
-   `.claude/skills/design-pass/reference/step-7-review.md`. **When the user started this
-   review alone**, give the summary as the final message, and end it with the command
-   `design-pass <row>`, which goes on with the pass, alone in a code block tagged
-   `text`.

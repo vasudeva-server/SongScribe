@@ -32,6 +32,7 @@ Never put a text search over Java in a Bash command with other work. The search 
 ## Rules for `ide_*` tools
 
 - Pass the working tree root as `project_path` when more than one project is open.
+- When a `jet_brains_*` or `ide_*` tool reports that the project of the working tree is not open, open it yourself with `idea <absolute path of the working tree>` in Bash, and never ask the user to. It is open when `ide_sync_files` succeeds with that path as `project_path` and `["CLAUDE.md"]` as `paths`. Try that call again for up to two minutes. If it still fails, stop, and say what `idea` and the tool printed.
 - `ide_find_references` takes `scope` (`project_production_files` or `project_test_files`) and `paths` to narrow the results.
 - When a file changed outside the IDE and an `ide_*` result is empty or misses it, call `ide_sync_files` with those paths, then repeat the call. Do not call it otherwise.
 - Name a constructor with `language: "Java"` and `symbol: "<package>.ClassName#ClassName(ParamType)"`, for example `songscribe.dom.Song#Song(LineWidth)`. A name with no parameter list fails when the class has more than one constructor, and the error lists the overloads.

@@ -183,6 +183,14 @@ a test permanently, and neither of them rots.
     or null until some `init()`, which is a lifecycle defect rather than a
     nullability one.
 
+**Account for every guard and every `@Nullable` that the review target adds or
+changes**, because a missed one is otherwise invisible. In a package or file review,
+that is every one in the target. Write a part *Guards and nullables* at the end of your
+report, with one line for each: the file and line, and either the finding that removes
+it, or the reason that it stays. The reason for a guard names a caller that can produce
+the value it rejects, from `ide_find_references`. The reason for a `@Nullable` names
+what makes it honestly partial. This part holds no findings, so do not count its lines.
+
 ### Reuse and duplication
 
 Duplication is not a separate axis because it is the most common single instance
@@ -259,8 +267,8 @@ Contracts** sections of `.claude/rules/java.md` before reporting.
 
 Where a doc scope came with the code, it is part of this axis's material, not
 background: a promise restated in prose is a second copy of it, and rule 12
-below is where that is judged. `guides/` and `plans/` are the only places a stale
-promise can sit without the compiler or a reference lookup reaching it.
+below is where that is judged. No compiler and no reference lookup reaches a stale
+promise in `guides/`.
 
 ### Does each clause belong?
 
@@ -332,7 +340,7 @@ parameter or the result obvious.
     paraphrases the rule.
 
     The converse is the same finding, and is the one you will actually meet: a
-    passage in `guides/` or `plans/` stating a promise about one member is that
+    passage in `guides/` stating a promise about one member is that
     member's contract written where nothing can keep it honest, and a claim
     appearing in both a Javadoc and a guide is one copy too many whichever was
     written first. **Start from whichever side you were given.** No link joins
@@ -377,11 +385,16 @@ This check is mechanical and has no judgment call in it.
     test adds no production surface, so it satisfies the letter of the rule while
     defeating its point: the suite is now coupled to private names, and a rename
     fails at runtime instead of at compile time.
-20. Classify every hit into one of three categories, because the fix differs:
+20. Classify every hit into one of four categories, because the fix differs:
     - **Genuinely test-only** — delete it, or restructure so production supplies
       what the test needs. When a test cannot arrange the state it needs, the
       answer is a constructor or factory that takes that state, used by
       production too.
+    - **A replaceable process-global** — a setter, a probe or a widened field that
+      lets a test swap something process-wide. The finding is against the global, by
+      *Scope a global before you swap it* in `~/.claude/guides/design.md`: a scope
+      needs a named production caller, and a setter that stays states its restore
+      obligation in its contract.
     - **A misnamed internal API** — it takes explicit arguments and returns a
       value, so it is already a coherent unit. Rename it to the concept, and
       write the full contract its test derives from.

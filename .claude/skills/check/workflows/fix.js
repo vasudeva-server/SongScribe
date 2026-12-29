@@ -3,7 +3,7 @@ export const meta = {
   description: 'Make the approved fixes of a /check review, then do its final check',
   phases: [
     { title: 'Fix', detail: 'one agent for each fix group; groups that share a file run in file order' },
-    { title: 'Final check', detail: 'compile, and the unit tests that the file names' },
+    { title: 'Final check', detail: 'the diff against the sections, and the unit tests that the file names' },
   ],
 }
 

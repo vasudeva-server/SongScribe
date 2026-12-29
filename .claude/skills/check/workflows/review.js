@@ -18,7 +18,7 @@ const {
   productionBatches = 1,
   testBatches = 1,
   testsOnly = false,
-  passFindings = [],
+  decisionDocuments = [],
 } = args
 
 if (!root || !runDirectory || !Number.isInteger(fileCount)) {
@@ -149,8 +149,8 @@ async function confirm(sources, diagnosisFile) {
       `The run directory is ${runDirectory}. The final diagnosis is ${inRunDirectory(diagnosisFile)}.`,
       `The /check arguments are: ${checkArguments || 'none'}.`,
       `These sources ran: ${sources.join(', ')}.`,
-      passFindings.length > 0 &&
-        `The findings documents of the design pass, for Findings that the pass settled: ${passFindings.join(', ')}.`,
+      decisionDocuments.length > 0 &&
+        `The decision documents, for Structures that a document settled: ${decisionDocuments.join(', ')}.`,
     ),
     { phase: 'Confirm', schema: CONFIRMATION },
   )

@@ -61,20 +61,52 @@ A finding that you believe is wrong or not worth a fix is a questionable finding
 would mean changing production code" are never reasons to call a finding
 questionable. That group is for findings you believe are **wrong**.
 
-### Findings that the pass settled
+### Behavior that is settled
 
-This applies only when the prompt names the findings documents of a design pass.
-Read them after you confirmed the items against the code. Each **Decision:** line
-in them settles a structure, and the item under it gives the cons that were
-weighed.
+**A question that was decided before is not a question.** To ask the user again wastes
+their time, and reopens a decision that the code and the tests build on. Before you
+write a question for the user, or confirm a finding whose fix changes what the user of
+the app sees or hears, search for the decision in all of these places:
 
-**Drop a finding that argues again a structure that a Decision: line settled**,
-unless the finding names a call site, a behavior or a case that breaks which that
-item did not weigh. A production bug always names one, so never drop it. When you
-drop a design finding, judge each item that it explained as an independent one.
+1. `specs/settled-promises.md`, which holds how the app acts, as the user decided it.
+   Search it by subject and by synonym, because a heading does not name every subject;
+2. the Javadoc, the guides and the test descriptions **at the commit that the review
+   started from**. A sentence that the change under review wrote settles nothing;
+3. the decision documents that the prompt names;
+4. the history: `git log -S'<words of the promise>' -- src guides specs plans` and
+   `git log --grep='<subject>'`. A commit that made the app act this way on purpose
+   settles the promise.
+
+Then act on what you found:
+
+- **The code does what the decision says, and the finding shows no new circumstance**:
+  drop the finding that argues against it.
+- **The code breaks the decision, two decisions contradict each other, or the finding
+  shows a circumstance that the decision does not mention**: ask the user, because a new
+  circumstance can change their mind. Never fix the code to the decision, or drop the
+  finding, without the answer. The question states the earlier decision, the
+  circumstance, what the app does in it now, and what the user sees or hears if the
+  decision holds and if it changes.
+- **No decision**: a question is allowed. Say in it which searches you made.
+
+### Structures that a document settled
+
+This applies only when the prompt names decision documents. The reviewers did not see
+them. Read them after you confirmed the items against the code.
+
+**Drop a finding that argues again a structure that a document settled**, unless the
+finding names a call site, a behavior or a case that breaks which the document did not
+weigh. A document settles a structure only when it says who decided it or gives the cons
+that were weighed. A plan that only tells an implementer what to build settles nothing.
+
+Also read `plans/open-findings.md` for the types that a design finding changes. It names
+structures that were refused, each with the reason, on the same terms.
+
+A production bug always names a case that breaks, so never drop it. When you drop a
+design finding, judge each item that it explained as an independent one.
 
 Write each dropped finding as one line under *Dropped findings*: what the finding
-argued, and the document and item that settled it.
+argued, and the place that settled it.
 
 ### Write `plans/check-findings.md`
 
@@ -141,7 +173,11 @@ finding that says what you could not establish.
 Write a question only where one of these is true:
 
 - **how the app must act or look** is not obvious from the code, the guides and the
-  contracts, or a promise turns on a musical or domain judgment. A finding whose
+  contracts, or a promise turns on a musical or domain judgment, and *Behavior that is
+  settled* does not drop it. A question that this section requires about an earlier
+  decision is always written. A promise is such a judgment when you
+  cannot state it without a fact about music, or when two experienced developers who
+  read the code would defend different answers. When in doubt, it is one. A finding whose
   fix changes what the user of the app sees or hears needs this question, unless
   the answer is obvious. Mark it **For the user**. Give the circumstance, what the
   app does now, and what the user sees or hears with each answer;
@@ -260,14 +296,7 @@ method that a fix makes necessary, with the reason, by *Choosing e2e targets* in
 `.claude/rules/development.md`.
 
 It never asks the user to look for a regression. Sort each change to what the app
-draws by *Pixels are compared, never looked at* in the
-`step-*-suite-and-visual-gates.md` of `.claude/skills/design-pass/reference/`: the
-page goes to `./scripts/compare-rendering.sh`, and an overlay, a dialog or an icon
-goes to an e2e test, which a fix adds when none covers it. Name each one.
-
-**When the Scope line holds `--pass`, the section says only to run
-`./scripts/compile.sh --test`.** It names no test class, no e2e method and no pixel
-comparison, because the design pass runs them after this review. A fix still adds,
-changes or deletes each test that it makes necessary.
+draws by `.claude/skills/check/reference/pixels.md`, and name the pixel comparison, or
+say that no fix reaches a drawing package.
 
 Return one line: `DONE`, the number of groups, and the number of fixes.

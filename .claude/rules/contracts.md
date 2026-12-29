@@ -83,5 +83,5 @@ tuplets, beaming, ties, melisma placement, key changes — propose the promise
 and get it confirmed before you write it. A confident, plausible, wrong promise
 is worse than none, because everything downstream derives from it.
 
-A design pass (`/design-pass`) is the exception to both rules: its review
-is the agreement. The pass lists each such promise about music in its record.
+Search `specs/settled-promises.md` before you ask. A promise that is there is confirmed, except
+where its first paragraph says to ask again.

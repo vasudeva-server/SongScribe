@@ -1,9 +1,9 @@
 # Settled promises
 
-How the app acts, as the user decided or accepted it. **No pass asks the user about one of these
-again, under any name.** `reference/classification.md` of the `/design-pass` skill states the search
-that each pass makes here. A pass adds each promise that the user decides, and replaces a line only
-when the user changes the decision.
+How the app acts, as the user decided or accepted it. **Do not ask the user about one of these
+again, under any name, unless the code breaks it, two of them contradict each other, or a circumstance
+comes up that it does not mention.** Then ask, and state the promise and the circumstance. Add each promise that the user decides, one line for each, under the heading
+of its subject. Replace a line only when the user changes the decision.
 
 **Ties**
 
@@ -171,8 +171,8 @@ when the user changes the decision.
 - When a window of the app closes over a staff, or the user comes back to the app, the insertion preview comes back
   under a pointer at rest, also when a floating window of another application lies there. After any other action,
   such as a zoom or an edit by keyboard, the preview stays away under such a window.
-- When the app starts with the pointer at rest on a staff, the insertion preview acts on each system as it did
-  before design pass 25g: outside macOS it shows about 0.3 seconds after the window opens. The user left this as
+- When the app starts with the pointer at rest on a staff, the insertion preview differs between systems:
+  outside macOS it shows about 0.3 seconds after the window opens. The user left this as
   it is: do not ask again, and do not change it without a request.
 - When a file opens, a glissando between two ordinary notes that sound the same pitch is removed, and the
   Messages panel reports it with the reason "Its two notes sound the same pitch."

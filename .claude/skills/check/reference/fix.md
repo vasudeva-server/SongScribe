@@ -10,7 +10,8 @@ Each one is fresh, and it knows only what the file and the code say.
 1. `CLAUDE.md`, and `.claude/rules/ide.md`, which governs all Java work.
 2. The opening lines of `plans/check-findings.md`, and the one section that your
    prompt names. The section is your task, and every fix in it is yours. Of the
-   other groups, read only the headings and the **Files:** lines.
+   other groups, read only the headings and the **Files:** lines, unless your section
+   is *Final check*.
 3. `.claude/rules/java.md`, and the guides that the section names.
 4. Before you write or change a Javadoc: `.claude/rules/contracts.md`.
 5. Before you write or change a test: `~/.claude/guides/design.md`, for whether
@@ -79,8 +80,7 @@ When every fix of the section is complete, edit your section of
   in practice, in the language that `check-findings.md` in this directory asks
   for. Say where you did something other than the section states, and why.
 - If a fix made another unit test class or e2e method necessary, add it to the
-  section *Final check*, with the reason. Skip this when the **Scope** line of the
-  file holds `--pass`, because that final check only compiles.
+  section *Final check*, with the reason.
 
 ## Do the final check
 
@@ -88,8 +88,22 @@ When every fix of the section is complete, edit your section of
   *Safety* in `~/.claude/rules/development.md`. No other agent is at work now.
 - **When the section holds a Failure: paragraph with no Result:**, an e2e test failed,
   or a page changed that no fix intended, after an earlier final check. Correct its
-  cause, and run only the unit test classes that cover the correction, in place of
-  those of the next item.
+  cause, and run only the unit test classes that cover the correction. Skip the next
+  two items.
+- **Check the fixes before you run anything.** Each **Result:** is a claim of the agent
+  that made the fix, and you are the only reader of it. You read every group's section
+  for this. Run `git diff <hash>` with the hash of the **Before the fixes** line, after
+  your snapshot, which makes new files visible in it. Confirm that:
+  - each fix is made as its section states, or the **Result:** gives a sound reason for
+    the difference;
+  - the diff holds the fixes and what they make necessary, and nothing else;
+  - no call site, override, Javadoc, guide or test still states what a fix made wrong,
+    by `ide_find_references` for a symbol and a text search for prose;
+  - no test and no contract became weaker so that a fix could pass;
+  - each new or changed Javadoc holds to `.claude/rules/contracts.md`.
+
+  Correct each fault yourself. A fault that needs a decision that you cannot make is a
+  `DECISION`. A defect that the diff did not cause is a **Found:** paragraph.
 - Run the unit test classes that the section names, with `./scripts/test.sh`,
   which also builds both trees. If it names none, run
   `./scripts/compile.sh --test`.
@@ -100,7 +114,8 @@ When every fix of the section is complete, edit your section of
   succeeds.
 
 Then change the `⏳` in the heading of the section to `✅`, and add a **Result:**
-paragraph that names what you ran, what failed, and what you corrected.
+paragraph that names each fault that you found in a fix, what you ran, what failed, and
+what you corrected.
 
 ## What you return
 
