@@ -30,13 +30,15 @@ reviewed.
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
   `InvalidPropertiesException`
-- `ui/component`: `ActivationGate`, `AttachedPopup`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
+- `ui/component`: `ActivationGate`, `AttachedPopup`, `BarlinePopupButton`, `BasePopupButton`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
   `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
-  `LyricEditor`, `MaxLinesFilter`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
+  `LyricEditor`, `MainToolbarPanel`, `MaxLinesFilter`, `ModeCycleButton`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `ScoreInputHandler`, `ScoreKeyBindings`, `ScoreView`, `ScoreViewController`, `ScoreViewRefresh`,
-  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StartingMarkPrompt`, `StartupError`, `StartupErrorQueue`,
-  `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `WidestTextLabel`, `ZoomAnchor`
+  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StaffAnnotationPopupButton`, `StartingMarkPrompt`, `StartupError`,
+  `StartupErrorQueue`, `StatusBar`, `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `Toolbar`,
+  `ToolbarButton`, `ToolbarSurfacePanel`, `ToolbarToggleButton`, `TupletPopupButton`, `WidestTextLabel`, `ZoomAnchor`,
+  `ZoomStatusBarPanel`
 - `ui/dialog`: `AfterCommit`, `AnnotationController`, `AnnotationDialog`, `AnnotationDraft`, `AttachmentDialogController`,
   `BaseDialog`, `BeatChangeController`, `BeatChangeDialog`, `ConfList`, `DialogController`, `DialogGeometry`,
   `DialogGeometryStore`, `DialogOps`, `FileDialogStateStore`, `FontSettingRow`, `Gap`, `KeyChangeDialog`, `KeyChangeDialogController`, `LabeledField`, `MarkDialog`,
@@ -138,5 +140,5 @@ reviewed.
   `SpeedOutOfRangeException`, `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StemGroup`, `StoredLayout`, `StrandedKeyChangeException`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
   `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalLoadPass`, `TerminalMaintainer`, `TerminalType`, `TextRule`, `Tie`, `TieLoadPass`, `TieReach`,
-  `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
+  `TieRule`, `Trill`, `Tuplet`, `TupletContentLoadPass`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
   `TupletValidator`, `UserOffset`, `ViewPx`

@@ -92,7 +92,18 @@ the reason for it is still in hand.
   process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. The caller in this row is `ui/component/MainFrame.java:225`.
+  whether it stays reachable. The caller in this row is `ui/component/MainFrame.java:215`.
+- **→ Pass 25z.** `ui/component/ToolbarSurfacePanel` (`:29`) alone gives a panel the background of the toolbar, and gives it
+  again after a change of the theme. `MainToolbarPanel`, `StatusBar` and `MainFrame.TitlePanel`
+  (`ui/component/MainFrame.java:1118`) extend it. Do not override `updateUI` for that color in another panel. `MainFrame`
+  builds `MainToolbarPanel` from the actions and the playback actions alone (`:616`), and `StatusBar` from the score view
+  and the actions (`:659`). Neither takes `MusicEditOperations`.
+- **→ Pass 25z.** `UIAction.configureButton` names a button by the command of its action, and `ModeCycleButton` names itself
+  by the command of the cycle action. A test finds such a button with `AppDriver.requireButtonOf`, so `ComponentNames` holds
+  no name for it. A button that only borrows the icon of a command (`UIAction.showFaceOn`) does not take its name.
+- **→ Pass 28e.** `StatusBar` (`ui/component/StatusBar.java:91`), which `MainFrame` builds, and `ModeCycleButton`
+  (`ui/component/ModeCycleButton.java:58`), which `MainToolbarPanel` builds, subscribe themselves in their constructors and
+  live as long as the process, so each constructor takes the `MessageCenter`.
 - **→ Pass 25z.** `MainFrame` reads the notifications below.
   `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` hold no
   song, and `LintInputsDidChangeNotification` holds no state
