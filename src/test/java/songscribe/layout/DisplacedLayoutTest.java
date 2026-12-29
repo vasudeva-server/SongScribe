@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -84,6 +83,7 @@ import static songscribe.layout.LayoutEngine.displaced;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.layOut;
+import static songscribe.NullGuards.assertNonNull;
 
 class DisplacedLayoutTest extends UnitTest {
 
@@ -444,7 +444,7 @@ class DisplacedLayoutTest extends UnitTest {
             return new MelismaEnds(
                 melismaEndXSs(displaced),
                 displaced.requireElementColumn(lastNote).getNoteheadRightEdgeXSs(),
-                Objects.requireNonNull(displaced.getLyricBox(nextSyllable)).xSs());
+                assertNonNull(displaced.getLyricBox(nextSyllable)).xSs());
         }
     }
 

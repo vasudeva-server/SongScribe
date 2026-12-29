@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.Objects;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
@@ -55,6 +54,7 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
+import static songscribe.NullGuards.assertNonNull;
 
 class LayoutHitTesterTest extends UnitTest {
 
@@ -158,7 +158,7 @@ class LayoutHitTesterTest extends UnitTest {
                 noteXSs -> noteXSs + DotGeometry.dotsRightExtentSs(dottedNote, Beaming.UNBEAMED)),
             overAMark("over the flag of a note", flaggedNote,
                 noteXSs -> noteXSs
-                    + Objects.requireNonNull(StemGeometry.flagBBoxLocalSs(flaggedNote, Beaming.UNBEAMED)).rightSs()),
+                    + assertNonNull(StemGeometry.flagBBoxLocalSs(flaggedNote, Beaming.UNBEAMED)).rightSs()),
             overAMark("over the fall of a note", noteWithFall,
                 noteXSs -> SlideLayout.Fall
                     .after(SlideLayout.NoteAnchors.of(noteWithFall, noteXSs, Beaming.UNBEAMED))
@@ -225,7 +225,7 @@ class LayoutHitTesterTest extends UnitTest {
         var layout = LineLayouts.layOut(line);
         var keyChange = keyChangeAt(line, MID_LINE_KEY_CHANGE_INDEX);
         var keyChangeColumn = layout.requireElementColumn(keyChange);
-        var cautionary = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
+        var cautionary = (CautionaryKeySignature.Placement.WithBarLine) assertNonNull(
             layout.cautionaryPlacement());
 
         return Stream.of(

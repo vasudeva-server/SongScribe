@@ -28,7 +28,6 @@ import java.awt.event.MouseEvent;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
@@ -58,6 +57,7 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.containsColor;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Grace entry from the press that places a grace note to the click that places its host, with
@@ -793,7 +793,7 @@ class GraceEntryTest extends E2ETest {
         app.pause();
 
         var shiftViewPx = AppDriver.readOnEventThread(() ->
-            Objects.requireNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
+            assertNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
                 .hostPreviewOn(score.lineComponentOf(lineIndex)))
                 .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
         var image = PixelCapture.capture(score.lineComponentOf(lineIndex));

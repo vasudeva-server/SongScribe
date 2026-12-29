@@ -42,7 +42,7 @@ import songscribe.layout.HitRegionBuilder;
 import songscribe.layout.SlideLayout;
 import songscribe.ui.component.score.LineComponent;
 
-import static java.util.Objects.requireNonNull;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Selects the marks of a line through their hit regions. A song mark, such as the song's tempo, has
@@ -76,7 +76,7 @@ final class HitRegionDriver {
         return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(noteLocation.lineIndex());
             var note = (NoteElement) score.song().elementAt(noteLocation);
-            var fall = (SlideLayout.Fall) requireNonNull(
+            var fall = (SlideLayout.Fall) assertNonNull(
                 lineComponent.requireLayoutResult().getSlideLayout(note), "the note owns no drawn slide");
 
             return score.layoutRectInLine(lineComponent, fall.inkRectSs());
@@ -92,7 +92,7 @@ final class HitRegionDriver {
         return AppDriver.readOnEventThread(() -> {
             var anchor = (NoteElement) score.song().elementAt(anchorLocation);
 
-            return new HitTarget.Tie(requireNonNull(anchor.tie(), "the note is not tied"));
+            return new HitTarget.Tie(assertNonNull(anchor.tie(), "the note is not tied"));
         });
     }
 
@@ -102,7 +102,7 @@ final class HitRegionDriver {
             var line = score.song().getLine(noteLocation.lineIndex());
             var beam = line.spanRegistry().findBeamAt(noteLocation.elementIndex());
 
-            return new HitTarget.Beam(requireNonNull(beam, "the note is not beamed"));
+            return new HitTarget.Beam(assertNonNull(beam, "the note is not beamed"));
         });
     }
 
@@ -112,7 +112,7 @@ final class HitRegionDriver {
             var line = score.song().getLine(noteLocation.lineIndex());
             var tuplet = line.spanRegistry().findTupletAt(noteLocation.elementIndex());
 
-            return new HitTarget.Tuplet(requireNonNull(tuplet, "the note is in no tuplet"));
+            return new HitTarget.Tuplet(assertNonNull(tuplet, "the note is in no tuplet"));
         });
     }
 

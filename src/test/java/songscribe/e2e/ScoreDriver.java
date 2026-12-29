@@ -31,7 +31,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javax.swing.AbstractButton;
@@ -81,6 +80,7 @@ import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Drives the score: the song it shows, its mode, the entry and the selection of elements, and the
@@ -635,7 +635,7 @@ final class ScoreDriver {
     Point cautionaryBarlinePoint(int lineIndex) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var cautionaryPlacement = (CautionaryKeySignature.Placement.WithBarLine) Objects.requireNonNull(
+            var cautionaryPlacement = (CautionaryKeySignature.Placement.WithBarLine) assertNonNull(
                 lineComponent.requireLayoutResult().cautionaryPlacement());
 
             return screenPointOnLine(lineComponent, toViewPx(cautionaryPlacement.barLineXSs()), MIDDLE_STAFF_LINE);
@@ -667,7 +667,7 @@ final class ScoreDriver {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(location.lineIndex());
             var element = lineComponent.getLine().getElement(location.elementIndex());
-            var column = Objects.requireNonNull(lineComponent.requireLayoutResult().getElementColumn(element));
+            var column = assertNonNull(lineComponent.requireLayoutResult().getElementColumn(element));
             var x = new ViewPx(toViewPx(column.getRightEdgeXSs()).value() + AFTER_ELEMENT_OFFSET.value());
 
             return screenPointOnLine(lineComponent, x, staffPosition);

@@ -21,7 +21,6 @@
 package songscribe.midi;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.sound.midi.InvalidMidiDataException;
@@ -97,6 +96,7 @@ import static songscribe.midi.MidiSequences.releaseTicks;
 import static songscribe.midi.MidiSequences.shareOf;
 import static songscribe.midi.MidiSequences.strikes;
 import static songscribe.midi.PlaybackChannel.NORMAL_EXPRESSION;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * What the sequences that {@link MidiSequenceBuilder} builds hold.
@@ -356,7 +356,7 @@ class MidiSequenceBuilderTest extends UnitTest {
             var releaseTick = releaseTicks(playbackOf(song, playing(testCase.noteDuration()))).getLast();
 
             var override = articulation == null ? null : articulation.getMidiDurationPercent();
-            var percent = Objects.requireNonNullElse(override, testCase.noteDuration().percent());
+            var percent = override != null ? override : testCase.noteDuration().percent();
             assertThat(releaseTick).isEqualTo(shareOf(BeatUnit.CROTCHET.ticks(), percent));
         }
 
@@ -504,7 +504,7 @@ class MidiSequenceBuilderTest extends UnitTest {
 
             var release = releaseTicks(sequence).getFirst();
             var percent = staccato
-                ? Objects.requireNonNull(ArticulationType.STACCATO.getMidiDurationPercent())
+                ? assertNonNull(ArticulationType.STACCATO.getMidiDurationPercent())
                 : PlaybackNoteDuration.PERCENT_66.percent();
             assertThat(release).isEqualTo(shareOf(QUARTER, percent));
 

@@ -35,7 +35,7 @@ import songscribe.dom.ChainedAccidental.ChainType;
 import songscribe.engraving.StaffPosition;
 import songscribe.message.mutation.ElementModification;
 
-import static java.util.Objects.requireNonNull;
+import static songscribe.NullGuards.assertNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.compactSong;
@@ -335,7 +335,7 @@ class AccidentalChainTest extends UnitTest {
             ElementWrite.fieldsOf(ElementWrite.listOf(first, rest)));
 
         song.withoutMutationTracking(() -> line.write(note, first, rest));
-        return requireNonNull(ChainEdit.from(pending.finish()));
+        return assertNonNull(ChainEdit.from(pending.finish()));
     }
 
     /** Inserts {@code elements} at {@code at}, untracked, and answers the edit that describes it. */

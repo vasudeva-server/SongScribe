@@ -26,7 +26,6 @@ import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
@@ -60,6 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.containsColor;
 import static songscribe.e2e.PixelCapture.samePixels;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Messages panel, what it lists and what a lint finding does in the score and to the window.
@@ -448,7 +448,7 @@ class MessagesPanelTest extends E2ETest {
         var listed = panel.rowAt(row);
         var expected = AppDriver.readOnEventThread(() -> List.of(
             listed.heading(),
-            Objects.requireNonNull(listed.location()),
+            assertNonNull(listed.location()),
             listed.description()));
 
         assertThat(panel.drawnTexts(row)).as("the cell draws the texts its row gives").isEqualTo(expected);

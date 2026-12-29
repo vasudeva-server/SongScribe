@@ -20,7 +20,6 @@
 
 package songscribe.e2e;
 
-import java.util.Objects;
 import java.util.function.BinaryOperator;
 import java.util.stream.Stream;
 
@@ -39,6 +38,7 @@ import songscribe.e2e.SongFixture.Place;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.AttachmentDialogDriver.BEAT_CHANGE;
 import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * An edit that would leave a tempo change or a beat change on the song's first element asks first,
@@ -170,7 +170,7 @@ class StartingMarkPromptTest extends E2ETest {
         var mark = attachments.valueAt(testCase.dialogCase(), testCase.fixture().at(Place.MARKED_NOTE));
         assertThat(mark).as("the mark is on the second note").isNotNull();
 
-        return new Before(score.songTempo(), Objects.requireNonNull(mark));
+        return new Before(score.songTempo(), assertNonNull(mark));
     }
 
     private void assertUnchanged(MarkCase testCase, Before before, CleanTitle cleanTitle, String when) {

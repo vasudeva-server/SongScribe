@@ -23,7 +23,6 @@ package songscribe.dom;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -57,6 +56,7 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatLeftRight;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * {@link Ending#spanning}: which ranges of a line hold an ending, per the class invariant on
@@ -306,7 +306,7 @@ class EndingTest extends UnitTest {
         var range = new AtomicReference<@Nullable ElementRange>();
         line.getSong().withoutMutationTracking(() -> range.set(arrange.apply(line)));
 
-        return Objects.requireNonNull(range.get());
+        return assertNonNull(range.get());
     }
 
     /** A fixture anchored on a note or a rest: anchor, a right repeat, content, an end note. */

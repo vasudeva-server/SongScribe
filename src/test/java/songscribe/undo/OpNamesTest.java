@@ -20,7 +20,6 @@
 package songscribe.undo;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -72,6 +71,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * That an edit is named for what it acted on: the category every element shares, and how many
@@ -378,7 +378,7 @@ class OpNamesTest extends UnitTest {
     }
 
     private static MutationBatch batchOf(Mutation... mutations) {
-        return Objects.requireNonNull(MutationBatch.of(List.of(mutations)));
+        return assertNonNull(MutationBatch.of(List.of(mutations)));
     }
 
     @ParameterizedTest(name = "{0}")

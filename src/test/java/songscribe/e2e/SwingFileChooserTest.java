@@ -25,7 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Objects;
 import javax.swing.JFileChooser;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileFilter;
@@ -48,6 +47,7 @@ import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.action.UIAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The file windows as Swing draws them, which the app shows where no native window is available.
@@ -134,7 +134,7 @@ class SwingFileChooserTest extends E2ETest {
         var openChooser = openChooser(OpenAction.class);
         var folder = GuiActionRunner.execute(() -> openChooser.target().getCurrentDirectory());
 
-        assertThat(Files.isSameFile(Objects.requireNonNull(folder).toPath(), directory)).as("the window starts in " + directory).isTrue();
+        assertThat(Files.isSameFile(assertNonNull(folder).toPath(), directory)).as("the window starts in " + directory).isTrue();
         openChooser.cancel();
     }
 

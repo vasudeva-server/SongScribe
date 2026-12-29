@@ -25,7 +25,6 @@ import java.awt.image.BufferedImage;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -66,6 +65,7 @@ import songscribe.util.LengthUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.samePixels;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Preferences window's controls along the paths a user takes: a radio click on the General
@@ -413,7 +413,7 @@ class PreferencesDialogTest extends E2ETest {
     private static List<Instrument> loadedInstruments() {
         var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
         assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
-        var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
+        var instruments = ((InstrumentState.Loaded) assertNonNull(state)).instruments();
         assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
 
         return instruments;
@@ -624,7 +624,7 @@ class PreferencesDialogTest extends E2ETest {
             last = entry.getKey();
         }
 
-        var lastValue = Objects.requireNonNull(last);
+        var lastValue = assertNonNull(last);
         dialog.radioButton(radios.get(lastValue)).click();
         app.robot().waitForIdle();
         assertOnlySelected(dialog, radios, lastValue);

@@ -9,7 +9,7 @@ reviewed.
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
   `TextMeasurement`
-- `ui/action`: `AboutOpenAction`, `AccidentalAction`, `ActionGroup`, `ActionPresentation`, `ActionReflector`, `Actions`,
+- `ui/action`: `AboutOpenAction`, `AccidentalAction`, `ActionContext`, `ActionGroup`, `ActionPresentation`, `ActionReflector`, `Actions`,
   `AnnotationAction`, `ArticulationAction`, `AvailabilityRules`, `BarTypeAction`, `BeatChangeAction`, `BreathMarkAction`,
   `ClearRecentsAction`, `CopyAction`, `CutAction`, `CycleModeAction`, `DeleteAction`, `DeselectAction`,
   `DialogOpenAction`, `DotAction`, `DurationTypeAction`, `DynamicMarkingAction`, `EditLyricAction`,
@@ -23,13 +23,13 @@ reviewed.
   `StemDirectionAction`, `StickyUIAction`, `TempoChangeAction`, `ToggleMessagesAction`, `ToggleNotationAction`,
   `ToggleUIAction`, `TrillAction`, `TupletAction`, `UIAction`, `UndoAction`, `UndoRedoAction`, `ZoomAction`,
   `ZoomStopAction`, `ZoomWindowAction`
-- `ui`: `Appearance`, `AppearanceManager`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
+- `ui`: `AcceleratorText`, `Appearance`, `AppearanceManager`, `BundledImages`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
-  `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `VisibleDialogs`, `ZoomStop`, and
+  `SvgIcons`, `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `VisibleDialogs`, `ZoomStop`, and
   `FlatLaf.properties`
 - `lookandfeel` (subproject): `AppLookAndFeel`, `Shade`
 - `codegen` (subproject): `CheckConstantUse`, `ConstantClass`, `FlatLafKeys`, `GenerateConstantClass`,
-  `InvalidPropertiesException`
+  `InvalidPropertiesException`, `KeyType`
 - `ui/component`: `ActivationGate`, `AttachedPopup`, `BarlinePopupButton`, `BasePopupButton`, `BaseTextArea`, `BaseTextField`, `BeatUnitCellRenderer`, `ChevronMenuButton`, `Columns`,
   `ComponentNames`, `DigitsFilter`, `EditFilter`, `InsertionPointBanner`, `LinePlacement`, `ListCellLabel`, `ListCellLabel.CellColors`,
   `LyricEditor`, `MainFrame`, `MainToolbarPanel`, `MaxLinesFilter`, `MessagesSplit`, `ModeCycleButton`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
@@ -62,10 +62,13 @@ reviewed.
   `BeamGroupRenderer`, `ColorPriority`, `DecorationContentRenderer`, `DisplayList`,
   `DotRowRenderer`, `ElementFrame`, `EndingRenderer`, `GlyphAttachmentRenderer`, `HairpinRenderer`, `KeySignatureRenderer`,
   `LineHighlights`, `LineInvariants`, `LyricConnectorRenderer`, `LyricTextRenderer`, `MetronomeRenderer`, `MiddleLine`, `NoteRenderer`,
-  `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `ScaledGlyph`, `ScoreColors`,
+  `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `RoundStrokes`, `ScaledGlyph`, `ScoreColors`,
   `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`
-- `util`: `ClipScope`, `FileUtils`, `GraphicsState`, `LengthUnit`
+- `songscribe`: the generated `Strings` and `Version`, and `strings.properties`
+- `util`: `ClipScope`, `Copyable`, `Debounce`, `FileUtils`, `GraphicsState`, `LengthUnit`, `LogUtils`, `ModifierState`,
+  `RenderingQuality`
+- `ui/platform`: `MainDisplay`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`
 - `layout`: `AccidentalGeometry`, `AnnotationSquiggle`, `BeamScoring`, `Beaming`, `CautionaryKeySignature`,
   `CollisionRegion`, `ColumnDisplacement`, `ColumnGap`, `DecorationContent`, `DotGeometry`, `DotRow`, `DynamicGeometry`,
@@ -105,7 +108,7 @@ reviewed.
   `ForeignSoftwareException`, `HeaderBuilder`, `HeaderMapper`, `LyricBuilder`, `LyricsSourceMapping`,
   `MeasureBuilder`, `MeasureMapper`, `MiscellaneousField`, `MusicSourceMapping`, `MusicXmlBinding`,
   `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlReader`, `MusicXmlSerializer`,
-  `MusicXmlTags`, `MusicXmlUnits`, `MusicXmlWriter`, `NewerMajorVersionException`, `NoteBuilder`,
+  `MusicXmlTags`, `MusicXmlUnits`, `MusicXmlVersion`, `MusicXmlWriter`, `NewerMajorVersionException`, `NoteBuilder`,
   `NoteMapper`, `NoteSite`, `NoteSpanBuilder`, `NoteTypeMapping`, `PitchSpelling`, `ProxyMusicAccess`,
   `RelativeTenths`, `ScoreHeader`, `ScorePartwiseBuilder`, `SongMapper`, `SoftwareProvenance`,
   `SpanPairing`, `StemMapping`, `SupportedFeature`, `SyllabicMapping`, `Ticks`, `Unbound`,
@@ -119,7 +122,7 @@ reviewed.
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
   `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `DocumentScale.SsFont`, `Dots`, `DottableElement`,
-  `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditOutcome`, `EditRecorder`, `EditSession`,
+  `DottableGlyphAppearance`, `DynamicAttachment`, `EditableRun`, `EditListener`, `EditOutcome`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementRangeInLine`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `Fragment`, `FragmentPaste`, `FragmentPaste.Outcome`, `GlissandoLoadPass`, `GlyphAppearance`, `GlyphAttachment`, `GracePairLyrics`,

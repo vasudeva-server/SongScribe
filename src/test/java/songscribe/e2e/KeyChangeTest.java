@@ -24,7 +24,6 @@ import java.awt.Component;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.List;
-import java.util.Objects;
 import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
@@ -45,6 +44,7 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Key Change dialog's combo, its popup, and its commit from a line's header, from a mid-line key
@@ -211,7 +211,7 @@ class KeyChangeTest extends E2ETest {
         score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
         var secondLine = score.elementsOf(ScoreDriver.SECOND_LINE);
-        var keyInFront = Objects.requireNonNull(keys.ownKeyOf(ScoreDriver.SECOND_LINE));
+        var keyInFront = assertNonNull(keys.ownKeyOf(ScoreDriver.SECOND_LINE));
 
         var dialog = keys.openOnKeyChange(SongFixture.REDUNDANT_KEY_CHANGES.at(Place.KEY_CHANGE_OF_SECOND_LINE));
         KeyChangeDriver.choose(dialog, keyInFront);
@@ -357,7 +357,7 @@ class KeyChangeTest extends E2ETest {
         var reverted = keys.openOnHeader(ScoreDriver.SECOND_LINE);
         KeyChangeDriver.choose(reverted, UNUSED_KEY);
         requireOkEnabled(reverted);
-        KeyChangeDriver.choose(reverted, Objects.requireNonNull(lineKey));
+        KeyChangeDriver.choose(reverted, assertNonNull(lineKey));
         dialogs.pressOk(reverted);
         undo.assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
     }

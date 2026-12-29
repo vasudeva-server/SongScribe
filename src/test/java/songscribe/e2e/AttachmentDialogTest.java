@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
-import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.swing.KeyStroke;
@@ -46,7 +45,7 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.dialog.AnnotationDialog;
 import songscribe.ui.dialog.TempoDialog;
 
-import static java.util.Objects.requireNonNull;
+import static songscribe.NullGuards.assertNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static songscribe.e2e.AttachmentDialogDriver.ANNOTATION;
@@ -307,7 +306,7 @@ class AttachmentDialogTest extends E2ETest {
     private AnnotationAttachment annotation() {
         var annotatedNote = SongFixture.HAND_PLACED_ANNOTATION.at(Place.ANNOTATED_NOTE);
 
-        return AppDriver.readOnEventThread(() -> Objects.requireNonNull(
+        return AppDriver.readOnEventThread(() -> assertNonNull(
             score.song().elementAt(annotatedNote).findAttachment(AttachmentKind.ANNOTATION)));
     }
 
@@ -320,7 +319,7 @@ class AttachmentDialogTest extends E2ETest {
         putBelowStaffAnnotation(note);
 
         var annotationBottomRelativeToLineViewPx = AppDriver.readOnEventThread(() -> {
-            var annotation = requireNonNull(
+            var annotation = assertNonNull(
                 score.song().elementAt(note).findAttachment(AttachmentKind.ANNOTATION), "the note holds no annotation");
             var layoutResult = score.lineComponentOf(ScoreDriver.FIRST_LINE).requireLayoutResult();
             var annotationLayout = layoutResult.decorationLayouts().requireAnnotation(annotation);

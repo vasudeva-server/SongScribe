@@ -69,6 +69,7 @@ import static songscribe.layout.LineLayouts.fineLineWidths;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 import static songscribe.layout.LineLayouts.restOnSecondNote;
 import static songscribe.layout.LineLayouts.substitutionAt;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * {@link EditFitGate#judge}'s promise: a refusal leaves every note — live and detached —
@@ -123,7 +124,7 @@ class EditFitGateTest extends UnitTest {
 
         var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT);
 
-        var editedLine = Objects.requireNonNull(fixture.live().getParentLine());
+        var editedLine = assertNonNull(fixture.live().getParentLine());
 
         assertThat(verdict).isEqualTo(new EditFitGate.Verdict.EditedLineFull(editedLine));
         assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());

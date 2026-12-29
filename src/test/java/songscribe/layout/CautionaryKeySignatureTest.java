@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -49,6 +48,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.layOut;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The geometry {@link CautionaryKeySignature} promises: where the parts of a cautionary stand, and how
@@ -224,7 +224,7 @@ class CautionaryKeySignatureTest extends UnitTest {
             .as("the first element reaches farther right than the last")
             .isGreaterThan(layout.requireElementColumn(lastElement).getRightEdgeXSs());
 
-        var placement = Objects.requireNonNull(layout.cautionaryPlacement());
+        var placement = assertNonNull(layout.cautionaryPlacement());
 
         assertThat(placement.accidentalsXSs() - firstRightEdgeXSs)
             .isCloseTo(testCase.leadInSs(line), within(TOLERANCE_SS));
@@ -336,6 +336,6 @@ class CautionaryKeySignatureTest extends UnitTest {
     }
 
     private static CautionaryKeySignature cautionaryOf(Line line) {
-        return Objects.requireNonNull(CautionaryKeySignature.from(line));
+        return assertNonNull(CautionaryKeySignature.from(line));
     }
 }

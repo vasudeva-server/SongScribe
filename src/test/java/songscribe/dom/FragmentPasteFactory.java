@@ -25,7 +25,7 @@ import java.util.List;
 
 import songscribe.dom.StaffElementRun.ElementRange;
 
-import static java.util.Objects.requireNonNull;
+import static songscribe.NullGuards.assertNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Prepares and lands the pastes of tests. */
@@ -36,7 +36,7 @@ final class FragmentPasteFactory {
 
     /** {@link Fragment#capture} of a range that leaves something to copy. */
     static Fragment captured(Line line, ElementRange range) {
-        return requireNonNull(Fragment.capture(line, range));
+        return assertNonNull(Fragment.capture(line, range));
     }
 
     /** A paste of {@code fragment} at {@code insertIndex} of {@code line} that asks no question. */

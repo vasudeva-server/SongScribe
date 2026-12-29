@@ -20,7 +20,6 @@
 
 package songscribe.io.musicxml;
 
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -52,6 +51,7 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * A text with characters that an XML document cannot hold enters a song without them, and the saved
@@ -110,7 +110,7 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                 song -> song.getMetadata().attribution().words().name().text()),
             new TextCase("a syllable",
                 text -> buildSong(line -> line.append(LyricNotes.syllable(text, SyllableEnd.WORD_END))),
-                song -> ((Lyric.Syllable) Objects.requireNonNull(
+                song -> ((Lyric.Syllable) assertNonNull(
                     song.getLine(0).getElement(0).getLyricForScript(Script.LATIN))).text().value()),
             new TextCase("the lyrics below the score",
                 text -> {
@@ -143,7 +143,7 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
             new TextCase("an annotation",
                 text -> buildSong(line -> line.append(
                     marked(crotchet(), new AnnotationAttachment(Annotation.of(text))))),
-                song -> Objects.requireNonNull(
+                song -> assertNonNull(
                     song.getLine(0).getElement(0).findAttachment(AttachmentKind.ANNOTATION)).getAnnotation().text()),
             new TextCase("the description of a metronome",
                 text -> songWithMarking(new TempoMarking.Metronome(text)),

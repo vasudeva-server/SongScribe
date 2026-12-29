@@ -35,7 +35,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
 import javax.swing.JTextArea;
@@ -84,6 +83,7 @@ import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
@@ -375,7 +375,7 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo("One");
 
         var shiftTab = KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK);
-        GuiActionRunner.execute(() -> app.sendKey(Objects.requireNonNull(app.focusOwner()), shiftTab));
+        GuiActionRunner.execute(() -> app.sendKey(assertNonNull(app.focusOwner()), shiftTab));
 
         awaitFocusOn(SongSettingsDialog.TITLE_FIELD);
 

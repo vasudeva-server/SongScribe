@@ -22,7 +22,6 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -31,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Named;
 
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Notes that carry a lyric, and the lyrics read back off a line, for tests that arrange words and
@@ -217,7 +217,7 @@ public final class LyricNotes {
     }
 
     public static SyllableText text(String raw) {
-        return Objects.requireNonNull(SyllableText.from(raw));
+        return assertNonNull(SyllableText.from(raw));
     }
 
     public static NoteElement syllable(String text, SyllableEnd end) {

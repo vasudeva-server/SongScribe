@@ -88,13 +88,13 @@ time, each pass in its own worktree.
 | Components | the inputs and the widgets of `ui/component` that a dialog reads, `SongDocument`, the key display of `ui` |
 | Score view | `ui/component/score`, the components of `ui/component` that the main window builds |
 | Playback | `ui/playback` |
-| Closing | rows 28e and 30 |
+| Closing | row 30 |
 
 **A lane takes the topmost of its rows that carry the *Independent* mark.** A row
 that waits for a row of another lane does not hold back the rows below it in its
 own lane.
 
-**Rows 28e and 30 run while no pass of another lane is open.**
+**Row 30 runs while no pass of another lane is open.**
 The UI rows read their types throughout, as *Dependencies up the table* states,
 so a change to one of those types reaches the files of every lane.
 
@@ -121,8 +121,7 @@ decides which free row of a lane is taken first. It does not make a row wait.
 - it extends or implements a type of that row: a subclass, or a type that is a
   `PrefsValue`;
 - the pass of that row moves code into or out of its types;
-- it is an aggregate, which holds or starts every system above it: rows
-  28e and 30.
+- it is an aggregate, which holds or starts every system above it: row 30.
 
 **A row that only reads a type of an unreviewed row does not wait.** Its pass
 reviews its system against that type as it is, and the later pass, when it changes
@@ -142,8 +141,7 @@ it is. The pass of the lower row, when it changes the type, corrects the upper
 row in the same pass. The two passes can run at the same time: the one that merges
 later corrects the conflict.
 
-The *Notes* cells do not name these types, which the UI rows read throughout:
-`RuntimeError` (row 30), and `Strings` and the utilities of row 28e.
+The *Notes* cells do not name `RuntimeError` (row 30), which the UI rows read throughout.
 
 Two consequences worth stating once:
 
@@ -237,8 +235,7 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 28e | Leaf utilities | `songscribe`: the generated `Strings` and `Version`, and `strings.properties`; `util`: `Copyable`, `Debounce`, `GraphicUtils`, `LogUtils`, `ModifierState`, `Utils` | 🔄 | Closing | *Independent.* This pass makes the message bus an object. The utilities are swept as encountered. |
-| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | Closing | After every row above it: it starts each of their systems, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
+| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | ⏳ | Closing | *Independent.* It starts the system of every other row, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked · - skipped: no pass takes the
 row, and no row waits for it

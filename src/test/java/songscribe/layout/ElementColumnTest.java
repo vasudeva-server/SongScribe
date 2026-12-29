@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -45,6 +44,7 @@ import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.NullGuards.assertNonNull;
 
 class ElementColumnTest extends UnitTest {
 
@@ -114,7 +114,7 @@ class ElementColumnTest extends UnitTest {
     void testAFlagIsChargedToANeighborOnlyWhereItOverlapsItOrTheColumnIsWidened(FacingCase facingCase) {
         var note = facingCase.newNote().get();
         var column = LineLayouts.bareColumn(note);
-        var flagBoundsSs = Objects.requireNonNull(StemGeometry.flagBBoxLocalSs(note, Beaming.UNBEAMED));
+        var flagBoundsSs = assertNonNull(StemGeometry.flagBBoxLocalSs(note, Beaming.UNBEAMED));
         var flag = new VerticalBand(flagBoundsSs.topSs(), flagBoundsSs.bottomSs())
             .shiftedBy(column.getPositionSs());
 

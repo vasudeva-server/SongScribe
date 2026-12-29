@@ -30,7 +30,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import javax.swing.JLabel;
@@ -72,6 +71,7 @@ import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
 import static songscribe.e2e.ScoreDriver.SECOND_LINE;
 import static songscribe.e2e.ScoreDriver.THIRD_LINE;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The preview element of note input.
@@ -507,7 +507,7 @@ class PreviewTest extends E2ETest {
         assertThat(hover).as("the preview has a place").isNotNull();
         assertThat(score.isGhostShowing()).as("a line shows the preview").isTrue();
 
-        return Objects.requireNonNull(hover);
+        return assertNonNull(hover);
     }
 
     @Test
@@ -758,7 +758,7 @@ class PreviewTest extends E2ETest {
 
     private static ElementType previewType() {
         return AppDriver.readOnEventThread(
-            () -> Objects.requireNonNull(ScoreDriver.previewManager().getPreviewElement()).getType());
+            () -> assertNonNull(ScoreDriver.previewManager().getPreviewElement()).getType());
     }
 
     @Test

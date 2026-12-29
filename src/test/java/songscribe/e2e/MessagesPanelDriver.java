@@ -27,7 +27,6 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import javax.swing.JButton;
@@ -56,6 +55,7 @@ import songscribe.ui.ToolTip;
 import songscribe.ui.component.ReportPanel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Drives the Messages panel, and reads it as a user sees it: the rows of its report list, the
@@ -172,7 +172,7 @@ final class MessagesPanelDriver {
         var list = reportList();
 
         return AppDriver.readOnEventThread(() -> {
-            var cell = Objects.requireNonNull(list.getCellBounds(index, index));
+            var cell = assertNonNull(list.getCellBounds(index, index));
             var location = list.getLocationOnScreen();
 
             return new Point(location.x + (int) cell.getCenterX(), location.y + (int) cell.getCenterY());

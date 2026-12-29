@@ -42,7 +42,7 @@ New per-document state on `Song` (all mutation-tracked, see §6):
 
 - `PaperSize` replaces `PageModel.Size` and offers a curated portrait-only list: **Letter, Legal, Tabloid, A3, A4, A5, B4, B5** (widths/heights in inches, following the existing `Size(double widthInches, double heightInches)` shape).
 
-- Physical units (inches) are the storage unit for paper geometry, matching the existing `*_INCHES` constants; `PageModel` is where physical units convert to document pixels, so conversion to `DocPx`/`Ss` happens there (`GraphicUtils.Unit.INCH`, `DocumentScale`).
+- Physical units (inches) are the storage unit for paper geometry, matching the existing `*_INCHES` constants; `PageModel` is where physical units convert to document pixels, so conversion to `DocPx`/`Ss` happens there (`LengthUnit.INCHES`, `DocumentScale`).
 
 - `PrefsKey.PAGE_SIZE` remains, but now means "paper size for **new** documents" (and legacy loads, §5). The `PreferencesDialog` radio group is unchanged apart from label wording if needed. Margins/mirrored get **no** prefs surface — new documents start from the fixed defaults above.
 
