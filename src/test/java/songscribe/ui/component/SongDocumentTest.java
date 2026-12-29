@@ -20,14 +20,22 @@
 
 package songscribe.ui.component;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
+import com.google.errorprone.annotations.MustBeClosed;
+import net.engio.mbassy.listener.Handler;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.UnitTest;
 import songscribe.dom.Ss;
+import songscribe.message.MessageSubscription;
+import songscribe.message.notification.DocumentWasSavedNotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,12 +43,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SongDocumentTest extends UnitTest {
 
     @Test
-    void testSaveToThatWritesTheSongMakesThatFileTheFileOfTheDocument(@TempDir Path directory) throws IOException {
+    void testASuccessfulSaveGivesTheDocumentTheFileAndLeavesItUnmodified(@TempDir Path directory) throws IOException {
         var document = SongDocument.blank();
         var file = directory.resolve("saved.musicxml").toFile();
         modify(document);
 
-        document.saveTo(file);
+        try (var saves = new SavedFileRecorder(document)) {
+            document.saveTo(file);
+
+            assertThat(saves.files()).containsExactly(file);
+        }
 
         assertThat(file).isFile();
         assertThat(document.getFile()).isEqualTo(file);
@@ -48,7 +60,7 @@ class SongDocumentTest extends UnitTest {
     }
 
     @Test
-    void testSaveToThatFailsKeepsTheFileOfTheDocument(@TempDir Path directory) throws IOException {
+    void testAFailedSaveKeepsTheFileAndTheModifiedState(@TempDir Path directory) throws IOException {
         var document = SongDocument.blank();
         var file = directory.resolve("saved.musicxml").toFile();
         document.saveTo(file);
@@ -63,5 +75,33 @@ class SongDocumentTest extends UnitTest {
     private static void modify(SongDocument document) {
         var song = document.getSong();
         song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
+    }
+
+    /** Records the file that a document names each time a save of a document is announced. */
+    private static final class SavedFileRecorder implements AutoCloseable {
+
+        private final SongDocument document;
+        private final MessageSubscription subscription;
+        private final List<@Nullable File> files = new ArrayList<>();
+
+        @MustBeClosed
+        SavedFileRecorder(SongDocument document) {
+            this.document = document;
+            subscription = new MessageSubscription(this);
+        }
+
+        @Handler
+        void documentWasSaved(DocumentWasSavedNotification notification) {
+            files.add(document.getFile());
+        }
+
+        List<@Nullable File> files() {
+            return files;
+        }
+
+        @Override
+        public void close() {
+            subscription.dispose();
+        }
     }
 }

@@ -79,7 +79,8 @@ public final class InsertionPointBanner extends JComponent {
 
     /**
      * The banner covers the whole frame, so from here on a lookup of the component under the mouse
-     * finds the banner and not the score. End each call with one {@link #drop}.
+     * finds the banner and not the score. End each call with one {@link #drop}. The score view must
+     * be in a window.
      */
     public void raise() {
         var layeredPane = scoreView.getRootPane().getLayeredPane();

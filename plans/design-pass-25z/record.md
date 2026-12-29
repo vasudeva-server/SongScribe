@@ -31,7 +31,7 @@ untriaged ones that *Findings claimed* names:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7 Review | ⏳ | n/a | — | |
+| 7 Review | ⏳ | n/a | — | The review is complete. 18 findings were fixed, and one more that the final check found. Changed: `Startup` measures its waits with `System.nanoTime()`; `SongDocument.saveTo` promises the order of the file and the message, with a test; `MacWindowControls` answers whether the title aligns after the window controls; the e2e start is attempted once for the process; `MessagesSplit` promises the width that the user gave. The advisor declined public visibility for `MainFrame.showWindow` and `openRequestedFiles` (`MainFrameAccess` stays), and decided the early return in `LineComponent.editDoubleClickedKeyChange`. Open: `CLAUDE.md:18` waits for the permission of the user. No test ran in the review. For step 8: two e2e methods are new in `MessagesPanelTest` (width after a theme change, focus); `MenuButtonTest` measures the face of a button from a capture, which was never tried; `SaveFileTest` and `OpenFileTest` have three new parameterized methods; `TitleBarTest`, `AboutDialogTest`, `PreviewTest` and `AppDriver` changed. |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |
 | 9 Close out | ⏳ | n/a | — | |
@@ -71,7 +71,7 @@ each turned out to be. Deleted from that file when claimed.
   is `SaveAction.SAVE_RULES`, which `SaveAsAction` also reads. `MainFrame.minimize` and `MainFrame.toggleZoom` own the state
   of the window, and their two actions call them. The user decided that Window > Minimize and Window > Zoom get no e2e
   test, because the system controls them: a test of the two stopped in a deadlock of the macOS window code of Java. Pass
-  24f added `SaveFileTest.testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState`.
+  24f added the case for Close Window of `SaveFileTest.testCancelOnTheUnsavedChangesQuestionKeepsTheSongAndItsModifiedState`.
 - `SongDocument` (`SongDocument.java:68`) builds the song's one `UndoHistory`.
   `MainFrame.java:913` and `RevertToSavedAction.java:64` (row 24g) are the only handlers of
   `ModifiedStateDidChangeNotification`.
@@ -194,6 +194,10 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested at step 9 to
 `plans/design-pass-register/carry-forward.md`, before this file is deleted.
+
+- **→ Pass 28e.** A text search finds `Objects.requireNonNull` in 24 files under `src/test/java`, which
+  `guides/conventions/null-handling.md:47` forbids in favor of a null guard. The review of pass 25z found them when it
+  corrected the one in `e2e/AppDriver`. Nobody opened the 24 files.
 
 ## Domain promises decided
 

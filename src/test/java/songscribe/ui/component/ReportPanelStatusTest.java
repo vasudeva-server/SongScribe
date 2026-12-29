@@ -98,7 +98,7 @@ class ReportPanelStatusTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("nextEventCases")
-    void testTheListedChangesLastUntilTheNextEditOrLoad(NextEventCase testCase) {
+    void testTheListedChangesLastUntilTheNextEditLoadUndoOrRedo(NextEventCase testCase) {
         // Made before the panel, which would also hear the edits that they are made from.
         var song = songToEdit();
         SongWasEditedNotification edit;

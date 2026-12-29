@@ -27,6 +27,8 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
@@ -37,6 +39,8 @@ import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Fixtures;
 import songscribe.Strings;
@@ -47,6 +51,7 @@ import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.action.SaveAsAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrameAccess;
 import songscribe.ui.dialog.SongSettingsDialog;
 
@@ -266,39 +271,36 @@ class OpenFileTest extends E2ETest {
         assertThat(app.currentFile()).as("the requested song replaces the blank one").isEqualTo(requestedFile);
     }
 
-    @Test
-    void testASongRequestedWhileTheSavePanelIsOpenOpensAfterThePanelCloses(@TempDir Path directory)
-        throws IOException, URISyntaxException {
-        score.newSong();
-        var openSong = currentSong();
-        var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
+    private record FilePanelCase(String description, Class<? extends UIAction> actionClass, Consumer<AppDriver> cancel) {
 
-        // The panel holds the event thread until it closes.
-        SwingUtilities.invokeLater(app.menuItemClick(
-            SaveAsAction.class.getSimpleName(), item -> item.getAction() instanceof SaveAsAction));
-        requestFromTheSystem(requestedFile);
-        assertThat(currentSong()).as("the song stays while the panel is open").isSameAs(openSong);
-
-        app.cancelSavePanel();
-        awaitCurrentFile(requestedFile);
-
-        assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testASongRequestedWhileTheOpenPanelIsOpenOpensAfterThePanelCloses(@TempDir Path directory)
-        throws IOException, URISyntaxException {
+    private static Stream<FilePanelCase> filePanelCases() {
+        return Stream.of(
+            new FilePanelCase("the save panel", SaveAsAction.class, AppDriver::cancelSavePanel),
+            new FilePanelCase("the open panel", OpenAction.class, AppDriver::cancelOpenPanel));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("filePanelCases")
+    void testASongRequestedWhileANativeFilePanelIsOpenOpensAfterThePanelCloses(
+        FilePanelCase testCase, @TempDir Path directory) throws IOException, URISyntaxException {
         score.newSong();
         var openSong = currentSong();
         var requestedFile = copyOf(SongFixture.THREE_NOTES, directory.resolve("requested.musicxml"));
+        var actionClass = testCase.actionClass();
 
         // The panel holds the event thread until it closes.
         SwingUtilities.invokeLater(app.menuItemClick(
-            OpenAction.class.getSimpleName(), item -> item.getAction() instanceof OpenAction));
+            actionClass.getSimpleName(), item -> actionClass.isInstance(item.getAction())));
         requestFromTheSystem(requestedFile);
         assertThat(currentSong()).as("the song stays while the panel is open").isSameAs(openSong);
 
-        app.cancelOpenPanel();
+        testCase.cancel().accept(app);
         awaitCurrentFile(requestedFile);
 
         assertThat(app.currentFile()).as("the requested song opens").isEqualTo(requestedFile);

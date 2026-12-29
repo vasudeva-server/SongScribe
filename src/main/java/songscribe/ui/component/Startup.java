@@ -22,7 +22,6 @@ package songscribe.ui.component;
 
 import java.io.File;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -85,7 +84,7 @@ public final class Startup {
     private void launch(String[] args) {
         try {
             splashWindow.showSplash();
-            var splashShownAt = Instant.now();
+            var splashShownNanos = System.nanoTime();
 
             // Start MIDI init on a daemon thread so it runs in parallel with font
             // installation and window construction.
@@ -110,7 +109,7 @@ public final class Startup {
             }
 
             var gate = new Thread(
-                () -> runStartupGate(splashShownAt, midiReadyLatch, () -> reveal(mainFrame, startupAction)),
+                () -> runStartupGate(splashShownNanos, midiReadyLatch, () -> reveal(mainFrame, startupAction)),
                 "startup-gate"
             );
             gate.setDaemon(true);
@@ -146,12 +145,12 @@ public final class Startup {
      * Runs on the {@code "startup-gate"} thread. The splash never flashes by, and a broken MIDI
      * device never stops the window from appearing.
      */
-    private static void runStartupGate(Instant splashShownAt, CountDownLatch midiReadyLatch, Runnable reveal) {
+    private static void runStartupGate(long splashShownNanos, CountDownLatch midiReadyLatch, Runnable reveal) {
         try {
-            Thread.sleep(remaining(MIN_SPLASH_DURATION, splashShownAt));
+            Thread.sleep(remaining(MIN_SPLASH_DURATION, splashShownNanos));
         } catch (InterruptedException ignored) {}
 
-        var midiWait = remaining(MIDI_INIT_TIMEOUT, splashShownAt);
+        var midiWait = remaining(MIDI_INIT_TIMEOUT, splashShownNanos);
 
         try {
             midiReadyLatch.await(midiWait.toMillis(), TimeUnit.MILLISECONDS);
@@ -199,14 +198,9 @@ public final class Startup {
         return dummy;
     }
 
-    private static Duration remaining(Duration limit, Instant start) {
-        var left = limit.minus(Duration.between(start, Instant.now()));
+    private static Duration remaining(Duration limit, long startNanos) {
+        var left = limit.minusNanos(System.nanoTime() - startNanos);
 
-        if (left.isNegative()) {
-            return Duration.ZERO;
-        }
-
-        // Instant.now() is the wall clock, which can step back and leave more than the limit.
-        return left.compareTo(limit) > 0 ? limit : left;
+        return left.isNegative() ? Duration.ZERO : left;
     }
 }

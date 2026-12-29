@@ -43,12 +43,17 @@ import songscribe.ui.UIUtils;
 import songscribe.util.GraphicUtils;
 import songscribe.util.Utils;
 
+/**
+ * The window that covers the wait while the application starts.
+ *
+ * <p>EDT only.
+ */
 public class SplashWindow extends JWindow {
 
     private static @Nullable BufferedImage cachedSplashImage = null;
     private static final Color bg = FlatLafKey.SPLASH_WINDOW_BACKGROUND.get();
 
-    private final JPanel contentPanel = createContentPanel();
+    private final JPanel contentPanel = createContentPanel(null);
 
     public SplashWindow() {
         super((Frame) null);
@@ -64,10 +69,7 @@ public class SplashWindow extends JWindow {
         return cachedSplashImage;
     }
 
-    public static JPanel createContentPanel() {
-        return createContentPanel(null);
-    }
-
+    /** @param extraContent shown below the version; {@code null} for a panel with no extra content */
     public static JPanel createContentPanel(@Nullable JComponent extraContent) {
         var image = splashImage();
         var content = new JPanel(new BorderLayout()) {

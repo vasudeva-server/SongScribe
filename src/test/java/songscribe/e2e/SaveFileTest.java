@@ -25,6 +25,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 
@@ -33,6 +35,8 @@ import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.io.SongFormat;
@@ -223,46 +227,54 @@ class SaveFileTest extends E2ETest {
         assertThat(undo.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
     }
 
-    @Test
-    void testCancelOnRevertToSavedKeepsTheEditTheModifiedMarkAndTheUndoStep(@TempDir Path directory) {
+    private record DismissalCase(String description, Consumer<JOptionPaneFixture> dismiss) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private Stream<DismissalCase> dismissalCases() {
+        return Stream.of(
+            new DismissalCase("Cancel", dialogs::pressCancel),
+            new DismissalCase("Escape", dialogs::pressEscape));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dismissalCases")
+    void testCancelOrEscapeOnRevertToSavedKeepsTheEditTheModifiedMarkAndTheUndoStep(
+        DismissalCase testCase, @TempDir Path directory) {
         var cleanTitle = editAfterASave(directory);
 
-        dialogs.pressCancel(revertConfirmation());
+        testCase.dismiss().accept(revertConfirmation());
 
-        requireTheEditAfterTheSave(cleanTitle, "Cancel on Revert to Saved");
+        requireTheEditAfterTheSave(cleanTitle, testCase + " on Revert to Saved");
     }
 
-    @Test
-    void testEscapeOnRevertToSavedKeepsTheEditTheModifiedMarkAndTheUndoStep(@TempDir Path directory) {
-        var cleanTitle = editAfterASave(directory);
+    private record UnsavedChangesCase(String description, Class<? extends UIAction> actionClass) {
 
-        dialogs.pressEscape(revertConfirmation());
-
-        requireTheEditAfterTheSave(cleanTitle, "Escape on Revert to Saved");
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testCancelOnTheUnsavedChangesQuestionOfNewKeepsTheSongAndItsModifiedState() {
-        score.newSong();
-        commitPlace(UNSAVED_PLACE);
-        var song = AppDriver.readOnEventThread(score::song);
-
-        var saveChanges = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
-        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
-        dialogs.pressCancel(saveChanges);
-
-        assertThat(AppDriver.readOnEventThread(score::song)).as("the same song is open").isSameAs(song);
-        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
+    private static Stream<UnsavedChangesCase> unsavedChangesCases() {
+        return Stream.of(
+            new UnsavedChangesCase("File > New", NewAction.class),
+            new UnsavedChangesCase("File > Close Window", QuitAction.class));
     }
 
-    @Test
-    void testCancelOnTheUnsavedChangesQuestionOfCloseWindowKeepsTheSongAndItsModifiedState() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unsavedChangesCases")
+    void testCancelOnTheUnsavedChangesQuestionKeepsTheSongAndItsModifiedState(UnsavedChangesCase testCase) {
         score.newSong();
         commitPlace(UNSAVED_PLACE);
         var song = AppDriver.readOnEventThread(score::song);
 
         var saveChanges = dialogs.awaitAlertFromMenu(
-            "File > Close Window", item -> item.getAction() instanceof QuitAction);
+            testCase.description(), item -> testCase.actionClass().isInstance(item.getAction()));
         saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
         dialogs.pressCancel(saveChanges);
 

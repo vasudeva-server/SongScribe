@@ -363,8 +363,6 @@ class PreviewTest extends E2ETest {
         app.pause();
 
         assertThat(score.isGhostShowing()).as("the preview shows after the mouse moves").isTrue();
-
-        app.restoreWindow();
     }
 
     @Test

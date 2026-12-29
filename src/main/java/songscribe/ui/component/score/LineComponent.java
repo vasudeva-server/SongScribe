@@ -517,12 +517,14 @@ public class LineComponent extends ScoreComponent
 
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
         var target = new LayoutHitTester(requireLayoutResult()).hitTestKeyEdit(layoutXSs(e.getX()));
+
+        if (target == null) {
+            return false;
+        }
+
         var mainFrame = MainFrame.of(this);
 
         switch (target) {
-            case null -> {
-                return false;
-            }
             case KeyEditTarget.LineKey(var keyLine) ->
                 KeyChangeDialogController.editLineKey(mainFrame, keyLine);
             case KeyEditTarget.MidLine(var keyChange) ->

@@ -28,7 +28,6 @@ import com.apple.eawt.FullScreenAdapter;
 import com.apple.eawt.FullScreenUtilities;
 import com.apple.eawt.event.FullScreenEvent;
 import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
-import com.formdev.flatlaf.util.SystemInfo;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
@@ -47,15 +46,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class TitleBarTest extends E2ETest {
 
-    private static final int MACOS_TAHOE_VERSION = 26;
-
     /** macOS animates the change to and from full screen. */
     private static final int FULL_SCREEN_TIMEOUT_MS = 10_000;
 
     @Test
     void testTheTitleStartsAfterTheWindowControlsExceptInFullScreen() {
-        assumeTrue(SystemInfo.isMacOS
-            && SystemInfo.osVersion >= SystemInfo.toVersion(MACOS_TAHOE_VERSION, 0, 0, 0));
+        assumeTrue(MacWindowControls.alignsTitleAfterControls());
         score.newSong();
 
         var controlsRightEdge = AppDriver.readOnEventThread(

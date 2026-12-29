@@ -20,19 +20,22 @@
 
 package songscribe.ui.platform.mac;
 
+import com.formdev.flatlaf.util.SystemInfo;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Measures the macOS window controls — the close, minimize and zoom buttons in the top-left
- * corner of every standard window — by asking the running system, because their geometry
- * changes between macOS releases.
+ * Where macOS puts the window controls — the close, minimize and zoom buttons in the top-left
+ * corner of every standard window — and the title beside them. Both change between macOS
+ * releases, so the answers come from the running system.
  * <p>
- * <b>FlatLaf cannot supply this number.</b>
+ * <b>FlatLaf cannot supply the edge of the controls.</b>
  * {@code FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS} reports the strip the
  * controls sit in, padded by a trailing inset, with {@code x} as 0 so the inset cannot be
  * subtracted back out. Do not replace this class with that property.
  */
 public final class MacWindowControls {
+
+    private static final int MACOS_TAHOE_VERSION = 26;
 
     private static final long NS_WINDOW_ZOOM_BUTTON = 2;
 
@@ -48,6 +51,17 @@ public final class MacWindowControls {
     private static @Nullable Double measuredZoomControlRightEdge = null;
 
     private MacWindowControls() {
+    }
+
+    /**
+     * From macOS Tahoe on, macOS aligns the title of a window after the window controls instead of
+     * in the center, and makes the title bar taller.
+     *
+     * @return {@code false} on a system other than macOS
+     */
+    public static boolean alignsTitleAfterControls() {
+        return SystemInfo.isMacOS &&
+            SystemInfo.osVersion >= SystemInfo.toVersion(MACOS_TAHOE_VERSION, 0, 0, 0);
     }
 
     /**

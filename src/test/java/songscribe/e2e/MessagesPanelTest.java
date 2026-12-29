@@ -37,6 +37,7 @@ import javax.swing.KeyStroke;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.JListFixture;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -48,6 +49,8 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.score.LineComponent;
@@ -76,13 +79,23 @@ class MessagesPanelTest extends E2ETest {
     /** The index of a note that a test inserts at the end of {@link SongFixture#NOTE_OPEN_REPEAT_REST}. */
     private static final int NOTE_AFTER_REST = 3;
 
+    private static final int DIVIDER_DRAG_PX = 60;
+
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
     private final UndoDriver undo = new UndoDriver(app);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
 
+    private int storedPanelWidth = 0;
+
+    @BeforeEach
+    void storeThePanelWidth() {
+        storedPanelWidth = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.MESSAGES_PANEL_WIDTH));
+    }
+
     @AfterEach
-    void forgetTheOpenedFile() {
+    void restoreThePanelWidthAndForgetTheOpenedFile() {
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.MESSAGES_PANEL_WIDTH, storedPanelWidth));
         app.forgetCurrentFile();
     }
 
@@ -586,6 +599,48 @@ class MessagesPanelTest extends E2ETest {
 
         toggleWith(control);
         assertControlsFollow(false, "after the control hides the panel");
+    }
+
+    @Test
+    void testThePanelShowsAgainAtTheWidthThatTheUserGaveItAfterAThemeChange() {
+        score.newSong();
+        panel.showMessagesPanel();
+
+        appearance.restoringAppearance(() -> {
+            // Two switches change the theme whatever the first one was.
+            appearance.switchTo(Appearance.LIGHT);
+            appearance.switchTo(Appearance.DARK);
+
+            var widthBeforeDrag = panel.panelWidth();
+            panel.widenPanelWithDividerBy(DIVIDER_DRAG_PX);
+            var widthAfterDrag = panel.panelWidth();
+            assertThat(widthAfterDrag).as("the drag of the divider widens the panel").isGreaterThan(widthBeforeDrag);
+
+            panel.hideMessagesPanel();
+            panel.showMessagesPanel();
+
+            assertThat(panel.panelWidth()).as("the panel shows again at the width after the drag")
+                .isEqualTo(widthAfterDrag);
+        });
+    }
+
+    @Test
+    void testTheScoreTakesTheFocusFromAPanelThatHidesAndKeepsItWhenThePanelShows() {
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
+        panel.showMessagesPanel();
+
+        panel.clickRow(0);
+        assertThat(app.focusOwner()).as("a click on a row gives the focus to the list of the panel")
+            .isSameAs(panel.reportList());
+
+        var scoreView = AppDriver.readOnEventThread(ScoreDriver::scoreView);
+        panel.hideMessagesPanel();
+        app.robot().waitForIdle();
+        assertThat(app.focusOwner()).as("the score takes the focus from the panel that hides").isSameAs(scoreView);
+
+        panel.showMessagesPanel();
+        app.robot().waitForIdle();
+        assertThat(app.focusOwner()).as("the score keeps the focus when the panel shows").isSameAs(scoreView);
     }
 
     @Test

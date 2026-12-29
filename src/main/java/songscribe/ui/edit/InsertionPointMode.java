@@ -133,7 +133,7 @@ public final class InsertionPointMode {
         return pending != null;
     }
 
-    /** Call only while no placement is pending. */
+    /** Call only while no placement is pending and the score view is in a window. */
     public void enter(Client client) {
         var placement = new PendingPlacement(client, new InsertionPointBanner(scoreView, client.bannerText()));
         pending = placement;

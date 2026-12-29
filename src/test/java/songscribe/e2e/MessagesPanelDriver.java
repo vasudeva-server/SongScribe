@@ -32,9 +32,11 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JToolTip;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.text.JTextComponent;
 
 import org.assertj.swing.core.GenericTypeMatcher;
@@ -94,6 +96,28 @@ final class MessagesPanelDriver {
 
     boolean isMessagesPanelVisible() {
         return AppDriver.readOnEventThread(() -> AppDriver.mainFrame().getMessagesSplit().isMessagesPanelVisible());
+    }
+
+    int panelWidth() {
+        var list = reportList();
+
+        return AppDriver.readOnEventThread(
+            () -> SwingUtilities.getAncestorOfClass(ReportPanel.class, list).getWidth());
+    }
+
+    /** The panel must show. */
+    void widenPanelWithDividerBy(int distancePx) {
+        var list = reportList();
+        var from = AppDriver.readOnEventThread(() -> {
+            // A theme change replaces the divider, so each drag looks it up again.
+            var splitPane = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, list);
+            var divider = ((BasicSplitPaneUI) splitPane.getUI()).getDivider();
+            var location = divider.getLocationOnScreen();
+
+            return new Point(location.x + divider.getWidth() / 2, location.y + divider.getHeight() / 2);
+        });
+
+        app.drag(from, new Point(from.x - distancePx, from.y));
     }
 
     JList<?> reportList() {

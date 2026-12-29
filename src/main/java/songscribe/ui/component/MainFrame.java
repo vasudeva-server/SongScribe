@@ -724,19 +724,10 @@ public class MainFrame extends JFrame {
      */
     private final class TitlePanel extends ToolbarSurfacePanel {
 
-        private static final int MACOS_TAHOE_VERSION = 26;
-
-        /**
-         * That release left-aligns the title and makes the title bar taller; the app draws its own
-         * title there, so it must follow.
-         */
-        private static final boolean IS_MACOS_TAHOE_OR_LATER = SystemInfo.isMacOS &&
-            SystemInfo.osVersion >= SystemInfo.toVersion(MACOS_TAHOE_VERSION, 0, 0, 0);
-
         private static final int MAC_TITLE_BAR_HEIGHT_PRE_TAHOE = 28;
         private static final int MAC_TITLE_BAR_HEIGHT_TAHOE = 32;
 
-        private static final int MAC_TITLE_BAR_HEIGHT = IS_MACOS_TAHOE_OR_LATER
+        private static final int MAC_TITLE_BAR_HEIGHT = MacWindowControls.alignsTitleAfterControls()
             ? MAC_TITLE_BAR_HEIGHT_TAHOE
             : MAC_TITLE_BAR_HEIGHT_PRE_TAHOE;
 
@@ -754,7 +745,7 @@ public class MainFrame extends JFrame {
             super(new BorderLayout());
             setPreferredSize(new Dimension(0, MAC_TITLE_BAR_HEIGHT));
 
-            var alignment = IS_MACOS_TAHOE_OR_LATER
+            var alignment = MacWindowControls.alignsTitleAfterControls()
                 ? SwingConstants.LEADING
                 : SwingConstants.CENTER;
 
@@ -799,7 +790,7 @@ public class MainFrame extends JFrame {
 
         /** Call once, on the event dispatch thread, after the window is visible. */
         private void followWindowControls() {
-            if (!IS_MACOS_TAHOE_OR_LATER) {
+            if (!MacWindowControls.alignsTitleAfterControls()) {
                 return;
             }
 

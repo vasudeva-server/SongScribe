@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.Optional;
@@ -29,9 +30,7 @@ import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
-import com.formdev.flatlaf.util.UIScale;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
@@ -67,8 +66,6 @@ class MenuButtonTest extends E2ETest {
 
     /** A menu that a click wrongly opens again is on the screen before this ends. */
     private static final int REOPENING_MS = 500;
-
-    private static final String TOOLBAR_FACE_INSETS_KEY = "Button.toolbar.spacingInsets";
 
     private final AppearanceDriver appearance = new AppearanceDriver(app);
     private final DialogDriver dialogs = new DialogDriver(app);
@@ -168,14 +165,9 @@ class MenuButtonTest extends E2ETest {
         // The staff annotation button is enabled only while an element is selected.
         score.selectNote(SongFixture.THREE_NOTES.at(Place.BARE_NOTE));
         makeRoomBelowTheMainWindow();
-        var faceLeft = AppDriver.readOnEventThread(
-            () -> UIScale.scale(UIManager.getInsets(TOOLBAR_FACE_INSETS_KEY).left));
-        assertThat(faceLeft).as("the face starts inside the edge of the button").isGreaterThan(0);
 
-        assertThat(menuLeftFrom(zoomButton())).as("the left edge of the zoom menu").isEqualTo(faceLeft);
-        assertThat(menuLeftFrom(staffAnnotationButton()))
-            .as("the left edge of the staff annotation menu")
-            .isEqualTo(faceLeft);
+        assertMenuStartsAtTheFaceOf(zoomButton(), "zoom");
+        assertMenuStartsAtTheFaceOf(staffAnnotationButton(), "staff annotation");
     }
 
     @Test
@@ -219,6 +211,25 @@ class MenuButtonTest extends E2ETest {
             .map(JMenuItem.class::cast)
             .findFirst()
             .orElseThrow());
+    }
+
+    private void assertMenuStartsAtTheFaceOf(AbstractButton button, String buttonName) {
+        var faceLeft = faceLeftOf(button);
+        assertThat(faceLeft)
+            .as("the face of the %s button starts inside the edge of the button", buttonName)
+            .isGreaterThan(0);
+        assertThat(menuLeftFrom(button)).as("the left edge of the %s menu", buttonName).isEqualTo(faceLeft);
+    }
+
+    /** The left edge of the painted face of {@code button}, measured from that of the button. */
+    private int faceLeftOf(AbstractButton button) {
+        // A toolbar button paints its face only while the mouse is over it or it is selected.
+        app.robot().moveMouse(button);
+        app.robot().waitForIdle();
+        var image = PixelCapture.capture(button);
+        var middleRow = new Rectangle(0, image.getHeight() / 2, image.getWidth(), 1);
+
+        return PixelCapture.inkBounds(image, middleRow).x;
     }
 
     /** The left edge of the open menu of {@code button}, measured from that of the button. */

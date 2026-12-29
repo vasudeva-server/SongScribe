@@ -37,7 +37,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -97,15 +96,18 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * test can otherwise read a half-changed song. Every other method moves to that thread itself,
  * except {@link #mainFrame()}, {@link #actions()} and the methods that answer one of its commands.
  * <p>
- * The main window is built once for the process, and MIDI is open from then on. Each driver holds
- * the robot's screen lock until {@link #cleanUp}, and the next driver cannot be created before
- * then.
+ * The start of the application is attempted once for the process, with the first driver. When it
+ * succeeds, the main window lives and MIDI stays open for the rest of the run. When it does not,
+ * the creation of every driver fails, with the first failure as the cause.
+ * <p>
+ * Each driver holds the robot's screen lock until {@link #cleanUp}, and the next driver cannot be
+ * created before then.
  */
 final class AppDriver {
 
     /** A driver must exist, because the main window is built with the first one. */
     static MainFrame mainFrame() {
-        return Objects.requireNonNull(builtFrame, "no driver has built the main window");
+        return requireStarted().frame();
     }
 
     /** A driver must exist, because the main window is built with the first one. */
@@ -337,27 +339,51 @@ final class AppDriver {
 
     private static final int WINDOW_RESTORE_TIMEOUT_MS = 5_000;
 
-    private static boolean frameInitialized = false;
+    /** The result of the one attempt to start the application. */
+    private sealed interface StartResult {
 
-    private static @Nullable MainFrame builtFrame = null;
+        /** The main window is on the screen, and MIDI is open. */
+        record Started(MainFrame frame, Rectangle startBounds) implements StartResult {}
 
-    private static Rectangle startWindowBounds = new Rectangle();
+        record Failed(Throwable failure) implements StartResult {}
+    }
+
+    /** {@code null} means that no driver has been created. */
+    private static @Nullable StartResult startResult = null;
 
     private final Robot robot;
     private final FrameFixture window;
 
     AppDriver() {
-        initMainFrame();
+        startOnce();
+        var frame = AppDriver.mainFrame();
 
         robot = BasicRobot.robotWithCurrentAwtHierarchy();
-        window = new FrameFixture(robot, AppDriver.mainFrame());
+        window = new FrameFixture(robot, frame);
     }
 
-    private static synchronized void initMainFrame() {
-        if (frameInitialized) {
+    private static StartResult.Started requireStarted() {
+        return switch (startResult) {
+            case null -> throw new IllegalStateException("no driver has built the main window");
+            case StartResult.Started started -> started;
+            case StartResult.Failed(var failure) ->
+                throw new IllegalStateException("The application did not start", failure);
+        };
+    }
+
+    private static synchronized void startOnce() {
+        if (startResult != null) {
             return;
         }
 
+        try {
+            startResult = start();
+        } catch (Throwable failure) {
+            startResult = new StartResult.Failed(failure);
+        }
+    }
+
+    private static StartResult.Started start() {
         OptionDialogs.setSuppressDialogs(false);
         FailOnThreadViolationRepaintManager.install();
         OpenDialogGuard.install();
@@ -366,7 +392,7 @@ final class AppDriver {
         var midiReady = MidiController.openMidiAsync(
             error -> LoggerFactory.getLogger(AppDriver.class).warn("Startup error: {}", error));
 
-        builtFrame = GuiActionRunner.execute(() -> {
+        var frame = readOnEventThread(() -> {
             SongScribe.initMinimalTheme();
             return SongScribe.buildMainWindow();
         });
@@ -376,9 +402,9 @@ final class AppDriver {
         ResultTracker.showRunLog();
 
         requireMidi(midiReady);
-        GuiActionRunner.execute(() -> MainFrameAccess.showWindow(AppDriver.mainFrame()));
-        startWindowBounds = readOnEventThread(() -> AppDriver.mainFrame().getBounds());
-        frameInitialized = true;
+        GuiActionRunner.execute(() -> MainFrameAccess.showWindow(frame));
+
+        return new StartResult.Started(frame, readOnEventThread(frame::getBounds));
     }
 
     private static void requireMidi(CountDownLatch midiReady) {
@@ -400,29 +426,29 @@ final class AppDriver {
      * that to every later method, and the size of the score's view depends on it.
      */
     void restoreWindow() {
-        GuiActionRunner.execute(() -> {
-            var frame = AppDriver.mainFrame();
+        var started = requireStarted();
+        var frame = started.frame();
+        var startBounds = started.startBounds();
 
+        GuiActionRunner.execute(() -> {
             if (frame.getExtendedState() != Frame.NORMAL) {
                 frame.setExtendedState(Frame.NORMAL);
             }
         });
         robot.waitForIdle();
-        GuiActionRunner.execute(() -> AppDriver.mainFrame().setBounds(startWindowBounds));
+        GuiActionRunner.execute(() -> frame.setBounds(startBounds));
 
         // macOS ends the window zoom after setExtendedState returns, and can then move the window
         // to the bounds it had before the zoom.
-        Pause.pause(new Condition("the main window returns to its start bounds " + startWindowBounds) {
+        Pause.pause(new Condition("the main window returns to its start bounds " + startBounds) {
             @Override
             public boolean test() {
                 return readOnEventThread(() -> {
-                    var frame = AppDriver.mainFrame();
-
-                    if (frame.getBounds().equals(startWindowBounds)) {
+                    if (frame.getBounds().equals(startBounds)) {
                         return true;
                     }
 
-                    frame.setBounds(startWindowBounds);
+                    frame.setBounds(startBounds);
                     return false;
                 });
             }

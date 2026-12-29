@@ -35,7 +35,8 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 
 /**
- * The score beside the Messages panel, which can be shown and hidden.
+ * The score beside the Messages panel, which can be shown and hidden. The panel shows at the width
+ * that the user last gave it, also after a change of the theme.
  *
  * <p>EDT only.
  */

@@ -35,6 +35,7 @@ import songscribe.io.SongFormat;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
+import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.undo.UndoHistory;
 
 /**
@@ -111,14 +112,17 @@ public final class SongDocument {
         return SongFormat.nameWithoutExtension(file);
     }
 
-    /** The file name, without an extension, that a save offers when the user chooses the file. */
+    /** Has no extension. */
     public String suggestedFileName() {
         return file == null ? song.getMetadata().suggestedFileName() : displayName();
     }
 
     /**
-     * Writes the song to {@code savedFile}. The file of the document and its saved state change only
-     * when the write succeeds.
+     * @throws IOException when {@code savedFile} cannot be written; {@link #getFile()} and the modified
+     *     state of the song are then unchanged
+     * @effects {@link #getFile()} is {@code savedFile}, and the song is unmodified
+     * @effects posts one {@link DocumentWasSavedNotification}, whose subscribers already read
+     *     {@code savedFile} from {@link #getFile()}
      */
     public void saveTo(File savedFile) throws IOException {
         SongFileWriter.write(song, savedFile);

@@ -17,6 +17,7 @@ Read `ChangeReport` first.
 - `ReaderChanges`
 - `songscribe.report`
 - `ReportPanel`
+- `MessagesSplit`
 - `ReportStatus`
 - `ToggleMessagesAction`
 

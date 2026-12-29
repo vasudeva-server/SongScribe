@@ -73,7 +73,7 @@ var pitched = StaffElementFactory.createNote(staffPosition, upper);
 - Take a `MainFrame` as a constructor or factory parameter, build one in the test with
   `MockEnvHelper.setupMockEnv()`, and assert against the model or the return value, never against
   the mock.
-- Never `mockStatic(MainFrame.class)`; code under test that needs the frame takes it as a parameter.
+- Never `mockStatic(MainFrame.class)`; code under test that needs the frame takes it as a parameter, except a component of the score, which finds its window with `MainFrame.of`.
 
 ## AssertJ null checks and NullAway
 
