@@ -100,6 +100,7 @@ val generateVersion = tasks.register("generateVersion") {
             """
             // This is an auto generated code. DO NOT MODIFY!
             package songscribe;
+            /** The version of this build of the application. */
             public final class Version {
                 public static final String PUBLIC_VERSION = "$version";
                 private Version() {}

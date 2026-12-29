@@ -115,7 +115,8 @@ public final class Song {
 
     /**
      * A song with no lines, in a load until {@link #openForEditing}: a change records nothing
-     * for undo and posts nothing, and a reported change goes into the load's report.
+     * for undo and reaches no {@link EditListener}, and a reported change goes into the load's
+     * report.
      */
     static LoadSession newInLoad(StoredLayout storedLayout) {
         return new LoadSession(load -> new Song(load, storedLayout));
@@ -539,10 +540,10 @@ public final class Song {
     }
 
     /**
-     * Brackets nest: one {@link SongDidChangeNotification} carries all the changes, and it is
-     * posted only when the outermost bracket closes. A {@code body} that throws closes the bracket
-     * without running the modification rules over the half-applied edit. During a load,
-     * {@code body} runs with no bracket, and nothing is recorded or posted.
+     * Brackets nest: the song's {@link EditListener} receives all the changes as one edit, only
+     * when the outermost bracket closes. A {@code body} that throws closes the bracket without
+     * running the modification rules over the half-applied edit. During a load, {@code body} runs
+     * with no bracket, nothing is recorded, and no listener is reached.
      *
      * <p>Every state change {@code body} makes must be recorded as a {@link Mutation} in this
      * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it. Undo
@@ -556,9 +557,8 @@ public final class Song {
      * outermost bracket with {@link #edit}. A change that {@code body}
      * makes to state outside the song goes through {@link #whenAccepted}.
      *
-     * @effects a refused edit leaves the song as it was before the outermost bracket opened, posts
-     *     no {@link SongDidChangeNotification}, and posts one
-     *     {@link songscribe.message.notification.EditWasRefusedNotification}
+     * @effects a refused edit leaves the song as it was before the outermost bracket opened, and
+     *     reaches {@link EditListener#refused} once and no other method of the listener
      * @effects after a refused edit, the song holds the same element objects as before it, not
      *     copies. The selection finds a selected mark by its element, so a copy would lose it
      */

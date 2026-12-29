@@ -30,6 +30,10 @@ public final class BundledImages {
 
     private BundledImages() {}
 
+    /**
+     * @param path the classpath path of the image, with a leading slash. An image that is missing
+     *             or cannot be read is fatal.
+     */
     public static BufferedImage read(String path) {
         try (var stream = BundledImages.class.getResourceAsStream(path)) {
             if (stream == null) {

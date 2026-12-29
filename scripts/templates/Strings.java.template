@@ -4,6 +4,7 @@ package songscribe;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
+/** The strings of the user interface, from {@code strings.properties}. */
 public final class Strings {
     private static final ResourceBundle BUNDLE =
         ResourceBundle.getBundle("songscribe.strings");

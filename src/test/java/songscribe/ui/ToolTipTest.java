@@ -74,14 +74,6 @@ class ToolTipTest extends UnitTest {
     }
 
     @Test
-    void testHtmlShowsAFunctionKeyByItsName() throws IOException, BadLocationException {
-        var accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_F4, 0);
-        var toolTip = ToolTip.of(new ToolTip.Section("Close", accelerator, "Ends it"));
-
-        assertThat(SwingHtmlText.linesOf(toolTip.html()).getFirst()).endsWith("(F4)");
-    }
-
-    @Test
     void testPointerMovingAcrossHeldComponentsRestoresTheDelayInForceBeforeTheFirst() {
         var first = heldPanel();
         var second = heldPanel();

@@ -39,9 +39,10 @@ final class KeyType {
     private KeyType() {}
 
     /**
+     * A pattern takes at most three arguments, numbered from 0 with no gap. Any other pattern
+     * fails the build.
+     *
      * @return the type, such as {@code BinaryKey<Number, Object>}
-     * @throws InvalidPropertiesException when the pattern has more arguments than there are types,
-     *     or skips an argument index
      */
     static String of(String key, String pattern) {
         var numericByIndex = new TreeMap<Integer, Boolean>();

@@ -23,7 +23,10 @@ import javax.swing.UIManager;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 
-/** The SVG icons that ship with the application, sized by their longer side. */
+/**
+ * The SVG icons that ship with the application, sized by their longer side. A filename names a
+ * file in the bundled {@code icons} directory.
+ */
 public final class SvgIcons {
 
     private static final FlatSVGIcon.ColorFilter THEME_AWARE_FILTER =

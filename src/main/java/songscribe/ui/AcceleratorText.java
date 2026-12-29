@@ -42,6 +42,12 @@ public final class AcceleratorText {
                 return SystemInfo.isMacOS ? "⌥" : "Alt+";
             }
         },
+        SHIFT(InputEvent.SHIFT_DOWN_MASK) {
+            @Override
+            String text() {
+                return SystemInfo.isMacOS ? "⇧" : "Shift+";
+            }
+        },
         META(InputEvent.META_DOWN_MASK) {
             @Override
             String text() {
@@ -50,12 +56,6 @@ public final class AcceleratorText {
                 }
 
                 return SystemInfo.isLinux ? "Meta+" : "Win+";
-            }
-        },
-        SHIFT(InputEvent.SHIFT_DOWN_MASK) {
-            @Override
-            String text() {
-                return SystemInfo.isMacOS ? "⇧" : "Shift+";
             }
         };
 
@@ -70,7 +70,13 @@ public final class AcceleratorText {
 
     private AcceleratorText() {}
 
-    /** The modifiers, then the key. */
+    /**
+     * On macOS the symbols of the modifiers are in the order of the menu bar: Control, Option,
+     * Shift, Command.
+     *
+     * <p>A key whose character is not known from its code is written by its name or symbol, so F4
+     * reads "F4" and never the character that has the same code.
+     */
     public static String of(KeyStroke key) {
         return modifiers(key) + keyName(key);
     }

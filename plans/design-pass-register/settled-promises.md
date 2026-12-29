@@ -509,6 +509,8 @@ when the user changes the decision.
   visible face of the button, the rounded area that turns gray or blue, and not at the invisible edge of the button.
 - The accidental group of the toolbar has four buttons: double flat, flat, natural and sharp. The double sharp
   is only in the Accidental menu and on its shortcut.
+- On macOS, a tooltip shows the symbols of a shortcut in the order of the menu bar: Control, Option, Shift,
+  Command. Redo is ⇧⌘Z.
 
 **Undo names**
 

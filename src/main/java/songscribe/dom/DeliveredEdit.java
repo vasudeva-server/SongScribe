@@ -52,8 +52,7 @@ public final class DeliveredEdit {
      *
      * <p>Exactly inverts {@link #redo}.
      *
-     * @effects posts one {@link songscribe.message.notification.EditWasReplayedNotification},
-     *     carrying the inverse changes
+     * @effects reaches {@link EditListener#replayed} of the song once, with the inverse changes
      * @throws RuntimeException if a change cannot be applied — an index it names no longer
      *                          exists, or an element it names is gone. This means the edit was
      *                          undone out of turn; the song is then part way through the edit, and
@@ -70,8 +69,8 @@ public final class DeliveredEdit {
      *
      * <p>Exactly inverts {@link #undo}.
      *
-     * @effects posts one {@link songscribe.message.notification.EditWasReplayedNotification},
-     *     carrying the re-applied changes
+     * @effects reaches {@link EditListener#replayed} of the song once, with the re-applied
+     *     changes
      * @throws RuntimeException under the conditions given for {@link #undo}
      */
     public void redo() {

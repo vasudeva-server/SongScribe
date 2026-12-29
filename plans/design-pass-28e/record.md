@@ -8,10 +8,15 @@ Run by `/design-pass <row number>` — register row `28e`, *Leaf utilities*.
 
 - `src/main/java/songscribe/util/Copyable.java`
 - `src/main/java/songscribe/util/Debounce.java`
-- `src/main/java/songscribe/util/GraphicUtils.java`
 - `src/main/java/songscribe/util/LogUtils.java`
 - `src/main/java/songscribe/util/ModifierState.java`
-- `src/main/java/songscribe/util/Utils.java`
+- `src/main/java/songscribe/util/RenderingQuality.java`
+- `src/main/java/songscribe/ui/AcceleratorText.java`
+- `src/main/java/songscribe/ui/BundledImages.java`
+- `src/main/java/songscribe/ui/SvgIcons.java`
+- `src/main/java/songscribe/ui/platform/MainDisplay.java`
+- `src/main/java/songscribe/ui/renderer/RoundStrokes.java`
+- `src/main/java/songscribe/io/musicxml/MusicXmlVersion.java`
 - `src/main/resources/songscribe/strings.properties`
 - the generated `songscribe.Strings`: `build.gradle.kts` (`constantClasses`, `generateConstantClasses`,
   `checkConstantClasses`), `codegen/src/main/java/songscribe/codegen/`
@@ -25,8 +30,9 @@ Tests:
 - `src/test/java/songscribe/message/MessageSubscriptionTest.java`
 - `src/test/java/songscribe/message/SubscriptionOwnershipTest.java`
 - `src/test/java/songscribe/message/MessageCenterTestHelper.java`
-- `src/test/java/songscribe/message/NoOpMessageBus.java`
-- `src/test/java/songscribe/ui/ToolTipTest.java`, for `Utils`
+- `src/test/java/songscribe/ui/ToolTipTest.java`
+- `src/test/java/songscribe/ui/AcceleratorTextTest.java`
+- `src/test/java/songscribe/io/musicxml/MusicXmlVersionTest.java`
 - no test class of its own exists for a type of `util` in this target, nor for `codegen`
 
 | Step | Status | Gate | Plan | Notes |
@@ -34,9 +40,9 @@ Tests:
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 4 Contracts | ✅ | n/a | — |  |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7 Review | ⏳ | n/a | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

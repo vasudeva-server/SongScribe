@@ -23,6 +23,7 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Platform;
 
+/** The modifier keys as the operating system holds them now, with or without an input event. */
 public final class ModifierState {
 
     private ModifierState() {
@@ -64,6 +65,7 @@ public final class ModifierState {
         return (state & KEY_IS_DOWN) != 0;
     }
 
+    /** @return {@code false} on a platform other than macOS and Windows */
     public static boolean isAltPressed() {
         if (Platform.isMac()) {
             return isMacAltPressed();

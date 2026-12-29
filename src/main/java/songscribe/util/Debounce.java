@@ -40,7 +40,7 @@ public abstract class Debounce {
         this.action = action;
     }
 
-    /** The action runs exactly {@code delay} after the final trigger. */
+    /** The action runs {@code delay} after the final trigger. */
     public static Debounce rescheduling(Duration delay, Runnable action) {
         return new ReschedulingDebounce(delay, action);
     }

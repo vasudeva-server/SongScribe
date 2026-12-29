@@ -28,8 +28,9 @@ import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.Mutation;
 
 /**
- * The recording policy of a load: a change applies and records nothing for undo, nothing is
- * posted, and every reported change goes into the load's report, in the order reported.
+ * The recording policy of a load: a change applies and records nothing for undo, no
+ * {@link EditListener} is reached, and every reported change goes into the load's report, in the
+ * order reported.
  *
  * <p>A modification bracket groups nothing in a load, so a bracket runs its body and nothing
  * else, every edit is accepted, and no bracket is required. A load is not a suspension: a

@@ -36,7 +36,7 @@ import songscribe.message.mutation.TieRemoval;
 
 /**
  * One system of the score: an {@link LyricRun element run} that belongs to a {@link Song} and
- * posts every change to its elements as a mutation through that song's modification bracket.
+ * records every change to its elements as a mutation in that song's modification bracket.
  *
  * <p>While its song tracks mutations, every method that changes the line must be called inside a
  * modification bracket ({@link Song#withModification}).
