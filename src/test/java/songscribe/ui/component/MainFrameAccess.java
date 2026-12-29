@@ -37,6 +37,10 @@ public final class MainFrameAccess {
         mainFrame.showWindow();
     }
 
+    public static void performStartupAction(MainFrame mainFrame) {
+        mainFrame.performStartupAction();
+    }
+
     public static void openRequestedFiles(MainFrame mainFrame, List<File> files) {
         mainFrame.openRequestedFiles(files);
     }

@@ -23,17 +23,22 @@ package songscribe.e2e;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.IntPredicate;
 import javax.swing.JLabel;
+import javax.swing.UIManager;
 
 import com.apple.eawt.FullScreenAdapter;
 import com.apple.eawt.FullScreenUtilities;
 import com.apple.eawt.event.FullScreenEvent;
 import com.formdev.flatlaf.ui.FlatNativeMacLibrary;
+import com.formdev.flatlaf.util.SystemInfo;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.Test;
 
+import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.Appearance;
+import songscribe.ui.UIUtils;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.platform.mac.MacWindowControls;
 
@@ -48,6 +53,9 @@ class TitleBarTest extends E2ETest {
 
     /** macOS animates the change to and from full screen. */
     private static final int FULL_SCREEN_TIMEOUT_MS = 10_000;
+
+    private final UndoDriver undo = new UndoDriver(app);
+    private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     @Test
     void testTheTitleStartsAfterTheWindowControlsExceptInFullScreen() {
@@ -71,12 +79,56 @@ class TitleBarTest extends E2ETest {
         }
     }
 
+    @Test
+    void testTheTitleBarMarksAnEditedSongInTheColorsOfTheThemeAndUndoTakesTheMarkOff() {
+        assumeTrue(SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported);
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
+        var name = AppDriver.readOnEventThread(() -> AppDriver.mainFrame().getTitle());
+
+        assertThat(titleText()).as("the title bar names the song").isEqualTo(name);
+
+        score.selectNote(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
+        app.clickMenuItem(AppDriver.actions().deleteAction);
+
+        appearance.restoringAppearance(() -> {
+            appearance.switchTo(Appearance.LIGHT);
+            assertEditedTitle(name, "in the light theme");
+
+            appearance.switchTo(Appearance.DARK);
+            assertEditedTitle(name, "in the dark theme");
+        });
+
+        undo.undo();
+
+        assertThat(titleText()).as("Undo takes the mark off").isEqualTo(name);
+    }
+
+    private void assertEditedTitle(String name, String when) {
+        var editedColor = AppDriver.readOnEventThread(
+            () -> UIUtils.hexRgb(UIManager.getColor("Label.disabledForeground")));
+
+        assertThat(titleText()).as(when + ": the title bar marks the song as edited")
+            .isNotEqualTo(name)
+            .contains(UIUtils.plainTextHtml(name), editedColor);
+    }
+
+    private String titleText() {
+        var label = titleLabel();
+
+        return AppDriver.readOnEventThread(label::getText);
+    }
+
     private int titleIndent() {
+        var label = titleLabel();
+
+        return AppDriver.readOnEventThread(() -> label.getInsets().left);
+    }
+
+    private JLabel titleLabel() {
         var frame = app.window().target();
 
         return AppDriver.readOnEventThread(() -> app.robot().finder()
-            .findByName(frame, ComponentNames.TITLE_BAR_LABEL, JLabel.class, true)
-            .getInsets().left);
+            .findByName(frame, ComponentNames.TITLE_BAR_LABEL, JLabel.class, true));
     }
 
     private void awaitTitleIndent(String promise, IntPredicate expected) {

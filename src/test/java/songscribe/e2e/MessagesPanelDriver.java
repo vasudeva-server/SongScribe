@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import javax.swing.JButton;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -45,6 +46,7 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
+import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.layout.LintMarkGeometry;
 import songscribe.lint.LintFinding;
@@ -92,6 +94,22 @@ final class MessagesPanelDriver {
         }
 
         assertThat(isMessagesPanelVisible()).as("the Messages panel is hidden").isFalse();
+    }
+
+    /** The panel must show. */
+    void clickHideButton() {
+        var list = reportList();
+        var hideTooltip = Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP);
+        var button = AppDriver.readOnEventThread(() -> app.robot().finder().find(
+            (Container) SwingUtilities.getAncestorOfClass(ReportPanel.class, list),
+            new GenericTypeMatcher<>(JButton.class) {
+                @Override
+                protected boolean isMatching(JButton candidate) {
+                    return hideTooltip.equals(candidate.getToolTipText());
+                }
+            }));
+
+        app.click(button);
     }
 
     boolean isMessagesPanelVisible() {

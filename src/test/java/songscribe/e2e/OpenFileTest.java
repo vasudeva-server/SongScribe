@@ -45,8 +45,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Fixtures;
 import songscribe.Strings;
 import songscribe.dom.Song;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocuments;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.prefs.StartupAction;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
@@ -151,6 +154,28 @@ class OpenFileTest extends E2ETest {
             item -> item.getAction() instanceof OpenRecentAction && item.getText().contains(RECENT_FILE_NAME));
 
         assertThat(app.currentFile()).as("the recent item opens its file").isEqualTo(recentFile.toFile());
+    }
+
+    @Test
+    void testTheStartupActionOpensTheMostRecentSong(@TempDir Path directory)
+        throws IOException, URISyntaxException {
+        score.newSong();
+        var recentFile = copyOf(SongFixture.THREE_NOTES, directory.resolve(RECENT_FILE_NAME + ".musicxml"));
+        app.openFile(recentFile);
+        score.newSong();
+        var previousAction = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.STARTUP_ACTION));
+
+        try {
+            GuiActionRunner.execute(() -> {
+                Prefs.put(PrefsKey.STARTUP_ACTION, StartupAction.OPEN_MOST_RECENT);
+                MainFrameAccess.performStartupAction(AppDriver.mainFrame());
+            });
+            app.robot().waitForIdle();
+
+            assertThat(app.currentFile()).as("the most recent song opens").isEqualTo(recentFile);
+        } finally {
+            GuiActionRunner.execute(() -> Prefs.put(PrefsKey.STARTUP_ACTION, previousAction));
+        }
     }
 
     @Test

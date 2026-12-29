@@ -602,6 +602,17 @@ class MessagesPanelTest extends E2ETest {
     }
 
     @Test
+    void testTheHideButtonOfThePanelHidesIt() {
+        score.newSong();
+        panel.showMessagesPanel();
+
+        panel.clickHideButton();
+        app.robot().waitForIdle();
+
+        assertControlsFollow(false, "after the hide button of the panel");
+    }
+
+    @Test
     void testThePanelShowsAgainAtTheWidthThatTheUserGaveItAfterAThemeChange() {
         score.newSong();
         panel.showMessagesPanel();
