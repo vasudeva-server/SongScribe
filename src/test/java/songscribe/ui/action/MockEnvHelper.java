@@ -97,9 +97,10 @@ public final class MockEnvHelper {
         when(mockScore.getUndoHistory()).thenReturn(new UndoHistory(ChangeReport.EMPTY, messageCenter));
 
         // An action reads the edit mode when it computes its enabled state.
+        var mockReflector = mock(ActionReflector.class);
+        when(mockReflector.getEntryState()).thenReturn(new EntryState(messageCenter));
         var editMode = new EditModeManager(
-            mockScore, new EntryState(messageCenter), mock(ActionReflector.class), mock(PreviewElementManager.class),
-            messageCenter);
+            mockScore, mockReflector, mock(PreviewElementManager.class), messageCenter);
         when(mockScore.editMode()).thenReturn(editMode);
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);

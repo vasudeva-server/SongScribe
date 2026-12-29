@@ -27,8 +27,6 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportStatus;
 
 /**
@@ -40,15 +38,15 @@ public final class ToggleMessagesAction extends MirroredUIAction {
 
     private static final int ICON_SIZE = 20;
 
-    public static ToggleMessagesAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new ToggleMessagesAction(mainFrame, messageCenter);
+    public static ToggleMessagesAction createAction(ActionContext context) {
+        return new ToggleMessagesAction(context);
     }
 
     // No DISABLE_WHEN_EDITING_TEXT: during an in-place text edit the editor, not the panel, holds
     // focus, so neither showing nor hiding the panel moves it and the edit goes on.
-    private ToggleMessagesAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private ToggleMessagesAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_WINDOW_MESSAGES.get())
                 .withCommand("window-messages")
                 .withTooltip(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP.get())

@@ -33,10 +33,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.message.Message;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.message.notification.MouseInputDidBecomeAvailableNotification;
+import songscribe.message.notification.MouseInputDidBecomeAvailableNotification.Cause;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,18 +49,27 @@ class ActivationGateTest extends UnitTest {
         PRESS
     }
 
+    private sealed interface Posted {
+
+        record EnteredBackground() implements Posted {
+        }
+
+        record MouseInputAvailable(Cause cause) implements Posted {
+        }
+    }
+
     private static final class Recorder {
 
-        private final List<Class<? extends Message>> posted = new ArrayList<>();
+        private final List<Posted> posted = new ArrayList<>();
 
         @Handler
         public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
-            posted.add(message.getClass());
+            posted.add(ENTERED);
         }
 
         @Handler
         public void mouseInputDidBecomeAvailable(MouseInputDidBecomeAvailableNotification message) {
-            posted.add(message.getClass());
+            posted.add(new Posted.MouseInputAvailable(message.getCause()));
         }
     }
 
@@ -70,19 +79,16 @@ class ActivationGateTest extends UnitTest {
      * @param takesPress  whether the glass pane takes presses afterwards
      * @param posted      the notifications that the steps post, in order
      */
-    private record Case(
-        String description, List<Step> steps, boolean takesPress, List<Class<? extends Message>> posted
-    ) {
+    private record Case(String description, List<Step> steps, boolean takesPress, List<Posted> posted) {
         @Override
         public String toString() {
             return description;
         }
     }
 
-    private static final Class<ApplicationDidEnterBackgroundNotification> ENTERED =
-        ApplicationDidEnterBackgroundNotification.class;
-    private static final Class<MouseInputDidBecomeAvailableNotification> AVAILABLE =
-        MouseInputDidBecomeAvailableNotification.class;
+    private static final Posted ENTERED = new Posted.EnteredBackground();
+    private static final Posted AVAILABLE_AFTER_OVERLAY = new Posted.MouseInputAvailable(Cause.OVERLAY_CLOSED);
+    private static final Posted AVAILABLE_AFTER_RETURN = new Posted.MouseInputAvailable(Cause.APPLICATION_RETURNED);
 
     static Stream<Case> cases() {
         return Stream.of(
@@ -95,16 +101,16 @@ class ActivationGateTest extends UnitTest {
                 List.of(Step.ARM), true, List.of()),
             new Case(
                 "disarmed again, the gate takes no press and posts that mouse input is available",
-                List.of(Step.ARM, Step.DISARM), false, List.of(AVAILABLE)),
+                List.of(Step.ARM, Step.DISARM), false, List.of(AVAILABLE_AFTER_OVERLAY)),
             new Case(
                 "a press after disarming posts nothing more",
-                List.of(Step.ARM, Step.DISARM, Step.PRESS), false, List.of(AVAILABLE)),
+                List.of(Step.ARM, Step.DISARM, Step.PRESS), false, List.of(AVAILABLE_AFTER_OVERLAY)),
             new Case(
                 "armed and disarmed in the background, the gate still takes presses and posts nothing more",
                 List.of(Step.BACKGROUND, Step.ARM, Step.DISARM), true, List.of(ENTERED)),
             new Case(
                 "a press in the background posts that mouse input is available, and the gate takes no more presses",
-                List.of(Step.BACKGROUND, Step.PRESS), false, List.of(ENTERED, AVAILABLE)),
+                List.of(Step.BACKGROUND, Step.PRESS), false, List.of(ENTERED, AVAILABLE_AFTER_RETURN)),
             new Case(
                 "a press while armed posts nothing, and the gate still takes presses",
                 List.of(Step.ARM, Step.PRESS), true, List.of()),
@@ -115,11 +121,11 @@ class ActivationGateTest extends UnitTest {
                 "disarmed after a press ended the background state, the gate takes no press and posts that mouse input"
                     + " is available",
                 List.of(Step.ARM, Step.BACKGROUND, Step.PRESS, Step.DISARM), false,
-                List.of(ENTERED, AVAILABLE)),
+                List.of(ENTERED, AVAILABLE_AFTER_OVERLAY)),
             new Case(
                 "a press after disarming in the background posts that mouse input is available",
                 List.of(Step.BACKGROUND, Step.ARM, Step.DISARM, Step.PRESS), false,
-                List.of(ENTERED, AVAILABLE))
+                List.of(ENTERED, AVAILABLE_AFTER_RETURN))
         );
     }
 

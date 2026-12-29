@@ -38,15 +38,19 @@ final class KeyType {
 
     private KeyType() {}
 
+    /** One string of the properties file. */
+    record StringEntry(String key, String pattern) {
+    }
+
     /**
      * A pattern takes at most three arguments, numbered from 0 with no gap. Any other pattern
      * fails the build.
      *
-     * @return the type, such as {@code BinaryKey<Number, Object>}
+     * @return the type, such as {@code BinaryKey<Number, String>}
      */
-    static String of(String key, String pattern) {
+    static String of(StringEntry entry) {
         var numericByIndex = new TreeMap<Integer, Boolean>();
-        var matcher = PLACEHOLDER.matcher(QUOTED.matcher(pattern).replaceAll(""));
+        var matcher = PLACEHOLDER.matcher(QUOTED.matcher(entry.pattern()).replaceAll(""));
 
         while (matcher.find()) {
             var format = matcher.group(2);
@@ -59,7 +63,7 @@ final class KeyType {
         if (count >= CLASS_NAMES.size() || (count > 0 && numericByIndex.lastKey() != count - 1)) {
             throw new InvalidPropertiesException(
                 "Key '%s' needs at most %d arguments, numbered from 0 with no gap: %s"
-                    .formatted(key, CLASS_NAMES.size() - 1, pattern)
+                    .formatted(entry.key(), CLASS_NAMES.size() - 1, entry.pattern())
             );
         }
 
@@ -68,7 +72,7 @@ final class KeyType {
         }
 
         var typeArguments = new ArrayList<String>();
-        numericByIndex.values().forEach(isNumeric -> typeArguments.add(isNumeric ? "Number" : "Object"));
+        numericByIndex.values().forEach(isNumeric -> typeArguments.add(isNumeric ? "Number" : "String"));
         return "%s<%s>".formatted(CLASS_NAMES.get(count), String.join(", ", typeArguments));
     }
 }

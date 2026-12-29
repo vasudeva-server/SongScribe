@@ -84,10 +84,8 @@ public final class BatchReplay {
         }
 
         /**
-         * Runs {@code body} with a recorder made for {@code song}, and disposes the recorder when
-         * the body returns or throws.
-         *
-         * @param body the edit and its assertions
+         * The recorder is disposed when the body returns or throws, so the caller neither disposes
+         * nor keeps it.
          */
         public static void whileRecording(Song song, Consumer<BatchRecorder> body) {
             readWhileRecording(song, recorder -> {
@@ -159,11 +157,8 @@ public final class BatchReplay {
         }
 
         /**
-         * Runs {@code body} with a recorder made for {@code song}, and disposes the recorder when
-         * the body returns or throws.
-         *
-         * @param body the edit and its assertions; reads the reports through the recorder it is
-         *             handed
+         * The recorder is disposed when the body returns or throws, so the caller neither disposes
+         * nor keeps it.
          */
         public static void whileRecording(Song song, Consumer<ReportRecorder> body) {
             var recorder = new ReportRecorder();

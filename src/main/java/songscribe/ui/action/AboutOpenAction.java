@@ -23,8 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AboutDialog;
 
 /**
@@ -32,14 +30,14 @@ import songscribe.ui.dialog.AboutDialog;
  */
 public final class AboutOpenAction extends UIAction {
 
-    public static AboutOpenAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new AboutOpenAction(mainFrame, messageCenter);
+    public static AboutOpenAction createAction(ActionContext context) {
+        return new AboutOpenAction(context);
     }
 
-    private AboutOpenAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private AboutOpenAction(ActionContext context) {
         // Modeless and touching no document: a grace note entry keeps going underneath it.
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_ABOUT.get()).withCommand("about"),
             AvailabilityRules.DEFAULT.and(Flag.OPENS_DIALOG, Flag.ENABLED_DURING_GRACE_ENTRY)
         );

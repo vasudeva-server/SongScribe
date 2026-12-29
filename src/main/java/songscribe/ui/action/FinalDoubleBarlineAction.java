@@ -29,8 +29,6 @@ import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TerminalType;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.undo.OpNames;
 
 /**
@@ -40,13 +38,13 @@ import songscribe.undo.OpNames;
 public final class FinalDoubleBarlineAction extends StickyUIAction
     implements UIAction.Reflectable<StaffElement> {
 
-    public static FinalDoubleBarlineAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new FinalDoubleBarlineAction(mainFrame, messageCenter);
+    public static FinalDoubleBarlineAction createAction(ActionContext context) {
+        return new FinalDoubleBarlineAction(context);
     }
 
-    private FinalDoubleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private FinalDoubleBarlineAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_BARLINE_FINAL_DOUBLE.get())
                 .withSvgIcon("final-barline.svg", 30)
                 .withCommand("final-double-barline")

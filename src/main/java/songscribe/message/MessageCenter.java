@@ -3,7 +3,8 @@ package songscribe.message;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-import net.engio.mbassy.bus.MBassador;
+import net.engio.mbassy.bus.SyncMessageBus;
+import net.engio.mbassy.bus.error.IPublicationErrorHandler;
 import net.engio.mbassy.bus.error.PublicationError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,17 +21,17 @@ public final class MessageCenter {
 
     private static final Logger LOG = LoggerFactory.getLogger(MessageCenter.class);
 
-    private final MBassador<Message> bus;
+    private final SyncMessageBus<Message> bus;
 
     /** The bus holds subscribers weakly, so this keeps a process listener reachable. */
     private final Queue<Object> processListeners = new ConcurrentLinkedQueue<>();
 
     public MessageCenter() {
-        this(new MBassador<>(MessageCenter::exitOnPublicationError));
+        this(MessageCenter::exitOnPublicationError);
     }
 
-    MessageCenter(MBassador<Message> bus) {
-        this.bus = bus;
+    MessageCenter(IPublicationErrorHandler errorHandler) {
+        bus = new SyncMessageBus<>(errorHandler);
     }
 
     /**

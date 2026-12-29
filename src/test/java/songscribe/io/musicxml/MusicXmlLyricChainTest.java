@@ -229,9 +229,10 @@ class MusicXmlLyricChainTest extends UnitTest {
             .as("the fixture is repaired on its first load")
             .isNotEmpty();
 
-        var reloaded = parseResult(writeToString(EditRelay.open(loaded)));
+        var repaired = EditRelay.open(loaded);
+        var reloaded = parseResult(writeToString(repaired));
 
         assertThat(reloaded.report().changes()).isEmpty();
-        assertThat(notation(EditRelay.open(reloaded))).isEqualTo(notation(EditRelay.open(loaded)));
+        assertThat(notation(EditRelay.open(reloaded))).isEqualTo(notation(repaired));
     }
 }

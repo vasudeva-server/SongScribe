@@ -27,11 +27,10 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.ActionContext;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** Play, which is Stop while a song plays. */
 public final class PlayStopAction extends UIAction {
@@ -52,9 +51,9 @@ public final class PlayStopAction extends UIAction {
     // Never disposed: the action lives for the process.
     private final Bindings preferenceBindings = new Bindings();
 
-    PlayStopAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    PlayStopAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(PLAY_NAME)
                 .withIcon(PLAY_ICON)
                 .withCommand("play")

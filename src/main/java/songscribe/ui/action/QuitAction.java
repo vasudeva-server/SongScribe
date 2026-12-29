@@ -27,8 +27,6 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.lifecycle.Shutdown;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Asks to quit the app. The Close command is this action too, because closing the main window quits.
@@ -36,24 +34,24 @@ import songscribe.ui.component.MainFrame;
 public final class QuitAction extends UIAction {
 
     /** For systems other than macOS, which provides its own Quit item. */
-    public static QuitAction createQuitAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static QuitAction createQuitAction(ActionContext context) {
         return new QuitAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_EXIT.get())
                 .withCommand("quit")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F4, InputEvent.ALT_DOWN_MASK))
         );
     }
 
-    public static QuitAction createCloseWindowAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static QuitAction createCloseWindowAction(ActionContext context) {
         return new QuitAction(
-            mainFrame, messageCenter, ActionPresentation.named(Strings.ACTION_FILE_CLOSE.get()));
+            context, ActionPresentation.named(Strings.ACTION_FILE_CLOSE.get()));
     }
 
     // Not ENABLED_DURING_GRACE_ENTRY: shutdown ends a grace note entry, which removes the grace note that
     // waits for its host, even when the user then cancels the shutdown.
-    private QuitAction(MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation) {
-        super(mainFrame, messageCenter, presentation, AvailabilityRules.DEFAULT);
+    private QuitAction(ActionContext context, ActionPresentation presentation) {
+        super(context, presentation, AvailabilityRules.DEFAULT);
     }
 
     @Override

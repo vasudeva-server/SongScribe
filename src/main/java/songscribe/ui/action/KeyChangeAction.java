@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.ui.component.InsertionPointBanner;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.edit.InsertionPointMode;
 
@@ -38,13 +36,13 @@ import songscribe.ui.edit.InsertionPointMode;
  */
 public final class KeyChangeAction extends UIAction implements InsertionPointMode.Client {
 
-    public static KeyChangeAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new KeyChangeAction(mainFrame, messageCenter);
+    public static KeyChangeAction createAction(ActionContext context) {
+        return new KeyChangeAction(context);
     }
 
-    private KeyChangeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private KeyChangeAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_KEY_CHANGE.get())
                 .withCommand("key-change")
                 .withTooltip(Strings.ACTION_KEY_CHANGE_TOOLTIP.get()),

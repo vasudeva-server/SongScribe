@@ -23,9 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import javax.swing.JRootPane;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
-
 /**
  * Base for actions with a checked state. A toolbar button or a checkbox menu item flips the state
  * itself before the action is performed, and a keyboard shortcut does not, so each permitted base
@@ -39,9 +36,9 @@ public abstract sealed class SelectableUIAction extends UIAction
     { putValue(SELECTED_KEY, false); }
 
     protected SelectableUIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 
     @Override

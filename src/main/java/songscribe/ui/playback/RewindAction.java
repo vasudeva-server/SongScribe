@@ -25,18 +25,17 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
+import songscribe.ui.action.ActionContext;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.UIAction;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** Rewind: the next Play starts at the beginning of the song. */
 public final class RewindAction extends UIAction {
 
-    RewindAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    RewindAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_PLAY_REWIND.get())
                 .withGlyphIcon("\uF448", PlaybackActions.ICON_SIZE)
                 .withCommand("rewind")

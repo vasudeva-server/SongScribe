@@ -22,7 +22,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 
-import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -37,13 +36,13 @@ abstract class MarkDialogOpenAction extends UIAction {
      * @param extraFlags the availability flags that this command adds to those of every such command
      */
     protected MarkDialogOpenAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         Consumer<? super MainFrame> opener,
         UIAction.Flag... extraFlags
     ) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.SINGLE)

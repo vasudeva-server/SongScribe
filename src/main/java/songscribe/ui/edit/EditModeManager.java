@@ -21,8 +21,8 @@
 package songscribe.ui.edit;
 
 import songscribe.dom.Line;
-import songscribe.ui.action.ActionReflector;
 import songscribe.message.MessageCenter;
+import songscribe.ui.action.ActionReflector;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.playback.NoteFeedback;
@@ -40,20 +40,16 @@ public final class EditModeManager {
 
     private final PreviewElementManager previewManager;
 
-    /**
-     * @param entryState the one that {@code actionReflector} holds
-     */
     public EditModeManager(
         ScoreView scoreView,
-        EntryState entryState,
         ActionReflector actionReflector,
         PreviewElementManager previewManager,
         MessageCenter messageCenter
     ) {
-        this.entryState = entryState;
+        entryState = actionReflector.getEntryState();
         this.previewManager = previewManager;
         lastInsertion = new LastInsertion(messageCenter);
-        graceEntry = new GraceEntry(actionReflector, previewManager, entryState, messageCenter);
+        graceEntry = new GraceEntry(actionReflector, previewManager, messageCenter);
         insertionPointMode = new InsertionPointMode(scoreView, messageCenter);
         pastePlacement = new PastePlacement(scoreView, insertionPointMode);
     }

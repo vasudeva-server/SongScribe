@@ -29,9 +29,9 @@ public enum CreditForm {
     FROM(Strings.ATTRIBUTION_CREDIT_FROM),
     COLON(Strings.ATTRIBUTION_CREDIT_COLON);
 
-    private final Strings.UnaryKey<Object> headingKey;
+    private final Strings.UnaryKey<String> headingKey;
 
-    CreditForm(Strings.UnaryKey<Object> headingKey) {
+    CreditForm(Strings.UnaryKey<String> headingKey) {
         this.headingKey = headingKey;
     }
 

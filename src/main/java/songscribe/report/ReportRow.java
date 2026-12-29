@@ -41,7 +41,7 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
     String description();
 
     private static String elementLocation(ElementLocation place) {
-        return Strings.REPORT_LOCATION_ELEMENT.format( place.lineNumber(), place.elementNumber());
+        return Strings.REPORT_LOCATION_ELEMENT.format(place.lineNumber(), place.elementNumber());
     }
 
     /**
@@ -78,10 +78,10 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
             var last = range.lastLineNumber();
 
             if (first == last) {
-                return Strings.REPORT_LOCATION_LINE.format( first);
+                return Strings.REPORT_LOCATION_LINE.format(first);
             }
 
-            return Strings.REPORT_LOCATION_LINE_RANGE.format( first, last);
+            return Strings.REPORT_LOCATION_LINE_RANGE.format(first, last);
         }
     }
 

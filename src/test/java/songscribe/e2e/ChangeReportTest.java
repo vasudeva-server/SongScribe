@@ -116,7 +116,7 @@ class ChangeReportTest extends E2ETest {
     }
 
     private static List<String> lineRow(LineRange line, ChangeHeading heading, ChangeReason reason) {
-        return List.of(heading.text(), Strings.REPORT_LOCATION_LINE.format( line.firstLineNumber()),
+        return List.of(heading.text(), Strings.REPORT_LOCATION_LINE.format(line.firstLineNumber()),
             reason.text());
     }
 
@@ -312,7 +312,7 @@ class ChangeReportTest extends E2ETest {
     private static List<String> changedRow(ElementLocation note) {
         return List.of(
             ChangeHeading.NOTE_POSITIONS_CHANGED.text(),
-            Strings.REPORT_LOCATION_ELEMENT.format( note.lineNumber(), note.elementNumber()),
+            Strings.REPORT_LOCATION_ELEMENT.format(note.lineNumber(), note.elementNumber()),
             ChangeReason.General.BEAMED_NOTE_TOO_CLOSE.text());
     }
 

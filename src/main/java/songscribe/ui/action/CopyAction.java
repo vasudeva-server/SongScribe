@@ -25,20 +25,18 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 /** The command that copies the selected range to the clipboard. */
 public final class CopyAction extends RangeEditAction {
 
-    public static CopyAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new CopyAction(mainFrame, messageCenter);
+    public static CopyAction createAction(ActionContext context) {
+        return new CopyAction(context);
     }
 
-    private CopyAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private CopyAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_EDIT_COPY.get())
                 .withCommand("edit-copy")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, UIUtils.MENU_SHORTCUT_MASK))

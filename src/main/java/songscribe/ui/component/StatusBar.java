@@ -119,7 +119,7 @@ public final class StatusBar extends ToolbarSurfacePanel {
         baseLabel.setText(pitch.pitchClass().name());
 
         octaveDurationLabel.setText(
-            Strings.STATUS_BAR_OCTAVE_DURATION.format( pitch.octave(), getDurationText(note))
+            Strings.STATUS_BAR_OCTAVE_DURATION.format(pitch.octave(), getDurationText(note))
         );
         octaveDurationLabel.setVisible(true);
     }

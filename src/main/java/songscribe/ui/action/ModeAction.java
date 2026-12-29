@@ -27,8 +27,6 @@ import net.engio.mbassy.listener.Handler;
 import songscribe.Strings;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The entry of one {@link Mode}. Its check mark shows whether the score view is in that mode. */
 public final class ModeAction extends MirroredUIAction {
@@ -37,9 +35,9 @@ public final class ModeAction extends MirroredUIAction {
 
     private final Mode mode;
 
-    public static ModeAction createSelectModeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ModeAction createSelectModeAction(ActionContext context) {
         return new ModeAction(
-            mainFrame, messageCenter,
+            context,
             Mode.SELECT,
             ActionPresentation.named(Strings.ACTION_MODE_SELECT.get())
                 .withGlyphIcon("\uF3D2", ICON_SIZE)
@@ -48,9 +46,9 @@ public final class ModeAction extends MirroredUIAction {
         );
     }
 
-    public static ModeAction createEditModeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ModeAction createEditModeAction(ActionContext context) {
         return new ModeAction(
-            mainFrame, messageCenter,
+            context,
             Mode.EDIT,
             ActionPresentation.named(Strings.ACTION_MODE_EDIT.get())
                 .withGlyphIcon("\uEF63", ICON_SIZE)
@@ -59,8 +57,8 @@ public final class ModeAction extends MirroredUIAction {
         );
     }
 
-    private ModeAction(MainFrame mainFrame, MessageCenter messageCenter, Mode mode, ActionPresentation presentation) {
-        super(mainFrame, messageCenter, presentation, AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING));
+    private ModeAction(ActionContext context, Mode mode, ActionPresentation presentation) {
+        super(context, presentation, AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING));
         this.mode = mode;
         setSelected(getScoreView().getMode() == mode);
     }

@@ -26,14 +26,12 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.DottableElement;
 import songscribe.dom.Dots;
+import songscribe.dom.DottableElement;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
 /** The toggle that gives notes and rests one number of augmentation dots. */
@@ -45,9 +43,9 @@ public final class DotAction extends ElementModifierAction<DottableElement>
 
     private final Dots dots;
 
-    public static DotAction createDotAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DotAction createDotAction(ActionContext context) {
         return new DotAction(
-            mainFrame, messageCenter,
+            context,
             Dots.ONE,
             ActionPresentation.named(Strings.ACTION_DOT_SINGLE.get())
                 .withGlyphIcon("\uF372", ICON_SIZE)
@@ -58,9 +56,9 @@ public final class DotAction extends ElementModifierAction<DottableElement>
         );
     }
 
-    public static DotAction createDoubleDotAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DotAction createDoubleDotAction(ActionContext context) {
         return new DotAction(
-            mainFrame, messageCenter,
+            context,
             Dots.TWO,
             ActionPresentation.named(Strings.ACTION_DOT_DOUBLE.get())
                 .withGlyphIcon("\uF395", ICON_SIZE)
@@ -74,13 +72,13 @@ public final class DotAction extends ElementModifierAction<DottableElement>
      * @param dots never {@link Dots#NONE}: deselecting already means "no dots"
      */
     private DotAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         Dots dots,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             AvailabilityRules.DEFAULT
                 .onSelectedLine(LineRule.DISABLES)

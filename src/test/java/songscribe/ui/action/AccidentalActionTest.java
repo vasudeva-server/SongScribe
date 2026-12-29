@@ -106,14 +106,14 @@ class AccidentalActionTest extends UnitTest {
 
     /** The action that writes {@code accidental}, built against a fresh mock environment. */
     private AccidentalAction actionFor(Accidental accidental) {
-        var frame = MockEnvHelper.setupMockEnv(messageCenter).frame();
+        var context = new ActionContext(MockEnvHelper.setupMockEnv(messageCenter).frame(), messageCenter);
 
         return switch (accidental) {
-            case FLAT -> AccidentalAction.createFlatAction(frame, messageCenter);
-            case DOUBLE_FLAT -> AccidentalAction.createDoubleFlatAction(frame, messageCenter);
-            case NATURAL -> AccidentalAction.createNaturalAction(frame, messageCenter);
-            case SHARP -> AccidentalAction.createSharpAction(frame, messageCenter);
-            case DOUBLE_SHARP -> AccidentalAction.createDoubleSharpAction(frame, messageCenter);
+            case FLAT -> AccidentalAction.createFlatAction(context);
+            case DOUBLE_FLAT -> AccidentalAction.createDoubleFlatAction(context);
+            case NATURAL -> AccidentalAction.createNaturalAction(context);
+            case SHARP -> AccidentalAction.createSharpAction(context);
+            case DOUBLE_SHARP -> AccidentalAction.createDoubleSharpAction(context);
         };
     }
 

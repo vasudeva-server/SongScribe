@@ -139,7 +139,7 @@ public sealed interface PartialDate {
 
         @Override
         public String displayText(MonthStyle monthStyle) {
-            return Strings.DATE_MONTH_YEAR.format( monthStyle.nameOf(yearMonth.getMonth()), yearText());
+            return Strings.DATE_MONTH_YEAR.format(monthStyle.nameOf(yearMonth.getMonth()), yearText());
         }
     }
 
@@ -166,7 +166,7 @@ public sealed interface PartialDate {
             // default locale, which would mix them with the 0 to 9 of the year.
             var dayText = String.format(Locale.ROOT, "%d", date.getDayOfMonth());
 
-            return Strings.DATE_MONTH_DAY_YEAR.format( monthStyle.nameOf(date.getMonth()), dayText, yearText());
+            return Strings.DATE_MONTH_DAY_YEAR.format(monthStyle.nameOf(date.getMonth()), dayText, yearText());
         }
     }
 }

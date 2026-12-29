@@ -22,9 +22,6 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
-
 /**
  * An action that the user can check but not uncheck: choosing it again, by a click or by a keyboard
  * shortcut, leaves it checked and does nothing.
@@ -32,9 +29,9 @@ import songscribe.ui.component.MainFrame;
 public abstract non-sealed class StickyUIAction extends SelectableUIAction {
 
     protected StickyUIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 
     @Override

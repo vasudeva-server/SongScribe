@@ -27,8 +27,8 @@ import songscribe.Strings;
  * the arguments its pattern needs. Resolving is a locale concern that belongs to whoever
  * displays the message, so code deciding <em>what</em> to tell the user produces no text.
  *
- * <p>An argument can itself be a {@code LocalizedMessage}, which stands for its own resolved
- * text.
+ * <p>A message with one text argument can take another {@code LocalizedMessage} as that argument,
+ * which stands for its own resolved text.
  */
 public sealed interface LocalizedMessage {
 
@@ -44,19 +44,16 @@ public sealed interface LocalizedMessage {
         return new Unary<>(key, first);
     }
 
+    static LocalizedMessage of(Strings.UnaryKey<String> key, LocalizedMessage argument) {
+        return new Nested(key, argument);
+    }
+
     static <A, B> LocalizedMessage of(Strings.BinaryKey<A, B> key, A first, B second) {
         return new Binary<>(key, first, second);
     }
 
     static <A, B, C> LocalizedMessage of(Strings.TernaryKey<A, B, C> key, A first, B second, C third) {
         return new Ternary<>(key, first, second, third);
-    }
-
-    // The cast is safe because the generator of Strings writes only Number and Object as type
-    // arguments, and a LocalizedMessage is not a Number.
-    @SuppressWarnings("unchecked")
-    private static <A> A resolved(A argument) {
-        return argument instanceof LocalizedMessage nested ? (A) nested.resolve() : argument;
     }
 
     record Plain(Strings.PlainKey key) implements LocalizedMessage {
@@ -69,14 +66,21 @@ public sealed interface LocalizedMessage {
     record Unary<A>(Strings.UnaryKey<A> key, A first) implements LocalizedMessage {
         @Override
         public String resolve() {
-            return key.format(resolved(first));
+            return key.format(first);
+        }
+    }
+
+    record Nested(Strings.UnaryKey<String> key, LocalizedMessage argument) implements LocalizedMessage {
+        @Override
+        public String resolve() {
+            return key.format(argument.resolve());
         }
     }
 
     record Binary<A, B>(Strings.BinaryKey<A, B> key, A first, B second) implements LocalizedMessage {
         @Override
         public String resolve() {
-            return key.format(resolved(first), resolved(second));
+            return key.format(first, second);
         }
     }
 
@@ -84,7 +88,7 @@ public sealed interface LocalizedMessage {
         implements LocalizedMessage {
         @Override
         public String resolve() {
-            return key.format(resolved(first), resolved(second), resolved(third));
+            return key.format(first, second, third);
         }
     }
 }

@@ -21,8 +21,6 @@
 package songscribe.ui.action;
 
 import songscribe.ui.Mode;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * The commands that put the score view into a mode, one for each {@link Mode}. All of them are
@@ -33,13 +31,13 @@ public final class ModeActions {
     private final ModeAction selectModeAction;
     private final ModeAction editModeAction;
 
-    public static ModeActions create(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new ModeActions(mainFrame, messageCenter);
+    public static ModeActions create(ActionContext context) {
+        return new ModeActions(context);
     }
 
-    private ModeActions(MainFrame mainFrame, MessageCenter messageCenter) {
-        selectModeAction = ModeAction.createSelectModeAction(mainFrame, messageCenter);
-        editModeAction = ModeAction.createEditModeAction(mainFrame, messageCenter);
+    private ModeActions(ActionContext context) {
+        selectModeAction = ModeAction.createSelectModeAction(context);
+        editModeAction = ModeAction.createEditModeAction(context);
     }
 
     public ModeAction of(Mode mode) {

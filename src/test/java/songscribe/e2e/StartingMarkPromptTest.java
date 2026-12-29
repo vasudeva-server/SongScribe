@@ -188,7 +188,7 @@ class StartingMarkPromptTest extends E2ETest {
         var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
         assertThat(dialogs.messageOf(prompt))
             .as("the prompt names the mark")
-            .contains(Strings.CONFIRM_STARTING_TEMPO.format( testCase.markNameKey().get()));
+            .contains(Strings.CONFIRM_STARTING_TEMPO.format(testCase.markNameKey().get()));
 
         return prompt;
     }

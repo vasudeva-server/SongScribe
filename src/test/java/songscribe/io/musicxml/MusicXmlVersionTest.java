@@ -43,12 +43,12 @@ class MusicXmlVersionTest extends UnitTest {
 
     static Stream<OrderCase> orderCases() {
         return Stream.of(
-            new OrderCase("the same text is equal", "4.0", "4.0", 0),
-            new OrderCase("a missing trailing part counts as 0", "4", "4.0", 0),
+            new OrderCase("neither of the same text is before the other", "4.0", "4.0", 0),
+            new OrderCase("a missing trailing part counts as 0, so neither is before the other", "4", "4.0", 0),
             new OrderCase("parts compare as numbers, not as text", "3.10", "3.9", 1),
             new OrderCase("the first differing part decides", "3.9", "4.0", -1),
             new OrderCase("a further part that is not 0 is later", "4.0.1", "4", 1),
-            new OrderCase("space around a part is ignored", " 4 . 0 ", "4.0", 0));
+            new OrderCase("space around a part is ignored, so neither is before the other"," 4 . 0 ", "4.0", 0));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -57,8 +57,8 @@ class MusicXmlVersionTest extends UnitTest {
         var first = MusicXmlVersion.parse(testCase.first());
         var second = MusicXmlVersion.parse(testCase.second());
 
-        assertThat(Integer.signum(first.compareTo(second))).isEqualTo(testCase.sign());
-        assertThat(Integer.signum(second.compareTo(first))).isEqualTo(-testCase.sign());
+        assertThat(first.isBefore(second)).isEqualTo(testCase.sign() < 0);
+        assertThat(second.isBefore(first)).isEqualTo(testCase.sign() > 0);
     }
 
     @ParameterizedTest(name = "\"{0}\"")

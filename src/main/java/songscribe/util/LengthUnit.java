@@ -35,9 +35,11 @@ public enum LengthUnit implements PrefsValue {
     INCHES(1),
     CENTIMETERS(LengthUnit.CM_PER_INCH);
 
-    private static final double CM_PER_INCH = 2.54;
-
     public static final double MILLIMETERS_PER_INCH = 25.4;
+
+    private static final double MILLIMETERS_PER_CM = 10;
+
+    private static final double CM_PER_INCH = MILLIMETERS_PER_INCH / MILLIMETERS_PER_CM;
 
     private final double perInch;
 

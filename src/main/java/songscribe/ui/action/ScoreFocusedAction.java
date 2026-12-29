@@ -22,8 +22,6 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 /**
@@ -32,9 +30,9 @@ import songscribe.ui.component.ScoreViewController;
 public abstract class ScoreFocusedAction extends UIAction {
 
     protected ScoreFocusedAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 
     /** Called only while the score holds keyboard focus. */

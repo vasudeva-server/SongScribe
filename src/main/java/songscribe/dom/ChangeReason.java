@@ -115,7 +115,7 @@ public sealed interface ChangeReason
 
         @Override
         public String text() {
-            return Strings.REPORT_REASON_HAIRPIN_ENDPOINT.format( verbKey.get());
+            return Strings.REPORT_REASON_HAIRPIN_ENDPOINT.format(verbKey.get());
         }
     }
 
@@ -128,7 +128,7 @@ public sealed interface ChangeReason
 
         @Override
         public String text() {
-            return Strings.REPORT_REASON_SONG_NUMBER.format( stated);
+            return Strings.REPORT_REASON_SONG_NUMBER.format(stated);
         }
     }
 
@@ -220,7 +220,7 @@ public sealed interface ChangeReason
 
         @Override
         public String text() {
-            return Strings.REPORT_UPDATED_DETAIL.format( grade.number(), ratio.normalNotes());
+            return Strings.REPORT_UPDATED_DETAIL.format(grade.number(), ratio.normalNotes());
         }
     }
 }

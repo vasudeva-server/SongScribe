@@ -25,21 +25,19 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Opens a song file that the user chooses.
  */
 public final class OpenAction extends UIAction {
 
-    public static OpenAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new OpenAction(mainFrame, messageCenter);
+    public static OpenAction createAction(ActionContext context) {
+        return new OpenAction(context);
     }
 
-    private OpenAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private OpenAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_OPEN.get())
                 .withCommand("open-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, UIUtils.MENU_SHORTCUT_MASK)),

@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * An action that changes the selected elements. One that is a {@link UIAction.EntryChooser} changes
@@ -37,12 +35,12 @@ public abstract class ElementModifierAction<E extends StaffElement> extends Togg
     private final OpName undoOpName;
 
     protected ElementModifierAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         AvailabilityRules rules,
         OpName undoOpName
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
         this.undoOpName = undoOpName;
     }
 

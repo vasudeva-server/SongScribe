@@ -27,9 +27,9 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import songscribe.dom.TupletGrade;
+import songscribe.message.MessageCenter;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
-import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -131,19 +131,20 @@ public final class Actions {
      * Called once per process. Requires {@code mainFrame} to hold its score view.
      */
     public Actions(MainFrame mainFrame, MessageCenter messageCenter) {
-        modeActions = ModeActions.create(mainFrame, messageCenter);
+        var context = new ActionContext(mainFrame, messageCenter);
+        modeActions = ModeActions.create(context);
         register(modeActions.of(Mode.SELECT));
         register(modeActions.of(Mode.EDIT));
-        cycleModeAction = register(CycleModeAction.createAction(mainFrame, messageCenter, modeActions));
+        cycleModeAction = register(CycleModeAction.createAction(context, modeActions));
 
-        var graceEighthNoteAction = register(GraceNoteAction.createAction(mainFrame, messageCenter));
+        var graceEighthNoteAction = register(GraceNoteAction.createAction(context));
         var thirtySecondNoteAction =
-            register(DurationTypeAction.createThirtySecondNoteAction(mainFrame, messageCenter));
-        var sixteenthNoteAction = register(DurationTypeAction.createSixteenthNoteAction(mainFrame, messageCenter));
-        var eighthNoteAction = register(DurationTypeAction.createEighthNoteAction(mainFrame, messageCenter));
-        var quarterNoteAction = register(DurationTypeAction.createQuarterNoteAction(mainFrame, messageCenter));
-        var halfNoteAction = register(DurationTypeAction.createHalfNoteAction(mainFrame, messageCenter));
-        var wholeNoteAction = register(DurationTypeAction.createWholeNoteAction(mainFrame, messageCenter));
+            register(DurationTypeAction.createThirtySecondNoteAction(context));
+        var sixteenthNoteAction = register(DurationTypeAction.createSixteenthNoteAction(context));
+        var eighthNoteAction = register(DurationTypeAction.createEighthNoteAction(context));
+        var quarterNoteAction = register(DurationTypeAction.createQuarterNoteAction(context));
+        var halfNoteAction = register(DurationTypeAction.createHalfNoteAction(context));
+        var wholeNoteAction = register(DurationTypeAction.createWholeNoteAction(context));
 
         durationActionGroup = new ActionGroup<>(
             graceEighthNoteAction,
@@ -155,17 +156,17 @@ public final class Actions {
             wholeNoteAction
         );
 
-        dotAction = register(DotAction.createDotAction(mainFrame, messageCenter));
-        var doubleDotAction = register(DotAction.createDoubleDotAction(mainFrame, messageCenter));
+        dotAction = register(DotAction.createDotAction(context));
+        var doubleDotAction = register(DotAction.createDoubleDotAction(context));
         dotActionGroup = new ActionGroup<>(dotAction, doubleDotAction);
 
-        restAction = register(RestModeAction.createAction(mainFrame, messageCenter));
+        restAction = register(RestModeAction.createAction(context));
 
-        flatAction = register(AccidentalAction.createFlatAction(mainFrame, messageCenter));
-        doubleFlatAction = register(AccidentalAction.createDoubleFlatAction(mainFrame, messageCenter));
-        naturalAction = register(AccidentalAction.createNaturalAction(mainFrame, messageCenter));
-        sharpAction = register(AccidentalAction.createSharpAction(mainFrame, messageCenter));
-        var doubleSharpAction = register(AccidentalAction.createDoubleSharpAction(mainFrame, messageCenter));
+        flatAction = register(AccidentalAction.createFlatAction(context));
+        doubleFlatAction = register(AccidentalAction.createDoubleFlatAction(context));
+        naturalAction = register(AccidentalAction.createNaturalAction(context));
+        sharpAction = register(AccidentalAction.createSharpAction(context));
+        var doubleSharpAction = register(AccidentalAction.createDoubleSharpAction(context));
         accidentalActionGroup = new ActionGroup<>(
             doubleFlatAction,
             flatAction,
@@ -175,95 +176,95 @@ public final class Actions {
         );
 
         repeatActions = List.of(
-            register(BarTypeAction.createLeftRepeatAction(mainFrame, messageCenter)),
-            register(BarTypeAction.createRightRepeatAction(mainFrame, messageCenter)),
-            register(BarTypeAction.createLeftRightRepeatAction(mainFrame, messageCenter))
+            register(BarTypeAction.createLeftRepeatAction(context)),
+            register(BarTypeAction.createRightRepeatAction(context)),
+            register(BarTypeAction.createLeftRightRepeatAction(context))
         );
-        finalDoubleBarlineAction = register(FinalDoubleBarlineAction.createAction(mainFrame, messageCenter));
+        finalDoubleBarlineAction = register(FinalDoubleBarlineAction.createAction(context));
         drawableBarlineActions = List.of(
-            register(BarTypeAction.createDoubleBarlineAction(mainFrame, messageCenter)),
-            register(BarTypeAction.createSingleBarlineAction(mainFrame, messageCenter))
+            register(BarTypeAction.createDoubleBarlineAction(context)),
+            register(BarTypeAction.createSingleBarlineAction(context))
         );
         barlineActions = Stream.<SelectableUIAction>concat(
             drawableBarlineActions.stream(), Stream.of(finalDoubleBarlineAction)).toList();
-        breathMarkAction = register(BreathMarkAction.createAction(mainFrame, messageCenter));
+        breathMarkAction = register(BreathMarkAction.createAction(context));
 
-        makeEndingAction = register(new FirstSecondEndingAction(mainFrame, messageCenter));
-        accentAction = register(ArticulationAction.createAccentAction(mainFrame, messageCenter));
-        staccatoAction = register(ArticulationAction.createStaccatoAction(mainFrame, messageCenter));
+        makeEndingAction = register(new FirstSecondEndingAction(context));
+        accentAction = register(ArticulationAction.createAccentAction(context));
+        staccatoAction = register(ArticulationAction.createStaccatoAction(context));
 
-        toggleBeamAction = register(ToggleNotationAction.createBeamAction(mainFrame, messageCenter));
-        toggleTieAction = register(ToggleNotationAction.createTieAction(mainFrame, messageCenter));
-        glissandoAction = register(ToggleNotationAction.createGlissandoAction(mainFrame, messageCenter));
-        fallAction = register(ToggleNotationAction.createFallAction(mainFrame, messageCenter));
+        toggleBeamAction = register(ToggleNotationAction.createBeamAction(context));
+        toggleTieAction = register(ToggleNotationAction.createTieAction(context));
+        glissandoAction = register(ToggleNotationAction.createGlissandoAction(context));
+        fallAction = register(ToggleNotationAction.createFallAction(context));
 
         tupletActions = Arrays.stream(TupletGrade.values())
-            .map(grade -> register(TupletAction.createAction(mainFrame, messageCenter, grade)))
+            .map(grade -> register(TupletAction.createAction(context, grade)))
             .toList();
 
-        flipStemDirectionAction = register(StemDirectionAction.createFlipAction(mainFrame, messageCenter));
-        autoStemDirectionAction = register(StemDirectionAction.createAutoAction(mainFrame, messageCenter));
-        editLyricAction = register(EditLyricAction.createAction(mainFrame, messageCenter));
-        trillAction = register(TrillAction.createAction(mainFrame, messageCenter));
+        flipStemDirectionAction = register(StemDirectionAction.createFlipAction(context));
+        autoStemDirectionAction = register(StemDirectionAction.createAutoAction(context));
+        editLyricAction = register(EditLyricAction.createAction(context));
+        trillAction = register(TrillAction.createAction(context));
 
-        hairpinCrescendoAction = register(HairpinAction.createCrescendoAction(mainFrame, messageCenter));
-        hairpinDiminuendoAction = register(HairpinAction.createDiminuendoAction(mainFrame, messageCenter));
+        hairpinCrescendoAction = register(HairpinAction.createCrescendoAction(context));
+        hairpinDiminuendoAction = register(HairpinAction.createDiminuendoAction(context));
 
         dynamicMarkingActionGroup = new ActionGroup<>(
-            register(DynamicMarkingAction.createPianissimoAction(mainFrame, messageCenter)),
-            register(DynamicMarkingAction.createPianoAction(mainFrame, messageCenter)),
-            register(DynamicMarkingAction.createMezzoPianoAction(mainFrame, messageCenter)),
-            register(DynamicMarkingAction.createMezzoForteAction(mainFrame, messageCenter)),
-            register(DynamicMarkingAction.createForteAction(mainFrame, messageCenter)),
-            register(DynamicMarkingAction.createFortissimoAction(mainFrame, messageCenter))
+            register(DynamicMarkingAction.createPianissimoAction(context)),
+            register(DynamicMarkingAction.createPianoAction(context)),
+            register(DynamicMarkingAction.createMezzoPianoAction(context)),
+            register(DynamicMarkingAction.createMezzoForteAction(context)),
+            register(DynamicMarkingAction.createForteAction(context)),
+            register(DynamicMarkingAction.createFortissimoAction(context))
         );
 
         staffAnnotationActions = List.of(
-            register(TempoChangeAction.createAction(mainFrame, messageCenter)),
-            register(BeatChangeAction.createAction(mainFrame, messageCenter)),
-            register(AnnotationAction.createAction(mainFrame, messageCenter)),
-            register(KeyChangeAction.createAction(mainFrame, messageCenter))
+            register(TempoChangeAction.createAction(context)),
+            register(BeatChangeAction.createAction(context)),
+            register(AnnotationAction.createAction(context)),
+            register(KeyChangeAction.createAction(context))
         );
 
-        fermataAction = register(FermataAction.createAction(mainFrame, messageCenter));
-        preferencesAction = register(PreferencesOpenAction.createAction(mainFrame, messageCenter));
-        songSettingsAction = register(SongSettingsOpenAction.createAction(mainFrame, messageCenter));
-        aboutAction = register(AboutOpenAction.createAction(mainFrame, messageCenter));
+        fermataAction = register(FermataAction.createAction(context));
+        preferencesAction = register(PreferencesOpenAction.createAction(context));
+        songSettingsAction = register(SongSettingsOpenAction.createAction(context));
+        aboutAction = register(AboutOpenAction.createAction(context));
 
-        newAction = register(NewAction.createAction(mainFrame, messageCenter));
-        openAction = register(OpenAction.createAction(mainFrame, messageCenter));
-        closeWindowAction = register(QuitAction.createCloseWindowAction(mainFrame, messageCenter));
-        saveAction = register(SaveAction.createAction(mainFrame, messageCenter));
-        saveAsAction = register(SaveAsAction.createAction(mainFrame, messageCenter));
-        revertToSavedAction = register(RevertToSavedAction.createAction(mainFrame, messageCenter));
+        newAction = register(NewAction.createAction(context));
+        openAction = register(OpenAction.createAction(context));
+        closeWindowAction = register(QuitAction.createCloseWindowAction(context));
+        saveAction = register(SaveAction.createAction(context));
+        saveAsAction = register(SaveAsAction.createAction(context));
+        revertToSavedAction = register(RevertToSavedAction.createAction(context));
 
-        printAction = register(PrintAction.createAction(mainFrame, messageCenter));
-        clearRecentsAction = register(ClearRecentsAction.createAction(mainFrame, messageCenter));
+        printAction = register(PrintAction.createAction(context));
+        clearRecentsAction = register(ClearRecentsAction.createAction(context));
 
-        undoAction = register(UndoAction.createAction(mainFrame, messageCenter));
-        redoAction = register(RedoAction.createAction(mainFrame, messageCenter));
+        undoAction = register(UndoAction.createAction(context));
+        redoAction = register(RedoAction.createAction(context));
 
-        cutAction = register(CutAction.createAction(mainFrame, messageCenter));
-        copyAction = register(CopyAction.createAction(mainFrame, messageCenter));
-        pasteAction = register(PasteAction.createAction(mainFrame, messageCenter));
-        deleteAction = register(DeleteAction.createAction(mainFrame, messageCenter));
-        selectAllElementsAction = register(SelectAllElementsAction.createAction(mainFrame, messageCenter));
-        deselectAction = register(DeselectAction.createAction(mainFrame, messageCenter));
+        cutAction = register(CutAction.createAction(context));
+        copyAction = register(CopyAction.createAction(context));
+        pasteAction = register(PasteAction.createAction(context));
+        deleteAction = register(DeleteAction.createAction(context));
+        selectAllElementsAction = register(SelectAllElementsAction.createAction(context));
+        deselectAction = register(DeselectAction.createAction(context));
 
-        addLineAction = register(InsertLineAction.createAddLineAction(mainFrame, messageCenter));
-        insertLineBeforeAction = register(InsertLineAction.createInsertLineBeforeAction(mainFrame, messageCenter));
-        insertLineAfterAction = register(InsertLineAction.createInsertLineAfterAction(mainFrame, messageCenter));
+        addLineAction = register(InsertLineAction.createAddLineAction(context));
+        insertLineBeforeAction = register(InsertLineAction.createInsertLineBeforeAction(context));
+        insertLineAfterAction = register(InsertLineAction.createInsertLineAfterAction(context));
 
-        zoomInAction = register(ZoomAction.createZoomInAction(mainFrame, messageCenter));
-        zoomOutAction = register(ZoomAction.createZoomOutAction(mainFrame, messageCenter));
+        zoomInAction = register(ZoomAction.createZoomInAction(context));
+        zoomOutAction = register(ZoomAction.createZoomOutAction(context));
         zoomStopActions = Arrays.stream(ZoomStop.values())
-            .map(stop -> register(ZoomStopAction.createAction(mainFrame, messageCenter, stop)))
+            .map(stop -> register(ZoomStopAction.createAction(context, stop)))
             .toList();
 
-        minimizeWindowAction = register(MinimizeWindowAction.createAction(mainFrame, messageCenter));
-        zoomWindowAction = register(ZoomWindowAction.createAction(mainFrame, messageCenter));
-        focusScoreAction = register(FocusScoreAction.createAction(mainFrame, messageCenter));
-        toggleMessagesAction = register(ToggleMessagesAction.createAction(mainFrame, messageCenter));
+        minimizeWindowAction = register(MinimizeWindowAction.createAction(context));
+        zoomWindowAction = register(ZoomWindowAction.createAction(context));
+        focusScoreAction = register(FocusScoreAction.createAction(context));
+        toggleMessagesAction = register(ToggleMessagesAction.createAction(context));
 
         mainFrame.getScoreView().getActionReflector().setActions(Collections.unmodifiableList(registeredActions));
     }

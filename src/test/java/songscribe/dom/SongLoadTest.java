@@ -29,10 +29,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.layout.OpeningNoteOffsetLimits;
-import songscribe.undo.SongUndo;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.ElementInsertion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -373,24 +375,26 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testAfterALoadThatRepairsTheFirstEditPostsOneNotificationAndMakesOneStep()
+    void testTheFirstEditAfterALoadThatRepairsReachesTheListenerAloneWithoutTheRepairsOfTheLoad()
         throws RefusedSongException {
         var loaded = loadSongThatSeveralStagesRepair();
         var song = EditRelay.open(loaded);
+        var line = song.getLine(FIRST_LINE);
+        var inserted = crotchet();
 
         assertThat(loaded.report().changes()).as("the load repaired the song").isNotEmpty();
 
-        try (var undo = new SongUndo(song, loaded.report(), messageCenter)) {
-            song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));
+        BatchRecorder.whileRecording(song, recorder -> {
+            song.withModification(() -> line.insertRun(0, List.of(inserted)));
 
-            assertThat(undo.edits()).singleElement().satisfies(edit ->
-                assertThat(edit.getBatch().mutations()).isNotEmpty());
-            assertThat(undo.history().canUndo()).isTrue();
-
-            undo.history().undo();
-
-            assertThat(undo.history().canUndo()).as("the edit made exactly one step").isFalse();
-        }
+            assertThat(recorder.edits()).singleElement().satisfies(edit ->
+                assertThat(edit.batch().mutations()).satisfiesExactly(
+                    insertion -> assertThat(insertion).isEqualTo(new ElementInsertion(line, 0, inserted)),
+                    decision -> assertThat(decision)
+                        .as("a fresh note has no accidental state of its own until the chain walk decides it")
+                        .isInstanceOfSatisfying(AccidentalRestamp.class, restamp ->
+                            assertThat(restamp.note()).isSameAs(inserted))));
+        });
     }
 
     /**

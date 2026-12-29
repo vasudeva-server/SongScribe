@@ -209,12 +209,12 @@ class UndoHistoryTest extends UnitTest {
                 () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(new Ss(1))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( expectedName.text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format(expectedName.text()));
 
             history.undo();
 
             assertThat(history.redoLabel())
-                .isEqualTo(Strings.ACTION_EDIT_REDO_LABELED.format( expectedName.text()));
+                .isEqualTo(Strings.ACTION_EDIT_REDO_LABELED.format(expectedName.text()));
         }
     }
 
@@ -230,7 +230,7 @@ class UndoHistoryTest extends UnitTest {
                 () -> history.withPendingOpName(null, () -> song.edit(null, () -> song.setRowHeightAdjustmentSs(new Ss(1)))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( PENDING_NAME.text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format(PENDING_NAME.text()));
         }
     }
 

@@ -25,8 +25,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Base for actions whose attributes apply only to notes, not rests or barlines.
@@ -43,12 +41,12 @@ public abstract class NoteOnlyAction extends ElementModifierAction<NoteElement> 
         );
 
     protected NoteOnlyAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         AvailabilityRules rules,
         OpName undoOpName
     ) {
-        super(mainFrame, messageCenter, presentation, rules, undoOpName);
+        super(context, presentation, rules, undoOpName);
     }
 
     @Override

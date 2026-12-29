@@ -177,7 +177,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
             assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
             assertThat(undo.history().undoLabel())
-                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format( testCase.expectedName().text()));
+                .isEqualTo(Strings.ACTION_EDIT_UNDO_LABELED.format(testCase.expectedName().text()));
         }
     }
 

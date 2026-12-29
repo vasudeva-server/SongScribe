@@ -204,8 +204,8 @@ public final class SongScribe {
 
         warmMusicXml();
 
-        // The UI bootstraps on the EDT so the splash can appear immediately.
         var messageCenter = new MessageCenter();
+        // The UI bootstraps on the EDT so the splash can appear immediately.
         SwingUtilities.invokeLater(() -> Startup.run(args, messageCenter));
     }
 

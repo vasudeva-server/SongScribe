@@ -28,21 +28,19 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * The Print command. Printing is not implemented.
  */
 public final class PrintAction extends UIAction {
 
-    public static PrintAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new PrintAction(mainFrame, messageCenter);
+    public static PrintAction createAction(ActionContext context) {
+        return new PrintAction(context);
     }
 
-    private PrintAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private PrintAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_PRINT.get())
                 .withCommand("print-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, UIUtils.MENU_SHORTCUT_MASK)),

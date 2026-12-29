@@ -30,9 +30,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.ComboPopup;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
+import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -56,6 +56,11 @@ import songscribe.ui.component.MainFrame;
  * later dialog starts from the configured list again.
  */
 final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
+
+    /**
+     * What the list offers: its values, and the prompt for a value that it does not hold.
+     */
+    record Choices(List<String> values, OtherValuePrompt prompt) {}
 
     /** A row of the list. Its {@link Object#toString()} is the text the row displays. */
     sealed interface Row {}
@@ -89,15 +94,13 @@ final class OtherValueComboBox extends JComboBox<OtherValueComboBox.Row> {
     private final ViewProperty<String> value;
     private boolean emptyChoiceBarred = false;
 
-    OtherValueComboBox(
-        MainFrame mainFrame, MessageCenter messageCenter, OtherValuePrompt prompt, List<String> values
-    ) {
+    OtherValueComboBox(MainFrame mainFrame, MessageCenter messageCenter, Choices choices) {
         this.mainFrame = mainFrame;
         this.messageCenter = messageCenter;
-        this.prompt = prompt;
+        prompt = choices.prompt();
         setModel(comboModel);
         comboModel.addElement(new Value(""));
-        values.forEach(text -> comboModel.addElement(new Value(text)));
+        choices.values().forEach(text -> comboModel.addElement(new Value(text)));
         comboModel.addElement(Command.OTHER);
         setRenderer(new BarredRowRenderer());
 

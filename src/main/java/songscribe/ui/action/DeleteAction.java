@@ -25,21 +25,19 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
 /** The command that deletes what is selected. */
 public final class DeleteAction extends ScoreFocusedEditAction {
 
-    public static DeleteAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new DeleteAction(mainFrame, messageCenter);
+    public static DeleteAction createAction(ActionContext context) {
+        return new DeleteAction(context);
     }
 
-    private DeleteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private DeleteAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_EDIT_DELETE.get()).withCommand("edit-delete"),
             AvailabilityRules.DEFAULT.and(
                 Flag.DISABLE_WHEN_PLAYING,

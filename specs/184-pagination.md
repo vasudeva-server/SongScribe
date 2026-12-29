@@ -276,7 +276,7 @@ One component keeps the ordered `LineComponent` list and runs the full-song meas
   
 - Clickable: opens a `JPopupMenu` listing pages 1…M; selecting one scrolls that page into view (pattern: the zoom `percentButton` popup).
   
-- New `PaginationDidChangeNotification` (`songscribe.message.notification`, carries the page count) posted after a repagination **that changed something** (§8). The panel subscribes via `MessageCenter.subscribe(this)` and stays strongly reachable from `StatusBar`.
+- New `PaginationDidChangeNotification` (`songscribe.message.notification`, carries the page count) posted after a repagination **that changed something** (§8). The panel subscribes via `MessageCenter.addProcessListener(this)`.
   
 - Shows "Page 1 of 1" for single-page documents, which keeps status bar layout stable.
   

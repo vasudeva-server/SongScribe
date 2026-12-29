@@ -23,10 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import javax.swing.Action;
 
-import songscribe.Strings;
 import songscribe.dom.Hairpin;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
 /** The command that puts a hairpin of one {@link Hairpin.Kind} on the selection. */
@@ -34,19 +31,19 @@ public final class HairpinAction extends UIAction {
 
     private final Hairpin.Kind kind;
 
-    public static HairpinAction createCrescendoAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new HairpinAction(mainFrame, messageCenter, Hairpin.Kind.CRESCENDO);
+    public static HairpinAction createCrescendoAction(ActionContext context) {
+        return new HairpinAction(context, Hairpin.Kind.CRESCENDO);
     }
 
-    public static HairpinAction createDiminuendoAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new HairpinAction(mainFrame, messageCenter, Hairpin.Kind.DIMINUENDO);
+    public static HairpinAction createDiminuendoAction(ActionContext context) {
+        return new HairpinAction(context, Hairpin.Kind.DIMINUENDO);
     }
 
-    private HairpinAction(MainFrame mainFrame, MessageCenter messageCenter, Hairpin.Kind kind) {
+    private HairpinAction(ActionContext context, Hairpin.Kind kind) {
         // No DISABLE_IN_REST_MODE: with a selection, that flag turns an action off for any rest in
         // it, and a hairpin must stay enabled for a selection with a rest between two notes.
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(new HairpinResolution.Ineligible(kind).nameKey().get())
                 .withCommand(kind == Hairpin.Kind.CRESCENDO ? "add-crescendo" : "add-diminuendo")
                 .withTooltip(new HairpinResolution.Ineligible(kind).tooltipKey().get()),

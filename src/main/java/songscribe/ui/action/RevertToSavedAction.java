@@ -25,21 +25,19 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.message.notification.ModifiedStateDidChangeNotification;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Discards the unsaved changes of the open song.
  */
 public final class RevertToSavedAction extends UIAction {
 
-    public static RevertToSavedAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new RevertToSavedAction(mainFrame, messageCenter);
+    public static RevertToSavedAction createAction(ActionContext context) {
+        return new RevertToSavedAction(context);
     }
 
-    private RevertToSavedAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private RevertToSavedAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_REVERT_TO_SAVED.get()).withCommand("revert-to-saved"),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );

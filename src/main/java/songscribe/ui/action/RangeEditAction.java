@@ -20,8 +20,6 @@
 
 package songscribe.ui.action;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
 /**
@@ -29,9 +27,9 @@ import songscribe.ui.component.ScoreView;
  */
 public abstract class RangeEditAction extends ScoreFocusedEditAction {
 
-    protected RangeEditAction(MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation) {
+    protected RangeEditAction(ActionContext context, ActionPresentation presentation) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             AvailabilityRules.DEFAULT.and(
                 Flag.DISABLE_WHEN_PLAYING,

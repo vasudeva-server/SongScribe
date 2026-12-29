@@ -35,9 +35,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
-import songscribe.message.MessageCenter;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -59,8 +57,8 @@ class ActionReflectorTest extends UnitTest {
     private static final class RestDescribingAction extends ToggleUIAction
         implements UIAction.EntryChooser<StaffElement>, UIAction.SelectionApplicable<StaffElement> {
 
-        private RestDescribingAction(MainFrame mainFrame, MessageCenter messageCenter) {
-            super(mainFrame, messageCenter, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
+        private RestDescribingAction(ActionContext context) {
+            super(context, ActionPresentation.named("rest describing"), AvailabilityRules.DEFAULT);
         }
 
         @Override
@@ -102,12 +100,12 @@ class ActionReflectorTest extends UnitTest {
     @BeforeEach
     void setUp() {
         var env = MockEnvHelper.setupMockEnv(messageCenter);
-        action = new RestDescribingAction(env.frame(), messageCenter);
+        action = new RestDescribingAction(new ActionContext(env.frame(), messageCenter));
         action.updateEnabledState();
         button = new JToggleButton(action);
         coordinator = env.coordinator();
-        // A reflector stays on the message bus for the life of the process, so the reflector of an
-        // earlier test still answers each message. It must not reach the action of this test.
+        // A reflector stays on the message bus of this test class, so the reflector of an earlier
+        // test still answers each message. It must not reach the action of this test.
         var reflector = new ActionReflector(coordinator, env.score().editMode().getEntryState(), messageCenter);
         reflector.setActions(List.of(action));
         when(env.score().getActionReflector()).thenReturn(reflector);

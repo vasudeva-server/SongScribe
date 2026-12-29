@@ -29,8 +29,6 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
 /** The toggle of one articulation on notes. */
@@ -40,9 +38,9 @@ public final class ArticulationAction extends NoteOnlyAction implements UIAction
 
     private final ArticulationType articulationType;
 
-    public static ArticulationAction createAccentAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ArticulationAction createAccentAction(ActionContext context) {
         return new ArticulationAction(
-            mainFrame, messageCenter,
+            context,
             ArticulationType.ACCENT,
             ActionPresentation.named(Strings.ACTION_ACCENT.get())
                 .withGlyphIcon("\uF38C", ICON_SIZE)
@@ -53,9 +51,9 @@ public final class ArticulationAction extends NoteOnlyAction implements UIAction
         );
     }
 
-    public static ArticulationAction createStaccatoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ArticulationAction createStaccatoAction(ActionContext context) {
         return new ArticulationAction(
-            mainFrame, messageCenter,
+            context,
             ArticulationType.STACCATO,
             ActionPresentation.named(Strings.ACTION_STACCATO.get())
                 .withGlyphIcon("\uF38E", ICON_SIZE)
@@ -72,13 +70,13 @@ public final class ArticulationAction extends NoteOnlyAction implements UIAction
      *     not "fix" it to one.
      */
     private ArticulationAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ArticulationType articulationType,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             // With no staff selection possible during a grace note entry this only decorates the preview,
             // which becomes the host note the user is placing.

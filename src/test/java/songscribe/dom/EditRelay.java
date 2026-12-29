@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -40,8 +41,6 @@ public final class EditRelay implements EditListener {
 
     private static final Map<Song, EditRelay> RELAYS = Collections.synchronizedMap(new WeakHashMap<>());
 
-    private static final Map<SongLoad.LoadedSong, Song> OPENED = Collections.synchronizedMap(new WeakHashMap<>());
-
     private final List<EditListener> listeners = new CopyOnWriteArrayList<>();
 
     private EditRelay() {
@@ -49,36 +48,29 @@ public final class EditRelay implements EditListener {
 
     /** A blank song, open for editing. */
     public static Song blankSong(LineWidth lineWidth) {
-        var relay = new EditRelay();
-        var song = new Song(lineWidth, relay);
-        RELAYS.put(song, relay);
-
-        return song;
+        return opened(relay -> new Song(lineWidth, relay));
     }
 
-    /** Opens the song of {@code loaded} on the first call, and answers that song on every call. */
     public static Song open(SongLoad.LoadedSong loaded) {
-        return OPENED.computeIfAbsent(loaded, unopened -> {
-            var relay = new EditRelay();
-            var song = unopened.openForEditing(relay);
-            RELAYS.put(song, relay);
+        return opened(loaded::openForEditing);
+    }
+
+    static Song open(Song song) {
+        return opened(relay -> {
+            song.openForEditing(relay);
 
             return song;
         });
     }
 
-    /** Opens a song that is in a load. */
-    static Song open(Song song) {
+    private static Song opened(Function<EditRelay, Song> opening) {
         var relay = new EditRelay();
-        song.openForEditing(relay);
+        var song = opening.apply(relay);
         RELAYS.put(song, relay);
 
         return song;
     }
 
-    /**
-     * @throws IllegalArgumentException when this class did not open {@code song}
-     */
     public static EditRelay of(Song song) {
         var relay = RELAYS.get(song);
 

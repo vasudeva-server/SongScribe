@@ -114,19 +114,18 @@ final class SongSettingsDateInputRow extends JPanel {
     record Names(String year, String month, String day) {}
 
     /**
+     * What tells one row from another.
+     *
      * @param years reads the name of the person through a property only. The row recalculates only
      *     when a property that it read changes, so a name read straight from a control would leave
      *     the month and day lists enabled or disabled for the previous name.
      */
-    SongSettingsDateInputRow(
-        MessageCenter messageCenter,
-        Bindings bindings,
-        Names names,
-        Supplier<PersonYears> years,
-        JLabel yearLabel
-    ) {
+    record Spec(Names names, Supplier<PersonYears> years, JLabel yearLabel) {}
+
+    SongSettingsDateInputRow(MessageCenter messageCenter, Bindings bindings, Spec spec) {
         super(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        this.years = years;
+        years = spec.years();
+        var names = spec.names();
         yearField = new NumericTextField(
             messageCenter, YEAR_FIELD_COLUMNS, this::yearRange, PartialDate.YEAR_DIGITS);
         typedYear = Controls.typedText(yearField);
@@ -135,7 +134,7 @@ final class SongSettingsDateInputRow extends JPanel {
         yearField.setName(names.year());
         monthCombo.setName(names.month());
         dayCombo.setName(names.day());
-        add(LabeledField.beside(yearLabel, yearField));
+        add(LabeledField.beside(spec.yearLabel(), yearField));
         add(LabeledField.beside(Strings.DIALOG_SONG_SETTINGS_MONTH.get(), monthCombo));
         add(LabeledField.beside(Strings.DIALOG_SONG_SETTINGS_DAY.get(), dayCombo));
 

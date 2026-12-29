@@ -30,8 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,8 +37,8 @@ class ActionGroupTest extends UnitTest {
 
     private static final class PlainToggleAction extends ToggleUIAction {
 
-        private PlainToggleAction(MainFrame mainFrame, MessageCenter messageCenter) {
-            super(mainFrame, messageCenter, ActionPresentation.named("plain toggle"), AvailabilityRules.DEFAULT);
+        private PlainToggleAction(ActionContext context) {
+            super(context, ActionPresentation.named("plain toggle"), AvailabilityRules.DEFAULT);
         }
 
         @Override
@@ -54,9 +52,9 @@ class ActionGroupTest extends UnitTest {
 
     @BeforeEach
     void setUp() {
-        var frame = MockEnvHelper.setupMockEnv(messageCenter).frame();
-        first = new PlainToggleAction(frame, messageCenter);
-        second = new PlainToggleAction(frame, messageCenter);
+        var context = new ActionContext(MockEnvHelper.setupMockEnv(messageCenter).frame(), messageCenter);
+        first = new PlainToggleAction(context);
+        second = new PlainToggleAction(context);
         group = new ActionGroup<>(first, second);
     }
 

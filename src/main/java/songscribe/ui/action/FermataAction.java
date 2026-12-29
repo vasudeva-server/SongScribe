@@ -28,8 +28,6 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * The toggle of the fermata on a note. It is off while the selected element is inside a tuplet, a grace note and
@@ -37,13 +35,13 @@ import songscribe.ui.component.MainFrame;
  */
 public final class FermataAction extends NoteOnlyAction {
 
-    public static FermataAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new FermataAction(mainFrame, messageCenter);
+    public static FermataAction createAction(ActionContext context) {
+        return new FermataAction(context);
     }
 
-    private FermataAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private FermataAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FERMATA.get())
                 .withCommand("fermata")
                 .withTooltip(Strings.ACTION_FERMATA_TOOLTIP.get()),

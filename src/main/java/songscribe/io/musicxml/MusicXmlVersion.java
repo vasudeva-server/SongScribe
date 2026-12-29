@@ -24,10 +24,10 @@ import java.util.List;
 
 /**
  * The version of a MusicXML file: integers separated by periods, compared part by part as
- * numbers, so 3.10 is after 3.9. Missing trailing parts count as 0, so "4" and "4.0" compare
- * equal.
+ * numbers, so 3.10 is after 3.9. Missing trailing parts count as 0, so neither of "4" and "4.0"
+ * is before the other.
  */
-final class MusicXmlVersion implements Comparable<MusicXmlVersion> {
+final class MusicXmlVersion {
 
     private final List<Integer> parts;
 
@@ -48,19 +48,18 @@ final class MusicXmlVersion implements Comparable<MusicXmlVersion> {
             .toList());
     }
 
-    @Override
-    public int compareTo(MusicXmlVersion other) {
+    boolean isBefore(MusicXmlVersion other) {
         var count = Math.max(parts.size(), other.parts.size());
 
         for (var i = 0; i < count; i++) {
             var comparison = Integer.compare(part(i), other.part(i));
 
             if (comparison != 0) {
-                return comparison;
+                return comparison < 0;
             }
         }
 
-        return 0;
+        return false;
     }
 
     private int part(int index) {

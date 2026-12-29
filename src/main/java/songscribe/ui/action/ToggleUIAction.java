@@ -22,9 +22,6 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
-
 /**
  * An action whose checked state belongs to it: a keyboard shortcut flips the state, as a click on
  * its button does.
@@ -32,9 +29,9 @@ import songscribe.ui.component.MainFrame;
 public abstract non-sealed class ToggleUIAction extends SelectableUIAction {
 
     protected ToggleUIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 
     @Override

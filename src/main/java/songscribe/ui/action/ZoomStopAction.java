@@ -28,8 +28,6 @@ import javax.swing.KeyStroke;
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ZoomStop;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Jumps the score zoom straight to one {@link ZoomStop}.
@@ -46,9 +44,9 @@ public final class ZoomStopAction extends UIAction {
 
     private final ZoomStop zoomStop;
 
-    public static ZoomStopAction createAction(MainFrame mainFrame, MessageCenter messageCenter, ZoomStop zoomStop) {
+    public static ZoomStopAction createAction(ActionContext context, ZoomStop zoomStop) {
         var percentValue = zoomStop.getPercent().value();
-        var presentation = ActionPresentation.named(Strings.ACTION_ZOOM_LEVEL.format( percentValue))
+        var presentation = ActionPresentation.named(Strings.ACTION_ZOOM_LEVEL.format(percentValue))
             .withCommand("zoom-level-" + percentValue);
         var virtualKey = VIRTUAL_KEYS.get(zoomStop);
 
@@ -57,13 +55,13 @@ public final class ZoomStopAction extends UIAction {
                 KeyStroke.getKeyStroke(virtualKey, UIUtils.MENU_SHORTCUT_MASK));
         }
 
-        return new ZoomStopAction(mainFrame, messageCenter, presentation, zoomStop);
+        return new ZoomStopAction(context, presentation, zoomStop);
     }
 
     private ZoomStopAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, ZoomStop zoomStop
+        ActionContext context, ActionPresentation presentation, ZoomStop zoomStop
     ) {
-        super(mainFrame, messageCenter, presentation, ZoomAction.ZOOM_RULES);
+        super(context, presentation, ZoomAction.ZOOM_RULES);
 
         this.zoomStop = zoomStop;
     }

@@ -205,7 +205,7 @@ class OpenFileTest extends E2ETest {
         Files.writeString(foreignFile, withoutSoftware(Files.readString(fixtureFile(SongFixture.THREE_NOTES))));
 
         assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
-            .isEqualTo(Strings.ALERT_MUSICXML_FOREIGN.format( Strings.ALERT_MUSICXML_FOREIGN_OTHER.get()));
+            .isEqualTo(Strings.ALERT_MUSICXML_FOREIGN.format(Strings.ALERT_MUSICXML_FOREIGN_OTHER.get()));
     }
 
     @Test
@@ -231,7 +231,7 @@ class OpenFileTest extends E2ETest {
         var missingFile = directory.resolve("missing.musicxml").toFile();
 
         assertThat(openRefusedKeepingTheOpenSong(missingFile)).as("the alert names the missing file")
-            .isEqualTo(Strings.ERROR_FILE_NOT_FOUND.format( missingFile.getName()));
+            .isEqualTo(Strings.ERROR_FILE_NOT_FOUND.format(missingFile.getName()));
     }
 
     @Test

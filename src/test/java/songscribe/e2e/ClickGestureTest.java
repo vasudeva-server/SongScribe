@@ -51,9 +51,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * When the first click of a double-click or a triple-click enters a note, a grace note or a paste,
  * the later clicks do nothing. The click that brings the application back from another one does
- * nothing else either, and the next click acts as usual. The click that closes a dialog, an alert or
- * the About window over the staff does nothing else, and the second click of the same double-click
- * acts as usual, also after an earlier click entered a note.
+ * nothing else either, and the next click acts as usual. When the application comes back without a
+ * click, clicks do nothing for a moment, and then act as usual. The click that closes a dialog, an
+ * alert or the About window over the staff does nothing else, and the second click of the same
+ * double-click acts as usual, also after an earlier click entered a note.
  */
 class ClickGestureTest extends E2ETest {
 
@@ -152,6 +153,22 @@ class ClickGestureTest extends E2ETest {
         app.clickAt(point);
         assertThat(score.elementCount(FIRST_LINE)).as("the next click at the same point enters a note")
             .isEqualTo(notesBefore + 1);
+    }
+
+    @Test
+    void testAReturnWithoutAClickHoldsClicksBackForAMomentAndTheNextClickEntersANote() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.selectDuration(AppDriver.quarterNoteAction());
+        var notesBefore = score.elementCount(FIRST_LINE);
+        var point = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
+
+        var glassPaneUp = app.returnFromOtherApplicationWithoutClick();
+        assertThat(glassPaneUp.inBackground()).as("clicks are held back while the other application is in front")
+            .isTrue();
+        assertThat(glassPaneUp.atReturn()).as("clicks are still held back at the return").isTrue();
+
+        app.clickAt(point);
+        assertThat(score.elementCount(FIRST_LINE)).as("the next click enters a note").isEqualTo(notesBefore + 1);
     }
 
     @Test

@@ -23,7 +23,6 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -82,9 +81,8 @@ class TempoSection extends JPanel {
     TempoSection(
         MainFrame mainFrame,
         MessageCenter messageCenter,
-        OtherValuePrompt prompt,
-        Bindings bindings,
-        List<String> descriptions
+        OtherValueComboBox.Choices descriptions,
+        Bindings bindings
     ) {
         tempoTypeCombo = BeatUnitCellRenderer.createCombo();
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
@@ -95,7 +93,7 @@ class TempoSection extends JPanel {
         );
         showOnlyDescriptionCheckBox.setName(TEMPO_SHOW_ONLY_DESCRIPTION);
 
-        tempoDescriptionCombo = new OtherValueComboBox(mainFrame, messageCenter, prompt, descriptions);
+        tempoDescriptionCombo = new OtherValueComboBox(mainFrame, messageCenter, descriptions);
         tempoDescriptionCombo.setName(TEMPO_DESCRIPTION_COMBO);
 
         beat = Controls.selectedItem(tempoTypeCombo);

@@ -26,23 +26,21 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Moves keyboard focus to the score.
  */
 public final class FocusScoreAction extends MirroredUIAction {
 
-    public static FocusScoreAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new FocusScoreAction(mainFrame, messageCenter);
+    public static FocusScoreAction createAction(ActionContext context) {
+        return new FocusScoreAction(context);
     }
 
     // No DISABLE_WHEN_EDITING_TEXT: the in-place lyric editor commits when it loses focus, or
     // keeps focus when the lyric does not fit, so moving focus never leaves an edit half done.
-    private FocusScoreAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private FocusScoreAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_WINDOW_SCORE.get())
                 .withCommand("window-score")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_0, UIUtils.MENU_SHORTCUT_MASK)),

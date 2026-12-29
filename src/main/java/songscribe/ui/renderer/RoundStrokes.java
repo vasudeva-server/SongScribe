@@ -62,8 +62,9 @@ public final class RoundStrokes {
     public static void drawPath(Graphics2D g2, Point2D[] points, double thicknessSs) {
         var halfWidthSs = thicknessSs / 2.0;
         var lastIndex = points.length - 1;
-        var startSs = capInset(points[0], points[1], halfWidthSs);
-        var endSs = capInset(points[lastIndex], points[lastIndex - 1], halfWidthSs);
+        var startSs = capInset(new Line2D.Double(points[0], points[1]), halfWidthSs);
+        var endSs = capInset(
+            new Line2D.Double(points[lastIndex], points[lastIndex - 1]), halfWidthSs);
 
         var path = new Path2D.Double();
         path.moveTo(startSs.getX(), startSs.getY());
@@ -81,17 +82,17 @@ public final class RoundStrokes {
         }
     }
 
-    private static Point2D capInset(Point2D point, Point2D toward, double halfWidthSs) {
-        var dxSs = toward.getX() - point.getX();
-        var dySs = toward.getY() - point.getY();
+    private static Point2D capInset(Line2D endToNeighbor, double halfWidthSs) {
+        var dxSs = endToNeighbor.getX2() - endToNeighbor.getX1();
+        var dySs = endToNeighbor.getY2() - endToNeighbor.getY1();
         var lengthSs = Math.hypot(dxSs, dySs);
 
         if (lengthSs == 0) {
-            return point;
+            return endToNeighbor.getP1();
         }
 
         return new Point2D.Double(
-            point.getX() + dxSs / lengthSs * halfWidthSs,
-            point.getY() + dySs / lengthSs * halfWidthSs);
+            endToNeighbor.getX1() + dxSs / lengthSs * halfWidthSs,
+            endToNeighbor.getY1() + dySs / lengthSs * halfWidthSs);
     }
 }

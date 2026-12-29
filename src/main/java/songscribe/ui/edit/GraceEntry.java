@@ -210,13 +210,12 @@ public final class GraceEntry {
     public GraceEntry(
         ActionReflector actionReflector,
         PreviewElementManager previewManager,
-        EntryState entryState,
         MessageCenter messageCenter
     ) {
         this.messageCenter = messageCenter;
         this.actionReflector = actionReflector;
         this.previewManager = previewManager;
-        this.entryState = entryState;
+        entryState = actionReflector.getEntryState();
     }
 
     public boolean isInProgress() {

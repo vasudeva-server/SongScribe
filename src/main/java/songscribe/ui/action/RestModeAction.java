@@ -28,20 +28,18 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
 /** The toggle that makes the next click enter a rest. It changes no selected element. */
 public final class RestModeAction extends ToggleUIAction implements UIAction.EntryChooser<StaffElement> {
 
-    public static RestModeAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new RestModeAction(mainFrame, messageCenter);
+    public static RestModeAction createAction(ActionContext context) {
+        return new RestModeAction(context);
     }
 
-    private RestModeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private RestModeAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_REST_MODE.get())
                 .withGlyphIcon("\uF371", 22)
                 .withCommand("rest-mode")

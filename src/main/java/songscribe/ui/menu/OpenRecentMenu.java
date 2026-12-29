@@ -26,10 +26,9 @@ import javax.swing.JMenu;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
-import songscribe.message.MessageCenter;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.ui.action.ActionContext;
 import songscribe.ui.action.OpenRecentAction;
-import songscribe.ui.component.MainFrame;
 
 /**
  * The menu of the recently opened files, which follows the list of them. Create it once: nothing
@@ -37,8 +36,7 @@ import songscribe.ui.component.MainFrame;
  */
 final class OpenRecentMenu extends JMenu {
 
-    private final MainFrame mainFrame;
-    private final MessageCenter messageCenter;
+    private final ActionContext context;
     private final Action clearRecentsAction;
 
     // The current generation of per-entry actions. Each subscribes itself to the bus in its
@@ -48,10 +46,9 @@ final class OpenRecentMenu extends JMenu {
 
     private final Bindings processBindings = new Bindings();
 
-    OpenRecentMenu(MainFrame mainFrame, MessageCenter messageCenter, Action clearRecentsAction) {
+    OpenRecentMenu(ActionContext context, Action clearRecentsAction) {
         super(Strings.MENU_FILE_OPEN_RECENT.get());
-        this.mainFrame = mainFrame;
-        this.messageCenter = messageCenter;
+        this.context = context;
         this.clearRecentsAction = clearRecentsAction;
         rebuild();
         processBindings.onNotify(RecentDocumentsManager.recents(), this::rebuild);
@@ -72,7 +69,7 @@ final class OpenRecentMenu extends JMenu {
             var recentActions = new ArrayList<OpenRecentAction>(paths.size());
 
             for (var i = 0; i < paths.size(); i++) {
-                var recentAction = new OpenRecentAction(mainFrame, messageCenter, labels.get(i), paths.get(i));
+                var recentAction = new OpenRecentAction(context, labels.get(i), paths.get(i));
                 recentAction.updateEnabledState();
                 recentActions.add(recentAction);
             }

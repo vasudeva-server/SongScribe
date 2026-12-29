@@ -117,7 +117,7 @@ class SaveFileTest extends E2ETest {
 
         alert.requireTitle(Strings.ALERT_TITLE_PRINT.get());
         assertThat(dialogs.messageOf(alert))
-            .isEqualTo(Strings.ALERT_OUTPUT_WITH_ERRORS.format( Strings.ALERT_OUTPUT_PRINT.get()));
+            .isEqualTo(Strings.ALERT_OUTPUT_WITH_ERRORS.format(Strings.ALERT_OUTPUT_PRINT.get()));
         dialogs.dismissAlert(alert);
     }
 

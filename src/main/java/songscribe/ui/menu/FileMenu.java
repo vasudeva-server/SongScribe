@@ -25,6 +25,7 @@ import com.formdev.flatlaf.util.SystemInfo;
 
 import songscribe.Strings;
 import songscribe.message.MessageCenter;
+import songscribe.ui.action.ActionContext;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.QuitAction;
 import songscribe.ui.component.MainFrame;
@@ -34,10 +35,11 @@ final class FileMenu extends JMenu {
 
     FileMenu(MainFrame mainFrame, MessageCenter messageCenter, Actions actions) {
         super(Strings.MENU_FILE.get());
+        var context = new ActionContext(mainFrame, messageCenter);
 
         add(actions.newAction);
         add(actions.openAction);
-        add(new OpenRecentMenu(mainFrame, messageCenter, actions.clearRecentsAction));
+        add(new OpenRecentMenu(context, actions.clearRecentsAction));
         add(actions.closeWindowAction);
 
         addSeparator();
@@ -56,7 +58,7 @@ final class FileMenu extends JMenu {
 
         if (!SystemInfo.isMacOS) {
             addSeparator();
-            var quitAction = QuitAction.createQuitAction(mainFrame, messageCenter);
+            var quitAction = QuitAction.createQuitAction(context);
             quitAction.updateEnabledState();
             add(quitAction);
         }

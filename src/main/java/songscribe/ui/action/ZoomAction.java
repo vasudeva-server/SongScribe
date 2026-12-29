@@ -34,8 +34,6 @@ import songscribe.error.RuntimeError;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Zoom In or Zoom Out: takes the score to the nearest {@link ZoomStop} in its direction.
@@ -54,9 +52,9 @@ public final class ZoomAction extends UIAction {
     // Never disposed: the action lives for the process.
     private final Bindings bindings = new Bindings();
 
-    public static ZoomAction createZoomInAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ZoomAction createZoomInAction(ActionContext context) {
         var action = new ZoomAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_ZOOM_IN.get())
                 .withGlyphIcon("\uEF18", ZOOM_ICON_SIZE)
                 .withCommand("zoom-in")
@@ -72,9 +70,9 @@ public final class ZoomAction extends UIAction {
         return action;
     }
 
-    public static ZoomAction createZoomOutAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ZoomAction createZoomOutAction(ActionContext context) {
         return new ZoomAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_ZOOM_OUT.get())
                 .withGlyphIcon("\uEF16", ZOOM_ICON_SIZE)
                 .withCommand("zoom-out")
@@ -84,11 +82,11 @@ public final class ZoomAction extends UIAction {
     }
 
     private ZoomAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         Function<ZoomPercent, @Nullable ZoomStop> nextStop
     ) {
-        super(mainFrame, messageCenter, presentation, ZOOM_RULES);
+        super(context, presentation, ZOOM_RULES);
 
         this.nextStop = nextStop;
         bindings.onNotify(getScoreView().zoomPercent(), this::updateEnabledState);

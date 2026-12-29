@@ -124,8 +124,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final ColumnLabels dateLabels = columnLabels(
         new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
 
-    // dialog.super(...) completes before any field initializer here runs, so the inherited
-    // bindings() already answers.
     private final SongSettingsDateInputRow musicDate;
     private final SongSettingsDateInputRow wordsDate;
 
@@ -150,24 +148,28 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         musicDate = new SongSettingsDateInputRow(
             messageCenter,
             bindings(),
-            new SongSettingsDateInputRow.Names(
-                SongSettingsDialog.MUSIC_YEAR_FIELD,
-                SongSettingsDialog.MUSIC_MONTH_COMBO,
-                SongSettingsDialog.MUSIC_DAY_COMBO
-            ),
-            () -> getComposer().years(),
-            dateLabels.first()
+            new SongSettingsDateInputRow.Spec(
+                new SongSettingsDateInputRow.Names(
+                    SongSettingsDialog.MUSIC_YEAR_FIELD,
+                    SongSettingsDialog.MUSIC_MONTH_COMBO,
+                    SongSettingsDialog.MUSIC_DAY_COMBO
+                ),
+                () -> getComposer().years(),
+                dateLabels.first()
+            )
         );
         wordsDate = new SongSettingsDateInputRow(
             messageCenter,
             bindings(),
-            new SongSettingsDateInputRow.Names(
-                SongSettingsDialog.WORDS_YEAR_FIELD,
-                SongSettingsDialog.WORDS_MONTH_COMBO,
-                SongSettingsDialog.WORDS_DAY_COMBO
-            ),
-            () -> getLyricist().years(),
-            new JLabel(Strings.DIALOG_SONG_SETTINGS_YEAR.get())
+            new SongSettingsDateInputRow.Spec(
+                new SongSettingsDateInputRow.Names(
+                    SongSettingsDialog.WORDS_YEAR_FIELD,
+                    SongSettingsDialog.WORDS_MONTH_COMBO,
+                    SongSettingsDialog.WORDS_DAY_COMBO
+                ),
+                () -> getLyricist().years(),
+                new JLabel(Strings.DIALOG_SONG_SETTINGS_YEAR.get())
+            )
         );
         attributionFontRow = new FontSettingRow(
             getMainFrame(),

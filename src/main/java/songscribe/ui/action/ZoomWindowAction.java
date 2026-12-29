@@ -27,8 +27,6 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * The window zoom, as a double click on the title bar does; {@link ZoomAction} is the score zoom.
@@ -38,13 +36,13 @@ public final class ZoomWindowAction extends UIAction {
     // Changes the window only; the document is untouched.
     static final AvailabilityRules WINDOW_RULES = AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    public static ZoomWindowAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new ZoomWindowAction(mainFrame, messageCenter);
+    public static ZoomWindowAction createAction(ActionContext context) {
+        return new ZoomWindowAction(context);
     }
 
-    private ZoomWindowAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private ZoomWindowAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_WINDOW_ZOOM.get())
                 .withCommand("window-zoom")
                 .withAccelerator(

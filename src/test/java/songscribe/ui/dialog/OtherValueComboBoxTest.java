@@ -44,7 +44,9 @@ class OtherValueComboBoxTest extends UnitTest {
     private OtherValueComboBox combo() {
         var prompt = new OtherValuePrompt("title", "label", text -> text);
 
-        return new OtherValueComboBox(mock(MainFrame.class), messageCenter, prompt, List.of(FIRST_CHOICE, "Allegro"));
+        var choices = new OtherValueComboBox.Choices(List.of(FIRST_CHOICE, "Allegro"), prompt);
+
+        return new OtherValueComboBox(mock(MainFrame.class), messageCenter, choices);
     }
 
     @Test

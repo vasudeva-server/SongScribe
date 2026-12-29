@@ -21,8 +21,6 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 
 /**
@@ -30,15 +28,15 @@ import songscribe.ui.dialog.PreferencesDialog;
  */
 public final class PreferencesOpenAction extends DialogOpenAction<PreferencesDialog> {
 
-    public static PreferencesOpenAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new PreferencesOpenAction(mainFrame, messageCenter);
+    public static PreferencesOpenAction createAction(ActionContext context) {
+        return new PreferencesOpenAction(context);
     }
 
-    private PreferencesOpenAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private PreferencesOpenAction(ActionContext context) {
         // A preference change re-lays the score out without moving an element to another index,
         // so a grace note entry keeps going underneath the dialog.
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_SETTINGS.get()).withCommand("settings"),
             PreferencesDialog::new,
             AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)

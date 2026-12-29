@@ -67,7 +67,7 @@ class VisibleDialogsTest extends UnitTest {
     }
 
     @Test
-    void testOnlyTheFirstDialogToAppearAndTheLastToGoArePosted() {
+    void testTheValueChangesOnlyWhenTheFirstDialogOpensAndWhenTheLastCloses() {
         assertThat(VisibleDialogs.any()).isFalse();
 
         first.open();

@@ -22,8 +22,6 @@ package songscribe.ui.action;
 
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 
 /** An entry that stands for one element type, which it chooses for the next click to enter. */
@@ -42,12 +40,12 @@ public abstract sealed class ElementTypeAction extends StickyUIAction
     private final ElementType type;
 
     ElementTypeAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ElementType type,
         ActionPresentation presentation,
         AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
         this.type = type;
     }
 

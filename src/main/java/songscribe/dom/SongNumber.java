@@ -45,7 +45,7 @@ public sealed interface SongNumber {
     default String numberedTitle(String titleText) {
         var numberText = text();
 
-        return numberText.isEmpty() ? titleText : Strings.SONG_TITLE_NUMBERED.format( numberText, titleText);
+        return numberText.isEmpty() ? titleText : Strings.SONG_TITLE_NUMBERED.format(numberText, titleText);
     }
 
     /**

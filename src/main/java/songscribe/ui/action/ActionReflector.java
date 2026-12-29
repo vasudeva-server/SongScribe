@@ -63,6 +63,10 @@ public final class ActionReflector {
         messageCenter.addProcessListener(this);
     }
 
+    public EntryState getEntryState() {
+        return entryState;
+    }
+
     public void setActions(List<UIAction> actions) {
         reflectableActions = actions.stream()
             .filter(UIAction.Reflectable.class::isInstance)

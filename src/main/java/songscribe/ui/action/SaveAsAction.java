@@ -26,21 +26,19 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Saves the open song to a file that the user chooses.
  */
 public final class SaveAsAction extends UIAction {
 
-    public static SaveAsAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new SaveAsAction(mainFrame, messageCenter);
+    public static SaveAsAction createAction(ActionContext context) {
+        return new SaveAsAction(context);
     }
 
-    private SaveAsAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private SaveAsAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_SAVE_AS.get())
                 .withCommand("save-as")
                 .withAccelerator(

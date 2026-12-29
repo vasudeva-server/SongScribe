@@ -158,7 +158,7 @@ class ReportRowsTest extends UnitTest {
         return Stream.of(
             new LocationCase("a change with no place names none", null, null),
             new LocationCase("a change on one line names that line",
-                ON_THE_THIRD_LINE, Strings.REPORT_LOCATION_LINE.format( ON_THE_THIRD_LINE.firstLineNumber())),
+                ON_THE_THIRD_LINE, Strings.REPORT_LOCATION_LINE.format(ON_THE_THIRD_LINE.firstLineNumber())),
             new LocationCase("a change over several lines names the first and the last",
                 FROM_THE_FIRST_LINE_TO_THE_SECOND,
                 Strings.REPORT_LOCATION_LINE_RANGE.format(
@@ -212,7 +212,7 @@ class ReportRowsTest extends UnitTest {
     }
 
     private static String locationOf(ElementLocation location) {
-        return Strings.REPORT_LOCATION_ELEMENT.format( location.lineNumber(), location.elementNumber());
+        return Strings.REPORT_LOCATION_ELEMENT.format(location.lineNumber(), location.elementNumber());
     }
 
     private static ReportedChange change(ChangeReason reason, @Nullable ReportedPlace where) {

@@ -23,20 +23,18 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The command that undoes the last edit. */
 public final class UndoAction extends UndoRedoAction {
 
-    public static UndoAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new UndoAction(mainFrame, messageCenter);
+    public static UndoAction createAction(ActionContext context) {
+        return new UndoAction(context);
     }
 
-    private UndoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private UndoAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
-            ActionPresentation.named(mainFrame.getScoreView().getUndoHistory().undoLabel()).withCommand("edit-undo"),
+            context,
+            ActionPresentation.named(context.mainFrame().getScoreView().getUndoHistory().undoLabel()).withCommand("edit-undo"),
             UIUtils.MENU_SHORTCUT_MASK
         );
     }

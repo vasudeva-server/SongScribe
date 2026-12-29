@@ -19,7 +19,6 @@
  */
 package songscribe.dom;
 
-import java.text.ListFormat;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -159,7 +158,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
                 lines.add(heading);
                 addLinesOf(name, lines);
             } else {
-                addLinesOf(Strings.ATTRIBUTION_CREDIT_LINE.format( heading, name), lines);
+                addLinesOf(Strings.ATTRIBUTION_CREDIT_LINE.format(heading, name), lines);
             }
         });
 
@@ -171,14 +170,15 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
     }
 
     private static String joined(Set<Role> roles) {
-        var next = Strings.ATTRIBUTION_ROLES_NEXT.pattern();
-        var last = Strings.ATTRIBUTION_ROLES_LAST.pattern();
+        var labels = roles.stream().map(role -> role.labelKey.get()).toList();
+        var joined = labels.getFirst();
+        var lastIndex = labels.size() - 1;
 
-        // The start, the middle and the end of a list, then a list of two. The empty pattern gives a
-        // list of three no pattern of its own.
-        var format = ListFormat.getInstance(new String[] {next, next, last, last, ""});
+        for (var i = 1; i < lastIndex; i++) {
+            joined = Strings.ATTRIBUTION_ROLES_NEXT.format(joined, labels.get(i));
+        }
 
-        return format.format(roles.stream().map(role -> role.labelKey.get()).toList());
+        return lastIndex == 0 ? joined : Strings.ATTRIBUTION_ROLES_LAST.format(joined, labels.get(lastIndex));
     }
 
     private List<String> detailLines() {
@@ -192,7 +192,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
                 ofWords.displayText(MonthStyle.SHORT),
                 ofMusic.displayText(MonthStyle.SHORT)));
         } else if (wordsDate instanceof PartialDate.Stated ofWords) {
-            lines.add(Strings.ATTRIBUTION_DATE_WORDS.format( ofWords.displayText(MonthStyle.FULL)));
+            lines.add(Strings.ATTRIBUTION_DATE_WORDS.format(ofWords.displayText(MonthStyle.FULL)));
         } else if (musicDate instanceof PartialDate.Stated ofMusic) {
             lines.add(ofMusic.displayText(MonthStyle.FULL));
         }

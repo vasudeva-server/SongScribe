@@ -47,8 +47,9 @@ class TempoSectionTest extends UnitTest {
     private TempoSection tempoSection() {
         var prompt = new OtherValuePrompt("title", "label", text -> text);
 
-        return new TempoSection(
-            mock(MainFrame.class), messageCenter, prompt, new Bindings(), List.of("Andante", "Allegro"));
+        var descriptions = new OtherValueComboBox.Choices(List.of("Andante", "Allegro"), prompt);
+
+        return new TempoSection(mock(MainFrame.class), messageCenter, descriptions, new Bindings());
     }
 
     private static Tempo metronome(String description) {

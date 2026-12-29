@@ -74,7 +74,9 @@ class PreferenceToggleActionTest extends UnitTest {
     }
 
     private PreferenceToggleAction newAction() {
-        return new PreferenceToggleAction(frame, messageCenter, DEFINITION, AvailabilityRules.DEFAULT);
+        var context = new ActionContext(frame, messageCenter);
+
+        return new PreferenceToggleAction(context, DEFINITION, AvailabilityRules.DEFAULT);
     }
 
     private record ChangeCase(String description, BiConsumer<PreferenceToggleAction, Boolean> change, boolean selected) {

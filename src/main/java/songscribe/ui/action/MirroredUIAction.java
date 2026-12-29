@@ -20,9 +20,6 @@
 
 package songscribe.ui.action;
 
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
-
 /**
  * An action whose checked state mirrors state that lives elsewhere, such as focus or the
  * visibility of a panel. A keyboard shortcut leaves the checked state alone; the subclass sets it
@@ -31,8 +28,8 @@ import songscribe.ui.component.MainFrame;
 public abstract non-sealed class MirroredUIAction extends SelectableUIAction {
 
     protected MirroredUIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 }

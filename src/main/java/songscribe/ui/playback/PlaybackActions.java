@@ -21,12 +21,13 @@
 package songscribe.ui.playback;
 
 import songscribe.Strings;
+import songscribe.message.MessageCenter;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.ActionContext;
 import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.AvailabilityRules;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.action.UIAction;
-import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -48,10 +49,11 @@ public final class PlaybackActions {
     private final PreferenceToggleAction loopPlayback;
 
     public PlaybackActions(MainFrame mainFrame, MessageCenter messageCenter) {
-        playStop = new PlayStopAction(mainFrame, messageCenter);
-        rewind = new RewindAction(mainFrame, messageCenter);
+        var context = new ActionContext(mainFrame, messageCenter);
+        playStop = new PlayStopAction(context);
+        rewind = new RewindAction(context);
         playWithRepeats = new PreferenceToggleAction(
-            mainFrame, messageCenter,
+            context,
             new PreferenceToggleAction.Definition(
                 Strings.ACTION_PLAY_REPEATS.get(),
                 new ActionPresentation.Icon.Glyph("\uF345", ICON_SIZE),
@@ -62,7 +64,7 @@ public final class PlaybackActions {
             TOGGLE_RULES
         );
         loopPlayback = new PreferenceToggleAction(
-            mainFrame, messageCenter,
+            context,
             new PreferenceToggleAction.Definition(
                 Strings.ACTION_PLAY_LOOP.get(),
                 new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),

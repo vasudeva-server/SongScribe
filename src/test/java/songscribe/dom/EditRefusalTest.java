@@ -25,18 +25,14 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import net.engio.mbassy.listener.Handler;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.EditWasRefusedNotification;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.undo.SongUndo;
+import songscribe.message.mutation.MutationBatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,36 +66,39 @@ class EditRefusalTest extends UnitTest {
     private static final String FOLLOW_UP = "follow-up";
     private static final String FIRST_FOLLOW_UP = "first follow-up";
     private static final String SECOND_FOLLOW_UP = "second follow-up";
-    private static final String SONG_DID_CHANGE = "song did change";
-    private static final String EDIT_WAS_REFUSED = "edit was refused";
+    private static final String REFUSED = "refused";
+    private static final String REPLAYED = "replayed";
+    private static final String EDITED = "edited";
 
-    /** Records, in order, what an edit posts and the follow-ups that run. */
-    private static final class EventRecorder {
+    /** Records, in order, the calls that a song makes to its listener and the follow-ups that run. */
+    private static final class EventRecorder implements EditListener {
 
         private final List<String> events = new ArrayList<>();
-        private final MessageSubscription subscription;
 
-        private EventRecorder(MessageCenter messageCenter) {
-            subscription = new MessageSubscription(messageCenter, this);
+        @Override
+        public void refused() {
+            events.add(REFUSED);
         }
 
-        @Handler
-        void songDidChange(SongDidChangeNotification notification) {
-            events.add(SONG_DID_CHANGE);
+        @Override
+        public void replayed(Song song, MutationBatch batch) {
+            events.add(REPLAYED);
         }
 
-        @Handler
-        void editWasRefused(EditWasRefusedNotification notification) {
-            events.add(EDIT_WAS_REFUSED);
+        @Override
+        public void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label) {
+            events.add(EDITED);
         }
 
-        static void whileRecording(MessageCenter messageCenter, Consumer<List<String>> body) {
-            var recorder = new EventRecorder(messageCenter);
+        static void whileRecording(Song song, Consumer<List<String>> body) {
+            var recorder = new EventRecorder();
+            var relay = EditRelay.of(song);
+            relay.attach(recorder);
 
             try {
                 body.accept(recorder.events);
             } finally {
-                recorder.subscription.dispose();
+                relay.detach(recorder);
             }
         }
     }
@@ -195,21 +194,18 @@ class EditRefusalTest extends UnitTest {
         var before = SongReading.from(song);
         var revisionBefore = song.getRevision();
 
-        try (var undo = new SongUndo(song, messageCenter)) {
-            EventRecorder.whileRecording(messageCenter, events -> {
-                var outcome = song.edit(null, () -> {
-                    song.whenAccepted(() -> events.add(FOLLOW_UP));
-                    testCase.edit().accept(song);
-                });
-
-                assertThat(outcome).isEqualTo(EditOutcome.REFUSED);
-                assertThat(events).containsExactly(EDIT_WAS_REFUSED);
+        EventRecorder.whileRecording(song, events -> {
+            var outcome = song.edit(null, () -> {
+                song.whenAccepted(() -> events.add(FOLLOW_UP));
+                testCase.edit().accept(song);
             });
 
-            assertThat(SongReading.from(song)).isEqualTo(before);
-            assertThat(song.getRevision()).as("the revision").isEqualTo(revisionBefore);
-            assertThat(undo.history().isModified()).as("the song is modified").isFalse();
-        }
+            assertThat(outcome).isEqualTo(EditOutcome.REFUSED);
+            assertThat(events).containsExactly(REFUSED);
+        });
+
+        assertThat(SongReading.from(song)).isEqualTo(before);
+        assertThat(song.getRevision()).as("the revision").isEqualTo(revisionBefore);
     }
 
     @Test
@@ -225,23 +221,21 @@ class EditRefusalTest extends UnitTest {
     }
 
     @Test
-    void testAnAcceptedEditRunsItsFollowUpsInTheOrderOfTheCallsBeforeTheSongDidChangeNotification() {
+    void testAnAcceptedEditRunsItsFollowUpsInTheOrderOfTheCallsBeforeTheListenerReceivesTheEdit() {
         var song = fastSong();
 
-        try (var undo = new SongUndo(song, messageCenter)) {
-            EventRecorder.whileRecording(messageCenter, events -> {
-                var outcome = song.edit(null, () -> {
-                    // Out of range until the outer bracket ends: only the outermost bracket judges.
-                    song.withModification(() -> setTempo(song, SLOWEST_BPM));
-                    song.whenAccepted(() -> events.add(FIRST_FOLLOW_UP));
-                    setTempo(song, SLIGHTLY_FASTER_BPM);
-                    song.whenAccepted(() -> events.add(SECOND_FOLLOW_UP));
-                });
-
-                assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
-                assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, SONG_DID_CHANGE);
+        EventRecorder.whileRecording(song, events -> {
+            var outcome = song.edit(null, () -> {
+                // Out of range until the outer bracket ends: only the outermost bracket judges.
+                song.withModification(() -> setTempo(song, SLOWEST_BPM));
+                song.whenAccepted(() -> events.add(FIRST_FOLLOW_UP));
+                setTempo(song, SLIGHTLY_FASTER_BPM);
+                song.whenAccepted(() -> events.add(SECOND_FOLLOW_UP));
             });
-        }
+
+            assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
+            assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, EDITED);
+        });
     }
 
     @Test

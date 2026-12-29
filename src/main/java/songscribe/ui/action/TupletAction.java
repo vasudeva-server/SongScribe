@@ -24,21 +24,19 @@ import java.util.Locale;
 
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The command that gives the selection a tuplet of one {@link TupletGrade}. */
 public final class TupletAction extends SelectionMirroredUIAction {
 
     private final TupletGrade grade;
 
-    public static TupletAction createAction(MainFrame mainFrame, MessageCenter messageCenter, TupletGrade grade) {
-        return new TupletAction(mainFrame, messageCenter, grade);
+    public static TupletAction createAction(ActionContext context, TupletGrade grade) {
+        return new TupletAction(context, grade);
     }
 
-    private TupletAction(MainFrame mainFrame, MessageCenter messageCenter, TupletGrade grade) {
+    private TupletAction(ActionContext context, TupletGrade grade) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(getName(grade))
                 .withGlyphIcon("\uF376", 18)
                 .withCommand(grade.name().toLowerCase(Locale.ROOT))

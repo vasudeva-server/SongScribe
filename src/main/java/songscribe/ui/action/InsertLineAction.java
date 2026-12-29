@@ -28,29 +28,27 @@ import songscribe.Strings;
 import songscribe.dom.OpName;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.LinePlacement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** A command that adds an empty line at one {@link LinePlacement}. */
 public final class InsertLineAction extends UIAction {
 
     private final LinePlacement placement;
 
-    public static InsertLineAction createAddLineAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.ADD_AT_END);
+    public static InsertLineAction createAddLineAction(ActionContext context) {
+        return new InsertLineAction(context, LinePlacement.ADD_AT_END);
     }
 
-    public static InsertLineAction createInsertLineBeforeAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.INSERT_BEFORE);
+    public static InsertLineAction createInsertLineBeforeAction(ActionContext context) {
+        return new InsertLineAction(context, LinePlacement.INSERT_BEFORE);
     }
 
-    public static InsertLineAction createInsertLineAfterAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new InsertLineAction(mainFrame, messageCenter, LinePlacement.INSERT_AFTER);
+    public static InsertLineAction createInsertLineAfterAction(ActionContext context) {
+        return new InsertLineAction(context, LinePlacement.INSERT_AFTER);
     }
 
-    private InsertLineAction(MainFrame mainFrame, MessageCenter messageCenter, LinePlacement placement) {
+    private InsertLineAction(ActionContext context, LinePlacement placement) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(getName(placement))
                 .withCommand(getActionCommand(placement))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, getAcceleratorModifiers(placement))),

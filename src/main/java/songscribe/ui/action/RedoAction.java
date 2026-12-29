@@ -24,20 +24,18 @@ import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The command that makes the last undone edit again. */
 public final class RedoAction extends UndoRedoAction {
 
-    public static RedoAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new RedoAction(mainFrame, messageCenter);
+    public static RedoAction createAction(ActionContext context) {
+        return new RedoAction(context);
     }
 
-    private RedoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private RedoAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
-            ActionPresentation.named(mainFrame.getScoreView().getUndoHistory().redoLabel()).withCommand("edit-redo"),
+            context,
+            ActionPresentation.named(context.mainFrame().getScoreView().getUndoHistory().redoLabel()).withCommand("edit-redo"),
             UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK
         );
     }

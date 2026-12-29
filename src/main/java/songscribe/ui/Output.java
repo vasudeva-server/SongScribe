@@ -30,11 +30,11 @@ import songscribe.lint.LintReport;
  */
 public enum Output {
 
-    SAVE(Strings.ALERT_TITLE_SAVE, Strings.ALERT_OUTPUT_PRINT_OR_EXPORT) {
+    SAVE(new AlertKeys(Strings.ALERT_TITLE_SAVE, Strings.ALERT_OUTPUT_PRINT_OR_EXPORT)) {
         @Override
         boolean confirmWithFindings(Component parent) {
             var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
-                super.titleKey,
+                super.alertKeys.title(),
                 LocalizedMessage.of(Strings.ALERT_OUTPUT_SAVE_ANYWAY, super.warning()),
                 OptionDialogs.MessageType.WARNING,
                 Strings.BUTTON_SAVE,
@@ -45,14 +45,21 @@ public enum Output {
         }
     },
 
-    PRINT(Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT);
+    PRINT(new AlertKeys(Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT));
 
-    private final Strings.PlainKey titleKey;
-    private final Strings.PlainKey blockedOutputKey;
+    /**
+     * The texts of the alert about a song with errors.
+     *
+     * @param blockedOutput what the user cannot do until the errors are fixed, as a verb that
+     *                      completes the sentence of the alert
+     */
+    private record AlertKeys(Strings.PlainKey title, Strings.PlainKey blockedOutput) {
+    }
 
-    Output(Strings.PlainKey titleKey, Strings.PlainKey blockedOutputKey) {
-        this.titleKey = titleKey;
-        this.blockedOutputKey = blockedOutputKey;
+    private final AlertKeys alertKeys;
+
+    Output(AlertKeys alertKeys) {
+        this.alertKeys = alertKeys;
     }
 
     /**
@@ -67,11 +74,12 @@ public enum Output {
     }
 
     boolean confirmWithFindings(Component parent) {
-        OptionDialogs.showWarningMessage(parent, titleKey, warning());
+        OptionDialogs.showWarningMessage(parent, alertKeys.title(), warning());
         return false;
     }
 
     private LocalizedMessage warning() {
-        return LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, LocalizedMessage.of(blockedOutputKey));
+        return LocalizedMessage.of(
+            Strings.ALERT_OUTPUT_WITH_ERRORS, LocalizedMessage.of(alertKeys.blockedOutput()));
     }
 }

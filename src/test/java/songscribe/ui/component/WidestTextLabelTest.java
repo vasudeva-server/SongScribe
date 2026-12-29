@@ -23,11 +23,14 @@ package songscribe.ui.component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Rectangle;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -40,34 +43,59 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class WidestTextLabelTest extends UnitTest {
 
-    /** The size is that of {@code defaultFont} in {@code FlatLaf.properties}. */
-    private static final Font LABEL_FONT = new Font(SourceSans3Font.FAMILY, Font.PLAIN, 16);
+    private static final Font LABEL_FONT =
+        new Font(SourceSans3Font.FAMILY, Font.PLAIN, UIManager.getFont("Label.font").getSize());
 
-    static Stream<String> widestTexts() {
+    static Stream<List<String>> labelTexts() {
         return Stream.of(
-            Strings.DIALOG_SONG_SETTINGS_COMPOSER,
-            Strings.DIALOG_SONG_SETTINGS_SOURCE,
-            Strings.DIALOG_SONG_SETTINGS_PLACE,
-            Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC,
-            Strings.LABEL_PREFS_PLAY_SCALE,
-            Strings.LABEL_PREFS_STOP_SCALE
-        ).map(Strings.PlainKey::get);
+            texts(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE),
+            texts(Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE),
+            texts(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE),
+            texts(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE),
+            texts(Strings.LABEL_PREFS_PLAY_SCALE, Strings.LABEL_PREFS_STOP_SCALE)
+        );
+    }
+
+    private static List<String> texts(Strings.PlainKey first, Strings.PlainKey second) {
+        return List.of(first.get(), second.get());
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("widestTexts")
-    void testTheWidestTextIsShownWhole(String text) {
-        var label = new WidestTextLabel(text, List.of(text));
-        label.setFont(LABEL_FONT);
+    @MethodSource("labelTexts")
+    void testTheLabelIsAlwaysAsWideAsItsWidestText(List<String> texts) {
         var frame = new JFrame();
 
         try {
             frame.setLayout(new FlowLayout());
-            frame.add(label);
-            // Gives the label the metrics of its screen without showing the window.
+            var labels = texts.stream().map(text -> new WidestTextLabel(text, texts)).toList();
+
+            for (var label : labels) {
+                label.setFont(LABEL_FONT);
+                frame.add(label);
+            }
+
+            // Gives the labels the metrics of their screen without showing the window.
             frame.pack();
 
-            assertThat(shownText(label)).isEqualTo(text);
+            var metrics = labels.getFirst().getFontMetrics(LABEL_FONT);
+            ToIntFunction<WidestTextLabel> textWidth = label -> metrics.stringWidth(label.getText());
+
+            assertThat(texts.stream().map(metrics::stringWidth)).doesNotHaveDuplicates();
+
+            var byTextWidth = labels.stream().sorted(Comparator.comparingInt(textWidth)).toList();
+            var narrower = byTextWidth.getFirst();
+            var widest = byTextWidth.getLast();
+            var widestText = widest.getText();
+            var width = widest.getWidth();
+
+            assertThat(narrower.getWidth()).isEqualTo(width);
+            assertThat(shownText(widest)).isEqualTo(widestText);
+
+            narrower.setText(widestText);
+            frame.pack();
+
+            assertThat(narrower.getWidth()).isEqualTo(width);
+            assertThat(shownText(narrower)).isEqualTo(widestText);
         } finally {
             frame.dispose();
         }

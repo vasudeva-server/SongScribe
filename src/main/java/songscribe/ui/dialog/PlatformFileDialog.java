@@ -112,7 +112,7 @@ public final class PlatformFileDialog {
 
         var button = context.showMessageDialog(
             JOptionPane.WARNING_MESSAGE,
-            Strings.CONFIRM_REPLACE_FILE.format( saved.getName()),
+            Strings.CONFIRM_REPLACE_FILE.format(saved.getName()),
             null,
             CANCEL_BUTTON,
             Strings.BUTTON_REPLACE.get(),
@@ -129,7 +129,7 @@ public final class PlatformFileDialog {
             .collect(Collectors.joining(", "));
 
         return new SystemFileChooser.FileNameExtensionFilter(
-            Strings.FILTER_DESCRIPTION.format( name, patterns),
+            Strings.FILTER_DESCRIPTION.format(name, patterns),
             extensions.toArray(String[]::new)
         );
     }

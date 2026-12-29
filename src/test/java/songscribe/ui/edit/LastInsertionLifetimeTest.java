@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,14 +32,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeReport;
-import songscribe.dom.EditRelay;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
-import songscribe.undo.UndoHistory;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -51,13 +51,21 @@ class LastInsertionLifetimeTest extends UnitTest {
     private final LastInsertion lastInsertion = new LastInsertion(messageCenter);
     private StaffElement placed;
     private Song song;
+    private SongUndo songUndo;
 
+    // The checker does not see that closeUndoHistory closes what this opens.
+    @SuppressWarnings("MustBeClosedChecker")
     @BeforeEach
     void setUp() {
         placed = crotchet();
         song = songOfLines(List.of(placed, finalDoubleBarline()));
         // A song announces its edits through its undo history.
-        EditRelay.of(song).attach(new UndoHistory(ChangeReport.EMPTY, messageCenter));
+        songUndo = new SongUndo(song, messageCenter);
+    }
+
+    @AfterEach
+    void closeUndoHistory() {
+        songUndo.close();
     }
 
     @Test

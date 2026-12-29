@@ -29,19 +29,17 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The entry of the grace note. */
 public final class GraceNoteAction extends ElementTypeAction {
 
-    public static GraceNoteAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new GraceNoteAction(mainFrame, messageCenter);
+    public static GraceNoteAction createAction(ActionContext context) {
+        return new GraceNoteAction(context);
     }
 
-    private GraceNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private GraceNoteAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ElementType.GRACE_QUAVER,
             ActionPresentation.named(Strings.ACTION_DURATION_GRACE.get())
                 .withSvgIcon("grace.svg", 26)

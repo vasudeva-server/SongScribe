@@ -74,7 +74,7 @@ enum ConstantClass {
         DeclarationWriter declarationWriter(Path propertiesFile, Collection<String> keys) throws IOException {
             var patterns = load(propertiesFile);
             return (constant, key) -> {
-                var type = KeyType.of(key, patterns.getProperty(key));
+                var type = KeyType.of(new KeyType.StringEntry(key, patterns.getProperty(key)));
                 var typeArguments = type.indexOf('<') < 0 ? "" : "<>";
                 var className = type.replaceFirst("<.*", "");
                 return "public static final %s %s = new %s%s(\"%s\");"

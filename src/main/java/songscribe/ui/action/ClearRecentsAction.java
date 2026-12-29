@@ -23,21 +23,19 @@ import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
 import songscribe.prefs.RecentDocumentsManager;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Empties the list of recent files.
  */
 public final class ClearRecentsAction extends UIAction {
 
-    public static ClearRecentsAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new ClearRecentsAction(mainFrame, messageCenter);
+    public static ClearRecentsAction createAction(ActionContext context) {
+        return new ClearRecentsAction(context);
     }
 
-    private ClearRecentsAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private ClearRecentsAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_EDIT_CLEAR_RECENTS.get()).withCommand("clear-recents"),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );

@@ -583,7 +583,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).requireDisabled();
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
-        dialogs.dismissAlert(dialogs.awaitAlert());
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.ALERT_TITLE_INVALID_ENTRY.get()));
         app.pause();
 
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())

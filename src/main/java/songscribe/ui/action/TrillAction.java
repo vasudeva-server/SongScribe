@@ -22,19 +22,17 @@ package songscribe.ui.action;
 
 import songscribe.Strings;
 import songscribe.dom.Trill;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The command that toggles a {@link Trill} on the selection. */
 public final class TrillAction extends SelectionMirroredUIAction {
 
-    public static TrillAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new TrillAction(mainFrame, messageCenter);
+    public static TrillAction createAction(ActionContext context) {
+        return new TrillAction(context);
     }
 
-    private TrillAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private TrillAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_TRILL.get())
                 .withCommand("trill")
                 .withTooltip(Strings.ACTION_TRILL_TOOLTIP.get()),

@@ -321,7 +321,7 @@ final class MusicXmlParser {
             throw new DamagedDocumentException("unparseable version '" + version + '\'');
         }
 
-        if (fileVersion.compareTo(SUPPORTED_VERSION) < 0) {
+        if (fileVersion.isBefore(SUPPORTED_VERSION)) {
             throw new DamagedDocumentException(
                 "unsupported MusicXML version '" + version +
                 "'; requires " + MusicXmlTags.VERSION_VALUE + " or later"

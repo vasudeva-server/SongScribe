@@ -296,9 +296,7 @@ public abstract class UIAction extends AbstractAction {
     /** An icon that is a glyph of a font, which Swing's {@link Icon} does not hold. */
     private record FontIcon(String text, Font font) {}
 
-    private final MainFrame mainFrame;
-
-    private final MessageCenter messageCenter;
+    private final ActionContext context;
 
     private final AvailabilityRules rules;
 
@@ -310,11 +308,10 @@ public abstract class UIAction extends AbstractAction {
      * evaluated stays off until the next {@link CommandAvailabilityDidChangeNotification}.
      */
     protected UIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
         super(presentation.name());
-        this.mainFrame = mainFrame;
-        this.messageCenter = messageCenter;
+        this.context = context;
         putValue(ACTION_COMMAND_KEY, presentation.actionCommand());
         putValue(SHORT_DESCRIPTION, presentation.tooltip());
         var icon = presentation.icon();
@@ -332,11 +329,11 @@ public abstract class UIAction extends AbstractAction {
 
         this.rules = rules;
         setEnabled(false);
-        subscription = new MessageSubscription(messageCenter, this);
+        subscription = new MessageSubscription(context.messageCenter(), this);
     }
 
     protected final MessageCenter getMessageCenter() {
-        return messageCenter;
+        return context.messageCenter();
     }
 
     /**
@@ -348,11 +345,11 @@ public abstract class UIAction extends AbstractAction {
     }
 
     protected MainFrame getMainFrame() {
-        return mainFrame;
+        return context.mainFrame();
     }
 
     protected ScoreView getScoreView() {
-        return mainFrame.getScoreView();
+        return context.mainFrame().getScoreView();
     }
 
     public EntryState viewEntryState() {
@@ -360,15 +357,15 @@ public abstract class UIAction extends AbstractAction {
     }
 
     protected ScoreViewController getScoreViewController() {
-        return mainFrame.getScoreView().getController();
+        return context.mainFrame().getScoreView().getController();
     }
 
     protected MusicEditOperations getMusicEditOperations() {
-        return mainFrame.getScoreView().getMusicEditOperations();
+        return context.mainFrame().getScoreView().getMusicEditOperations();
     }
 
     protected Song getSong() {
-        return mainFrame.getScoreView().getSong();
+        return context.mainFrame().getScoreView().getSong();
     }
 
     private boolean hasFlag(Flag flag) {
@@ -448,7 +445,7 @@ public abstract class UIAction extends AbstractAction {
 
     final void bindKeystroke(KeyStroke keyStroke) {
         new ComponentKeyBinding(ComponentKeyBinding.Scope.IN_FOCUSED_WINDOW, keyStroke, this, this)
-            .bindTo(mainFrame.getRootPane());
+            .bindTo(context.mainFrame().getRootPane());
     }
 
     protected void setName(String name) {
@@ -572,7 +569,7 @@ public abstract class UIAction extends AbstractAction {
 
     private boolean enableFromTextEditingState() {
         return (
-            !hasFlag(Flag.DISABLE_WHEN_EDITING_TEXT) || !mainFrame.isEditingText()
+            !hasFlag(Flag.DISABLE_WHEN_EDITING_TEXT) || !context.mainFrame().isEditingText()
         );
     }
 

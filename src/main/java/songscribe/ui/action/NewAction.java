@@ -25,21 +25,19 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.UIUtils;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Replaces the open song with a new one.
  */
 public final class NewAction extends UIAction {
 
-    public static NewAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new NewAction(mainFrame, messageCenter);
+    public static NewAction createAction(ActionContext context) {
+        return new NewAction(context);
     }
 
-    private NewAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private NewAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FILE_NEW.get())
                 .withCommand("new-document")
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, UIUtils.MENU_SHORTCUT_MASK)),

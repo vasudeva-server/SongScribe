@@ -20,8 +20,6 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
 /**
@@ -29,13 +27,13 @@ import songscribe.ui.dialog.AttachmentDialogController;
  */
 public final class BeatChangeAction extends MarkDialogOpenAction {
 
-    public static BeatChangeAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new BeatChangeAction(mainFrame, messageCenter);
+    public static BeatChangeAction createAction(ActionContext context) {
+        return new BeatChangeAction(context);
     }
 
-    private BeatChangeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private BeatChangeAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_BEAT_CHANGE.get()).withCommand("beat-change"),
             AttachmentDialogController::editBeatChangeOnSelection,
             Flag.DISABLE_WHEN_BAR_SELECTED

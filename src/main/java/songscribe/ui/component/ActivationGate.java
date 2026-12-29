@@ -41,9 +41,11 @@ import songscribe.util.Debounce;
  *
  * @invariant From {@link #install} on, the glass pane of the root pane takes every mouse press
  *     while the application is in the background or an overlay is armed, and none otherwise.
- * @invariant {@link MouseInputDidBecomeAvailableNotification} is posted when a press on the glass
- *     pane ends the background state, and when an overlay is disarmed, if the glass pane then takes
- *     no more presses.
+ * @invariant {@link MouseInputDidBecomeAvailableNotification} is posted when an overlay is disarmed,
+ *     when the background state ends, and when the application comes to the foreground with no
+ *     background state, if the glass pane then takes no more presses. Its cause is
+ *     {@link Cause#OVERLAY_CLOSED}, {@link Cause#APPLICATION_RETURNED} and
+ *     {@link Cause#RAISED_WITH_NO_BACKGROUND}, in that order.
  */
 public final class ActivationGate {
     private static final Duration RAISE_WITHOUT_PRESS_DELAY = Duration.ofMillis(300);

@@ -20,8 +20,6 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
 /**
@@ -29,17 +27,17 @@ import songscribe.ui.dialog.AttachmentDialogController;
  */
 public final class TempoChangeAction extends MarkDialogOpenAction {
 
-    public static TempoChangeAction createAction(MainFrame mainFrame, MessageCenter messageCenter) {
-        return new TempoChangeAction(mainFrame, messageCenter);
+    public static TempoChangeAction createAction(ActionContext context) {
+        return new TempoChangeAction(context);
     }
 
-    private TempoChangeAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    private TempoChangeAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_TEMPO_CHANGE.get())
                 .withCommand("tempo-change")
                 .withTooltip(Strings.ACTION_TEMPO_CHANGE_TOOLTIP.get()),
-            frame -> AttachmentDialogController.editTempoChangeOnSelection(frame, messageCenter),
+            frame -> AttachmentDialogController.editTempoChangeOnSelection(frame, context.messageCenter()),
             Flag.DISABLE_WHEN_BAR_SELECTED
         );
     }

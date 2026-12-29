@@ -23,37 +23,19 @@ import java.util.List;
 import java.util.stream.Stream;
 import javax.swing.text.JTextComponent;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.MockedStatic;
 
 import songscribe.UnitTest;
 import songscribe.message.MessageCenter;
-import songscribe.ui.OptionDialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 /** What a {@link NonBlankTextField} and a {@link NonBlankTextArea} hold after focus leaves them. */
 class NonBlankTextTest extends UnitTest {
 
     private static final Columns COLUMNS = new Columns(10);
     private static final Rows ROWS = new Rows(2);
-
-    @SuppressWarnings("NullAway.Init")
-    private MockedStatic<OptionDialogs> alerts;
-
-    @BeforeEach
-    void silenceAlerts() {
-        alerts = mockStatic(OptionDialogs.class);
-    }
-
-    @AfterEach
-    void restoreAlerts() {
-        alerts.close();
-    }
 
     private enum Kind {
         FIELD,

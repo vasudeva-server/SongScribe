@@ -26,8 +26,6 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * An action whose check mark follows what the song holds over the selection.
@@ -35,9 +33,9 @@ import songscribe.ui.component.MainFrame;
 public abstract class SelectionMirroredUIAction extends MirroredUIAction {
 
     protected SelectionMirroredUIAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, AvailabilityRules rules
+        ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules);
+        super(context, presentation, rules);
     }
 
     @Handler

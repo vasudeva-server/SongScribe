@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * A toggle whose checked state is a boolean preference: it starts from the stored value, and each
@@ -50,9 +48,9 @@ public final class PreferenceToggleAction extends ToggleUIAction {
     }
 
     public PreferenceToggleAction(
-        MainFrame mainFrame, MessageCenter messageCenter, Definition definition, AvailabilityRules rules
+        ActionContext context, Definition definition, AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, definition.presentation(), rules);
+        super(context, definition.presentation(), rules);
         var prefsKey = definition.prefsKey();
         setSelected(Prefs.get(prefsKey));
 

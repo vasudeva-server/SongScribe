@@ -31,17 +31,15 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.undo.OpNames;
 
 /** The entry of a barline or repeat. It also puts its bar in the place of the selected ones. */
 public final class BarTypeAction extends ElementTypeAction
     implements UIAction.ElementReplaceable<StaffElement> {
 
-    public static BarTypeAction createLeftRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static BarTypeAction createLeftRepeatAction(ActionContext context) {
         return new BarTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.REPEAT_LEFT,
             ActionPresentation.named(Strings.ACTION_REPEAT_LEFT.get())
                 .withGlyphIcon("\uEF68", 24)
@@ -51,9 +49,9 @@ public final class BarTypeAction extends ElementTypeAction
         );
     }
 
-    public static BarTypeAction createRightRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static BarTypeAction createRightRepeatAction(ActionContext context) {
         return new BarTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.REPEAT_RIGHT,
             ActionPresentation.named(Strings.ACTION_REPEAT_RIGHT.get())
                 .withGlyphIcon("\uF345", 24)
@@ -63,9 +61,9 @@ public final class BarTypeAction extends ElementTypeAction
         );
     }
 
-    public static BarTypeAction createLeftRightRepeatAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static BarTypeAction createLeftRightRepeatAction(ActionContext context) {
         return new BarTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.REPEAT_LEFT_RIGHT,
             ActionPresentation.named(Strings.ACTION_REPEAT_LEFT_RIGHT.get())
                 .withGlyphIcon("\uF34B", 24)
@@ -74,9 +72,9 @@ public final class BarTypeAction extends ElementTypeAction
         );
     }
 
-    public static BarTypeAction createDoubleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static BarTypeAction createDoubleBarlineAction(ActionContext context) {
         return new BarTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.DOUBLE_BARLINE,
             ActionPresentation.named(Strings.ACTION_BARLINE_DOUBLE.get())
                 .withGlyphIcon("\uF347", 24)
@@ -86,9 +84,9 @@ public final class BarTypeAction extends ElementTypeAction
         );
     }
 
-    public static BarTypeAction createSingleBarlineAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static BarTypeAction createSingleBarlineAction(ActionContext context) {
         return new BarTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.SINGLE_BARLINE,
             ActionPresentation.named(Strings.ACTION_BARLINE_SINGLE.get())
                 .withGlyphIcon("\uF346", 24)
@@ -98,9 +96,9 @@ public final class BarTypeAction extends ElementTypeAction
     }
 
     private BarTypeAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ElementType type, ActionPresentation presentation
+        ActionContext context, ElementType type, ActionPresentation presentation
     ) {
-        super(mainFrame, messageCenter, type, presentation, NON_DURATION_RULES);
+        super(context, type, presentation, NON_DURATION_RULES);
     }
 
     @Override

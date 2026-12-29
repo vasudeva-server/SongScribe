@@ -35,9 +35,8 @@
 
 - Subscribe in the constructor. Implement `Disposable` when the class subscribes through a
   `MessageSubscription` and an owner retires its instances.
-- Keep a strong reference to a subscriber for as long as it should receive messages.
-- Register a process-lifetime subscriber with `MessageCenter.addProcessListener`, and drop
-  the reference; a static field kept only to prevent collection is
-  not needed.
+- Register a listener that lives as long as the application with
+  `MessageCenter.addProcessListener`, and use a `MessageSubscription` for one that an owner
+  retires.
 - Dispose a subscriber to retire it, because it keeps receiving messages after its last
   reference is dropped until the collector runs.

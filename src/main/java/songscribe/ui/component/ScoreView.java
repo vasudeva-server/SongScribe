@@ -174,8 +174,7 @@ public final class ScoreView extends JComponent {
         lyricFontMetrics = LyricFontMetrics.forFont(document.getSong().getFonts().getFont(FontKey.LYRICS));
 
         selectionCoordinator = new SelectionCoordinator(this);
-        var entryState = new EntryState(messageCenter);
-        actionReflector = new ActionReflector(selectionCoordinator, entryState, messageCenter);
+        actionReflector = new ActionReflector(selectionCoordinator, new EntryState(messageCenter), messageCenter);
         clipboardManager = new ClipboardManager(messageCenter);
 
         var inputHandler = new ScoreInputHandler(this);
@@ -211,7 +210,7 @@ public final class ScoreView extends JComponent {
         previewManager = new PreviewElementManager(this, messageCenter);
 
         // Keep this below the layout and the main panel, because it also adds an overlay.
-        editMode = new EditModeManager(this, entryState, actionReflector, previewManager, messageCenter);
+        editMode = new EditModeManager(this, actionReflector, previewManager, messageCenter);
 
         musicEditOperations = new MusicEditOperations(selectionCoordinator);
         controller = new ScoreViewController(

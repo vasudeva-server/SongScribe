@@ -21,12 +21,15 @@
 package songscribe.e2e;
 
 import java.awt.Component;
+import java.awt.Desktop;
 import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
+import java.awt.desktop.AppForegroundEvent;
+import java.awt.desktop.AppForegroundListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -38,8 +41,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
@@ -974,8 +979,63 @@ final class AppDriver {
      * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
      */
     void whileOtherApplicationIsInFront(Runnable step) {
-        try {
+        returnToFrontAfter(() -> {
             runOsascript(SWITCH_TO_FINDER_STEP);
+            step.run();
+        });
+    }
+
+    /**
+     * Whether the glass pane, which takes every mouse press, was up.
+     *
+     * @param atReturn read when the application has handled its return to the front
+     */
+    record GlassPaneUp(boolean inBackground, boolean atReturn) {}
+
+    /**
+     * Brings another application to the front, then brings this one back with no mouse press. This
+     * application must be in front. When this returns, also when a step fails, it is in front again
+     * and the next click acts on what it hits. It closes every Finder window.
+     * <p>
+     * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
+     */
+    GlassPaneUp returnFromOtherApplicationWithoutClick() {
+        var upInBackground = new AtomicBoolean();
+        var upAtReturn = new CompletableFuture<Boolean>();
+        var listener = new AppForegroundListener() {
+            @Override
+            public void appRaisedToForeground(AppForegroundEvent e) {
+                // The application's own listener can run after this one in the same event.
+                SwingUtilities.invokeLater(() -> upAtReturn.complete(isActivationClickSuppressed()));
+            }
+
+            @Override
+            public void appMovedToBackground(AppForegroundEvent e) {}
+        };
+
+        GuiActionRunner.execute(() -> Desktop.getDesktop().addAppEventListener(listener));
+
+        try {
+            returnToFrontAfter(() -> {
+                switchToFinderWithoutWindows();
+                upInBackground.set(isActivationClickSuppressed());
+            });
+
+            Pause.pause(new Condition("the system reports the return of this application") {
+                @Override
+                public boolean test() {
+                    return upAtReturn.isDone();
+                }
+            }, Timeout.timeout(APPLICATION_SWITCH_TIMEOUT_MS));
+        } finally {
+            GuiActionRunner.execute(() -> Desktop.getDesktop().removeAppEventListener(listener));
+        }
+
+        return new GlassPaneUp(upInBackground.get(), upAtReturn.join());
+    }
+
+    private void returnToFrontAfter(Runnable step) {
+        try {
             step.run();
         } catch (Throwable e) {
             try {
@@ -1003,8 +1063,7 @@ final class AppDriver {
      * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
      */
     void returnFromOtherApplicationWithClickAt(Point screenPoint) {
-        runOsascript(SWITCH_TO_FINDER_WITHOUT_WINDOWS_SCRIPT);
-        Pause.pause(FINDER_SETTLE_DELAY_MS);
+        switchToFinderWithoutWindows();
 
         try {
             pressAndRelease(screenPoint);
@@ -1013,6 +1072,11 @@ final class AppDriver {
             bringToFront();
             throw e;
         }
+    }
+
+    private void switchToFinderWithoutWindows() {
+        runOsascript(SWITCH_TO_FINDER_WITHOUT_WINDOWS_SCRIPT);
+        Pause.pause(FINDER_SETTLE_DELAY_MS);
     }
 
     private void awaitReturn() {

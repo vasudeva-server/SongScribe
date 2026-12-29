@@ -39,7 +39,6 @@ import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.TempoChange;
-import songscribe.message.notification.SongDidChangeNotification;
 
 /**
  * The document of SongScribe: the header values and the lines of one song.
@@ -599,8 +598,8 @@ public final class Song {
      * selection or the clipboard. A refused edit restores the song and nothing else, so such a
      * change made directly inside a modification bracket stays after the refusal.
      *
-     * @effects {@code followUp} runs after the outermost bracket closes and before its
-     *     {@link SongDidChangeNotification}, in the order of the calls; it never runs when the
+     * @effects {@code followUp} runs after the outermost bracket closes and before the song's
+     *     {@link EditListener} receives the edit, in the order of the calls; it never runs when the
      *     edit is refused. With no bracket open, it runs at once
      * @effects {@code followUp} also runs when the body of the edit throws after this call, because
      *     the changes made before the throw stay in the song

@@ -36,6 +36,8 @@ here.
 - Switch to another application and back through `AppDriver.switchToOtherApplicationAndBack`, never
   with a script in the test. When the click that brings the application back is the promise, use
   `AppDriver.returnFromOtherApplicationWithClickAt`. When the promise is what the application does
+  with clicks after a return by the keyboard, use
+  `AppDriver.returnFromOtherApplicationWithoutClick`. When the promise is what the application does
   while another one is in front, use `AppDriver.whileOtherApplicationIsInFront`.
 - Load a fixture for every edit that the test is not about, such as a note, a line, a mark, a
   lyric, a tie or a key.

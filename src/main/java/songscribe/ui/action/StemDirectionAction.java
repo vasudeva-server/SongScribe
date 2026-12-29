@@ -25,8 +25,6 @@ import java.util.function.Consumer;
 
 import songscribe.Strings;
 import songscribe.ui.MusicEditOperations;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** A command that sets which way the stems of the selected notes point. */
 public final class StemDirectionAction extends UIAction {
@@ -35,9 +33,9 @@ public final class StemDirectionAction extends UIAction {
 
     private final Consumer<? super MusicEditOperations> operation;
 
-    public static StemDirectionAction createFlipAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static StemDirectionAction createFlipAction(ActionContext context) {
         return new StemDirectionAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_STEM_FLIP.get())
                 .withGlyphIcon("\uF374", FLIP_ICON_SIZE)
                 .withCommand("flip-stem-direction")
@@ -46,9 +44,9 @@ public final class StemDirectionAction extends UIAction {
         );
     }
 
-    public static StemDirectionAction createAutoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static StemDirectionAction createAutoAction(ActionContext context) {
         return new StemDirectionAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_STEM_AUTO.get())
                 .withCommand("auto-stem-direction")
                 .withTooltip(Strings.ACTION_STEM_AUTO_TOOLTIP.get()),
@@ -57,12 +55,12 @@ public final class StemDirectionAction extends UIAction {
     }
 
     private StemDirectionAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         Consumer<? super MusicEditOperations> operation
     ) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             AvailabilityRules.DEFAULT
                 .requiring(SelectionRequirement.AT_LEAST_ONE)

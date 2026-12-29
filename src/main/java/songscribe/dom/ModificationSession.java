@@ -30,8 +30,7 @@ import songscribe.message.mutation.Mutation;
 
 /**
  * The recording policy of a {@link Song}: what a change to the song leaves behind — an undo entry,
- * a {@link songscribe.message.notification.SongDidChangeNotification}, a report entry, or
- * nothing.
+ * a call of the song's {@link EditListener}, a report entry, or nothing.
  *
  * <p>A song holds one session at a time, and the session decides which policy every change
  * follows.

@@ -29,8 +29,6 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.MusicEditOperations;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** A command that adds a notation to the selected notes, or takes it off them. */
 public final class ToggleNotationAction extends UIAction {
@@ -46,9 +44,9 @@ public final class ToggleNotationAction extends UIAction {
     private final Predicate<? super MusicEditOperations> canToggle;
     private final Consumer<? super ToggleNotationAction> operation;
 
-    public static ToggleNotationAction createBeamAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ToggleNotationAction createBeamAction(ActionContext context) {
         return new ToggleNotationAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_BEAM_TOGGLE.get())
                 .withSvgIcon("beam.svg", 28)
                 .withCommand("toggle-beam")
@@ -62,9 +60,9 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createTieAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ToggleNotationAction createTieAction(ActionContext context) {
         return new ToggleNotationAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_TIE_TOGGLE.get())
                 .withGlyphIcon("\uF373", 20)
                 .withCommand("toggle-tie")
@@ -79,9 +77,9 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ToggleNotationAction createGlissandoAction(ActionContext context) {
         return new ToggleNotationAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_GLISSANDO_TOGGLE.get())
                 .withSvgIcon("connecting-glissando.svg", 26)
                 .withCommand("toggle-glissando")
@@ -96,9 +94,9 @@ public final class ToggleNotationAction extends UIAction {
         );
     }
 
-    public static ToggleNotationAction createFallAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static ToggleNotationAction createFallAction(ActionContext context) {
         return new ToggleNotationAction(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_FALL_TOGGLE.get())
                 .withSvgIcon("fall.svg", 26)
                 .withCommand("toggle-fall")
@@ -121,10 +119,10 @@ public final class ToggleNotationAction extends UIAction {
     ) {}
 
     private ToggleNotationAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ActionPresentation presentation, Behavior behavior
+        ActionContext context, ActionPresentation presentation, Behavior behavior
     ) {
         super(
-            mainFrame, messageCenter,
+            context,
             presentation,
             AvailabilityRules.DEFAULT
                 .requiring(behavior.selection())

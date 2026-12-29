@@ -32,8 +32,6 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.edit.EntryChoices;
 import songscribe.ui.playback.NoteFeedback;
 
@@ -69,18 +67,18 @@ public final class AccidentalAction extends NoteOnlyAction
 
     private final Accidental accidental;
 
-    public static AccidentalAction createFlatAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static AccidentalAction createFlatAction(ActionContext context) {
         return new AccidentalAction(
-            mainFrame, messageCenter,
+            context,
             Accidental.FLAT,
             presentation(Accidental.FLAT).withCommand("flat").withTooltip(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FLAT)
         );
     }
 
-    public static AccidentalAction createDoubleFlatAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static AccidentalAction createDoubleFlatAction(ActionContext context) {
         return new AccidentalAction(
-            mainFrame, messageCenter,
+            context,
             Accidental.DOUBLE_FLAT,
             presentation(Accidental.DOUBLE_FLAT)
                 .withCommand("double-flat")
@@ -90,9 +88,9 @@ public final class AccidentalAction extends NoteOnlyAction
         );
     }
 
-    public static AccidentalAction createNaturalAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static AccidentalAction createNaturalAction(ActionContext context) {
         return new AccidentalAction(
-            mainFrame, messageCenter,
+            context,
             Accidental.NATURAL,
             presentation(Accidental.NATURAL)
                 .withCommand("natural")
@@ -102,18 +100,18 @@ public final class AccidentalAction extends NoteOnlyAction
         );
     }
 
-    public static AccidentalAction createSharpAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static AccidentalAction createSharpAction(ActionContext context) {
         return new AccidentalAction(
-            mainFrame, messageCenter,
+            context,
             Accidental.SHARP,
             presentation(Accidental.SHARP).withCommand("sharp").withTooltip(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_SHARP)
         );
     }
 
-    public static AccidentalAction createDoubleSharpAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static AccidentalAction createDoubleSharpAction(ActionContext context) {
         return new AccidentalAction(
-            mainFrame, messageCenter,
+            context,
             Accidental.DOUBLE_SHARP,
             presentation(Accidental.DOUBLE_SHARP).withCommand("double-sharp").withTooltip(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP.get()),
             OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_SHARP)
@@ -145,12 +143,12 @@ public final class AccidentalAction extends NoteOnlyAction
     }
 
     private AccidentalAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         Accidental accidental,
         ActionPresentation presentation,
         OpName undoOpName
     ) {
-        super(mainFrame, messageCenter, presentation, ACCIDENTAL_RULES, undoOpName);
+        super(context, presentation, ACCIDENTAL_RULES, undoOpName);
         this.accidental = accidental;
     }
 

@@ -30,8 +30,6 @@ import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /** The entry of a note duration. It also gives its duration to the selected notes and rests. */
 public final class DurationTypeAction extends ElementTypeAction
@@ -43,9 +41,9 @@ public final class DurationTypeAction extends ElementTypeAction
     private static final AvailabilityRules PLAIN_DURATION_RULES =
         DURATION_RULES.and(Flag.ENABLED_DURING_GRACE_ENTRY);
 
-    public static DurationTypeAction createThirtySecondNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createThirtySecondNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.DEMI_SEMIQUAVER,
             ActionPresentation.named(Strings.ACTION_DURATION_THIRTY_SECOND.get())
                 .withGlyphIcon("\uF36B", 18)
@@ -55,9 +53,9 @@ public final class DurationTypeAction extends ElementTypeAction
         );
     }
 
-    public static DurationTypeAction createSixteenthNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createSixteenthNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.SEMIQUAVER,
             ActionPresentation.named(Strings.ACTION_DURATION_SIXTEENTH.get())
                 .withGlyphIcon("\uF36A", 18)
@@ -67,9 +65,9 @@ public final class DurationTypeAction extends ElementTypeAction
         );
     }
 
-    public static DurationTypeAction createEighthNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createEighthNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.QUAVER,
             ActionPresentation.named(Strings.ACTION_DURATION_EIGHTH.get())
                 .withGlyphIcon("\uF369", 18)
@@ -79,9 +77,9 @@ public final class DurationTypeAction extends ElementTypeAction
         );
     }
 
-    public static DurationTypeAction createQuarterNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createQuarterNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.CROTCHET,
             ActionPresentation.named(Strings.ACTION_DURATION_QUARTER.get())
                 .withGlyphIcon("\uF368", 18)
@@ -91,9 +89,9 @@ public final class DurationTypeAction extends ElementTypeAction
         );
     }
 
-    public static DurationTypeAction createHalfNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createHalfNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.MINIM,
             ActionPresentation.named(Strings.ACTION_DURATION_HALF.get())
                 .withGlyphIcon("\uF367", 18)
@@ -103,9 +101,9 @@ public final class DurationTypeAction extends ElementTypeAction
         );
     }
 
-    public static DurationTypeAction createWholeNoteAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    public static DurationTypeAction createWholeNoteAction(ActionContext context) {
         return new DurationTypeAction(
-            mainFrame, messageCenter,
+            context,
             ElementType.SEMIBREVE,
             ActionPresentation.named(Strings.ACTION_DURATION_WHOLE.get())
                 .withGlyphIcon("\uF366", 18)
@@ -116,9 +114,9 @@ public final class DurationTypeAction extends ElementTypeAction
     }
 
     private DurationTypeAction(
-        MainFrame mainFrame, MessageCenter messageCenter, ElementType type, ActionPresentation presentation
+        ActionContext context, ElementType type, ActionPresentation presentation
     ) {
-        super(mainFrame, messageCenter, type, presentation, PLAIN_DURATION_RULES);
+        super(context, type, presentation, PLAIN_DURATION_RULES);
     }
 
     @Override

@@ -103,7 +103,7 @@ class SwingFileChooserTest extends E2ETest {
         var question = dialogs.awaitAlert();
         question.requireTitle(Strings.DIALOG_SAVE_AS_TITLE.get());
         assertThat(dialogs.messageOf(question))
-            .isEqualTo(Strings.CONFIRM_REPLACE_FILE.format( SAVED_NAME));
+            .isEqualTo(Strings.CONFIRM_REPLACE_FILE.format(SAVED_NAME));
         dialogs.pressButtonWithKey(question, Strings.BUTTON_REPLACE);
 
         assertThat(isShowing(chooser)).as("the window closes").isFalse();
@@ -160,7 +160,7 @@ class SwingFileChooserTest extends E2ETest {
     }
 
     private static String description(Strings.PlainKey nameKey, String patterns) {
-        return Strings.FILTER_DESCRIPTION.format( nameKey.get(), patterns);
+        return Strings.FILTER_DESCRIPTION.format(nameKey.get(), patterns);
     }
 
     private static Path existingFile(Path directory) throws IOException {

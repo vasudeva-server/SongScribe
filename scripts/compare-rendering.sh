@@ -16,6 +16,10 @@
 #
 # Only the page is rendered: no overlay, such as the note preview, and no dialog.
 #
+# Both sides are rendered with the renderer of this tree. When the base does not compile with it, the
+# base is rendered with the renderer of its own commit, if it has one. The script says so, because a
+# difference can then come from the renderer.
+#
 # Exit status:
 #   0  nothing differs, and no strip of the current code paints outside its clip
 #   1  an image differs, or a strip of the current code paints outside its clip
@@ -41,6 +45,7 @@ OUTPUT_DIR="$PROJECT_DIR/build/compare-rendering"
 # The value of DIFFERENCE_FOUND_STATUS in RenderingComparison.
 JAVA_DIFFERENCE_FOUND=3
 
+# shellcheck source-path=SCRIPTDIR source=set-java-home.sh
 source "$SCRIPT_DIR/set-java-home.sh"
 
 song_folders="$PROJECT_DIR/src/test/resources/fixtures"
@@ -93,14 +98,38 @@ render() {
   fi
 }
 
+# The exit status of compile.sh is 0 also when the compile fails. Only its last line tells.
+base_compiles() {
+  local log="$OUTPUT_DIR/base-compile.log"
+
+  "$base_tree/scripts/compile.sh" --test >"$log" 2>&1 || true
+  [[ "$(tail -n 1 "$log")" == "SUCCESS" ]]
+}
+
+base_has_renderer() {
+  git -C "$base_tree" cat-file -e "HEAD:$RENDERER_PATH" 2>/dev/null
+}
+
+restore_base_renderer() {
+  rm -rf "${base_tree:?}/$RENDERER_PATH"
+  git -C "$base_tree" checkout --quiet -- "$RENDERER_PATH"
+}
+
 rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
 
 git -C "$PROJECT_DIR" worktree add --quiet --detach "$base_tree" "$base_commit"
 
-# The base can lack the renderer or hold another version, and both sides must render alike.
+# The base can lack the renderer or hold another version, and both sides must render alike when they
+# can. The renderer of this tree does not compile in a base whose constructors or methods it calls
+# take other arguments.
 rm -rf "${base_tree:?}/$RENDERER_PATH"
 cp -R "$PROJECT_DIR/$RENDERER_PATH" "$base_tree/$RENDERER_PATH"
+
+if ! base_compiles && base_has_renderer; then
+  restore_base_renderer
+  printf 'The base was rendered with its own renderer, so a difference can come from the renderer.\n'
+fi
 
 render "$base_tree" base &
 base_job=$!

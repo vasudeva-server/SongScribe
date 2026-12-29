@@ -47,6 +47,7 @@ import songscribe.dom.Span;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -162,19 +163,8 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     @Test
     void testCrossLineCasesCoverEverySpanKind() {
         List<Class<?>> covered = crossLineCases().<Class<?>>map(CrossLineCase::spanType).toList();
-        List<Class<?>> leaves = spanLeaves(Span.class).toList();
 
-        assertThat(covered).containsExactlyInAnyOrderElementsOf(leaves);
-    }
-
-    private static Stream<Class<?>> spanLeaves(Class<?> type) {
-        var permitted = type.getPermittedSubclasses();
-
-        if (permitted == null || permitted.length == 0) {
-            return Stream.of(type);
-        }
-
-        return Stream.of(permitted).flatMap(MusicXmlDroppedMarkReadTest::spanLeaves);
+        assertThat(covered).containsExactlyInAnyOrderElementsOf(SealedTypes.leavesOf(Span.class));
     }
 
     static Stream<CrossLineCase> crossLineCases() {

@@ -23,7 +23,6 @@ import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.BaseDialog;
 
@@ -38,12 +37,12 @@ public abstract class DialogOpenAction<T extends BaseDialog> extends UIAction {
      * @param dialogFactory must build a new dialog on each call
      */
     protected DialogOpenAction(
-        MainFrame mainFrame, MessageCenter messageCenter,
+        ActionContext context,
         ActionPresentation presentation,
         Function<? super MainFrame, ? extends T> dialogFactory,
         AvailabilityRules rules
     ) {
-        super(mainFrame, messageCenter, presentation, rules.and(Flag.OPENS_DIALOG));
+        super(context, presentation, rules.and(Flag.OPENS_DIALOG));
         this.dialogFactory = dialogFactory;
     }
 

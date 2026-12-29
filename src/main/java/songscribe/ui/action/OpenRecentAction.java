@@ -23,8 +23,6 @@ import java.awt.event.ActionEvent;
 import java.nio.file.Path;
 
 import songscribe.lifecycle.Disposable;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Opens one recent file. Whoever builds an instance must dispose it when its menu item is discarded.
@@ -33,9 +31,9 @@ public final class OpenRecentAction extends UIAction implements Disposable {
 
     private final Path path;
 
-    public OpenRecentAction(MainFrame mainFrame, MessageCenter messageCenter, String label, Path path) {
+    public OpenRecentAction(ActionContext context, String label, Path path) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(label),
             AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING)
         );

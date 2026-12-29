@@ -45,6 +45,9 @@ import songscribe.message.notification.UndoStateDidChangeNotification;
 /**
  * The undo and redo steps of one song, and whether the song differs from its file.
  *
+ * <p>It posts each outcome of the song's edits on the bus. A song that is opened with another
+ * listener announces nothing to the application.
+ *
  * <ul>
  *   <li>One bracket, one step: whoever opens the outermost bracket decides what counts as one
  *       edit.
@@ -83,7 +86,7 @@ public final class UndoHistory implements EditListener {
         }
     }
 
-    private record LabelKeys(Strings.PlainKey plain, Strings.UnaryKey<Object> labeled) {
+    private record LabelKeys(Strings.PlainKey plain, Strings.UnaryKey<String> labeled) {
 
         static final LabelKeys UNDO = new LabelKeys(Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
         static final LabelKeys REDO = new LabelKeys(Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);

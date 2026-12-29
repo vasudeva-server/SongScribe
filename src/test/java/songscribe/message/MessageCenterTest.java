@@ -20,6 +20,7 @@
 
 package songscribe.message;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,10 +32,17 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The delivery promises of {@link MessageCenter#post}: handlers run in {@link HandlerPriority}
- * order, and a post from inside a handler completes before the outer post resumes.
+ * The delivery promises of {@link MessageCenter}: {@link MessageCenter#post} runs handlers in
+ * {@link HandlerPriority} order, and a post from inside a handler completes before the outer post
+ * resumes; a listener that {@link MessageCenter#addProcessListener} registers keeps receiving
+ * messages though nothing else holds it.
  */
 class MessageCenterTest extends UnitTest {
+
+    private static final int MAX_GC_ATTEMPTS = 50;
+
+    /** Posted only by this test, so nothing else that posts on the class's bus reaches the listener. */
+    private static final class ProbeMessage extends Message {}
 
     private static final class OuterMessage extends Message {}
 
@@ -97,6 +105,19 @@ class MessageCenterTest extends UnitTest {
         }
     }
 
+    private static final class ProcessListener {
+        private final List<ProbeMessage> received;
+
+        ProcessListener(List<ProbeMessage> received) {
+            this.received = received;
+        }
+
+        @Handler
+        void onProbe(ProbeMessage message) {
+            received.add(message);
+        }
+    }
+
     @Test
     void testHandlersRunFromHigherPriorityToLower() {
         var listener = new PrioritizedListener(messageCenter);
@@ -122,5 +143,37 @@ class MessageCenterTest extends UnitTest {
         } finally {
             listener.subscription.dispose();
         }
+    }
+
+    /**
+     * A process listener keeps receiving messages after its creator drops it.
+     *
+     * <p>The test depends on the JVM honoring {@code System.gc()}: it collects until a control
+     * listener that nothing holds is gone. A failure of the control assertion means either that the
+     * collector did not run within {@code MAX_GC_ATTEMPTS} attempts, or that the bus no longer
+     * holds subscribers weakly; in both cases the rest of the test proves nothing.
+     */
+    @Test
+    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() {
+        var received = new ArrayList<ProbeMessage>();
+        messageCenter.addProcessListener(new ProcessListener(received));
+        var control = subscribeUnheldListener();
+
+        for (var attempt = 0; attempt < MAX_GC_ATTEMPTS && control.get() != null; attempt++) {
+            System.gc();
+        }
+
+        assertThat(control.get())
+            .as("a listener nothing holds is collected: either the collector did not run within "
+                + "MAX_GC_ATTEMPTS attempts, or the bus no longer holds subscribers weakly")
+            .isNull();
+
+        var message = new ProbeMessage();
+        messageCenter.post(message);
+        assertThat(received).containsExactly(message);
+    }
+
+    private WeakReference<PrioritizedListener> subscribeUnheldListener() {
+        return new WeakReference<>(new PrioritizedListener(messageCenter));
     }
 }

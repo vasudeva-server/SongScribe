@@ -23,17 +23,15 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Makes a first/second ending from the selection.
  */
 public final class FirstSecondEndingAction extends UIAction {
 
-    FirstSecondEndingAction(MainFrame mainFrame, MessageCenter messageCenter) {
+    FirstSecondEndingAction(ActionContext context) {
         super(
-            mainFrame, messageCenter,
+            context,
             ActionPresentation.named(Strings.ACTION_ENDING_MAKE.get()).withCommand("first-second-ending"),
             AvailabilityRules.DEFAULT
                 .onSelectedLine(LineRule.DISABLES)

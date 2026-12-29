@@ -61,7 +61,7 @@ final class UndoDriver {
     }
 
     static String undoLabelOf(Strings.PlainKey opKey) {
-        return Strings.ACTION_EDIT_UNDO_LABELED.format( opKey.get());
+        return Strings.ACTION_EDIT_UNDO_LABELED.format(opKey.get());
     }
 
     private String title() {

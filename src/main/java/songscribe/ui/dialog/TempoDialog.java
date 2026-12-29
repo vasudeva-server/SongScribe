@@ -73,8 +73,8 @@ public class TempoDialog extends MarkDialog<Tempo> {
     ) {
         super(mainFrame, subject.titleKey.get(), ops);
 
-        tempoSection = new TempoSection(
-            mainFrame, messageCenter, descriptionPrompt(), bindings(), subject.descriptions());
+        var descriptions = new OtherValueComboBox.Choices(subject.descriptions(), descriptionPrompt());
+        tempoSection = new TempoSection(mainFrame, messageCenter, descriptions, bindings());
         contentPanel.add(BorderLayout.CENTER, tempoSection);
     }
 

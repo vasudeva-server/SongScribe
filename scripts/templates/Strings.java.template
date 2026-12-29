@@ -59,11 +59,6 @@ public final class Strings {
         public String format(A first, B second) {
             return formatted(this, first, second);
         }
-
-        /** The text with its placeholders, for an API that takes a pattern. */
-        public String pattern() {
-            return BUNDLE.getString(toString());
-        }
     }
 
     public static final class TernaryKey<A, B, C> extends Key {

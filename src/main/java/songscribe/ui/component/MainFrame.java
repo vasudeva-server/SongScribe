@@ -789,7 +789,7 @@ public class MainFrame extends JFrame {
             var hexTitleColor = UIUtils.hexRgb(titleColor);
             var hexEditedColor = UIUtils.hexRgb(editedColor);
             titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
-            titleBarLabel.setText(Strings.LABEL_TITLE_EDITED.format( hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
+            titleBarLabel.setText(Strings.LABEL_TITLE_EDITED.format(hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
         }
 
         private void showSavedTitle(String name) {

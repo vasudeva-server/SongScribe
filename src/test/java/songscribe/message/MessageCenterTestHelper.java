@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.error.PublicationError;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -33,14 +32,9 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * A JUnit extension that holds a {@link MessageCenter} for one test class, and fails a test when a
  * {@code @Handler} on it threw during the test or during its {@code @AfterEach} methods.
  *
- * <p>MBassador wraps its error handler in {@code catch(Throwable)}, so a {@code @Handler} that
- * throws during a post silently aborts delivery to every lower-priority subscriber of that post
- * and the test keeps running. The bus records each such error, and the test fails after it ends,
- * with the recorded errors and the first one's cause. The list is cleared then, so the failure
- * does not carry into the class's later tests.
- *
- * <p>Call {@link #shutDown} when the class ends: every MBassador bus starts dispatcher threads
- * that run until it is shut down.
+ * <p>MBassador swallows an exception that a {@code @Handler} throws and skips the later handlers of
+ * that post, so without this extension the test would continue and could pass. The test in which the
+ * handler threw fails, and the class's later tests are not affected.
  */
 public final class MessageCenterTestHelper implements AfterEachCallback {
 
@@ -48,16 +42,10 @@ public final class MessageCenterTestHelper implements AfterEachCallback {
     private final List<PublicationError> publicationErrors =
         Collections.synchronizedList(new ArrayList<>());
 
-    private final MBassador<Message> bus = new MBassador<>(publicationErrors::add);
-
-    private final MessageCenter messageCenter = new MessageCenter(bus);
+    private final MessageCenter messageCenter = new MessageCenter(publicationErrors::add);
 
     public MessageCenter messageCenter() {
         return messageCenter;
-    }
-
-    public void shutDown() {
-        bus.shutdown();
     }
 
     /**
