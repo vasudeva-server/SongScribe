@@ -500,7 +500,7 @@ public class LineComponent extends ScoreComponent
         return switch (clickHit) {
             case HitTarget.Attribution _ -> openSongSettingsAt(SongSettingsDialog.Section.ATTRIBUTION);
             case HitTarget.SongTempo _ -> {
-                SongTempoController.edit(MainFrame.getInstance(), getSong());
+                SongTempoController.edit(MainFrame.of(this), getSong());
                 yield true;
             }
             case null, default -> false;
@@ -512,12 +512,12 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        return AttachmentDialogController.edit(MainFrame.getInstance(), attachmentHit);
+        return AttachmentDialogController.edit(MainFrame.of(this), attachmentHit);
     }
 
     private boolean editDoubleClickedKeyChange(MouseEvent e) {
         var target = new LayoutHitTester(requireLayoutResult()).hitTestKeyEdit(layoutXSs(e.getX()));
-        var mainFrame = MainFrame.getInstance();
+        var mainFrame = MainFrame.of(this);
 
         switch (target) {
             case null -> {

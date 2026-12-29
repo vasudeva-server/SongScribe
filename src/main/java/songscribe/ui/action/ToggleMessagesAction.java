@@ -74,12 +74,12 @@ public final class ToggleMessagesAction extends MirroredUIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        var mainFrame = getMainFrame();
+        var messagesSplit = getMainFrame().getMessagesSplit();
 
-        if (mainFrame.isMessagesPanelVisible()) {
-            mainFrame.hideMessagesPanel();
+        if (messagesSplit.isMessagesPanelVisible()) {
+            messagesSplit.hideMessagesPanel();
         } else {
-            mainFrame.showMessagesPanel();
+            messagesSplit.showMessagesPanel();
         }
     }
 }

@@ -31,7 +31,6 @@ import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.playback.PlaybackActions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.ScalePlayer;
@@ -49,7 +48,7 @@ final class PlaybackDriver {
     private static final long PLAYBACK_POLL_MILLIS = 10;
 
     static PlaybackActions actions() {
-        return MainFrame.getInstance().playbackActions();
+        return AppDriver.mainFrame().playbackActions();
     }
 
     private static PlaybackController controller() {

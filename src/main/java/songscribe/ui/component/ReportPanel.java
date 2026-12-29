@@ -118,7 +118,7 @@ public final class ReportPanel extends JPanel {
 
     private static final int SEPARATOR_THICKNESS = 1;
 
-    private final MainFrame mainFrame;
+    private final ScoreView scoreView;
     private final DefaultListModel<ReportRow> model = new DefaultListModel<>();
     private final JList<ReportRow> list = new ReportList(model, Strings.get(Strings.REPORT_NONE));
 
@@ -126,9 +126,12 @@ public final class ReportPanel extends JPanel {
 
     private ChangeReport changeReport = ChangeReport.EMPTY;
 
-    ReportPanel(MainFrame mainFrame) {
+    private final MessagesSplit messagesSplit;
+
+    ReportPanel(MessagesSplit messagesSplit, ScoreView scoreView) {
         super(new BorderLayout());
-        this.mainFrame = mainFrame;
+        this.messagesSplit = messagesSplit;
+        this.scoreView = scoreView;
 
         list.setCellRenderer(new CellRenderer());
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -159,7 +162,7 @@ public final class ReportPanel extends JPanel {
         var hideButton = new JButton(HIDE_ICON);
         hideButton.setFont(MusescoreIconFont.font());
         hideButton.setToolTipText(Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP));
-        hideButton.addActionListener(_ -> mainFrame.hideMessagesPanel());
+        hideButton.addActionListener(_ -> messagesSplit.hideMessagesPanel());
         Toolbar.showAsToolbarButton(hideButton);
 
         var headerPanel = new JPanel(new BorderLayout());
@@ -191,9 +194,9 @@ public final class ReportPanel extends JPanel {
                 showRows(load.getReport());
 
                 if (status.get() == ReportStatus.EMPTY) {
-                    mainFrame.hideMessagesPanel();
+                    messagesSplit.hideMessagesPanel();
                 } else {
-                    mainFrame.showMessagesPanel();
+                    messagesSplit.showMessagesPanel();
                 }
             }
         }
@@ -212,7 +215,6 @@ public final class ReportPanel extends JPanel {
     private void showRows(ChangeReport report) {
         changeReport = report;
 
-        var scoreView = mainFrame.getScoreView();
         var selected = list.getSelectedValue();
         var rows = ReportRows.from(scoreView.getLintReport(), changeReport);
 

@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import songscribe.Strings;
-import songscribe.ui.component.MainFrame;
 import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,7 +65,7 @@ final class UndoDriver {
     }
 
     private String title() {
-        return AppDriver.readOnEventThread(() -> MainFrame.getInstance().getTitle());
+        return AppDriver.readOnEventThread(() -> AppDriver.mainFrame().getTitle());
     }
 
     /** The title of the window now, for a document that is unmodified. */

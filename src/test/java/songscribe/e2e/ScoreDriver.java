@@ -69,7 +69,6 @@ import songscribe.ui.action.ModeAction;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ComponentNames;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
@@ -141,7 +140,7 @@ final class ScoreDriver {
     }
 
     static ScoreView scoreView() {
-        return MainFrame.getInstance().getScoreView();
+        return AppDriver.mainFrame().getScoreView();
     }
 
     static PreviewElementManager previewManager() {

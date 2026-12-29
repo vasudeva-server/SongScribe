@@ -152,7 +152,7 @@ test should exist at all.
 
 - Extend `UnitTest` for every unit test, and do not re-declare `@TestInstance(PER_CLASS)`.
 - Use `MockEnvHelper.setupMockEnv()` for a class that takes the frame as a constructor or factory
-  parameter (see [Unit Test Guide](./testing-unit.md#the-mainframe-is-injected-never-mocked-as-a-singleton)).
+  parameter (see [Unit Test Guide](./testing-unit.md#the-mainframe-is-injected-never-mocked-statically)).
 - Extend `E2ETest` for every e2e test, and do not re-declare `@TestInstance(PER_CLASS)`.
 
 ## Naming

@@ -30,7 +30,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -46,9 +45,10 @@ import javax.swing.UIManager;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.util.SystemInfo;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import songscribe.error.RuntimeError;
 
 public final class GraphicUtils {
 
@@ -139,21 +139,21 @@ public final class GraphicUtils {
         return physicalDpi;
     }
 
-    @Nullable
     public static BufferedImage readImageResource(String path) {
         try (var stream = GraphicUtils.class.getResourceAsStream(path)) {
             if (stream == null) {
-                throw new FileNotFoundException(
-                    "Image resource not found: " + path
-                );
+                throw RuntimeError.missingResource("Image resource not found: " + path);
             }
-            return ImageIO.read(stream);
-        } catch (FileNotFoundException e) {
-            LOG.error("Image resource not found: {}", path);
-            return null;
+
+            var image = ImageIO.read(stream);
+
+            if (image == null) {
+                throw RuntimeError.missingResource("Image resource of no known format: " + path);
+            }
+
+            return image;
         } catch (IOException e) {
-            LOG.error("Error reading image resource '{}'", path, e);
-            return null;
+            throw RuntimeError.missingResource("Error reading image resource '" + path + "'", e);
         }
     }
 

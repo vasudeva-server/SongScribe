@@ -41,6 +41,7 @@ import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.Startup;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.PreviewFollower;
 import songscribe.util.LogUtils;
@@ -203,7 +204,7 @@ public final class SongScribe {
         warmMusicXml();
 
         // The UI bootstraps on the EDT so the splash can appear immediately.
-        SwingUtilities.invokeLater(() -> MainFrame.main(args));
+        SwingUtilities.invokeLater(() -> Startup.run(args));
     }
 
     public static void initMinimalTheme() {
@@ -240,7 +241,7 @@ public final class SongScribe {
     public static MainFrame buildMainWindow() {
         installEagerFonts();
 
-        var mainFrame = MainFrame.getInstance();
+        var mainFrame = new MainFrame();
 
         // A process listener is kept by the bus, so nothing here needs to keep it.
         new PreviewFollower(mainFrame.getScoreView());

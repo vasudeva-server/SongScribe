@@ -35,8 +35,8 @@ import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.SongDocument;
+import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.EntryState;
 import songscribe.ui.playback.PlaybackController;
@@ -65,8 +65,7 @@ public final class MockEnvHelper {
 
     /**
      * Creates a mock MainFrame environment for code that takes the frame as a constructor or
-     * factory parameter. {@code MainFrame.getInstance()} is left unstubbed: code reaching it is a
-     * constructor-injection finding, not a case for a wider mock.
+     * factory parameter.
      */
     public static MockEnv setupMockEnv() {
         var mockFrame = mock(MainFrame.class);
@@ -77,8 +76,7 @@ public final class MockEnvHelper {
         when(mockFrame.getRootPane()).thenReturn(mock(JRootPane.class, RETURNS_DEEP_STUBS));
         when(mockFrame.getScoreView()).thenReturn(mockScore);
         when(mockScore.playback()).thenReturn(new PlaybackController(mockScore));
-        when(mockFrame.getScoreViewController()).thenReturn(mockCtrl);
-        when(mockFrame.getMusicEditOperations()).thenReturn(mock(MusicEditOperations.class));
+        when(mockScore.getMusicEditOperations()).thenReturn(mock(MusicEditOperations.class));
         when(mockScore.getSelectionCoordinator()).thenReturn(mockCoordinator);
         when(mockScore.zoomPercent()).thenReturn(new ValueProperty<>(ZoomPercent.NATURAL));
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);

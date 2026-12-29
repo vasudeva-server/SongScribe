@@ -47,7 +47,6 @@ import songscribe.ui.action.NewAction;
 import songscribe.ui.action.OpenAction;
 import songscribe.ui.action.OpenRecentAction;
 import songscribe.ui.action.SaveAsAction;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -306,7 +305,7 @@ class OpenFileTest extends E2ETest {
 
     /** AWT queues the request in the same way when the user double-clicks a file in the Finder. */
     private static void requestFromTheSystem(File file) {
-        SwingUtilities.invokeLater(() -> MainFrame.getInstance().openRequestedFiles(List.of(file)));
+        SwingUtilities.invokeLater(() -> AppDriver.mainFrame().openRequestedFiles(List.of(file)));
     }
 
     private Song currentSong() {
@@ -337,7 +336,7 @@ class OpenFileTest extends E2ETest {
         var openSong = currentSong();
         var cleanTitle = undo.cleanTitle();
 
-        var alert = dialogs.awaitAlert(() -> MainFrame.getInstance().openFile(refusedFile));
+        var alert = dialogs.awaitAlert(() -> AppDriver.mainFrame().openFile(refusedFile));
 
         alert.requireTitle(Strings.get(Strings.ALERT_TITLE_FILE_ERROR));
         var message = dialogs.messageOf(alert);

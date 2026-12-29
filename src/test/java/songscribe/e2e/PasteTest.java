@@ -29,7 +29,6 @@ import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.component.InsertionPointBanner;
-import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -232,7 +231,7 @@ class PasteTest extends E2ETest {
             var widthBefore = scoreViewportWidth();
 
             GuiActionRunner.execute(() -> {
-                var frame = MainFrame.getInstance();
+                var frame = AppDriver.mainFrame();
                 frame.setSize(frame.getWidth() + WINDOW_WIDENING_PX, frame.getHeight());
             });
             app.robot().waitForIdle();

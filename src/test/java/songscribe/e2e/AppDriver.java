@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -60,6 +61,7 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.LoggerFactory;
 
 import songscribe.SongScribe;
 import songscribe.dom.Dots;
@@ -92,7 +94,7 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * Call a method of any driver that answers a live window component or song object, such as
  * {@code ScoreDriver.song()}, on the event thread, unless the driver says otherwise, because the
  * test can otherwise read a half-changed song. Every other method moves to that thread itself,
- * except {@link #actions()} and the methods that answer one of its commands.
+ * except {@link #mainFrame()}, {@link #actions()} and the methods that answer one of its commands.
  * <p>
  * The main window is built once for the process, and MIDI is open from then on. Each driver holds
  * the robot's screen lock until {@link #cleanUp}, and the next driver cannot be created before
@@ -101,8 +103,13 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 final class AppDriver {
 
     /** A driver must exist, because the main window is built with the first one. */
+    static MainFrame mainFrame() {
+        return Objects.requireNonNull(builtFrame, "no driver has built the main window");
+    }
+
+    /** A driver must exist, because the main window is built with the first one. */
     static Actions actions() {
-        return MainFrame.getInstance().getActions();
+        return AppDriver.mainFrame().getActions();
     }
 
     static GraceNoteAction graceEighthNoteAction() {
@@ -331,6 +338,8 @@ final class AppDriver {
 
     private static boolean frameInitialized = false;
 
+    private static @Nullable MainFrame builtFrame = null;
+
     private static Rectangle startWindowBounds = new Rectangle();
 
     private final Robot robot;
@@ -340,7 +349,7 @@ final class AppDriver {
         initMainFrame();
 
         robot = BasicRobot.robotWithCurrentAwtHierarchy();
-        window = new FrameFixture(robot, MainFrame.getInstance());
+        window = new FrameFixture(robot, AppDriver.mainFrame());
     }
 
     private static synchronized void initMainFrame() {
@@ -353,9 +362,10 @@ final class AppDriver {
         OpenDialogGuard.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
 
-        var midiReady = MidiController.openMidiAsync(MainFrame::reportStartupError);
+        var midiReady = MidiController.openMidiAsync(
+            error -> LoggerFactory.getLogger(AppDriver.class).warn("Startup error: {}", error));
 
-        GuiActionRunner.execute(() -> {
+        builtFrame = GuiActionRunner.execute(() -> {
             SongScribe.initMinimalTheme();
             return SongScribe.buildMainWindow();
         });
@@ -365,8 +375,8 @@ final class AppDriver {
         ResultTracker.showRunLog();
 
         requireMidi(midiReady);
-        GuiActionRunner.execute(() -> MainFrame.getInstance().showWindow());
-        startWindowBounds = readOnEventThread(() -> MainFrame.getInstance().getBounds());
+        GuiActionRunner.execute(() -> AppDriver.mainFrame().showWindow());
+        startWindowBounds = readOnEventThread(() -> AppDriver.mainFrame().getBounds());
         frameInitialized = true;
     }
 
@@ -390,14 +400,14 @@ final class AppDriver {
      */
     void restoreWindow() {
         GuiActionRunner.execute(() -> {
-            var frame = MainFrame.getInstance();
+            var frame = AppDriver.mainFrame();
 
             if (frame.getExtendedState() != Frame.NORMAL) {
                 frame.setExtendedState(Frame.NORMAL);
             }
         });
         robot.waitForIdle();
-        GuiActionRunner.execute(() -> MainFrame.getInstance().setBounds(startWindowBounds));
+        GuiActionRunner.execute(() -> AppDriver.mainFrame().setBounds(startWindowBounds));
 
         // macOS ends the window zoom after setExtendedState returns, and can then move the window
         // to the bounds it had before the zoom.
@@ -405,7 +415,7 @@ final class AppDriver {
             @Override
             public boolean test() {
                 return readOnEventThread(() -> {
-                    var frame = MainFrame.getInstance();
+                    var frame = AppDriver.mainFrame();
 
                     if (frame.getBounds().equals(startWindowBounds)) {
                         return true;
@@ -542,7 +552,7 @@ final class AppDriver {
 
     private void dispatchSyntheticClick(Point screenPoint, ClickModifiers clickModifiers) {
         GuiActionRunner.execute(() -> {
-            var component = UIUtils.deepestComponentAtScreenPoint(MainFrame.getInstance().getRootPane(), screenPoint);
+            var component = UIUtils.deepestComponentAtScreenPoint(AppDriver.mainFrame().getRootPane(), screenPoint);
 
             if (component == null) {
                 throw new IllegalStateException(
@@ -684,7 +694,7 @@ final class AppDriver {
     }
 
     private static boolean isInFront() {
-        return readOnEventThread(() -> MainFrame.getInstance().isActive()) && !isActivationClickSuppressed();
+        return readOnEventThread(() -> AppDriver.mainFrame().isActive()) && !isActivationClickSuppressed();
     }
 
     /** The robot can return from a click before the popup that the click opens is on the screen. */
@@ -834,7 +844,7 @@ final class AppDriver {
     }
 
     private static JMenuItem requireMenuItem(String description, Predicate<JMenuItem> matches) {
-        var item = GuiActionRunner.execute(() -> findMenuItem(MainFrame.getInstance().getJMenuBar(), matches));
+        var item = GuiActionRunner.execute(() -> findMenuItem(AppDriver.mainFrame().getJMenuBar(), matches));
 
         if (item == null) {
             throw new IllegalArgumentException("No JMenuItem found for " + description);
@@ -1006,7 +1016,7 @@ final class AppDriver {
      * after the return. Until then the pane takes the first click.
      */
     private static boolean isActivationClickSuppressed() {
-        return readOnEventThread(() -> MainFrame.getInstance().getGlassPane().isVisible());
+        return readOnEventThread(() -> AppDriver.mainFrame().getGlassPane().isVisible());
     }
 
     private void bringToFront() {
@@ -1057,7 +1067,7 @@ final class AppDriver {
     }
 
     void openFile(File file) {
-        GuiActionRunner.execute(() -> MainFrame.getInstance().openFile(file));
+        GuiActionRunner.execute(() -> AppDriver.mainFrame().openFile(file));
         pause();
     }
 

@@ -36,7 +36,6 @@ import org.assertj.swing.timing.Timeout;
 import org.junit.jupiter.api.Test;
 
 import songscribe.ui.component.ComponentNames;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.platform.mac.MacWindowControls;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,7 +98,7 @@ class TitleBarTest extends E2ETest {
      * starts, and macOS ignores a second toggle until the change ends.
      */
     private static void toggleFullScreen() {
-        var frame = MainFrame.getInstance();
+        var frame = AppDriver.mainFrame();
         var changeEnded = new CountDownLatch(1);
         var listener = new FullScreenAdapter() {
             @Override

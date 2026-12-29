@@ -21,6 +21,7 @@
 package songscribe.ui.component;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -28,36 +29,25 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.KeyboardFocusManager;
-import java.awt.Toolkit;
 import java.awt.desktop.AppForegroundEvent;
 import java.awt.desktop.AppForegroundListener;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
-import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSplitPane;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
-import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.text.JTextComponent;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -68,12 +58,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.error.RuntimeError;
-import songscribe.io.SongFileWriter;
-import songscribe.io.SongFormat;
 import songscribe.lifecycle.Shutdown;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
@@ -83,7 +70,6 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.LocalizedMessage;
-import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.UIUtils;
@@ -94,7 +80,6 @@ import songscribe.ui.dialog.PlatformFileDialog;
 import songscribe.ui.menu.MainMenuBar;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackActions;
 import songscribe.util.GraphicUtils;
 import songscribe.util.ModifierState;
@@ -105,28 +90,14 @@ public class MainFrame extends JFrame {
 
     public static final int MIN_WINDOW_HEIGHT = 500;
 
-    static final long MIN_SPLASH_DURATION_MS = 2_000;
-    static final long MIDI_INIT_TIMEOUT_MS = 5_000;
-
-    /** Far enough off every screen that the pre-warm dialog is never seen. */
-    private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
-
-    private static long splashShownAtMs = 0;
-    private static CountDownLatch midiReadyLatch = new CountDownLatch(0);
-    private static Runnable pendingStartupAction = () -> {};
-
-    @Nullable
-    private static SplashWindow splashWindow = null;
-
     private final ScoreView scoreView;
+    private final MessagesSplit messagesSplit;
     private final Actions actions;
 
     private final PlaybackActions playbackActions;
 
-    @Nullable
-    private JLabel titleBarLabel = null;
-
-    private final ReportPanel reportPanel = new ReportPanel(this);
+    // Null where the system draws the title bar.
+    private final @Nullable TitlePanel titlePanel;
 
     private final OpenRequests openRequests = new OpenRequests(this::openFirstOf);
 
@@ -134,35 +105,6 @@ public class MainFrame extends JFrame {
 
     // Never disposed: the frame lives for the process.
     private final Bindings bindings = new Bindings();
-
-    private final JSplitPane contentSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-
-    /** The theme's divider size for a shown Messages panel. */
-    private int messagesDividerSize = 0;
-
-    private static final int MACOS_TAHOE_VERSION = 26;
-
-    /**
-     * That release left-aligns the title and makes the title bar taller; the app draws its own
-     * title there, so it must follow.
-     */
-    private static final boolean IS_MACOS_TAHOE_OR_LATER = SystemInfo.isMacOS &&
-        SystemInfo.osVersion >= SystemInfo.toVersion(MACOS_TAHOE_VERSION, 0, 0, 0);
-
-    private static final int MAC_TITLE_BAR_HEIGHT_PRE_TAHOE = 28;
-    private static final int MAC_TITLE_BAR_HEIGHT_TAHOE = 32;
-
-    private static final int MAC_TITLE_BAR_HEIGHT = IS_MACOS_TAHOE_OR_LATER
-        ? MAC_TITLE_BAR_HEIGHT_TAHOE
-        : MAC_TITLE_BAR_HEIGHT_PRE_TAHOE;
-
-    private static final int MAC_TITLE_CONTROLS_GAP = 16;
-
-    private static final int MAC_TITLE_FONT_SIZE = 13;
-
-    // BasicHTML in Swing reads this client property when the text of a label changes, so set it
-    // before the text.
-    private static final String HTML_DISABLE_PROPERTY = "html.disable";
 
     private static final String ICON_FOLDER = "/icons/SongWriter.iconset/";
 
@@ -173,33 +115,7 @@ public class MainFrame extends JFrame {
         "icon512x512@2x.png"
     );
 
-    // Static because MIDI can report an error before the frame exists.
-    private static final StartupErrorQueue STARTUP_ERRORS =
-        new StartupErrorQueue(MainFrame::showStartupError);
-
-    /** Can be called on any thread. */
-    public static void reportStartupError(StartupError error) {
-        STARTUP_ERRORS.report(error);
-    }
-
-    private static void showStartupError(StartupError error) {
-        hideSplash();
-
-        switch (error) {
-            case StartupError.Fatal(var userMessage) ->
-                throw RuntimeError.exit("Fatal startup error", userMessage);
-            case StartupError.Warning(var titleKey, var message) ->
-                OptionDialogs.showWarningMessage(null, titleKey, message);
-        }
-    }
-
     public MainFrame() {
-        if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
-            rootPane.putClientProperty("apple.awt.fullWindowContent", true);
-            rootPane.putClientProperty("apple.awt.transparentTitleBar", true);
-            rootPane.putClientProperty("apple.awt.windowTitleVisible", false);
-        }
-
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         addWindowListener(
@@ -211,13 +127,21 @@ public class MainFrame extends JFrame {
             }
         );
 
-        installShutdownTasks();
-        MessageSubscription.addProcessListener(this);
-
         setTitle(Strings.get(Strings.APP_SONGWRITER));
         setAppIcon();
 
         scoreView = new ScoreView(SongDocument.blank());
+
+        if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
+            rootPane.putClientProperty("apple.awt.fullWindowContent", true);
+            rootPane.putClientProperty("apple.awt.transparentTitleBar", true);
+            rootPane.putClientProperty("apple.awt.windowTitleVisible", false);
+            titlePanel = new TitlePanel();
+        } else {
+            titlePanel = null;
+        }
+
+        messagesSplit = new MessagesSplit(scoreView);
 
         // The actions reach the score view through this frame, and everything below reads the
         // actions.
@@ -236,6 +160,10 @@ public class MainFrame extends JFrame {
         activationGate = new ActivationGate();
         installBackgroundHandlers();
         setFrameSize();
+
+        // Last, because a shutdown task and a message handler reach a window that must be complete.
+        installShutdownTasks();
+        MessageSubscription.addProcessListener(this);
     }
 
     private static void dimApplicationMenuUnderDialogs() {
@@ -246,132 +174,6 @@ public class MainFrame extends JFrame {
                 throw RuntimeError.exit("MacNativeMenuController not available", e);
             }
         }
-    }
-
-    public static void main(String[] args) {
-        try {
-            // Initialize the minimal theme (Regular font face + preferred family)
-            // before showing the splash so it renders in Source Sans, not a fallback.
-            SongScribe.initMinimalTheme();
-            showSplash();
-
-            // Force a synchronous first paint so the splash appears immediately.
-            var rawSplashContent = splashWindow != null ? splashWindow.getContentPane() : null;
-
-            if (rawSplashContent instanceof JComponent splashContent) {
-                splashContent.paintImmediately(0, 0, splashContent.getWidth(), splashContent.getHeight());
-                Toolkit.getDefaultToolkit().sync();
-            }
-
-            splashShownAtMs = System.currentTimeMillis();
-
-            // Start MIDI init on a daemon thread so it runs in parallel with font
-            // installation and window construction.
-            midiReadyLatch = MidiController.openMidiAsync(MainFrame::reportStartupError);
-
-            RecentDocumentsManager.forgetMissingFiles();
-
-            // Build the main window while MIDI initializes in the background, but do NOT
-            // show it — reveal() will show it after the gate fires on the EDT.
-            var instance = SongScribe.buildMainWindow();
-
-            var recents = RecentDocumentsManager.getRecents().paths();
-            var mostRecentPath = recents.isEmpty() ? null : recents.getFirst();
-
-            if (args.length == 0) {
-                pendingStartupAction = () -> performStartupAction(mostRecentPath);
-            } else {
-                var namedFiles = Arrays.stream(args).map(File::new).toList();
-                pendingStartupAction = () -> instance.openNamedFiles(namedFiles);
-            }
-
-            var directoryNotCreated = Prefs.directoryNotCreated();
-
-            if (directoryNotCreated != null) {
-                reportStartupError(new StartupError.Warning(
-                    Strings.ALERT_TITLE_INITIALIZATION_ERROR,
-                    LocalizedMessage.of(
-                        Strings.ERROR_PREFERENCES_DIRECTORY_CREATE,
-                        directoryNotCreated.toString()
-                    )
-                ));
-            }
-
-            startStartupGate();
-        } catch (Exception e) {
-            LOG.error("Application startup failed", e);
-            reportStartupError(new StartupError.Fatal("Application startup failed"));
-            SwingUtilities.invokeLater(STARTUP_ERRORS::reveal);
-        }
-    }
-
-    private static void startStartupGate() {
-        var thread = new Thread(MainFrame::runStartupGate, "startup-gate");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    /**
-     * Runs on the {@code "startup-gate"} thread. The splash never flashes by, and a broken MIDI
-     * device never stops the window from appearing.
-     */
-    private static void runStartupGate() {
-        var elapsedMs = System.currentTimeMillis() - splashShownAtMs;
-        var floorMs = remainingFloorMs(elapsedMs);
-
-        if (floorMs > 0) {
-            try {
-                Thread.sleep(floorMs);
-            } catch (InterruptedException ignored) {}
-        }
-
-        var elapsedAfterFloor = System.currentTimeMillis() - splashShownAtMs;
-        var capMs = remainingCapMs(elapsedAfterFloor);
-
-        try {
-            midiReadyLatch.await(capMs, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ignored) {}
-
-        SwingUtilities.invokeLater(() -> getInstance().reveal());
-    }
-
-    private void reveal() {
-        STARTUP_ERRORS.reveal();
-
-        hideSplash();
-        showWindow();
-        preWarmDialogPeer();
-        LOG.info("Application UI ready");
-
-        pendingStartupAction.run();
-    }
-
-    /** Without this, the first dialog that the user opens is slow. */
-    private void preWarmDialogPeer() {
-        SwingUtilities.invokeLater(() -> {
-            try {
-                var dummy = createPreWarmDialog();
-
-                SwingUtilities.invokeLater(dummy::dispose);
-            } catch (Exception e) {
-                // Never let pre-warming break startup
-                LOG.warn("Could not pre-warm the dialog peer", e);
-            }
-        });
-    }
-
-    private JDialog createPreWarmDialog() {
-        var dummy = new JDialog(this, "Pre-warm", false);
-        dummy.setResizable(false);
-
-        // Critical order: set location *and* make sure it's offscreen before any realization
-        dummy.setLocation(OFFSCREEN_COORDINATE_VIEW_PX, OFFSCREEN_COORDINATE_VIEW_PX);
-
-        // Optional but helps on some platforms: pack first (forces some peer init without showing)
-        dummy.pack();
-
-        dummy.setVisible(true);
-        return dummy;
     }
 
     /**
@@ -393,14 +195,8 @@ public class MainFrame extends JFrame {
     public void showWindow() {
         setVisible(true);
 
-        if (IS_MACOS_TAHOE_OR_LATER) {
-            // FlatLaf publishes the bounds when full screen starts or ends. The indent changes
-            // then, because full screen hides the buttons.
-            rootPane.addPropertyChangeListener(
-                FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS,
-                _ -> positionTitleAfterWindowControls()
-            );
-            positionTitleAfterWindowControls();
+        if (titlePanel != null) {
+            titlePanel.followWindowControls();
         }
 
         forceInitialPaint();
@@ -416,7 +212,7 @@ public class MainFrame extends JFrame {
      * to the full available height.
      */
     private void forceInitialPaint() {
-        if (!SystemInfo.isMacOS || !SystemInfo.isMacFullWindowContentSupported) {
+        if (titlePanel == null) {
             return;
         }
 
@@ -427,18 +223,10 @@ public class MainFrame extends JFrame {
         });
     }
 
-    static long remainingFloorMs(long elapsedMs) {
-        return Math.clamp(MIN_SPLASH_DURATION_MS - elapsedMs, 0, MIN_SPLASH_DURATION_MS);
-    }
-
-    static long remainingCapMs(long elapsedMs) {
-        return Math.clamp(MIDI_INIT_TIMEOUT_MS - elapsedMs, 0, MIDI_INIT_TIMEOUT_MS);
-    }
-
-    static void performStartupAction(@Nullable Path mostRecentPath) {
+    void performStartupAction() {
         // A double-click on a song can launch the app, and the startup action would replace or
         // cover that song.
-        if (getInstance().openRequests.isWaiting()) {
+        if (openRequests.isWaiting()) {
             return;
         }
 
@@ -450,38 +238,26 @@ public class MainFrame extends JFrame {
 
         switch (startupAction) {
             case DO_NOTHING -> {}
-            case SHOW_FILE_CHOOSER -> getInstance().showOpenDialog();
+            case SHOW_FILE_CHOOSER -> showOpenDialog();
             case OPEN_MOST_RECENT -> {
-                if (mostRecentPath == null) {
+                var recents = RecentDocumentsManager.getRecents().paths();
+
+                if (recents.isEmpty()) {
                     return;
                 }
 
-                getInstance().openFile(mostRecentPath.toFile());
+                openFile(recents.getFirst().toFile());
             }
         }
     }
 
-    private static final class InstanceHolder {
-
-        private static final MainFrame instance = new MainFrame();
-    }
-
-    public static MainFrame getInstance() {
-        return InstanceHolder.instance;
-    }
-
-    protected static void showSplash() {
-        splashWindow = new SplashWindow();
-        splashWindow.showSplash();
-    }
-
-    public static void hideSplash() {
-        if (splashWindow == null) {
-            return;
+    /** {@code component} must be in a main window. */
+    public static MainFrame of(Component component) {
+        if (SwingUtilities.getWindowAncestor(component) instanceof MainFrame mainFrame) {
+            return mainFrame;
         }
 
-        splashWindow.closeSplash();
-        splashWindow = null;
+        throw RuntimeError.exit("the component is not in a main window");
     }
 
     private void installBackgroundHandlers() {
@@ -598,11 +374,7 @@ public class MainFrame extends JFrame {
         var icons = new ArrayList<Image>();
 
         for (var fileName : ICON_FILE_NAMES) {
-            var icon = GraphicUtils.readImageResource(ICON_FOLDER + fileName);
-
-            if (icon != null) {
-                icons.add(icon);
-            }
+            icons.add(GraphicUtils.readImageResource(ICON_FOLDER + fileName));
         }
 
         setIconImages(icons);
@@ -612,155 +384,26 @@ public class MainFrame extends JFrame {
         var contentPane = getContentPane();
         contentPane.setLayout(new BorderLayout());
 
-
         var toolbarPanel = new MainToolbarPanel(actions, playbackActions);
 
-
-        if (SystemInfo.isMacOS && SystemInfo.isMacFullWindowContentSupported) {
-
-            var titleBar = new TitlePanel();
-            titleBar.setPreferredSize(new Dimension(0, MAC_TITLE_BAR_HEIGHT));
-
-            var alignment = IS_MACOS_TAHOE_OR_LATER
-                ? SwingConstants.LEADING
-                : SwingConstants.CENTER;
-
-            titleBarLabel = new JLabel("", alignment) {
-                @Override
-                public void updateUI() {
-                    super.updateUI();
-                    updateTitle();
-                }
-            };
-            titleBarLabel.setName(ComponentNames.TITLE_BAR_LABEL);
-            // macOS private system UI font for native title bar appearance
-            titleBarLabel.setFont(new Font(".AppleSystemUIFont", Font.BOLD, MAC_TITLE_FONT_SIZE));
-
-            titleBar.add(titleBarLabel, BorderLayout.CENTER);
-
+        if (titlePanel != null) {
             var northPanel = new JPanel(new BorderLayout());
-            northPanel.add(titleBar, BorderLayout.NORTH);
+            northPanel.add(titlePanel, BorderLayout.NORTH);
             northPanel.add(toolbarPanel, BorderLayout.CENTER);
             contentPane.add(northPanel, BorderLayout.NORTH);
         } else {
-
             contentPane.add(toolbarPanel, BorderLayout.NORTH);
         }
-
 
         // Not in ScoreView's constructor: the load's subscribers include the actions and the
         // toolbar, which are built after the view.
         scoreView.startDocument();
 
-        initContentSplitPane();
-        contentPane.add(contentSplitPane, BorderLayout.CENTER);
+        contentPane.add(messagesSplit.splitPane(), BorderLayout.CENTER);
 
-        bindings.bind(actions.toggleMessagesAction::setStatus, reportPanel.status());
+        bindings.bind(actions.toggleMessagesAction::setPanelShown, messagesSplit.panelShown());
+        bindings.bind(actions.toggleMessagesAction::setStatus, messagesSplit.status());
         contentPane.add(new StatusBar(scoreView, actions), BorderLayout.SOUTH);
-    }
-
-    private void initContentSplitPane() {
-        contentSplitPane.setLeftComponent(scoreView.getScrollPane());
-        contentSplitPane.setRightComponent(reportPanel);
-
-        // A window resize goes entirely to the score, so the panel keeps its width.
-        contentSplitPane.setResizeWeight(1);
-        messagesDividerSize = contentSplitPane.getDividerSize();
-
-        // A theme change installs a new UI, and with it a new divider.
-        installDividerReleaseListener();
-        contentSplitPane.addPropertyChangeListener("UI", _ -> installDividerReleaseListener());
-
-        applyMessagesPanelVisible(false);
-    }
-
-    /**
-     * The width is saved on release, not on each divider move: every preference write saves the
-     * whole file.
-     */
-    private void installDividerReleaseListener() {
-        if (!(contentSplitPane.getUI() instanceof BasicSplitPaneUI ui)) {
-            return;
-        }
-
-        ui.getDivider().addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                if (reportPanel.isVisible()) {
-                    Prefs.put(
-                        PrefsKey.MESSAGES_PANEL_WIDTH,
-                        messagesPanelRight() - contentSplitPane.getDividerLocation()
-                    );
-                }
-            }
-        });
-    }
-
-    /**
-     * Every visibility change goes through here, so the Messages action's selected state always
-     * agrees with the panel.
-     */
-    private void applyMessagesPanelVisible(boolean visible) {
-        reportPanel.setVisible(visible);
-        actions.toggleMessagesAction.setPanelShown(visible);
-        contentSplitPane.setDividerSize(visible ? messagesDividerSize : 0);
-
-        if (visible) {
-            placeDividerAtSavedWidth();
-        }
-    }
-
-    private void placeDividerAtSavedWidth() {
-        if (contentSplitPane.getWidth() <= 0) {
-            contentSplitPane.addComponentListener(new ComponentAdapter() {
-                @Override
-                public void componentResized(ComponentEvent e) {
-                    contentSplitPane.removeComponentListener(this);
-                    placeDividerAtSavedWidth();
-                }
-            });
-            return;
-        }
-
-        var panelWidth = Prefs.get(PrefsKey.MESSAGES_PANEL_WIDTH);
-        contentSplitPane.setDividerLocation(Math.max(0, messagesPanelRight() - panelWidth));
-    }
-
-    private int messagesPanelRight() {
-        return contentSplitPane.getWidth()
-            - contentSplitPane.getInsets().right
-            - contentSplitPane.getDividerSize();
-    }
-
-    /** Leaves keyboard focus where it is. */
-    public void showMessagesPanel() {
-        if (reportPanel.isVisible()) {
-            return;
-        }
-
-        applyMessagesPanelVisible(true);
-    }
-
-    /** Keyboard focus stays where it is, or moves to the score when the panel holds it. */
-    public void hideMessagesPanel() {
-        if (!reportPanel.isVisible()) {
-            return;
-        }
-
-        // A hidden component gives its focus to the next one in the traversal order, which is not
-        // always the score.
-        var focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-        var panelHadFocus = focusOwner != null && SwingUtilities.isDescendingFrom(focusOwner, reportPanel);
-
-        applyMessagesPanelVisible(false);
-
-        if (panelHadFocus) {
-            focusScore();
-        }
-    }
-
-    public boolean isMessagesPanelVisible() {
-        return reportPanel.isVisible();
     }
 
     /** The move happens when the focus system processes the request. */
@@ -792,35 +435,6 @@ public class MainFrame extends JFrame {
         setExtendedState(isZoomed ? Frame.NORMAL : Frame.MAXIMIZED_BOTH);
     }
 
-    private JLabel requireTitleBarLabel() {
-        if (titleBarLabel == null) {
-            throw RuntimeError.exit("the window has no title bar label");
-        }
-
-        return titleBarLabel;
-    }
-
-    /**
-     * Call on the event dispatch thread, while the window is visible.
-     */
-    private void positionTitleAfterWindowControls() {
-        // Full screen hides the controls, so the title starts at the gap alone.
-        // FlatLaf answers for this window; MacWindowControls reports a system
-        // metric and cannot say which window is in full screen.
-        var isFullScreen = FlatNativeMacLibrary.isLoaded() &&
-            FlatNativeMacLibrary.isWindowFullScreen(this);
-
-        var controlsWidth = 0;
-
-        if (!isFullScreen) {
-            controlsWidth = (int) Math.round(MacWindowControls.zoomControlRightEdge());
-        }
-
-        requireTitleBarLabel().setBorder(
-            BorderFactory.createEmptyBorder(0, controlsWidth + MAC_TITLE_CONTROLS_GAP, 0, 0)
-        );
-    }
-
     private void setFrameSize() {
         var size = getLayout().preferredLayoutSize(this);
         var scrollBarWidth = ((Integer) UIManager.get("ScrollBar.width"));
@@ -837,7 +451,7 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(minSize.width, MIN_WINDOW_HEIGHT));
     }
 
-    boolean showSaveDialog() {
+    boolean resolveUnsavedChanges() {
         if (!scoreView.finishPendingEntry()) {
             return false;
         }
@@ -846,7 +460,7 @@ public class MainFrame extends JFrame {
             return true;
         }
 
-        var docName = getDisplayName();
+        var docName = scoreView.getDocument().displayName();
         var choice = new OptionDialogs.Choice<>(
             Strings.CONFIRM_TITLE_SAVE_CHANGES,
             LocalizedMessage.of(Strings.CONFIRM_SAVE_MODIFIED, docName),
@@ -872,28 +486,19 @@ public class MainFrame extends JFrame {
     }
 
     void updateTitle() {
-        if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(this::updateTitle);
-            return;
-        }
+        var name = scoreView.getDocument().displayName();
 
-        var name = getDisplayName();
-        var isModified = scoreView.getUndoHistory().isModified();
-        var title = isModified ? '•' + name : name;
-        setTitle(title);
+        if (scoreView.getUndoHistory().isModified()) {
+            setTitle('•' + name);
 
-        if (titleBarLabel != null) {
-            if (isModified) {
-                var titleColor = UIManager.getColor("Label.foreground");
-                var editedColor = UIManager.getColor("Label.disabledForeground");
-                var hexTitleColor = UIUtils.hexRgb(titleColor);
-                var hexEditedColor = UIUtils.hexRgb(editedColor);
-                titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
-                titleBarLabel.setText(Strings.get(
-                    Strings.LABEL_TITLE_EDITED, hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
-            } else {
-                titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, true);
-                titleBarLabel.setText(name);
+            if (titlePanel != null) {
+                titlePanel.showEditedTitle(name);
+            }
+        } else {
+            setTitle(name);
+
+            if (titlePanel != null) {
+                titlePanel.showSavedTitle(name);
             }
         }
     }
@@ -920,30 +525,16 @@ public class MainFrame extends JFrame {
         return activationGate;
     }
 
-    public ScoreViewController getScoreViewController() {
-        return scoreView.getController();
-    }
-
-    public MusicEditOperations getMusicEditOperations() {
-        return scoreView.getMusicEditOperations();
+    public MessagesSplit getMessagesSplit() {
+        return messagesSplit;
     }
 
     public PlaybackActions playbackActions() {
         return playbackActions;
     }
 
-    String getDisplayName() {
-        var file = scoreView.getDocument().getFile();
-
-        if (file == null) {
-            return Strings.get(Strings.DOCUMENT_UNTITLED);
-        }
-
-        return SongFormat.nameWithoutExtension(file);
-    }
-
     public void newFile() {
-        if (!showSaveDialog()) {
+        if (!resolveUnsavedChanges()) {
             return;
         }
 
@@ -953,11 +544,11 @@ public class MainFrame extends JFrame {
     }
 
     private void installShutdownTasks() {
-        Shutdown.registerConfirmTask("save-dirty-doc", this::showSaveDialog);
+        Shutdown.registerConfirmTask("save-dirty-doc", this::resolveUnsavedChanges);
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
     }
 
-    private void openNamedFiles(List<File> files) {
+    void openNamedFiles(List<File> files) {
         var existingFiles = new ArrayList<File>();
         var missingFiles = new ArrayList<File>();
 
@@ -980,7 +571,7 @@ public class MainFrame extends JFrame {
 
     /** {@code files} must not be empty. */
     private void openFirstOf(List<File> files) {
-        if (!showSaveDialog()) {
+        if (!resolveUnsavedChanges()) {
             return;
         }
 
@@ -1069,10 +660,8 @@ public class MainFrame extends JFrame {
 
     /** A file that is written is the file of the document afterwards; a failure leaves the document alone. */
     private boolean writeSong(File file) {
-        var document = scoreView.getDocument();
-
         try {
-            SongFileWriter.write(document.getSong(), file);
+            scoreView.getDocument().saveTo(file);
         } catch (IOException e) {
             LOG.error("Failed to save {}", file.getName(), e);
             OptionDialogs.showErrorMessage(
@@ -1084,7 +673,6 @@ public class MainFrame extends JFrame {
         }
 
         LOG.info("Saved: {}", file.getName());
-        document.markSavedTo(file);
         return true;
     }
 
@@ -1093,10 +681,7 @@ public class MainFrame extends JFrame {
      * the user's choice of file.
      */
     private boolean chooseFileAndWrite() {
-        var document = scoreView.getDocument();
-        var suggestedFileName = document.getFile() == null
-            ? scoreView.getSong().getMetadata().suggestedFileName()
-            : getDisplayName();
+        var suggestedFileName = scoreView.getDocument().suggestedFileName();
         var saveFile = PlatformFileDialog.showSaveDialog(this, suggestedFileName);
 
         if (saveFile == null) {
@@ -1116,8 +701,52 @@ public class MainFrame extends JFrame {
      * the window; double-click-to-zoom is reimplemented here.
      */
     private final class TitlePanel extends ToolbarSurfacePanel {
+
+        private static final int MACOS_TAHOE_VERSION = 26;
+
+        /**
+         * That release left-aligns the title and makes the title bar taller; the app draws its own
+         * title there, so it must follow.
+         */
+        private static final boolean IS_MACOS_TAHOE_OR_LATER = SystemInfo.isMacOS &&
+            SystemInfo.osVersion >= SystemInfo.toVersion(MACOS_TAHOE_VERSION, 0, 0, 0);
+
+        private static final int MAC_TITLE_BAR_HEIGHT_PRE_TAHOE = 28;
+        private static final int MAC_TITLE_BAR_HEIGHT_TAHOE = 32;
+
+        private static final int MAC_TITLE_BAR_HEIGHT = IS_MACOS_TAHOE_OR_LATER
+            ? MAC_TITLE_BAR_HEIGHT_TAHOE
+            : MAC_TITLE_BAR_HEIGHT_PRE_TAHOE;
+
+        private static final int MAC_TITLE_CONTROLS_GAP = 16;
+
+        private static final int MAC_TITLE_FONT_SIZE = 13;
+
+        // BasicHTML in Swing reads this client property when the text of a label changes, so set it
+        // before the text.
+        private static final String HTML_DISABLE_PROPERTY = "html.disable";
+
+        private final JLabel titleBarLabel;
+
         private TitlePanel() {
             super(new BorderLayout());
+            setPreferredSize(new Dimension(0, MAC_TITLE_BAR_HEIGHT));
+
+            var alignment = IS_MACOS_TAHOE_OR_LATER
+                ? SwingConstants.LEADING
+                : SwingConstants.CENTER;
+
+            titleBarLabel = new JLabel("", alignment) {
+                @Override
+                public void updateUI() {
+                    super.updateUI();
+                    updateTitle();
+                }
+            };
+            titleBarLabel.setName(ComponentNames.TITLE_BAR_LABEL);
+            // macOS private system UI font for native title bar appearance
+            titleBarLabel.setFont(new Font(".AppleSystemUIFont", Font.BOLD, MAC_TITLE_FONT_SIZE));
+            add(titleBarLabel, BorderLayout.CENTER);
 
             addMouseListener(
                 new MouseAdapter() {
@@ -1128,6 +757,55 @@ public class MainFrame extends JFrame {
                         }
                     }
                 }
+            );
+        }
+
+        private void showEditedTitle(String name) {
+            var titleColor = UIManager.getColor("Label.foreground");
+            var editedColor = UIManager.getColor("Label.disabledForeground");
+            var hexTitleColor = UIUtils.hexRgb(titleColor);
+            var hexEditedColor = UIUtils.hexRgb(editedColor);
+            titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, false);
+            titleBarLabel.setText(Strings.get(
+                Strings.LABEL_TITLE_EDITED, hexTitleColor, UIUtils.plainTextHtml(name), hexEditedColor));
+        }
+
+        private void showSavedTitle(String name) {
+            titleBarLabel.putClientProperty(HTML_DISABLE_PROPERTY, true);
+            titleBarLabel.setText(name);
+        }
+
+        /** Call once, on the event dispatch thread, after the window is visible. */
+        private void followWindowControls() {
+            if (!IS_MACOS_TAHOE_OR_LATER) {
+                return;
+            }
+
+            // FlatLaf publishes the bounds when full screen starts or ends. The indent changes
+            // then, because full screen hides the buttons.
+            rootPane.addPropertyChangeListener(
+                FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_BOUNDS,
+                _ -> positionTitleAfterWindowControls()
+            );
+            positionTitleAfterWindowControls();
+        }
+
+        /** Call on the event dispatch thread, while the window is visible. */
+        private void positionTitleAfterWindowControls() {
+            // Full screen hides the controls, so the title starts at the gap alone.
+            // FlatLaf answers for this window; MacWindowControls reports a system
+            // metric and cannot say which window is in full screen.
+            var isFullScreen = FlatNativeMacLibrary.isLoaded() &&
+                FlatNativeMacLibrary.isWindowFullScreen(MainFrame.this);
+
+            var controlsWidth = 0;
+
+            if (!isFullScreen) {
+                controlsWidth = (int) Math.round(MacWindowControls.zoomControlRightEdge());
+            }
+
+            titleBarLabel.setBorder(
+                BorderFactory.createEmptyBorder(0, controlsWidth + MAC_TITLE_CONTROLS_GAP, 0, 0)
             );
         }
     }

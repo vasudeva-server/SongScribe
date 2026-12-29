@@ -49,7 +49,6 @@ import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
 import songscribe.ui.ToolTip;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportPanel;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,7 +93,7 @@ final class MessagesPanelDriver {
     }
 
     boolean isMessagesPanelVisible() {
-        return AppDriver.readOnEventThread(() -> MainFrame.getInstance().isMessagesPanelVisible());
+        return AppDriver.readOnEventThread(() -> AppDriver.mainFrame().getMessagesSplit().isMessagesPanelVisible());
     }
 
     JList<?> reportList() {

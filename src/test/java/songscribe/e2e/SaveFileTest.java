@@ -42,7 +42,6 @@ import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -153,7 +152,7 @@ class SaveFileTest extends E2ETest {
 
         // "Don't Save" here quits the process; "Save" leads to the lint confirmation, and its "Cancel"
         // cancels the quit.
-        var frame = MainFrame.getInstance();
+        var frame = AppDriver.mainFrame();
         var saveChanges = dialogs.awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
         saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
         dialogs.pressSave(saveChanges);

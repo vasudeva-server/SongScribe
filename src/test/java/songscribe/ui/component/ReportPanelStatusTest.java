@@ -40,6 +40,7 @@ import songscribe.undo.SongUndo;
 import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static songscribe.dom.ReportedChanges.ONE_CHANGE;
 
 /**
@@ -109,7 +110,7 @@ class ReportPanelStatusTest extends UnitTest {
             history = undo.history();
         }
 
-        var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
+        var panel = new ReportPanel(mock(MessagesSplit.class), MockEnvHelper.setupMockEnv().frame().getScoreView());
         var editWithChange = withOneChange(edit);
         panel.lintInputsDidChange(editWithChange);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);

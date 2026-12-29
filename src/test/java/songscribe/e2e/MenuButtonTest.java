@@ -278,7 +278,7 @@ class MenuButtonTest extends E2ETest {
 
     private void click(AbstractButton button) {
         var isInMainWindow = AppDriver.readOnEventThread(
-            () -> SwingUtilities.getWindowAncestor(button) == MainFrame.getInstance());
+            () -> SwingUtilities.getWindowAncestor(button) == AppDriver.mainFrame());
 
         if (isInMainWindow) {
             app.click(button);
@@ -302,7 +302,7 @@ class MenuButtonTest extends E2ETest {
      */
     private void makeRoomBelowTheMainWindow() {
         GuiActionRunner.execute(() -> {
-            var frame = MainFrame.getInstance();
+            var frame = AppDriver.mainFrame();
             frame.setSize(frame.getWidth(), MainFrame.MIN_WINDOW_HEIGHT);
             frame.validate();
         });

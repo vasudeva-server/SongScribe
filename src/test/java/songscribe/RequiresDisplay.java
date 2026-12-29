@@ -33,7 +33,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
  * Marks a test class, nested class, or method that instantiates a real Swing window
- * (a {@code JFrame}, the {@code MainFrame} singleton, or a visible {@code BaseDialog})
+ * (a {@code JFrame}, a {@code MainFrame}, or a visible {@code BaseDialog})
  * and therefore throws {@link java.awt.HeadlessException} when no display is reachable.
  *
  * <p>Such tests are disabled when the JVM is headless — e.g. launched from an SSH /

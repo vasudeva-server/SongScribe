@@ -56,7 +56,6 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.Instrument;
@@ -167,11 +166,11 @@ class PreferencesDialogTest extends E2ETest {
             assertThat(radios.keySet()).as("a radio for every Appearance").containsExactly(Appearance.values());
 
             clickAppearance(dialog, radios, Appearance.LIGHT);
-            var light = capture(MainFrame.getInstance().getContentPane());
+            var light = capture(AppDriver.mainFrame().getContentPane());
             assertThat(AppearanceDriver.themeShade()).as("the light radio gives a light theme").isEqualTo(Shade.LIGHT);
 
             clickAppearance(dialog, radios, Appearance.DARK);
-            var dark = capture(MainFrame.getInstance().getContentPane());
+            var dark = capture(AppDriver.mainFrame().getContentPane());
             assertThat(AppearanceDriver.themeShade()).as("the dark radio gives a dark theme").isEqualTo(Shade.DARK);
             assertThat(samePixels(light, dark)).as("the window is retinted").isFalse();
 

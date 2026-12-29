@@ -63,7 +63,6 @@ import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.ToggleNotationAction;
 import songscribe.ui.component.BarlinePopupButton;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.StatusBar;
 import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
@@ -799,7 +798,7 @@ class PreviewTest extends E2ETest {
             var pointerInfo = MouseInfo.getPointerInfo();
             var pointerNow = pointerInfo == null ? null : pointerInfo.getLocation();
             var otherWindowAtPointer = pointerNow != null && Arrays.stream(Window.getWindows())
-                .anyMatch(window -> window != MainFrame.getInstance()
+                .anyMatch(window -> window != AppDriver.mainFrame()
                     && window.isShowing()
                     && window.getBounds().contains(pointerNow));
             var description = ("the preview has a place; mouse position in the score view: %s, pointer: %s,"

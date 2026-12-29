@@ -32,7 +32,6 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.ui.UIUtils;
 import songscribe.ui.component.InsertionPointBanner;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.InsertionMarkerOverlay;
@@ -147,16 +146,16 @@ public final class InsertionPointMode {
     }
 
     private void syncTargetToMouse(PendingPlacement placement) {
-        var mainFrame = MainFrame.getInstance();
+        var window = SwingUtilities.getWindowAncestor(scoreView);
         var pointerInfo = MouseInfo.getPointerInfo();
 
         // AWT answers no pointer info when the pointer is on no screen that it knows.
-        if (!mainFrame.isFocused() || pointerInfo == null) {
+        if (!window.isFocused() || pointerInfo == null) {
             return;
         }
 
         var mousePosition = pointerInfo.getLocation();
-        var component = UIUtils.deepestComponentAtScreenPoint(mainFrame.getRootPane(), mousePosition);
+        var component = UIUtils.deepestComponentAtScreenPoint(scoreView.getRootPane(), mousePosition);
 
         if (!(component instanceof LineComponent lineComponent)) {
             return;

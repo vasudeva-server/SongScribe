@@ -27,21 +27,17 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
-import java.lang.reflect.InvocationTargetException;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JWindow;
-import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.Version;
-import songscribe.error.RuntimeError;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.util.GraphicUtils;
@@ -49,28 +45,23 @@ import songscribe.util.Utils;
 
 public class SplashWindow extends JWindow {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SplashWindow.class);
-    private static @Nullable BufferedImage splashImage = null;
+    private static @Nullable BufferedImage cachedSplashImage = null;
     private static final Color bg = FlatLafKey.SPLASH_WINDOW_BACKGROUND.get();
+
+    private final JPanel contentPanel = createContentPanel();
 
     public SplashWindow() {
         super((Frame) null);
         init();
     }
 
-    public static void loadSplashImage() {
+    private static BufferedImage splashImage() {
         // The About window rebuilds the content panel on every open; the image never changes.
-        if (splashImage != null) {
-            return;
+        if (cachedSplashImage == null) {
+            cachedSplashImage = GraphicUtils.readImageResource("/images/splash.jpg");
         }
 
-        var image = GraphicUtils.readImageResource("/images/splash.jpg");
-
-        if (image != null) {
-            splashImage = image;
-        } else {
-            throw RuntimeError.missingResource("Failed to load splash image");
-        }
+        return cachedSplashImage;
     }
 
     public static JPanel createContentPanel() {
@@ -78,7 +69,7 @@ public class SplashWindow extends JWindow {
     }
 
     public static JPanel createContentPanel(@Nullable JComponent extraContent) {
-        loadSplashImage();
+        var image = splashImage();
         var content = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -93,23 +84,14 @@ public class SplashWindow extends JWindow {
                     GraphicUtils.setRenderingHints(g2);
                 }
 
-                if (splashImage != null) {
-                    var x = (getWidth() - splashImage.getWidth()) / 2;
-                    var y = (getHeight() - splashImage.getHeight()) / 2;
-                    g.drawImage(splashImage, x, y, this);
-                }
+                var x = (getWidth() - image.getWidth()) / 2;
+                var y = (getHeight() - image.getHeight()) / 2;
+                g.drawImage(image, x, y, this);
             }
 
             @Override
             public Dimension getPreferredSize() {
-                if (splashImage != null) {
-                    return new Dimension(
-                        splashImage.getWidth(null),
-                        splashImage.getHeight(null)
-                    );
-                }
-
-                return new Dimension(0, 0);
+                return new Dimension(image.getWidth(), image.getHeight());
             }
         };
 
@@ -144,29 +126,19 @@ public class SplashWindow extends JWindow {
 
     public void showSplash() {
         setVisible(true);
+
+        // Paint now, because the event thread goes on to build the main window.
+        contentPanel.paintImmediately(0, 0, contentPanel.getWidth(), contentPanel.getHeight());
+        Toolkit.getDefaultToolkit().sync();
     }
 
     public void closeSplash() {
-        Runnable close = () -> {
-            setVisible(false);
-            dispose();
-        };
-
-        if (SwingUtilities.isEventDispatchThread()) {
-            close.run();
-        } else {
-            try {
-                SwingUtilities.invokeAndWait(close);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (InvocationTargetException e) {
-                LOG.error("Failed to close splash window", e);
-            }
-        }
+        setVisible(false);
+        dispose();
     }
 
     private void init() {
-        setContentPane(createContentPanel());
+        setContentPane(contentPanel);
         setBackground(bg);
         pack();
         setLocationRelativeTo(null);

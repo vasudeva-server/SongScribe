@@ -82,7 +82,7 @@ public final class InsertionPointBanner extends JComponent {
      * finds the banner and not the score. End each call with one {@link #drop}.
      */
     public void raise() {
-        var layeredPane = MainFrame.getInstance().getLayeredPane();
+        var layeredPane = scoreView.getRootPane().getLayeredPane();
 
         layeredPane.addComponentListener(boundsListener);
         cover(layeredPane);
@@ -94,7 +94,7 @@ public final class InsertionPointBanner extends JComponent {
     }
 
     public void drop() {
-        var layeredPane = MainFrame.getInstance().getLayeredPane();
+        var layeredPane = scoreView.getRootPane().getLayeredPane();
 
         layeredPane.removeComponentListener(boundsListener);
         layeredPane.remove(this);

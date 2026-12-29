@@ -44,7 +44,6 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.NewAction;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.DialogGeometry;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -215,7 +214,7 @@ class ClickGestureTest extends E2ETest {
      */
     private void moveMainWindowToPutLowOnScreen(Point screenPoint) {
         GuiActionRunner.execute(() -> {
-            var frame = MainFrame.getInstance();
+            var frame = AppDriver.mainFrame();
             var usable = AppDriver.usableScreenBounds(frame.getGraphicsConfiguration());
             var down = (int) usable.getMaxY() - SPACE_BELOW_LOW_POINT - screenPoint.y;
             frame.setLocation(frame.getX(), frame.getY() + down);

@@ -350,11 +350,11 @@ public abstract class UIAction extends AbstractAction {
     }
 
     protected ScoreViewController getScoreViewController() {
-        return mainFrame.getScoreViewController();
+        return mainFrame.getScoreView().getController();
     }
 
     protected MusicEditOperations getMusicEditOperations() {
-        return mainFrame.getMusicEditOperations();
+        return mainFrame.getScoreView().getMusicEditOperations();
     }
 
     protected Song getSong() {

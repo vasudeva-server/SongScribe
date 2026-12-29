@@ -41,7 +41,6 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.engraving.StaffPosition;
-import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -203,7 +202,7 @@ class PitchMoveSignsTest extends E2ETest {
         var landed = moved(
             start, List.of(Place.FIRST_NOTE), ONE_POSITION_UP, SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT);
         score.enterSelectMode();
-        var frame = MainFrame.getInstance();
+        var frame = AppDriver.mainFrame();
 
         whileHolding(screenPointOf(Place.FIRST_NOTE), press -> {
             moveMouseFrom(press, ONE_POSITION_UP);

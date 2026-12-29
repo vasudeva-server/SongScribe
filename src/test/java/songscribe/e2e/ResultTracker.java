@@ -48,8 +48,6 @@ import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestWatcher;
 
-import songscribe.ui.component.MainFrame;
-
 /**
  * Shows the progress of an e2e run in its log window, stops the run after the first failure, and
  * gives a person who debugs the run control of each test. The counts, the log and slow mode last
@@ -241,7 +239,7 @@ final class ResultTracker
         var latch = new CountDownLatch(1);
 
         SwingUtilities.invokeLater(() -> {
-            var dialog = new JDialog(MainFrame.getInstance(), "E2E Debug", true);
+            var dialog = new JDialog(AppDriver.mainFrame(), "E2E Debug", true);
             dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
             var messageLabel = new JLabel(testIdentity);
@@ -289,7 +287,7 @@ final class ResultTracker
             dialog.add(messageLabel, BorderLayout.CENTER);
             dialog.add(buttonPanel, BorderLayout.SOUTH);
             dialog.pack();
-            dialog.setLocationRelativeTo(MainFrame.getInstance());
+            dialog.setLocationRelativeTo(AppDriver.mainFrame());
             dialog.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowOpened(WindowEvent e) {

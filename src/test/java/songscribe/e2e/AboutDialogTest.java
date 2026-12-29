@@ -27,7 +27,6 @@ import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 
 import songscribe.ui.DialogWindows;
-import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,7 +47,7 @@ class AboutDialogTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(() -> about.target().getLocation()))
             .as("the window opens centered across the main window, above its middle")
             .isEqualTo(AppDriver.readOnEventThread(() -> {
-                var anchor = MainFrame.getInstance().getBounds();
+                var anchor = AppDriver.mainFrame().getBounds();
                 var size = about.target().getSize();
                 var centerY = (int) Math.round(anchor.height * DialogWindows.DIALOG_CENTER_HEIGHT_FRACTION);
 

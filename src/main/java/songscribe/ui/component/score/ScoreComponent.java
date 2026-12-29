@@ -155,7 +155,7 @@ public abstract class ScoreComponent extends JComponent {
     /** @return {@code false} when the command is unavailable, and then nothing opens */
     protected final boolean openSongSettingsAt(SongSettingsDialog.Section section) {
         // Looked up at each call, because the score is built before the commands exist.
-        return MainFrame.getInstance().getActions().songSettingsAction.openAt(section);
+        return MainFrame.of(this).getActions().songSettingsAction.openAt(section);
     }
 
     /**

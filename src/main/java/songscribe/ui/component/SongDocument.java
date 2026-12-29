@@ -21,13 +21,17 @@
 package songscribe.ui.component;
 
 import java.io.File;
+import java.io.IOException;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.error.RuntimeError;
+import songscribe.io.SongFileWriter;
+import songscribe.io.SongFormat;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
@@ -98,8 +102,26 @@ public final class SongDocument {
         return file;
     }
 
-    /** Call after the song is written to {@code savedFile}, which is then the file of the document. */
-    public void markSavedTo(File savedFile) {
+    /** The name of the file without its extension, or the name of an untitled song. */
+    public String displayName() {
+        if (file == null) {
+            return Strings.get(Strings.DOCUMENT_UNTITLED);
+        }
+
+        return SongFormat.nameWithoutExtension(file);
+    }
+
+    /** The file name, without an extension, that a save offers when the user chooses the file. */
+    public String suggestedFileName() {
+        return file == null ? song.getMetadata().suggestedFileName() : displayName();
+    }
+
+    /**
+     * Writes the song to {@code savedFile}. The file of the document and its saved state change only
+     * when the write succeeds.
+     */
+    public void saveTo(File savedFile) throws IOException {
+        SongFileWriter.write(song, savedFile);
         // Before the history posts the save, because the title and Revert to Saved read the file then.
         file = savedFile;
         undoHistory.markSaved();

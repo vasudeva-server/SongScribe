@@ -68,13 +68,12 @@ var note = crotchet();
 var pitched = StaffElementFactory.createNote(staffPosition, upper);
 ```
 
-## The `MainFrame` is injected, never mocked as a singleton
+## The `MainFrame` is injected, never mocked statically
 
 - Take a `MainFrame` as a constructor or factory parameter, build one in the test with
   `MockEnvHelper.setupMockEnv()`, and assert against the model or the return value, never against
   the mock.
-- Never `mockStatic(MainFrame.class)`; code under test that reaches `MainFrame.getInstance()` is a
-  constructor-injection finding.
+- Never `mockStatic(MainFrame.class)`; code under test that needs the frame takes it as a parameter.
 
 ## AssertJ null checks and NullAway
 

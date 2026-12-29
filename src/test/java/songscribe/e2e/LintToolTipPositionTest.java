@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.lint.LintMark;
 import songscribe.ui.ZoomStop;
-import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -112,7 +111,7 @@ class LintToolTipPositionTest extends E2ETest {
     void testAHoverNearTheScreensBottomRightShowsTheToolTipAboveAndOnTheScreen() {
         load();
         var row = panel.lintRowOf(Kind.REPEAT.matches);
-        var frame = MainFrame.getInstance();
+        var frame = AppDriver.mainFrame();
 
         try {
             var usable = usableScreen();
@@ -159,6 +158,6 @@ class LintToolTipPositionTest extends E2ETest {
 
     private static Rectangle usableScreen() {
         return AppDriver.readOnEventThread(
-            () -> AppDriver.usableScreenBounds(MainFrame.getInstance().getGraphicsConfiguration()));
+            () -> AppDriver.usableScreenBounds(AppDriver.mainFrame().getGraphicsConfiguration()));
     }
 }
