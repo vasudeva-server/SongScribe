@@ -4,7 +4,7 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `binding`, `engraving`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
+- Whole packages: `binding`, `engraving`, `error`, `hit`, `layout/stacking`, `lifecycle`, `lint`, `message/mutation`, `midi`, `prefs`,
   `report`, `smufl`, `ui/binding`, `ui/clipboard`, `ui/edit`, `ui/menu`, `ui/platform/mac`, `ui/playback`
 - `font`: `AttributionFonts`, `DocumentFont`, `DocumentFonts`, `FontDescription`, `FontKey`, `FontSize`,
   `InkBounds`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `ReferenceInk`, `SourceSans3Font`,
@@ -23,7 +23,7 @@ reviewed.
   `StemDirectionAction`, `StickyUIAction`, `TempoChangeAction`, `ToggleMessagesAction`, `ToggleNotationAction`,
   `ToggleUIAction`, `TrillAction`, `TupletAction`, `UIAction`, `UndoAction`, `UndoRedoAction`, `ZoomAction`,
   `ZoomStopAction`, `ZoomWindowAction`
-- `ui`: `AcceleratorText`, `Appearance`, `AppearanceManager`, `BundledImages`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FitRefusals`, `FlatLafKey`,
+- `ui`: `AcceleratorText`, `Appearance`, `AppearanceManager`, `BundledImages`, `ComponentKeyBinding`, `DialogWindows`, `EditResult`, `FatalErrorAlert`, `FitRefusals`, `FlatLafKey`,
   `KeyCellRenderer`, `KeyDisplay`, `LocalizedMessage`, `Mode`, `MusicEditOperations`, `OptionDialogs`, `Output`, `PinchZoom`,
   `SvgIcons`, `SystemShadeDetector`, `ToolTip`, `UIUtils`, `UsableArea`, `ViewScale`, `ViewScale.ZoomPercent`, `VisibleDialogs`, `ZoomStop`, and
   `FlatLaf.properties`
@@ -35,7 +35,7 @@ reviewed.
   `LyricEditor`, `MainFrame`, `MainToolbarPanel`, `MaxLinesFilter`, `MessagesSplit`, `ModeCycleButton`, `NonBlankGuard`, `NonBlankTextArea`, `NonBlankTextField`, `NumericRange`,
   `NumericRangeVerifier`, `NumericSpinner`, `NumericTextField`, `OpenRequests`, `ReportPanel`, `ReportStatus`, `Rows`,
   `ScoreInputHandler`, `ScoreKeyBindings`, `ScoreView`, `ScoreViewController`, `ScoreViewRefresh`,
-  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StaffAnnotationPopupButton`, `StartingMarkPrompt`, `Startup`, `StartupError`,
+  `SelectionHidingCaret`, `SongDocument`, `SplitWordPrompt`, `StaffAnnotationPopupButton`, `StartingMarkPrompt`, `Startup`, `Startup.Theme`, `StartupError`,
   `StartupErrorQueue`, `StatusBar`, `TextEditingFocusListener`, `ThemeAwareMatteBorder`, `TickSlider`, `Toolbar`,
   `ToolbarButton`, `ToolbarSurfacePanel`, `ToolbarToggleButton`, `TupletPopupButton`, `WidestTextLabel`, `ZoomAnchor`,
   `ZoomStatusBarPanel`
@@ -65,8 +65,8 @@ reviewed.
   `PlacedAttachment`, `RecordingGraphics2D`, `RestRenderer`, `RoundStrokes`, `ScaledGlyph`, `ScoreColors`,
   `SelectionProvider`, `SlideRenderer`, `SongTempoMarkRenderer`, `StaffElementRenderer`, `StaffHeaderRenderer`, `TieRenderer`,
   `TrillRenderer`, `TupletRenderer`
-- `songscribe`: the generated `Strings` and `Version`, and `strings.properties`
-- `util`: `ClipScope`, `Copyable`, `Debounce`, `FileUtils`, `GraphicsState`, `LengthUnit`, `LogUtils`, `ModifierState`,
+- `songscribe`: `SongScribe`, the generated `Strings` and `Version`, and `strings.properties`
+- `util`: `AppDirectories`, `ClipScope`, `Copyable`, `Debounce`, `FileUtils`, `GraphicsState`, `LengthUnit`, `LogUtils`, `ModifierState`,
   `RenderingQuality`
 - `ui/platform`: `MainDisplay`
 - `dom`: `NoteOffsetLimits`, `NoteOffsetLimits.Cause`, `ChangePlace`, `ReportedPlace`

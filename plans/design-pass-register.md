@@ -88,15 +88,10 @@ time, each pass in its own worktree.
 | Components | the inputs and the widgets of `ui/component` that a dialog reads, `SongDocument`, the key display of `ui` |
 | Score view | `ui/component/score`, the components of `ui/component` that the main window builds |
 | Playback | `ui/playback` |
-| Closing | row 30 |
 
 **A lane takes the topmost of its rows that carry the *Independent* mark.** A row
 that waits for a row of another lane does not hold back the rows below it in its
 own lane.
-
-**Row 30 runs while no pass of another lane is open.**
-The UI rows read their types throughout, as *Dependencies up the table* states,
-so a change to one of those types reaches the files of every lane.
 
 **Before step 9, bring the branch of the pass up to date with `develop`.** The
 session that started the pass merges it after its report, before the close out of another
@@ -121,7 +116,7 @@ decides which free row of a lane is taken first. It does not make a row wait.
 - it extends or implements a type of that row: a subclass, or a type that is a
   `PrefsValue`;
 - the pass of that row moves code into or out of its types;
-- it is an aggregate, which holds or starts every system above it: row 30.
+- it is an aggregate, which holds or starts every system above it.
 
 **A row that only reads a type of an unreviewed row does not wait.** Its pass
 reviews its system against that type as it is, and the later pass, when it changes
@@ -141,8 +136,6 @@ it is. The pass of the lower row, when it changes the type, corrects the upper
 row in the same pass. The two passes can run at the same time: the one that merges
 later corrects the conflict.
 
-The *Notes* cells do not name `RuntimeError` (row 30), which the UI rows read throughout.
-
 Two consequences worth stating once:
 
 - **Test rebuild is per system, as that system settles.** The unit suite was
@@ -151,9 +144,9 @@ Two consequences worth stating once:
   carry the promise, proposed before they are written.
 
   **What stays in `src/test` is the base classes and only what they need.**
-  `UnitTest`, `E2ETest` and `MainFrameMockTest`, plus the four helpers they
-  import — `dom/StaffElementFactory`, `error/RuntimeErrorTestHelper`,
-  `message/MessageCenterTestHelper`, `ui/action/MockEnvHelper` — which cannot
+  `UnitTest`, `E2ETest` and `MainFrameMockTest`, plus the three helpers they
+  import — `dom/StaffElementFactory`, `message/MessageCenterTestHelper`,
+  `ui/action/MockEnvHelper` — which cannot
   move up beside the bases because they reach package-private internals of the
   packages they sit in. Separately, `io/musicxml/MusicXmlRoundTripSupport` and
   `io/XmlFixtures` stay because `MusicXmlTempoReadTest` imports them and
@@ -235,7 +228,6 @@ table, never up the numbers.
 | 25h | Splash window | `ui/component`: `SplashWindow` | - | - | Skip this. |
 | 23f | Font chooser | `ui/dialog/fontchooser` and its subpackages `listeners`, `model`, `panes`; `ui/dialog`: `FontDialog`, `FontDialogController`, `FontChoice` | - | - | Skip this. |
 | 23i | About window | `ui/dialog`: `AboutDialog` | - | - | Skip this. |
-| 30 | Application entry point | `songscribe`: `SongScribe`; `error` | 🔄 | Closing | *Independent.* It starts the system of every other row, and nothing consumes it. `RuntimeError` is here because this row decides the fatal-error path. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked · - skipped: no pass takes the
 row, and no row waits for it

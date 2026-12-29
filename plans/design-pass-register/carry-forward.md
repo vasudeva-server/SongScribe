@@ -22,6 +22,23 @@ the reason for it is still in hand.
   switches on `stub()`, and its `NONE` arm throws the same. A type that hands a caller a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove
   both arms.
+- **→ Any pass that changes `Startup`, or the logging setup in `SongScribe`.** No test reaches `Startup.run`
+  (`ui/component/Startup.java:81`), because the e2e process builds its own window in `AppDriver`, and the test processes have their own
+  Logback configuration. A change needs three real launches to verify it: `./scripts/run.sh` logs `Application UI ready` to the log
+  file; `CONSOLE_LOG=1 ./scripts/run.sh` logs the same to stdout and leaves the log file as it is; and a launch with
+  `build/resources/main/soundfonts/FluidR3_GM.sf2` moved aside shows one fatal alert and no main window, and exits with status 255.
+  Refused: a raise of the fatal error for the missing sound file on the thread that opens the sound
+  (`ui/playback/MidiController.java:135`), because the main window then opens behind the alert, so that error waits in
+  `StartupErrorQueue`. Only `Startup.buildMainWindow` builds a `PreviewFollower` (`:134`), and `ScoreView` does not: a
+  `ScoreView` with no main window, as a headless conversion makes it, must subscribe no preview handler.
+- **→ The work that adds an entry point, such as a converter.** A process shows no dialog until its entry point calls
+  `OptionDialogs.enableDialogs` (`ui/OptionDialogs.java:77`), and a choice dialog throws before that. A fatal error writes a log
+  entry and ends the process with no alert until `FatalErrorAlert.install` runs. So an entry point with no display calls
+  neither, and one with a person at the display calls both, as `SongScribe.main` does, after it configures logging.
+- **→ Any pass that changes `MessageCenter`.** Its public constructor (`message/MessageCenter.java:28`) fixes the policy that a
+  handler that throws is a fatal error. The package-private one (`:32`) takes another policy for `MessageCenterTestHelper`, and it
+  must stay: MBassador discards what the policy throws, so with the public one a `@Handler` that throws would fail no unit test. No
+  instance is global, and `MainFrame` and `ScoreView` have no accessor for it. Do not add one.
 - **→ Pass 23f.** The `/check` of pass 16d1 (commit d88aa4fb1) changed
   `ui/dialog/fontchooser/panes/SizePane`. `SizePane` takes its bounds from `FontSize.MIN` and `FontSize.MAX`.
 - **→ Pass 25.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
