@@ -14,49 +14,46 @@
 #
 # Three kinds of query get told apart, and they are gated differently:
 #
-#   - A search whose pattern is a single bare identifier (PascalCase,
-#     camelCase, snake_case, UPPER_SNAKE — one token, no spaces) is a symbol
-#     query by shape. PROSE=1 excuses it only when the search ignores case, which
-#     asks about a word. Without that flag it must show evidence that a
-#     serena symbol tool was actually tried for that identifier recently. A
-#     self-declared flag can be typed reflexively; a prior tool call in the
-#     transcript cannot be faked the same way. If the identifier is genuinely
-#     just an English word that happens to be one token, running find_symbol on
-#     it and getting nothing back *is* the required evidence — that is exactly
-#     the documented fallback condition in .claude/rules/ide.md ("reach for
-#     rg only when a jet_brains_* tool returns no results").
+#   - Every alternative of the pattern is a symbol name, bare or decorated: `Foo`,
+#     `Foo\b`, `bar\(`, `Foo.BAR`, `new Foo\(`. That is a symbol query by shape.
+#     PROSE=1 excuses it only when the search ignores case, which asks about a
+#     word. Without that flag the transcript must show that a symbol tool was tried
+#     for each name. A self-declared flag can be typed reflexively; a prior tool
+#     call cannot be faked the same way. A symbol tool that finds nothing is
+#     evidence too: that is the fallback condition in .claude/rules/ide.md.
 #
-#   - A search whose pattern is "new SomeType(" is a constructor call-site
-#     query by shape, gated the same way as a bare identifier (evidence, not
-#     PROSE=1) against the type name — Java constructors are named after their
-#     class, so ide_find_references on the constructor answers it directly. It
-#     fails the bare-identifier shape (the space makes it multi-token) but is
-#     no less a symbol query, and letting PROSE=1 through here would make every
-#     constructor-usage search "add PROSE=1" instead of "use serena".
+#   - Every alternative is a phrase: lowercase words with a space or a hyphen
+#     between them, none of them a Java keyword. No symbol has that shape, so the
+#     search passes.
 #
-#   - A search whose pattern is neither of the above (a phrase, a regex with
-#     alternation/spaces, a quoted sentence) cannot be a symbol query by shape
-#     — Java declarations and English phrases don't collide here the way
-#     identifiers and constructor calls do — and is gated the old way: it must
-#     say PROSE=1.
+#   - Anything else, such as a regex or a declaration, can be either. It must say
+#     PROSE=1.
 #
-# A PROSE=1 that appears on a command that isn't an rg/grep search at all does
-# nothing (see the first check below) and is denied so it doesn't calcify into
-# a reflex prefix.
+# PROSE=1 on a command with no rg/grep search does nothing, and is denied so that it
+# does not become a reflex prefix.
 #
 # cat on a .java path is denied outright, with no escape hatch: it prints a whole
 # file of any size past the Read hook, which sees only the Read tool. cat
-# redirected into the file writes it, so this hook does not judge it.
+# redirected into the file writes it, so this hook does not judge it. sed, head and
+# tail are denied when they print more than MAX_PRINTED_LINES of Java.
+#
+# Every fault in a command is reported at once, each with the part that caused it.
 #
 # This hook does not judge a command that changes a file, such as sed -i or perl -i.
 # no-bash-edit.py does.
 
 set -euo pipefail
 
-# Matched as a standalone word anywhere in the command, not only at the front:
-# requiring it to lead means it cannot be written inside a loop or a pipeline, and
-# `PROSE=1 bash -c '...'` is a wrapper nobody should have to think of.
-readonly ESCAPE_HATCH='(^|[[:space:]])PROSE=1([[:space:]]|$)'
+# Matched as a standalone word or statement anywhere in the command, not only at the
+# front: requiring it to lead means it cannot be written inside a loop or a pipeline,
+# and `PROSE=1 bash -c '...'` is a wrapper nobody should have to think of.
+readonly ESCAPE_HATCH='(^|[[:space:]])PROSE=1([[:space:];&]|$)'
+
+# The most lines of Java that one sed, head or tail can print.
+readonly MAX_PRINTED_LINES=150
+
+# The most characters of a denied command that the reason repeats.
+readonly MAX_QUOTED_LENGTH=100
 
 # How many trailing lines of the transcript JSONL to scan for a prior serena
 # symbol query. Bounded for hook latency; "recently" is deliberately loose —
@@ -172,20 +169,27 @@ written=$(strip_heredoc_bodies "$cmd")
 segments=$(split_segments "$written")
 cmd=$(cut -f 2- <<< "$segments")
 
-matches() {
-  local pattern="$1"
-  grep -qE "$pattern" <<< "$cmd"
-}
-
 has_escape_hatch() {
   grep -qE "$ESCAPE_HATCH" <<< "$written"
 }
 
-deny() {
-  local reason="$1"
-  jq -n --arg reason "$reason" \
+reasons=""
+
+# $1 is the part of the command at fault, and $2 is what to do in its place.
+add_reason() {
+  local culprit advice="$2"
+  culprit=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<< "$1")
+
+  if ((${#culprit} > MAX_QUOTED_LENGTH)); then
+    culprit="${culprit:0:MAX_QUOTED_LENGTH}..."
+  fi
+
+  reasons+="${reasons:+$'\n'}\`$culprit\`: $advice"
+}
+
+deny_for_reasons() {
+  jq -n --arg reason "$reasons" \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
-  exit 0
 }
 
 # Judged per pipeline segment, so a .java path that is another command's argument
@@ -195,42 +199,12 @@ readonly JAVA_PATH='\.java\b'
 readonly CAT_INTO_JAVA='(^|[[:space:]])cat[[:space:]].*>[[:space:]]*[^[:space:]]*\.java\b'
 
 cats_java_source() {
-  local segment
+  local segment="$1"
 
-  while IFS= read -r segment; do
-    if grep -qE "$CAT_INTO_JAVA" <<< "$segment"; then
-      continue
-    fi
-
-    if grep -qE "$TEXT_TOOL" <<< "$segment" && grep -qE "$JAVA_PATH" <<< "$segment"; then
-      return 0
-    fi
-  done <<< "$cmd"
-
-  return 1
+  ! grep -qE "$CAT_INTO_JAVA" <<< "$segment" &&
+    grep -qE "$TEXT_TOOL" <<< "$segment" &&
+    grep -qE "$JAVA_PATH" <<< "$segment"
 }
-
-if cats_java_source; then
-  read -r -d '' reason <<'EOF' || true
-This prints Java source through cat, which bypasses the Read hook. See .claude/rules/ide.md.
-
-  find_symbol("Class/member", include_body=true) -> one member's source
-  get_symbols_overview(file)                     -> what a class contains
-  Read(file, offset, limit)                      -> raw lines at a known place
-  sed -n, head, tail                             -> raw lines in Bash
-EOF
-
-  deny "$reason"
-fi
-
-# Not a text search at all. A stray PROSE=1 here has no effect anywhere below,
-# so catch it rather than let it silently pass as a habit.
-if ! matches '\b(rg|grep)\b'; then
-  if has_escape_hatch; then
-    deny 'PROSE=1 has no effect on a command that is not an rg/grep search — it only ever excuses a text search over Java source. Drop it.'
-  fi
-  exit 0
-fi
 
 # --- Split a search into its pattern and its paths (not a shell parser) ---
 #
@@ -241,6 +215,18 @@ readonly SHELL_WORD='("([^"\]|\\.)*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)+'
 query=""
 operands=""
 
+# Print a shell word without its quotes. A quote inside a quoted word stays, because it
+# tells a search for a string literal from a search for a name.
+unquote() {
+  local word="$1"
+
+  if [[ "$word" =~ ^\'([^\']*)\'$ || "$word" =~ ^\"(([^\"\\]|\\.)*)\"$ ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+  else
+    printf '%s' "${word//[\"\']/}"
+  fi
+}
+
 # Set `query` to the pattern and `operands` to the paths, one on each line.
 parse_search() {
   local word bare next=""
@@ -249,7 +235,7 @@ parse_search() {
   operands=""
 
   while IFS= read -r word; do
-    bare=${word//[\"\']/}
+    bare=$(unquote "$word")
 
     case "$next" in
       pattern)
@@ -368,6 +354,131 @@ is_java_path() {
   return 1
 }
 
+# --- How many lines of Java does a sed, head or tail print? ---
+
+readonly LINE_PRINTER='^[[:space:]({]*((do|then|else|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)[[:space:]]+)*(sed|head|tail)[[:space:]]+(.*)$'
+readonly STDOUT_REDIRECT='(^|[^0-9&])>[^&]'
+readonly SED_RANGE='[0-9]+(,(\+?[0-9]+|\$))?p'
+readonly DEFAULT_HEAD_LINES=10
+
+# Print the number of lines in a file, or 0 when the name is a glob, a variable or a
+# file that does not exist.
+line_count() {
+  local path
+  path=$(normalize_path "$1")
+
+  if [[ "$path" != /* ]]; then
+    path="$repo_root/$path"
+  fi
+
+  if [[ -f "$path" ]]; then
+    wc -l < "$path" | tr -d ' '
+  else
+    printf '0'
+  fi
+}
+
+# $1 is the script of a `sed -n`, and $2 the length of its input, or 0 for unknown. A
+# range between two patterns counts as nothing, because its length is not known.
+sed_printed_lines() {
+  local script="$1" input_length="$2"
+  local range first last printed=0
+
+  while IFS= read -r range; do
+    if [[ -z "$range" ]]; then
+      continue
+    fi
+
+    range=${range%p}
+    first=${range%%,*}
+    last=${range#*,}
+
+    case "$last" in
+      '$') last="$input_length" ;;
+      +*) last=$((first + ${last#+})) ;;
+    esac
+
+    if ((input_length > 0 && last > input_length)); then
+      last="$input_length"
+    fi
+
+    if ((last >= first)); then
+      printed=$((printed + last - first + 1))
+    fi
+  done <<< "$(grep -oE "$SED_RANGE" <<< "$script")"
+
+  printf '%s' "$printed"
+}
+
+# $1 is head or tail, $2 its options, and $3 the length of one file, or 0 for unknown.
+end_printed_lines() {
+  local tool="$1" options="$2" file_length="$3"
+  local count="$DEFAULT_HEAD_LINES"
+
+  if [[ "$options" =~ (^|[[:space:]])(-n[[:space:]]*|--lines[=[:space:]]|-)(\+?[0-9]+) ]]; then
+    count=${BASH_REMATCH[3]}
+  fi
+
+  if [[ "$tool" == tail && "$count" == +* ]]; then
+    count=$((file_length - ${count#+} + 1))
+  fi
+
+  if ((file_length > 0 && count > file_length)); then
+    count="$file_length"
+  fi
+
+  printf '%s' "$count"
+}
+
+# Print how many lines of .java files a sed, head or tail command puts in its output.
+java_lines_printed() {
+  local segment="$1"
+  local tool arguments word length options="" total=0 printed=0
+  local -a lengths=()
+
+  if [[ ! "$segment" =~ $LINE_PRINTER ]]; then
+    printf '0'
+    return
+  fi
+
+  tool=${BASH_REMATCH[3]}
+  arguments=${BASH_REMATCH[4]}
+
+  if [[ "$arguments" =~ $STDOUT_REDIRECT ]]; then
+    printf '0'
+    return
+  fi
+
+  while IFS= read -r word; do
+    word=${word//[\"\'\)]/}
+
+    if [[ "$word" == *.java ]]; then
+      length=$(line_count "$word")
+      lengths+=("$length")
+      total=$((total + length))
+    else
+      options+=" $word"
+    fi
+  done <<< "$(grep -oE "$SHELL_WORD" <<< "$arguments")"
+
+  if ((${#lengths[@]} == 0)); then
+    printf '0'
+    return
+  fi
+
+  if [[ "$tool" != sed ]]; then
+    for length in "${lengths[@]}"; do
+      printed=$((printed + $(end_printed_lines "$tool" "$options" "$length")))
+    done
+  elif [[ "$options" =~ (^|[[:space:]])-[A-Za-z]*n ]]; then
+    printed=$(sed_printed_lines "$options" "$total")
+  else
+    printed="$total"
+  fi
+
+  printf '%s' "$printed"
+}
+
 # Tell a path from the other words of a command.
 is_path() {
   local word="${1//[\"\'\)\`]/}"
@@ -436,11 +547,37 @@ searches_java() {
   return 1
 }
 
+# Whether a `git grep` names a revision. The symbol tools index only the working tree,
+# which the current commit is too close to for its search to be a different question.
+searches_old_revision() {
+  local lead="$1" operand commit head
+
+  if [[ ! "$lead" =~ (^|[[:space:]])git[[:space:]] || -z "$operands" ]]; then
+    return 1
+  fi
+
+  head=$(git -C "$repo_root" rev-parse HEAD)
+
+  while IFS= read -r operand; do
+    commit=$(git -C "$repo_root" rev-parse --verify --quiet "$operand^{commit}" 2>/dev/null) || continue
+
+    if [[ "$commit" != "$head" ]]; then
+      return 0
+    fi
+  done <<< "$operands"
+
+  return 1
+}
+
 # $1 is the text in front of rg/grep, which can be `xargs` or a `find` with -exec.
 # $3 holds the commands whose output is piped into this one, one on each line.
 reads_java() {
   local lead="$1" arguments="$2" upstream="$3"
   local source first_source
+
+  if searches_old_revision "$lead"; then
+    return 1
+  fi
 
   if grep -qE "$JAVA_TYPE_FILTER" <<< "$arguments"; then
     return 0
@@ -521,18 +658,89 @@ serena_evidence() {
 readonly IDENT_SHAPE='^[A-Za-z_][A-Za-z0-9_]*$'
 readonly JAVA_KEYWORD='^(abstract|assert|boolean|break|case|catch|class|continue|default|do|double|else|enum|extends|final|finally|for|if|implements|import|instanceof|int|interface|new|null|package|permits|private|protected|public|record|return|sealed|static|super|switch|synchronized|this|throw|throws|try|var|void|while|yield)$'
 
-# "new SomeException(" and friends: a constructor call-site search. This is
-# multi-token (fails IDENT_SHAPE) but is still a symbol query, not prose — it
-# asks where a type is constructed, which ide_find_references answers directly
-# for each constructor (Java constructors are named after their class).
-# PROSE=1 must not excuse it, or every usages query for a
-# constructor becomes "add PROSE=1" instead of "use serena".
-readonly CTOR_CALL_SHAPE='^new[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)'
+# A search for where a type is constructed. ide_find_references answers it, because a
+# Java constructor has the name of its class.
+readonly CTOR_CALL_SHAPE='^new[[:space:]]+([A-Z][A-Za-z0-9_]*)'
 
-# Deny one search over Java source, or return when it is allowed.
+# The parts of a regular expression that match a set of texts, so what holds one is not
+# one name.
+readonly OPEN_ENDED='[][*+{\]'
+
+readonly PHRASE_SHAPE="^[a-z][a-z',]*( [a-z][a-z',]*)+\$"
+
+# Print the alternatives of a pattern, one on each line.
+alternatives_of() {
+  sed -E 's/\\\|/|/g' <<< "$1" | tr '|' '\n'
+}
+
+# Print the symbol name that an alternative asks for, or nothing when it asks for
+# something else. Of a qualified name, that is the last part.
+symbol_name() {
+  local text="$1" name
+  text=$(sed -E -e 's/\\[bB<>]//g' -e 's/\\([().])/\1/g' -e 's/[()^$?]//g' <<< "$text")
+
+  if [[ "$text" =~ $OPEN_ENDED || "$text" == *.java ]]; then
+    return
+  fi
+
+  if [[ "$text" =~ $CTOR_CALL_SHAPE ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+    return
+  fi
+
+  text=${text%.}
+  text=${text#.}
+  name=${text##*.}
+
+  if [[ "${text//./}" =~ $IDENT_SHAPE && "$name" =~ $IDENT_SHAPE && ! "$name" =~ $JAVA_KEYWORD ]]; then
+    printf '%s' "$name"
+  fi
+}
+
+# Print the names that a pattern asks for, one on each line, or nothing when one of its
+# alternatives is not a name.
+symbol_names() {
+  local alternative name names=""
+
+  while IFS= read -r alternative; do
+    name=$(symbol_name "$alternative")
+
+    if [[ -z "$name" ]]; then
+      return
+    fi
+
+    names+="$name"$'\n'
+  done <<< "$(alternatives_of "$1")"
+
+  printf '%s' "$names"
+}
+
+is_phrase_search() {
+  local alternative word
+
+  while IFS= read -r alternative; do
+    alternative=$(sed -E 's/\[[-_ ]+\]|-/ /g' <<< "$alternative")
+
+    if [[ ! "$alternative" =~ $PHRASE_SHAPE ]]; then
+      return 1
+    fi
+
+    for word in $alternative; do
+      if [[ "$word" =~ $JAVA_KEYWORD ]]; then
+        return 1
+      fi
+    done
+  done <<< "$(alternatives_of "$1")"
+}
+
+# Record a reason when a search over Java source is not allowed.
 judge_java_search() {
   local arguments="$1" query="$2"
-  local class_name reason
+  local names name untried=""
+
+  if is_phrase_search "$query"; then
+    return 0
+  fi
 
   # A search for a constructor declaration passes.
   if grep -qE '\\s\*\\\(' <<< "$arguments"; then
@@ -549,72 +757,29 @@ judge_java_search() {
     return 0
   fi
 
-  # A keyword such as `import` has the shape of an identifier and names no symbol.
-  if [[ "$query" =~ $IDENT_SHAPE && ! "$query" =~ $JAVA_KEYWORD ]]; then
-    if serena_evidence "$query"; then
-      return 0
+  names=$(symbol_names "$query")
+
+  if [[ -n "$names" ]]; then
+    while IFS= read -r name; do
+      if ! serena_evidence "$name"; then
+        untried+="${untried:+, }$name"
+      fi
+    done <<< "$names"
+
+    if [[ -n "$untried" ]]; then
+      add_reason "$arguments" "first try ide_find_references or jet_brains_find_symbol for $untried. For an English word, use PROSE=1 with -i."
     fi
 
-    deny "\"$query\" looks like a single symbol name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a bare identifier is a symbol query by shape.
-
-Try serena first:
-  find_symbol(\"$query\")
-  ide_find_references(language: \"Java\", symbol: \"<package>.Class#$query\")
-
-If \"$query\" is genuinely just a word, not a Java symbol, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
-  fi
-
-  if [[ "$query" =~ $CTOR_CALL_SHAPE ]]; then
-    class_name="${BASH_REMATCH[1]}"
-
-    if serena_evidence "$class_name"; then
-      return 0
-    fi
-
-    deny "\"$query\" is a constructor call-site search for $class_name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a constructor call is a symbol query by shape.
-
-Use these first:
-  find_symbol(\"$class_name\")
-  ide_find_references(language: \"Java\", symbol: \"<package>.$class_name#$class_name(ParamType)\")
-
-If \"$class_name\" is genuinely not a Java type, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
-  fi
-
-  # Not identifier-shaped: a real phrase/regex search. This is the case PROSE=1
-  # exists for.
-  if has_escape_hatch; then
     return 0
   fi
 
-  read -r -d '' reason <<'EOF' || true
-This searches Java source, where rg answers incompletely: it searches only the
-paths you name, matches text rather than types, and counts comments and string
-literals as code.
-
-Use serena:
-  find_symbol("Name")                            -> the declaring file (relative_path is optional)
-  ide_find_references(language, symbol)          -> every usage
-  get_symbols_overview(file)                     -> what a class contains
-  type_hierarchy("Class", file)                  -> extends/implements
-
-PROSE=1 is not a way around this rule — it is for the questions serena cannot
-answer, because they are about text rather than about symbols:
-  - does this literal / comment / Javadoc phrase appear anywhere
-  - what does this file's raw text look like at these lines
-Put PROSE=1 anywhere in the command as its own word; it need not come first, so
-it works inside a loop or a pipeline.
-
-You do not need it for a search that names only paths outside the Java roots
-(src/main/java and src/test/java, and src/main/java of checks, codegen and
-lookandfeel), or that filters output which is
-not Java source (git status | grep ...) — those already pass untouched. A search
-naming no path at all reads this whole repo, so it counts as searching Java.
-EOF
-
-  deny "$reason"
+  if ! has_escape_hatch; then
+    add_reason "$arguments" "searches Java. Use the symbol tools, or PROSE=1 when the question is about text."
+  fi
 }
 
 upstream=""
+has_search=false
 
 while IFS=$'\t' read -r link segment; do
   if [[ "$link" == start ]]; then
@@ -626,7 +791,18 @@ while IFS=$'\t' read -r link segment; do
     base=$(normalize_path "$target")
   fi
 
+  if cats_java_source "$segment"; then
+    add_reason "$segment" "use Read or jet_brains_find_symbol for Java, not cat."
+  fi
+
+  printed_lines=$(java_lines_printed "$segment")
+
+  if ((printed_lines > MAX_PRINTED_LINES)); then
+    add_reason "$segment" "prints $printed_lines lines of Java, and the limit is $MAX_PRINTED_LINES. Use jet_brains_find_symbol or Read."
+  fi
+
   if runs_search "$segment"; then
+    has_search=true
     [[ "$segment" =~ $SEARCH_COMMAND ]]
     arguments=${BASH_REMATCH[2]}
     lead=${segment%"$arguments"}
@@ -641,3 +817,11 @@ while IFS=$'\t' read -r link segment; do
 
   upstream+="${upstream:+$'\n'}$segment"
 done <<< "$segments"
+
+if [[ "$has_search" == false ]] && has_escape_hatch; then
+  add_reason "PROSE=1" "it affects only an rg or grep search. Remove it."
+fi
+
+if [[ -n "$reasons" ]]; then
+  deny_for_reasons
+fi

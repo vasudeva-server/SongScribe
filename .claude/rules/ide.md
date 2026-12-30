@@ -2,12 +2,20 @@ Use the `serena` `jet_brains_*` tools and the `intellij-index` `ide_*` tools for
 
 Never put a text search over Java in a Bash command with other work. The search hook blocks the whole command, and the other work is lost with it. When a text search over Java is necessary, send it as its own Bash call.
 
+The hook judges a text search over Java by its pattern:
+
+- **Symbol names**, also with `\b`, `\(`, a qualifier or `|` between them: denied until `jet_brains_find_symbol` or `ide_find_references` was tried for each name.
+- **A phrase**, such as `lyric editor`: passes.
+- **Any other text**, such as a string literal, a comment or a regular expression: passes with `PROSE=1` in front of the command. For one English word, add `-i` also. Never use `PROSE=1` to find a symbol.
+
+The hook also denies `cat` on a Java file, and a `sed`, `head` or `tail` that prints more than 150 lines of one.
+
 ## Which tool
 
 | Task | Tool |
 | --- | --- |
 | Find a symbol or its declaration by name, or read a member | `jet_brains_find_symbol` |
-| List what a file holds | `jet_brains_get_symbols_overview` |
+| List what a file holds, such as the test methods of a class | `jet_brains_get_symbols_overview` |
 | Find where a symbol is used | `ide_find_references` |
 | Find implementations | `jet_brains_find_implementations` |
 | Find supertypes and subtypes | `jet_brains_type_hierarchy` |
