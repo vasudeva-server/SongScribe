@@ -431,6 +431,9 @@ class SongFileLoaderTest extends UnitTest {
         "damaged.mssw", SongLoadResult.DamagedLegacyDocument.class,
         "newer-version.mssw", SongLoadResult.NewerVersion.class);
 
+    /** Any speed that a tempo can have, for a tempo change that is refused for its position. */
+    private static final int STATED_SPEED = 120;
+
     static Stream<UnopenableLegacyCase> unopenableLegacyCases() {
         var damaged = SongLoadResult.DamagedLegacyDocument.class;
 
@@ -444,10 +447,18 @@ class SongFileLoaderTest extends UnitTest {
             new UnopenableLegacyCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), damaged, DamagedDocumentException.class),
             new UnopenableLegacyCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), damaged, DamagedDocumentException.class),
             new UnopenableLegacyCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), damaged, DamagedDocumentException.class),
+            new UnopenableLegacyCase("a version 1.0 tempo change with no position", originalDocument("", originalNote(0), originalTempoChangeWithPositionElement("")), damaged, DamagedDocumentException.class, "has no position"),
+            new UnopenableLegacyCase("a version 1.0 tempo change with no position after one that has a position", originalDocument("", originalNote(0) + originalNote(0), originalTempoChange(1, STATED_SPEED), originalTempoChangeWithPositionElement("")), damaged, DamagedDocumentException.class, "has no position"),
+            new UnopenableLegacyCase("a version 1.0 tempo change whose position is no number", originalDocument("", originalNote(0), originalTempoChangeWithPositionElement(element(TempoIO.XML_POS, "abc"))), damaged, DamagedDocumentException.class, "malformed position value"),
             new UnopenableLegacyCase("a speed out of range", slowestSongWithBeatChangeThatSlowsIt(), damaged, SpeedOutOfRangeException.class),
             new UnopenableLegacyCase("a glissando from a grace note to a note of the same pitch", pairedGraceAndHostOfOnePitch(), damaged, SamePitchGracePairException.class),
             new UnopenableLegacyCase("a host syllable that its paired grace note conflicts with", pairedGraceAndHostBothSung(), damaged, ConflictingHostSyllableException.class),
             new UnopenableLegacyCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class, SongIO.NewerVersionException.class));
+    }
+
+    /** @param positionElement stands in place of the position element; empty to state no position */
+    private static String originalTempoChangeWithPositionElement(String positionElement) {
+        return replacingPresent(originalTempoChange(0, STATED_SPEED), element(TempoIO.XML_POS, "0"), positionElement);
     }
 
     private static String songWithVersion(String version) {

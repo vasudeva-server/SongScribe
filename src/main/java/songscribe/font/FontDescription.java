@@ -23,21 +23,20 @@ package songscribe.font;
 import java.awt.Font;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
  * A face named the way a person reads it, rather than the way a font file spells it.
  * <p>
- * The names are for display only. Nothing here round-trips: a stored font name is resolved by
- * {@link InstalledFonts#createFont}.
+ * The names are for a person to read. Code that compares two styles uses {@link FaceStyle}.
+ * Nothing here round-trips: a stored font name is resolved by {@link InstalledFonts#createFont}.
  */
 public final class FontDescription {
 
-    private static final Pattern STYLE_PATTERN = Pattern.compile(
-        "^(?:(?:Extra)?Light|Regular|Medium|Semi[Bb]old|(?:Extra)?Bold|Black|(?:Extra)" +
-        "?Heavy|Thin|Italic" +
-        "|Oblique|Condensed).*"
-    );
+    /** The style of a face that names no style of its own. */
+    public static final String REGULAR_STYLE = "Regular";
+
     private static final Pattern OSF_PATTERN = Pattern.compile("OsF");
     private static final Pattern COMPOUND_STYLE_PATTERN = Pattern.compile(
         "\\b([SD]emi|Ultra|Extra)(Bold|Light|Heavy)"
@@ -76,76 +75,16 @@ public final class FontDescription {
      * abbreviations are expanded to whole words ({@code It} to {@code Italic}), run-together
      * camel case is split into words while compound weights stay one word ({@code SemiBoldIt}
      * to {@code Semibold Italic}), and a weight the family name already ends with is not said
-     * twice — the {@code Source Sans 3 SemiBold} family's own face is {@code Regular}, not
+     * twice — the {@code Source Sans 3 SemiBold} family's own face is {@value #REGULAR_STYLE}, not
      * {@code SemiBold}.
      *
      * @param font the face to describe
      * @return the normalized style description
      * @invariant the result is never empty; a face whose file declares no style, or whose style
-     *            is entirely absorbed by the family name, is described as {@code Regular}
+     *            is entirely absorbed by the family name, is described as {@value #REGULAR_STYLE}
      */
     public static String style(Font font) {
-        var parsed = parsePSName(font.getPSName());
-        var psFamily = parsed.family();
-        var psStyle = parsed.style();
-
-        /*
-            If there is no style, usually the family is the family name alone,
-            in which case we return "Regular" for the style. But we need to handle cases
-            like this:
-
-            Damascus (Damascus)
-            Damascus (DamascusBold)
-            Damascus (DamascusLight)
-            Damascus (DamascusMedium)
-            Damascus (DamascusSemiBold)
-        */
-        if (psStyle.isEmpty()) {
-            var fontFamily = font.getFamily();
-
-            if (psFamily.equals(fontFamily)) {
-                return "Regular";
-            }
-
-            if (psFamily.startsWith(fontFamily)) {
-                var afterFamily = psFamily.substring(fontFamily.length());
-
-                if (STYLE_PATTERN.matcher(afterFamily).matches()) {
-                    psStyle += afterFamily;
-                } else {
-                    return "Regular";
-                }
-            } else {
-                return "Regular";
-            }
-        }
-
-        var styles = parseStyle(psStyle);
-
-        // Deal with the case where the last word of the family is the first word
-        // of the style, e.g. the family is "Source Sans 3 SemiBold" and the style is
-        // "SemiBold" or "SemiBold Italic".
-        var familyWords = font.getFamily().split(" ");
-        var styleWords = styles.split(" ");
-
-        if ((familyWords.length > 0) && (styleWords.length > 0)) {
-            if (
-                familyWords[familyWords.length - 1].equalsIgnoreCase(
-                        styleWords[0]
-                    )
-            ) {
-                if (styleWords.length == 1) {
-                    styles = "Regular";
-                } else {
-                    styles = String.join(
-                        " ",
-                        Arrays.copyOfRange(styleWords, 1, styleWords.length)
-                    );
-                }
-            }
-        }
-
-        return styles;
+        return FaceStyle.of(font).displayName();
     }
 
     /**
@@ -162,17 +101,8 @@ public final class FontDescription {
 
         parts = Arrays.asList(psName.split("-"));
 
-        /*
-            If there is only one part, usually it's the family name alone,
-            in which case we return "Regular". But we need to handle cases
-            like this:
-
-            Damascus (Damascus)
-            Damascus (DamascusBold)
-            Damascus (DamascusLight)
-            Damascus (DamascusMedium)
-            Damascus (DamascusSemiBold)
-        */
+        // A single part can still hold a style run onto the family, as in "DamascusBold". Only the
+        // family that the face reports can tell the two apart, and it is not known here.
         if (parts.size() == 1) {
             return new ParsedFontName(parts.getFirst(), "");
         }
@@ -191,7 +121,7 @@ public final class FontDescription {
         // so that they don't become multiple words.
         result = COMPOUND_STYLE_PATTERN.matcher(result).replaceAll(
             matchResult ->
-                matchResult.group(1) + matchResult.group(2).toLowerCase()
+                matchResult.group(1) + matchResult.group(2).toLowerCase(Locale.ROOT)
         );
 
         result = CAMEL_CASE_PATTERN.matcher(result).replaceAll("$1 $2");

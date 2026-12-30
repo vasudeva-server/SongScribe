@@ -98,7 +98,7 @@ class SystemStacker {
     }
 
     private void stackTempoMark() {
-        var content = MetronomeContent.forTempo(song.getTempo(), annotationFont());
+        var content = MetronomeContent.forSongTempo(song.getTempo(), annotationFont());
 
         var xSs = builder.staffHeader().rightEdgeXSs()
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
@@ -176,7 +176,7 @@ class SystemStacker {
             case BeatChangeAttachment beatChangeAttachment ->
                 MetronomeContent.forBeatChange(beatChangeAttachment.getBeatChange(), font);
             case TempoChangeAttachment tempoChangeAttachment ->
-                MetronomeContent.forTempo(tempoChangeAttachment.getTempo(), font);
+                MetronomeContent.forTempoChange(tempoChangeAttachment.getTempo(), font);
         };
         var marginSs = switch (attachment) {
             case BeatChangeAttachment ignored -> BEAT_CHANGE_MARGIN_SS;

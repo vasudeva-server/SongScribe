@@ -110,6 +110,34 @@ public final class InstalledFonts {
         return font.deriveFont((float) size);
     }
 
+    /**
+     * The italic or oblique font that goes with {@code font}, at the same size.
+     * <p>
+     * The result has the same family and weight when such an italic or oblique face is installed.
+     * Otherwise the weight can differ.
+     *
+     * @return {@code font} itself when it is already italic or oblique
+     */
+    public static Font italicOf(Font font) {
+        var style = FaceStyle.of(font);
+
+        if (font.isItalic() || style.slanted()) {
+            return font;
+        }
+
+        var family = font.getFamily();
+
+        for (var face : getAllFonts()) {
+            if (face.getFamily().equals(family) && FaceStyle.of(face).isItalicOf(style)) {
+                return face.deriveFont(font.getSize2D());
+            }
+        }
+
+        // AWT gives a face without a weight constant, such as a medium one, the italic of another
+        // weight, or a slanted copy when the family's own italic is a bundled face.
+        return font.deriveFont(font.getStyle() | Font.ITALIC);
+    }
+
     /** Requires the look and feel to be installed. */
     public static Font labelFont() {
         return UIManager.getFont("Label.font");
@@ -133,31 +161,28 @@ public final class InstalledFonts {
 
     /*
       Derives the closest Source Sans 3 SongScribe PostScript name from an arbitrary
-      font name that was not found in the PS fonts map. The style is normalized via
-      FontDescription so that abbreviations like "It" become "Italic".
+      font name that was not found in the PS fonts map.
       Returns null if no Source Sans 3 SongScribe face is registered.
     */
     @Nullable
     private static Font findClosestSourceSans3Font(String psName) {
-        var parsed = FontDescription.parsePSName(psName);
-        var normalizedStyle = FontDescription.parseStyle(parsed.style()).toLowerCase();
-        var suffix = resolveSourceSans3Suffix(normalizedStyle);
+        var style = FaceStyle.parse(FontDescription.parsePSName(psName).style());
+        var suffix = resolveSourceSans3Suffix(style);
         return getPSFonts().get(SourceSans3Font.PS_PREFIX + suffix);
     }
 
     /*
-      Maps a normalized (lower-case) style description to the appropriate
-      Source Sans 3 SongScribe PostScript suffix. Weight precedence: semibold >
-      medium > bold > italic-only > regular. When italic is present alongside a
-      weight, "Italic" is appended.
+      Maps a style to the appropriate Source Sans 3 SongScribe PostScript suffix.
+      Weight precedence: semibold > medium > bold > slant only > regular. When the
+      style is italic or oblique and also names a weight, "Italic" is appended.
     */
-    private static String resolveSourceSans3Suffix(String normalizedStyle) {
-        var isSemiBold = normalizedStyle.contains("semibold");
-        var isMedium = normalizedStyle.contains("medium");
+    private static String resolveSourceSans3Suffix(FaceStyle style) {
+        var isSemiBold = style.names("semibold");
+        var isMedium = style.names("medium");
         // "semibold" also contains "bold", so exclude it to keep the flags independent
         // of the branch order below.
-        var isBold = normalizedStyle.contains("bold") && !isSemiBold;
-        var isItalic = normalizedStyle.contains("italic");
+        var isBold = style.names("bold") && !isSemiBold;
+        var isItalic = style.slanted();
 
         String weightSuffix;
 

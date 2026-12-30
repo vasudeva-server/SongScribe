@@ -20,8 +20,10 @@
 
 package songscribe.rendering;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -36,11 +38,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -50,8 +52,8 @@ import songscribe.ui.component.SongDocument;
 
 /**
  * Renders songs to images for {@code scripts/compare-rendering.sh}. It asserts nothing, and a run
- * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles it
- * against older code, so the class uses only API that the older code has too.
+ * without the environment variable {@value #TARGET_VARIABLE} skips it. The script also compiles
+ * this class against the base commit, and uses the renderer of the base when that fails.
  */
 @EnabledIfEnvironmentVariable(named = SongRenderer.TARGET_VARIABLE, matches = ".+")
 class SongRenderer extends UnitTest {
@@ -63,9 +65,7 @@ class SongRenderer extends UnitTest {
     private static final String SONG_EXTENSION = ".musicxml";
 
     /**
-     * A turn of the mouse wheel, in notches, that gives a zoom percent that is not a zoom stop. The
-     * zoom is by the wheel because the older code has that zoom too, and it does not have
-     * {@code ScoreView.zoomTo} with one argument.
+     * A turn of the mouse wheel, in notches, that gives a zoom percent that is not a zoom stop.
      */
     private static final double WHEEL_ROTATION = -14.6;
 
@@ -179,7 +179,7 @@ class SongRenderer extends UnitTest {
         selection.clearSelection();
 
         var page = view.getMainPanel();
-        writes.add(writer.write(name, paint(page, null)));
+        writes.add(writer.write(name, paintOnWhite(page)));
         recordStrayStrips(page, name);
 
         for (var line : view.getSong().getLines()) {
@@ -188,12 +188,12 @@ class SongRenderer extends UnitTest {
 
             if (selection.canSelectAll()) {
                 selection.selectAll();
-                writes.add(writer.write(lineName + "-selected", paint(page, null)));
+                writes.add(writer.write(lineName + "-selected", paintOnWhite(page)));
             }
 
             if (line.elementCount() > 0) {
                 selection.selectSingleElement(line, line.elementCount() / 2);
-                writes.add(writer.write(lineName + "-one-selected", paint(page, null)));
+                writes.add(writer.write(lineName + "-one-selected", paintOnWhite(page)));
             }
         }
     }
@@ -203,7 +203,7 @@ class SongRenderer extends UnitTest {
 
         for (var stripX = 0; stripX < width; stripX += STRIP_WIDTH) {
             var strip = new Rectangle(stripX, 0, STRIP_WIDTH, page.getHeight());
-            var pixels = ((DataBufferInt) paint(page, strip).getRaster().getDataBuffer()).getData();
+            var pixels = ((DataBufferInt) paintStrip(page, strip).getRaster().getDataBuffer()).getData();
             var strayPixels = 0;
 
             for (var i = 0; i < pixels.length; i++) {
@@ -220,15 +220,23 @@ class SongRenderer extends UnitTest {
         }
     }
 
-    /** @param clip null to paint the whole component */
-    private static BufferedImage paint(Component component, @Nullable Rectangle clip) {
-        var image = new BufferedImage(component.getWidth(), component.getHeight(), BufferedImage.TYPE_INT_ARGB);
+    /** The page does not paint its own background, and black ink on a transparent one is hard to see. */
+    private static BufferedImage paintOnWhite(Component component) {
+        return paintToImage(component, BufferedImage.TYPE_INT_RGB, g2 -> {
+            g2.setColor(Color.WHITE);
+            g2.fillRect(0, 0, component.getWidth(), component.getHeight());
+        });
+    }
+
+    /** The background stays transparent, so that every painted pixel shows, a white one included. */
+    private static BufferedImage paintStrip(Component component, Rectangle strip) {
+        return paintToImage(component, BufferedImage.TYPE_INT_ARGB, g2 -> g2.setClip(strip));
+    }
+
+    private static BufferedImage paintToImage(Component component, int imageType, Consumer<Graphics2D> preparation) {
+        var image = new BufferedImage(component.getWidth(), component.getHeight(), imageType);
         var g2 = image.createGraphics();
-
-        if (clip != null) {
-            g2.setClip(clip);
-        }
-
+        preparation.accept(g2);
         component.paint(g2);
         g2.dispose();
 

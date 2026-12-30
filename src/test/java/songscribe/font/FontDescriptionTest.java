@@ -176,6 +176,14 @@ class FontDescriptionTest extends UnitTest {
             new StyleCase(
                 "a PostScript name unrelated to the family names no style",
                 "OtherFont", "SomeFont", "Regular"
+            ),
+            new StyleCase(
+                "a weight run onto the family in front of a hyphen is part of the style",
+                "OpenSansLight-Italic", "Open Sans", "Light Italic"
+            ),
+            new StyleCase(
+                "what follows the family in front of a hyphen is not style when it names no weight",
+                "TimesNewRomanPS-ItalicMT", "Times New Roman", "Italic MT"
             )
         );
     }

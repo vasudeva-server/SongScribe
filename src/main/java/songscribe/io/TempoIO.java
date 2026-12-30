@@ -19,6 +19,7 @@
  */
 package songscribe.io;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -30,9 +31,7 @@ import songscribe.dom.Tempo;
 
 public final class TempoIO {
 
-    // version 1.1
     static final String XML_TEMPO = "tempo";
-    // version 1.0
     static final String XML_TEMPO_CHANGE = "tempochange";
     static final String XML_POS = "position";
     static final String XML_VISIBLE_TEMPO = "visibletempo";
@@ -50,40 +49,37 @@ public final class TempoIO {
 
     private TempoIO() {}
 
+    /** How a version of the format states a tempo. */
+    private enum TempoForm {
+        VERSION_1_0(XML_TEMPO_CHANGE),
+        LATER_VERSIONS(XML_TEMPO);
+
+        private final String tagName;
+
+        TempoForm(String tagName) {
+            this.tagName = tagName;
+        }
+    }
+
     public static class TempoReader {
 
-        // Whether a tempo element is open. A Tempo is a value built once, at the closing tag,
-        // so there is no half-built instance to stand in for this.
-        private boolean inTempo = false;
+        private @Nullable OpenTempo openTempo = null;
         private int pos10 = 0;
-
-        // Every value the file states separately, held until the closing tag. A tempo is built
-        // from all of them at once, and no tag is guaranteed to arrive, so each starts at the
-        // default a tempo has when nothing states one.
-        private BeatsPerMinute beatsPerMinute = Tempo.DEFAULT.beatsPerMinute();
-        private BeatUnit beat = Tempo.DEFAULT.beat();
-        private String description = "";
-        private MetronomePrint print = MetronomePrint.SHOWN;
         private boolean shownHiddenMetronome = false;
 
         private final LeafTagText leaf = new LeafTagText();
 
         public void startElement10(String qName) {
-            startElement(qName, XML_TEMPO_CHANGE);
+            startElement(qName, TempoForm.VERSION_1_0);
         }
 
         public void startElement11(String qName) {
-            startElement(qName, XML_TEMPO);
+            startElement(qName, TempoForm.LATER_VERSIONS);
         }
 
-        private void startElement(String qName, String tempoTag) {
-            if (qName.equals(tempoTag)) {
-                inTempo = true;
-                beatsPerMinute = Tempo.DEFAULT.beatsPerMinute();
-                beat = Tempo.DEFAULT.beat();
-                description = "";
-                print = MetronomePrint.SHOWN;
-                shownHiddenMetronome = false;
+        private void startElement(String qName, TempoForm form) {
+            if (qName.equals(form.tagName)) {
+                openTempo = new OpenTempo();
                 leaf.reset();
             } else {
                 leaf.open(qName);
@@ -92,7 +88,7 @@ public final class TempoIO {
 
         // Shared by the v1.0 and v1.1 read paths so an unknown token is rejected identically on both.
         private static BeatUnit resolveTempoDuration(String str) throws SAXException {
-            var upper = str.toUpperCase();
+            var upper = str.toUpperCase(Locale.ROOT);
             var duration = LEGACY_TEMPO_DURATION_NAMES.get(upper);
 
             if (duration == null) {
@@ -120,60 +116,65 @@ public final class TempoIO {
             throw DocumentValidation.corrupt("invalid tempo speed: '{}'", str);
         }
 
-        /**
-         * @return {@code null} when no tempo element was opened
-         */
-        @Nullable
-        private Tempo finishTempo() {
-            if (!inTempo) {
-                return null;
-            }
-
-            inTempo = false;
-            var printed = print.marking(description);
+        private Tempo closeTempo(OpenTempo closing) {
+            openTempo = null;
+            var printed = closing.print.marking(closing.description);
             shownHiddenMetronome = printed.repaired();
-            return new Tempo(beat, beatsPerMinute, printed.marking());
+            return new Tempo(closing.beat, closing.beatsPerMinute, printed.marking());
         }
 
         @Nullable
         public Tempo endElement10(String qName) throws SAXException {
-            if (qName.equals(XML_TEMPO_CHANGE)) {
-                return finishTempo();
+            var open = openTempo;
+
+            if (open != null && qName.equals(TempoForm.VERSION_1_0.tagName)) {
+                var position = open.position;
+
+                if (position == null) {
+                    throw DocumentValidation.corrupt("a tempo change has no {}", new TagName(XML_POS));
+                }
+
+                pos10 = position;
             }
 
-            return endTempoChild(qName);
+            return endElement(qName, TempoForm.VERSION_1_0);
         }
 
         @Nullable
         public Tempo endElement11(String qName) throws SAXException {
-            if (qName.equals(XML_TEMPO)) {
-                return finishTempo();
-            }
-
-            return endTempoChild(qName);
+            return endElement(qName, TempoForm.LATER_VERSIONS);
         }
 
         /**
-         * @return {@code null} always: a tempo is answered only by the closing tempo tag
+         * @return {@code null} unless {@code qName} closes an open tempo
          */
         @Nullable
-        private Tempo endTempoChild(String qName) throws SAXException {
-            if (!inTempo) {
+        private Tempo endElement(String qName, TempoForm form) throws SAXException {
+            var open = openTempo;
+
+            if (open == null) {
                 return null;
             }
 
+            if (qName.equals(form.tagName)) {
+                return closeTempo(open);
+            }
+
+            endTempoChild(open, qName);
+            return null;
+        }
+
+        private void endTempoChild(OpenTempo open, String qName) throws SAXException {
             leaf.close(qName, (tag, str) -> {
                 switch (tag) {
-                    case XML_POS -> pos10 = Integer.parseInt(str);
-                    case XML_VISIBLE_TEMPO -> beatsPerMinute = parseBeatsPerMinute(str);
-                    case XML_TEMPO_TYPE -> beat = resolveTempoDuration(str);
-                    case XML_TEMPO_DESCRIPTION -> description = str;
-                    case XML_DONT_SHOW_TEMPO -> print = MetronomePrint.HIDDEN;
+                    case XML_POS -> open.position = DocumentValidation.parseIntOrThrow(new TagName(XML_POS), str);
+                    case XML_VISIBLE_TEMPO -> open.beatsPerMinute = parseBeatsPerMinute(str);
+                    case XML_TEMPO_TYPE -> open.beat = resolveTempoDuration(str);
+                    case XML_TEMPO_DESCRIPTION -> open.description = str;
+                    case XML_DONT_SHOW_TEMPO -> open.print = MetronomePrint.HIDDEN;
                     default -> { }
                 }
             });
-
-            return null;
         }
 
         public void characters(char[] ch, int start, int length) {
@@ -190,8 +191,23 @@ public final class TempoIO {
             return shownHiddenMetronome;
         }
 
+        /** Valid only after {@code endElement10} returns a non-null tempo. */
         public int getPos10() {
             return pos10;
+        }
+
+        /**
+         * The values that the file has stated so far for a tempo. No tag is guaranteed to arrive, so
+         * each value starts at the default that a tempo has when the file states none. The position
+         * has no default: {@code null} means that the file has stated none.
+         */
+        private static final class OpenTempo {
+
+            private BeatsPerMinute beatsPerMinute = Tempo.DEFAULT.beatsPerMinute();
+            private BeatUnit beat = Tempo.DEFAULT.beat();
+            private String description = "";
+            private MetronomePrint print = MetronomePrint.SHOWN;
+            private @Nullable Integer position = null;
         }
     }
 }

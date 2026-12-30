@@ -45,6 +45,7 @@ import songscribe.message.notification.PositionedPreviewDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.Actions;
+import songscribe.util.LetterCase;
 
 /**
  * Status bar pinned at the bottom of the main window. In insert mode, it names the current preview
@@ -125,8 +126,6 @@ public final class StatusBar extends ToolbarSurfacePanel {
     }
 
     private static String getDurationText(DottableElement element) {
-        var text = element.label();
-
-        return text.substring(0, 1).toUpperCase() + text.substring(1);
+        return LetterCase.CAPITALIZED_START.apply(element.label());
     }
 }

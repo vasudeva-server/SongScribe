@@ -20,13 +20,18 @@
 
 package songscribe.font;
 
+import java.awt.Font;
+import java.awt.font.TextAttribute;
 import java.util.HashSet;
+import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 
@@ -34,7 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.abort;
 
 /**
- * The resolution of a stored font name to an installed face.
+ * The resolution of a stored font name to an installed face, and of a face to its italic, and the
+ * kerning of each face handed out.
  * <p>
  * <b>How the fallback ladder is reached.</b> The ladder is driven through the public
  * {@link InstalledFonts#createFont} using the bundled Source Sans 3 faces
@@ -84,7 +90,82 @@ class InstalledFontsTest extends UnitTest {
             new SuffixCase("semibold with italic", "SemiBoldItalic", "SemiBoldItalic"),
             new SuffixCase("semibold outranks medium", "SemiBoldMedium", "SemiBold"),
             new SuffixCase("medium outranks bold", "MediumBold", "Medium"),
-            new SuffixCase("a weight outranks italic alone", "ItalicBold", "BoldItalic")
+            new SuffixCase("a weight outranks italic alone", "ItalicBold", "BoldItalic"),
+            new SuffixCase("oblique alone is the Italic face", "Oblique", "Italic"),
+            new SuffixCase("bold with oblique", "BoldOblique", "BoldItalic")
+        );
+    }
+
+    private record ItalicCase(String suffix, String expectedSuffix) {}
+
+    @ParameterizedTest
+    @MethodSource("italicCases")
+    void testTheItalicOfAFaceIsTheItalicFaceOfItsFamilyAndWeight(ItalicCase testCase) {
+        var font = InstalledFonts.createFont(
+            SourceSans3Font.PS_PREFIX + testCase.suffix(), FONT_SIZE_PT);
+
+        var italic = InstalledFonts.italicOf(font);
+
+        assertThat(italic.getPSName())
+            .isEqualTo(SourceSans3Font.PS_PREFIX + testCase.expectedSuffix());
+        assertThat(italic.getSize()).isEqualTo(FONT_SIZE_PT);
+    }
+
+    static Stream<ItalicCase> italicCases() {
+        return Stream.of(
+            new ItalicCase("Regular", "Italic"),
+            new ItalicCase("Medium", "MediumItalic"),
+            new ItalicCase("SemiBold", "SemiBoldItalic"),
+            new ItalicCase("Bold", "BoldItalic"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Italic", "MediumItalic", "SemiBoldItalic", "BoldItalic"})
+    void testAnItalicFontComesBackUnchanged(String suffix) {
+        var font = InstalledFonts.createFont(SourceSans3Font.PS_PREFIX + suffix, FONT_SIZE_PT);
+
+        assertThat(InstalledFonts.italicOf(font)).isSameAs(font);
+    }
+
+    private record KerningCase(String description, Supplier<List<Font>> fonts) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("kerningCases")
+    void testEveryInstalledFontHasKerning(KerningCase testCase) {
+        assertThat(testCase.fonts().get())
+            .isNotEmpty()
+            .allSatisfy(font -> assertThat(font.getAttributes().get(TextAttribute.KERNING))
+                .isEqualTo(TextAttribute.KERNING_ON));
+    }
+
+    static Stream<KerningCase> kerningCases() {
+        var uprightPsName = SourceSans3Font.PS_PREFIX + "Regular";
+
+        return Stream.of(
+            new KerningCase("all installed fonts", InstalledFonts::getAllFonts),
+            new KerningCase(
+                "a font found by its PostScript name",
+                () -> List.of(InstalledFonts.createFont(uprightPsName, FONT_SIZE_PT))
+            ),
+            new KerningCase(
+                "a font found by its family name",
+                () -> List.of(InstalledFonts.createFont(SourceSans3Font.FAMILY, FONT_SIZE_PT))
+            ),
+            new KerningCase(
+                "the substitute for a font that is not installed",
+                () -> List.of(InstalledFonts.createFont(UNREGISTERED_FAMILY, FONT_SIZE_PT))
+            ),
+            new KerningCase(
+                "the italic of an upright font",
+                () -> List.of(InstalledFonts.italicOf(
+                    InstalledFonts.createFont(uprightPsName, FONT_SIZE_PT)))
+            )
         );
     }
 

@@ -66,19 +66,22 @@ final class DirectionBuilder {
     /**
      * A hidden tempo still emits beat-unit and per-minute, so the visible tempo survives.
      *
+     * <p>The description comes before the metronome, because other programs show the parts in
+     * file order.
+     *
      * @param offset {@link UserOffset#NONE} for the song's own tempo, which the user cannot move
      */
     static Direction buildTempoDirection(BuildContext context, Tempo tempo, UserOffset offset) {
         var beatUnit = BeatUnitMapping.toMusicXml(tempo.beat());
         var factory = context.factory();
         var direction = factory.createDirection();
-        direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit, offset));
-
         var description = tempo.marking().description();
 
         if (!description.isEmpty()) {
             direction.getDirectionType().add(buildWordsDirectionType(factory, description, offset));
         }
+
+        direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit, offset));
 
         setSoundTempo(context, direction, tempo.quarterNotesPerMinute());
 
