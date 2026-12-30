@@ -22,14 +22,11 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
-import songscribe.engraving.SlideMetrics;
 import songscribe.hit.HitTarget;
-import songscribe.layout.Beaming;
 import songscribe.layout.SlideLayout;
 import songscribe.util.GraphicsState;
 
@@ -100,11 +97,9 @@ public final class SlideRenderer {
         int sourceIndex,
         Graphics2D g2
     ) {
-        var target = invariants.line().pitchedNoteAfter(sourceIndex);
-
-        if (target != null) {
+        if (invariants.line().pitchedNoteAfter(sourceIndex) != null) {
             renderPreviewGlissandoTo(
-                invariants, sourceIndex, noteAnchors(invariants, target, sourceIndex + 1), g2);
+                invariants, sourceIndex, invariants.layoutResult().slideNoteAt(sourceIndex + 1), g2);
         }
     }
 
@@ -116,25 +111,14 @@ public final class SlideRenderer {
     public static void renderPreviewGlissandoTo(
         LineInvariants invariants,
         int sourceIndex,
-        SlideLayout.NoteAnchors target,
+        SlideLayout.SlideNote target,
         Graphics2D g2
     ) {
-        var source = invariants.line().noteAt(sourceIndex);
-        var glissando = noteAnchors(invariants, source, sourceIndex).glissandoTo(target);
+        var glissando = invariants.layoutResult().slideNoteAt(sourceIndex).glissandoTo(target);
 
         if (glissando != null) {
             drawGlissando(invariants, glissando, g2);
         }
-    }
-
-    private static SlideLayout.NoteAnchors noteAnchors(
-        LineInvariants invariants, NoteElement note, int noteIndex
-    ) {
-        return SlideLayout.NoteAnchors.of(
-            note,
-            invariants.layoutResult().getElementXSs(note),
-            Beaming.of(invariants.line(), noteIndex)
-        );
     }
 
     private static void drawGlissando(
@@ -142,12 +126,10 @@ public final class SlideRenderer {
         SlideLayout.Glissando glissando,
         Graphics2D g2
     ) {
-        var line = new Line2D.Double(
-            glissando.startXSs(),
-            invariants.layoutYToComponentYSs(glissando.startYSs()),
-            glissando.endXSs(),
-            invariants.layoutYToComponentYSs(glissando.endYSs()));
-        RoundStrokes.drawRoundedLine(g2, line, SlideMetrics.GLISSANDO_STROKE_SS);
+        try (var _ = GraphicsState.save(g2)) {
+            invariants.translateToLayoutSpace(g2);
+            g2.fill(glissando.inkOutlineSs());
+        }
     }
 
     private static void drawFallGlyph(LineInvariants invariants, SlideLayout.Fall fall, Graphics2D g2) {

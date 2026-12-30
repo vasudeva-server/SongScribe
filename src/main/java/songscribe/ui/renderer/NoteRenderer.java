@@ -21,7 +21,6 @@
 package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 
@@ -151,21 +150,9 @@ public final class NoteRenderer {
     }
 
     private static void renderLedgerLines(Graphics2D g2, NoteElement note) {
-        if (!note.getStaffPosition().needsLedgerLines()) {
-            return;
+        for (var ledgerLine : NoteGeometry.ledgerLinesSs(note)) {
+            RoundStrokes.drawRoundedLine(g2, ledgerLine.centerLineSs(), LedgerLine.THICKNESS_SS);
         }
-
-        // The geometry is identical for all of a note's ledger lines; compute it once and apply only
-        // the per-line accidental clamp inside the loop.
-        var geometry = NoteGeometry.getLedgerLineGeometry(note);
-
-        LedgerLine.forEachOffsetSs(note.getStaffPosition(), yOffsetSs ->
-            drawLedgerLine(g2, geometry.extentAtSs(yOffsetSs), yOffsetSs));
-    }
-
-    private static void drawLedgerLine(Graphics2D g2, NoteGeometry.LedgerExtentSs extent, double ySs) {
-        var line = new Line2D.Double(extent.leftSs(), ySs, extent.rightSs(), ySs);
-        RoundStrokes.drawRoundedLine(g2, line, LedgerLine.THICKNESS_SS);
     }
 
     private static void renderAccidental(Graphics2D g2, NoteElement note) {

@@ -207,6 +207,7 @@ public final class RecordedChange {
             case BEAM -> ChangeReason.General.BEAMED_NOTE_TOO_CLOSE;
             case TIE -> ChangeReason.General.TIED_NOTE_NO_ROOM;
             case MELISMA -> ChangeReason.General.MELISMA_NO_ROOM;
+            case GLISSANDO -> ChangeReason.General.GLISSANDO_NO_ROOM;
         };
 
         return new RecordedChange(ChangeHeading.NOTE_POSITIONS_CHANGED, reason, note);

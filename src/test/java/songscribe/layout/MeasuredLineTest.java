@@ -26,11 +26,9 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalStamps;
-import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
@@ -39,6 +37,7 @@ import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -149,9 +148,7 @@ class MeasuredLineTest extends UnitTest {
     /** One line of three notes, with a glissando from the first to the second. */
     private static Song songWithGlissando() {
         return buildSong(line -> {
-            var first = crotchet();
-            ElementWrite.writeDetached(first, new ElementWrite.SetSlide(Slide.GLISSANDO));
-            line.append(first);
+            line.append(crotchetWithGlissando());
             line.append(note(STAFF_POSITION));
             line.append(crotchet());
         });

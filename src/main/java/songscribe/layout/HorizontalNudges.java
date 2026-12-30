@@ -38,12 +38,12 @@ import songscribe.engraving.LyricMetrics;
 
 /**
  * The notator's horizontal nudges of a line's columns, each the element's stored offset, with the
- * nudge of a note that a beam, a tie or a melisma holds back limited.
+ * nudge of a note that a beam, a tie, a melisma or a glissando holds back limited.
  *
  * <p>A nudge moves the column, not the element within it, so the note and everything drawn with it
  * stay together. Apart from the cases below, a nudge is not checked for overlap; the notator owns it.
  *
- * <p>The exceptions are a beam, a tie and a melisma. The members of a beam, nudged, stand in line
+ * <p>The exceptions are a beam, a tie, a melisma and a glissando. The members of a beam, nudged, stand in line
  * order, and so do the two notes of a tie, each at least the minimum ink gap of {@link GapKind#NORMAL}
  * right of the ink of the one before it. The stems of a beam then reach {@link BeamScoring#solve}
  * strictly increasing in X, as it requires, and a tie has room between its notes.
@@ -56,8 +56,12 @@ import songscribe.engraving.LyricMetrics;
  * <p>The note of a syllable
  * that starts a melisma, and the note of the next syllable, stand far enough apart that the melisma line
  * between them is at least {@value LyricMetrics#MIN_MELISMA_LENGTH_SS} long, or as long as spacing left it
- * when that is shorter. A paired grace note at either end of a melisma line stays at least the least
- * distance that spacing allows from its host.
+ * when that is shorter.
+ *
+ * <p>Two notes that a glissando joins stay at least the space of
+ * {@value SlideLayout.Glissando#MIN_WAVES_WHEN_SPACED} waves apart. Where a beam also joins them, they keep
+ * the larger of the beam's distance and the glissando's, and a note that this holds back is reported as held
+ * back by the glissando.
  *
  * <p>Only a nudge that would carry its note closer than that to the neighbor it moves toward is limited,
  * so the note stops at that distance from the neighbor's final place. A note with no nudge stays where
@@ -87,10 +91,10 @@ final class HorizontalNudges {
     }
 
     /**
-     * Two columns that a beam, a tie or a melisma keeps apart, in line order.
+     * Two columns that a beam, a tie, a melisma or a glissando keeps apart, in line order.
      *
      * @param minDistanceSs from origin to origin, never more than spacing left between them
-     * @param cause         which of the three links them
+     * @param cause         what links them
      */
     private record Link(ElementColumn left, ElementColumn right, double minDistanceSs, Cause cause) {
 
@@ -137,7 +141,12 @@ final class HorizontalNudges {
     /** @return the links in the line order of their left columns */
     private List<Link> linksInLineOrder(LyricRoom lyricRoom) {
         var linksByLeftColumn = Stream
-            .of(beamLinks(), tieLinks(), melismaNoteLinks(lyricRoom), melismaLineLinks(lyricRoom))
+            .of(
+                beamLinks(),
+                tieLinks(),
+                melismaNoteLinks(lyricRoom),
+                melismaLineLinks(lyricRoom),
+                glissandoLinks())
             .flatMap(links -> links)
             .collect(Collectors.groupingBy(Link::left));
 
@@ -223,17 +232,11 @@ final class HorizontalNudges {
     private Stream<Link> melismaLineLinks(LyricRoom lyricRoom) {
         var links = new ArrayList<Link>();
         var syllables = LyricPlace.ofSyllables(lineColumns.columns());
-        var melismaEndsHere = lyricRoom.edges().enteringMark() == LyricLayoutBuilder.EnteringMark.EXTENDER;
 
         for (var i = 0; i < syllables.size(); i++) {
             var syllable = syllables.get(i);
-            var startsMelisma = syllable.startsMelisma();
 
-            if ((melismaEndsHere || startsMelisma) && syllable instanceof LyricPlace.GracePair pair) {
-                links.add(Link.of(pair.textColumn(), pair.host(), pair.minDistanceToHostSs(), Cause.MELISMA));
-            }
-
-            if (startsMelisma && i + 1 < syllables.size()) {
+            if (syllable.startsMelisma() && i + 1 < syllables.size()) {
                 var next = syllables.get(i + 1);
 
                 links.add(Link.of(
@@ -242,11 +245,22 @@ final class HorizontalNudges {
                     syllable.minMelismaDistanceToSs(next, lyricRoom.widths()),
                     Cause.MELISMA));
             }
-
-            melismaEndsHere = startsMelisma;
         }
 
         return links.stream();
+    }
+
+    private Stream<Link> glissandoLinks() {
+        var columns = lineColumns.columns();
+
+        return IntStream.range(1, columns.size())
+            .filter(i -> columns.get(i - 1).slidesInto(columns.get(i)))
+            .mapToObj(i -> {
+                var left = columns.get(i - 1);
+                var right = columns.get(i);
+
+                return Link.of(left, right, left.minGlissandoDistanceToSs(right), Cause.GLISSANDO);
+            });
     }
 
     /**

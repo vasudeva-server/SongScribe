@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -33,8 +34,10 @@ import songscribe.dom.ChangeReason;
 import songscribe.dom.EditRelay;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.LineRest;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.NoteOffsetLimits;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -49,22 +52,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.atLineRest;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.gliding;
+import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * The load, through {@link OpeningNoteOffsetLimits}, of a document in which a note that a beam, a tie
- * or a melisma holds back carries a horizontal offset: an offset that would carry it too close to
- * its neighbor in the beam or the melisma, or leave its tie or the melisma line no room, is replaced by the offset that
- * puts the note where layout draws it, and reported on the note; any other offset is kept and not
- * reported.
+ * The load, through {@link OpeningNoteOffsetLimits}, of a document in which a note that a beam, a tie,
+ * a melisma or a glissando holds back carries a horizontal offset: an offset that would carry it too close to
+ * its neighbor in the beam or the melisma, or leave its tie, the melisma line or the glissando no room, is replaced
+ * by the offset that puts the note where layout draws it, and reported on the note; any other offset is kept and
+ * not reported.
  */
 class NoteOffsetReadTest extends UnitTest {
 
@@ -73,6 +79,10 @@ class NoteOffsetReadTest extends UnitTest {
 
     /** Small enough that the note keeps the minimum gap from its neighbor. */
     private static final double SMALL_NUDGE_SS = 0.25;
+
+    private static final double ROOMY_REST_SS = 4.0;
+
+    private static final int GLISSANDO_TARGET_POSITION = 2;
 
     private enum Move {
         LEFT(-1),
@@ -95,8 +105,17 @@ class NoteOffsetReadTest extends UnitTest {
         Supplier<Song> unmovedSong,
         ElementLocation location,
         Move move,
-        ChangeReason.General reason
+        NoteOffsetLimits.Cause cause
     ) {
+
+        ChangeReason.General reason() {
+            return switch (cause) {
+                case BEAM -> ChangeReason.General.BEAMED_NOTE_TOO_CLOSE;
+                case TIE -> ChangeReason.General.TIED_NOTE_NO_ROOM;
+                case MELISMA -> ChangeReason.General.MELISMA_NO_ROOM;
+                case GLISSANDO -> ChangeReason.General.GLISSANDO_NO_ROOM;
+            };
+        }
 
         Song songWithNoteMoved(double distanceSs) {
             var song = unmovedSong.get();
@@ -128,32 +147,45 @@ class NoteOffsetReadTest extends UnitTest {
     private static Stream<MovedNote> movedNotes() {
         return Stream.of(
             new MovedNote("first note of a beam", NoteOffsetReadTest::beamedEighths,
-                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.BEAMED_NOTE_TOO_CLOSE),
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.BEAM),
             new MovedNote("anchor of a tie", NoteOffsetReadTest::tiedPair,
-                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.TIE),
             new MovedNote("end of a tie", NoteOffsetReadTest::tiedPair,
-                new ElementLocation(0, 1), Move.LEFT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+                new ElementLocation(0, 1), Move.LEFT, NoteOffsetLimits.Cause.TIE),
             new MovedNote("anchor of a tie before a line break", NoteOffsetReadTest::tiedPairAcrossALineBreak,
-                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.TIE),
             new MovedNote("end of a tie after a line break", NoteOffsetReadTest::tiedPairAcrossALineBreak,
-                new ElementLocation(1, 0), Move.LEFT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+                new ElementLocation(1, 0), Move.LEFT, NoteOffsetLimits.Cause.TIE),
             new MovedNote("end of a beam and anchor of a tie, toward the beam",
                 NoteOffsetReadTest::beamedEighthsTiedToTheNextNote,
-                new ElementLocation(0, 1), Move.LEFT, ChangeReason.General.BEAMED_NOTE_TOO_CLOSE),
+                new ElementLocation(0, 1), Move.LEFT, NoteOffsetLimits.Cause.BEAM),
             new MovedNote("end of a beam and anchor of a tie, toward the tie",
                 NoteOffsetReadTest::beamedEighthsTiedToTheNextNote,
-                new ElementLocation(0, 1), Move.RIGHT, ChangeReason.General.TIED_NOTE_NO_ROOM),
+                new ElementLocation(0, 1), Move.RIGHT, NoteOffsetLimits.Cause.TIE),
             new MovedNote("note of the syllable that starts a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
-                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.MELISMA),
             new MovedNote("note of the syllable after a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
-                new ElementLocation(0, 2), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM),
+                new ElementLocation(0, 2), Move.LEFT, NoteOffsetLimits.Cause.MELISMA),
             new MovedNote("note inside a melisma", NoteOffsetReadTest::melismaBeforeASyllable,
-                new ElementLocation(0, 1), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM),
+                new ElementLocation(0, 1), Move.LEFT, NoteOffsetLimits.Cause.MELISMA),
             new MovedNote("note of a melisma before a line break", NoteOffsetReadTest::melismaAcrossALineBreak,
-                new ElementLocation(0, 0), Move.RIGHT, ChangeReason.General.MELISMA_NO_ROOM),
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.MELISMA),
             new MovedNote("note of the syllable after a melisma that enters its line",
                 NoteOffsetReadTest::melismaAcrossALineBreak,
-                new ElementLocation(1, 1), Move.LEFT, ChangeReason.General.MELISMA_NO_ROOM));
+                new ElementLocation(1, 1), Move.LEFT, NoteOffsetLimits.Cause.MELISMA),
+            new MovedNote("first note of a glissando", NoteOffsetReadTest::glissandoPair,
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.GLISSANDO),
+            new MovedNote("second note of a glissando", NoteOffsetReadTest::glissandoPair,
+                new ElementLocation(0, 1), Move.LEFT, NoteOffsetLimits.Cause.GLISSANDO),
+            new MovedNote("first note of a beam and a glissando", NoteOffsetReadTest::beamedGlissandoPair,
+                new ElementLocation(0, 0), Move.RIGHT, NoteOffsetLimits.Cause.GLISSANDO),
+            new MovedNote("second note of a beam and a glissando", NoteOffsetReadTest::beamedGlissandoPair,
+                new ElementLocation(0, 1), Move.LEFT, NoteOffsetLimits.Cause.GLISSANDO));
+    }
+
+    @Test
+    void testTheMovedNotesCoverEveryCause() {
+        assertThat(movedNotes().map(MovedNote::cause)).contains(NoteOffsetLimits.Cause.values());
     }
 
     @ParameterizedTest
@@ -218,6 +250,28 @@ class NoteOffsetReadTest extends UnitTest {
         addInEdit(song, () -> beamOver(line, new ElementRange(0, 1)));
 
         return tied(tieAnchor, song);
+    }
+
+    /** Two crotchets of different pitches that a glissando joins. */
+    private static Song glissandoPair() {
+        return joinedByGlissando(note(0), note(GLISSANDO_TARGET_POSITION));
+    }
+
+    /** Two eighth notes of the pitches of {@link #glissandoPair} that a glissando and a beam join. */
+    private static Song beamedGlissandoPair() {
+        var song = joinedByGlissando(
+            quaver(0, Stem.AUTO), quaver(GLISSANDO_TARGET_POSITION, Stem.AUTO));
+        addInEdit(song, () -> beamOver(song.getLine(0), new ElementRange(0, 1)));
+
+        return song;
+    }
+
+    /** One line, spaced widely enough that a small offset leaves room for the waves of the glissando. */
+    private static Song joinedByGlissando(NoteElement first, NoteElement second) {
+        return atLineRest(new LineRest(ROOMY_REST_SS), () -> buildSong(line -> {
+            line.append(gliding(first));
+            line.append(second);
+        }));
     }
 
     private static Song tiedPair() {

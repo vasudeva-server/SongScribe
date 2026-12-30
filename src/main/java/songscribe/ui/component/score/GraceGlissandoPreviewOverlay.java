@@ -58,10 +58,10 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
         // The glissando is drawn at the X of its notes, so the recording is already in place.
         return new InkSource(0, () -> {
             // A preview element is not on the line, so no beam can span it.
-            var hostAnchors = SlideLayout.NoteAnchors.of(hostNote, hostPreview.hostXSs(), Beaming.UNBEAMED);
+            var hostSlideNote = SlideLayout.SlideNote.of(hostNote, hostPreview.hostXSs(), Beaming.UNBEAMED);
 
             return DisplayList.record(g2 -> SlideRenderer.renderPreviewGlissandoTo(
-                line.buildInvariants(), hostPreview.graceIndex(), hostAnchors, g2));
+                line.buildInvariants(), hostPreview.graceIndex(), hostSlideNote, g2));
         });
     }
 }

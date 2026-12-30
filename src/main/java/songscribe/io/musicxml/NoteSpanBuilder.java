@@ -273,7 +273,7 @@ final class NoteSpanBuilder {
     private static void addSlide(BuildContext context, Note pmNote, StartStop type) {
         var slide = context.factory().createSlide();
         slide.setType(type);
-        slide.setLineType(LineType.SOLID);
+        slide.setLineType(LineType.WAVY);
 
         NoteBuilder.addNotation(context, pmNote, slide);
     }

@@ -25,6 +25,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -32,19 +33,23 @@ import songscribe.UnitTest;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
+import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.Stem;
 import songscribe.engraving.StemMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SpanFactory.beamedSong;
+import static songscribe.dom.StaffElementFactory.gliding;
+import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
-import static songscribe.NullGuards.assertNonNull;
 
 class ElementColumnTest extends UnitTest {
 
@@ -57,6 +62,11 @@ class ElementColumnTest extends UnitTest {
     private static final int FAR_FROM_MIDDLE_POSITION = 10;
 
     private static final int OFF_MIDDLE_POSITION = 4;
+
+    /** With {@link #GLISSANDO_TARGET_POSITION}: two pitches with up stems and no ledger line. */
+    private static final int GLISSANDO_SOURCE_POSITION = 4;
+
+    private static final int GLISSANDO_TARGET_POSITION = 2;
 
     /** The staff positions of the notes of one row, and the direction their stems take. */
     private record StemCase(String description, int farPosition, int offPosition, Direction direction) {}
@@ -162,6 +172,28 @@ class ElementColumnTest extends UnitTest {
             assertThat(stemSideEdgeYSs(columns.get(i), note)).as("note %d", i)
                 .isCloseTo(expectedTipYSs, within(TOLERANCE_SS));
         }
+    }
+
+    @Test
+    void testADragOntoThePitchOfTheOtherNoteOfAGlissandoDoesNotMoveTheNotes() {
+        var first = gliding(note(GLISSANDO_SOURCE_POSITION));
+        var second = note(GLISSANDO_TARGET_POSITION);
+        var line = LineLayouts.atOverfullWidth(() -> songOfLines(List.of(List.of(first, second)))).getLine(0);
+        var distanceBeforeSs = overfullDistanceSs(line, first, second);
+
+        ProvisionalPitchShift.of(List.of(second)).moveBy(GLISSANDO_SOURCE_POSITION - GLISSANDO_TARGET_POSITION);
+
+        assertThat(first.hasGlissando()).as("the glissando stays during the drag").isTrue();
+        assertThat(overfullDistanceSs(line, first, second)).isCloseTo(distanceBeforeSs, within(TOLERANCE_SS));
+    }
+
+    /** On a line that overflows, every gap is at the least length that spacing allows. */
+    private static double overfullDistanceSs(Line line, NoteElement first, NoteElement second) {
+        var layout = LineLayouts.layOut(line);
+
+        assertThat(layout.overflowsStaffWidth()).as("the line overflows").isTrue();
+
+        return layout.getElementXSs(second) - layout.getElementXSs(first);
     }
 
     private static double stemSideEdgeYSs(ElementColumn column, NoteElement note) {

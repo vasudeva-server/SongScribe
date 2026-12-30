@@ -190,7 +190,24 @@ of its subject. Replace a line only when the user changes the decision.
 - After an unbeamed note with a flag, the direction of the next note's stem does not change the space
   between the two notes, as in LilyPond. This does not apply to a grace note.
 - Where two stems point the same way, a lower second note stands closer and a higher one farther, also
-  when the second note has an accidental. LilyPond makes no such adjustment before an accidental.
+  when the second note has an accidental. LilyPond makes no such adjustment before an accidental. The
+  space of two waves comes first: where a glissando joins the two notes, a lower second note stands no
+  closer than that space, so it can stand as far away as a level one. This applies to a grace note and
+  its main note, and to two ordinary notes.
+- A glissando is a row of waves with the shape of Finale Maestro's smallest, fastest vibrato wave, not
+  Bravura's. Each wave is 0.67 staff space long and 0.37 high, and the row turns to the slope between its two
+  notes. The waves are never stretched or squeezed. As many as fit are drawn, centered between the notes.
+- A glissando stops at least 0.3 staff space from the edge of the notehead, measured at the middle of its
+  height, or from the accidental or the last dot. It never touches a ledger line: it stays at least 0.13
+  staff space from each. It keeps the 0.3 gap where that already leaves 0.13, and only otherwise moves away
+  from the ledger line. Each end counts by itself: only the end at the note whose ledger lines are in the way
+  moves, so the gaps at the two ends can differ. Both ends move only where that brings the glissando too close
+  to the other note's ledger lines. The waves are centered in the space that is left.
+- Two notes that a glissando joins always stand far enough apart for two waves, also on a full line. That is
+  2.13 staff spaces from ink to ink, and up to 2.64 where the notes have ledger lines. A line that fitted with
+  the straight glissando can then be too long, and the user accepted that. The preview of a grace note held
+  over the next note can show one wave, because those notes do not have that space yet. It can show none when
+  the next note has an accidental, or when a note has ledger lines on a crowded line.
 - A file whose line width is not positive, or that holds a number that is not finite, is refused as
   damaged.
 - A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on
@@ -446,6 +463,10 @@ of its subject. Replace a line only when the user changes the decision.
   keeps at least 0.5 staff space. The reason is "A tied note was moved to make room for the tie."
 - When the app lets the user move a note sideways, the UI prevents a move that leaves a tie of the note no
   room.
+- A file whose sideways offset would leave the glissando of a note less room than two waves is treated in the
+  same two ways as for a tie: the note stops where the glissando has room for two waves. The reason is "A note
+  was moved to make room for a glissando." A beamed note that also has a glissando stops at that larger
+  distance, with that reason.
 - On a line that a file makes too full, a tie that has no room because its note stands past the end of the
   staff is not drawn. It stays in the song.
 

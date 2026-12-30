@@ -21,9 +21,11 @@
 package songscribe.layout;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -31,7 +33,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.NoteElement;
-import songscribe.smufl.BBox;
+import songscribe.engraving.LedgerLine;
+import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -47,61 +50,8 @@ class NoteGeometryTest extends UnitTest {
     /** Below the staff, so the note has ledger lines. */
     private static final int LEDGERED_POSITION = 8;
 
-    private static final double LINE_LEFT_SS = -0.5;
-    private static final double LINE_RIGHT_SS = 1.5;
-    private static final double HEAD_LEFT_SS = 0.0;
-    private static final double ACCIDENTAL_HALF_HEIGHT_SS = 1.0;
-    private static final double BEYOND_ACCIDENTAL_SS = 0.5;
-    private static final double OUTSIDE_ACCIDENTAL_SS = ACCIDENTAL_HALF_HEIGHT_SS + BEYOND_ACCIDENTAL_SS;
-
-    /** Near enough to the head that midway between them is inside the ledger line. */
-    private static final BBox NEAR_ACCIDENTAL = accidentalBox(-0.2);
-
-    /** So far left that midway to the head is outside the ledger line. */
-    private static final BBox FAR_ACCIDENTAL = accidentalBox(-2.0);
-
-    private static final double NEAR_SHORTENED_LEFT_SS = -0.1;
-
-    private record LedgerCase(
-        String description,
-        @Nullable BBox accidental,
-        double yOffsetSs,
-        double expectedLeftSs
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    private static BBox accidentalBox(double rightSs) {
-        return new BBox(rightSs - 1, -ACCIDENTAL_HALF_HEIGHT_SS, rightSs, ACCIDENTAL_HALF_HEIGHT_SS);
-    }
-
-    private static Stream<LedgerCase> ledgerCases() {
-        return Stream.of(
-            new LedgerCase("above the accidental", NEAR_ACCIDENTAL, -OUTSIDE_ACCIDENTAL_SS, LINE_LEFT_SS),
-            new LedgerCase("at its top edge", NEAR_ACCIDENTAL, -ACCIDENTAL_HALF_HEIGHT_SS,
-                NEAR_SHORTENED_LEFT_SS),
-            new LedgerCase("at its bottom edge", NEAR_ACCIDENTAL, ACCIDENTAL_HALF_HEIGHT_SS,
-                NEAR_SHORTENED_LEFT_SS),
-            new LedgerCase("below the accidental", NEAR_ACCIDENTAL, OUTSIDE_ACCIDENTAL_SS, LINE_LEFT_SS),
-            new LedgerCase("an accidental too far to shorten", FAR_ACCIDENTAL, 0, LINE_LEFT_SS),
-            new LedgerCase("a note that draws no accidental", null, 0, LINE_LEFT_SS));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("ledgerCases")
-    void testALedgerLineBesideTheAccidentalStopsMidwayToTheHead(LedgerCase testCase) {
-        var geometry = new NoteGeometry.LedgerLineGeometry(
-            new NoteGeometry.LedgerExtentSs(LINE_LEFT_SS, LINE_RIGHT_SS), testCase.accidental(), HEAD_LEFT_SS);
-
-        var extent = geometry.extentAtSs(testCase.yOffsetSs());
-
-        assertThat(extent.leftSs()).isCloseTo(testCase.expectedLeftSs(), within(TOLERANCE_SS));
-        assertThat(extent.rightSs()).isEqualTo(LINE_RIGHT_SS);
-    }
+    private static final List<Integer> LEDGERED_POSITIONS =
+        List.of(LEDGERED_POSITION, StaffPosition.MIN.value(), StaffPosition.MAX.value());
 
     private enum NoteSize {
         FULL_SIZE,
@@ -110,12 +60,12 @@ class NoteGeometryTest extends UnitTest {
 
     private record NoteCase(NoteSize size, @Nullable Accidental accidental) {
 
-        NoteElement build() {
+        NoteElement at(int staffPosition) {
             return switch (size) {
-                case FULL_SIZE -> note(LEDGERED_POSITION, accidental);
+                case FULL_SIZE -> note(staffPosition, accidental);
                 case GRACE -> accidental == null
-                    ? graceQuaver(LEDGERED_POSITION)
-                    : graceQuaver(LEDGERED_POSITION, accidental);
+                    ? graceQuaver(staffPosition)
+                    : graceQuaver(staffPosition, accidental);
             };
         }
 
@@ -136,25 +86,58 @@ class NoteGeometryTest extends UnitTest {
             Arrays.stream(NoteSize.values()).map(size -> new NoteCase(size, null)));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("accidentedNotes")
-    void testALedgerLineAtTheHeightOfTheAccidentalStopsMidwayToTheHead(NoteCase testCase) {
-        var note = testCase.build();
-        var box = AccidentalGeometry.drawnBoundsSs(note);
-        assertThat(box).isNotNull();
-        var geometry = NoteGeometry.getLedgerLineGeometry(note);
-        var midwaySs = (box.rightSs() + note.headBBoxSs().leftSs()) / 2;
+    private static double extensionSs(NoteElement note) {
+        return LedgerLine.LENGTH_FRACTION * note.headBBoxSs().widthSs();
+    }
 
-        assertThat(geometry.extentAtSs((box.topSs() + box.bottomSs()) / 2).leftSs())
-            .isCloseTo(midwaySs, within(TOLERANCE_SS));
-        assertThat(geometry.extentAtSs(box.topSs() - BEYOND_ACCIDENTAL_SS).leftSs()).isLessThan(midwaySs);
-        assertThat(geometry.extentAtSs(box.bottomSs() + BEYOND_ACCIDENTAL_SS).leftSs()).isLessThan(midwaySs);
+    private static double fullLineLeftSs(NoteElement note) {
+        return note.headBBoxSs().leftSs() - extensionSs(note);
+    }
+
+    private static double expectedLineLeftSs(NoteElement note, double lineYSs) {
+        var fullLeftSs = fullLineLeftSs(note);
+        var box = AccidentalGeometry.drawnBoundsSs(note);
+
+        if (box == null || lineYSs < box.topSs() || lineYSs > box.bottomSs()) {
+            return fullLeftSs;
+        }
+
+        return Math.max(fullLeftSs, (box.rightSs() + note.headBBoxSs().leftSs()) / 2);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("notesWithAndWithoutAnAccidental")
+    void testALedgerLineReachesPastTheHeadAndStopsMidwayToAnAccidentalBesideIt(NoteCase testCase) {
+        for (var staffPosition : LEDGERED_POSITIONS) {
+            var note = testCase.at(staffPosition);
+
+            var ledgerLines = NoteGeometry.ledgerLinesSs(note);
+
+            assertThat(ledgerLines).as("the ledger lines at %d", staffPosition).isNotEmpty();
+            assertThat(ledgerLines).as("the ledger lines at %d", staffPosition).allSatisfy(ledgerLine -> {
+                assertThat(ledgerLine.leftSs())
+                    .isCloseTo(expectedLineLeftSs(note, ledgerLine.ySs()), within(TOLERANCE_SS));
+                assertThat(ledgerLine.rightSs())
+                    .isCloseTo(note.headBBoxSs().rightSs() + extensionSs(note), within(TOLERANCE_SS));
+            });
+        }
+    }
+
+    @Test
+    void testTheLedgeredNotesHoldALineThatAnAccidentalShortensAndOneThatItDoesNot() {
+        var isShortened = accidentedNotes()
+            .flatMap(testCase -> LEDGERED_POSITIONS.stream().map(testCase::at))
+            .flatMap(note -> NoteGeometry.ledgerLinesSs(note).stream()
+                .map(ledgerLine ->
+                    expectedLineLeftSs(note, ledgerLine.ySs()) > fullLineLeftSs(note) + TOLERANCE_SS));
+
+        assertThat(isShortened).contains(true, false);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("notesWithAndWithoutAnAccidental")
     void testTheInkStartsAtTheHeadOrTheAccidentalWhicheverReachesFurtherLeft(NoteCase testCase) {
-        var note = testCase.build();
+        var note = testCase.at(LEDGERED_POSITION);
         var box = AccidentalGeometry.drawnBoundsSs(note);
         var headLeftSs = note.headBBoxSs().leftSs();
         var expectedLeftSs = box == null ? headLeftSs : Math.min(headLeftSs, box.leftSs());

@@ -181,11 +181,16 @@ public final class LayoutResult {
     }
 
     /**
-     * @return null when the note owns no slide, or when its glissando is not drawn because it is too
-     *     short or leads to no note
+     * @return null when the note owns no slide, when not one wave of its glissando fits, or when its
+     *     glissando leads to no note
      */
     public @Nullable SlideLayout getSlideLayout(NoteElement note) {
         return slideLayouts.get(note);
+    }
+
+    /** @param noteIndex the index of a note in the line that this result lays out */
+    public SlideLayout.SlideNote slideNoteAt(int noteIndex) {
+        return SlideLayout.SlideNote.at(lineColumns(), noteIndex);
     }
 
     public DecorationLayouts decorationLayouts() {

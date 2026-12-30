@@ -44,9 +44,9 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
-import songscribe.dom.StoredLayout;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.LyricMetrics;
+import songscribe.shape.WaveRow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -55,19 +55,20 @@ import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
-import static songscribe.dom.SongFactory.atLayout;
+import static songscribe.dom.SongFactory.atLineRest;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
-import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.gliding;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 
 /**
- * Where {@link HorizontalNudges} puts the moved notes of a line that a beam, a tie or a melisma
- * links to another note, on the line or on the next one.
+ * Where {@link HorizontalNudges} puts the moved notes of a line that a beam, a tie, a melisma or a
+ * glissando links to another note, on the line or on the next one.
  */
 class HorizontalNudgesTest extends UnitTest {
 
@@ -306,12 +307,11 @@ class HorizontalNudgesTest extends UnitTest {
     }
 
     /**
-     * Offsets on the notes of a line of a held syllable and the next syllable, with no note between
-     * them, so that only the melisma line keeps the two notes more than the ink gap apart.
+     * Offsets on the first two notes of a line.
      *
      * @param nudgesSs by the index of the note
      */
-    private record MelismaNudgeCase(String description, Map<Integer, Double> nudgesSs) {
+    private record PairNudgeCase(String description, Map<Integer, Double> nudgesSs) {
 
         @Override
         public String toString() {
@@ -319,17 +319,18 @@ class HorizontalNudgesTest extends UnitTest {
         }
     }
 
-    private static Stream<MelismaNudgeCase> melismaNudgeCases() {
+    private static Stream<PairNudgeCase> pairNudgeCases() {
         return Stream.of(
-            new MelismaNudgeCase("the note of the held syllable moved right", Map.of(0, CROSSING_NUDGE_SS)),
-            new MelismaNudgeCase("the note of the next syllable moved left", Map.of(1, -CROSSING_NUDGE_SS)),
-            new MelismaNudgeCase("both moved toward each other",
+            new PairNudgeCase("the first note moved right", Map.of(0, CROSSING_NUDGE_SS)),
+            new PairNudgeCase("the second note moved left", Map.of(1, -CROSSING_NUDGE_SS)),
+            new PairNudgeCase("both moved toward each other",
                 Map.of(0, CROSSING_NUDGE_SS, 1, -CROSSING_NUDGE_SS)));
     }
 
+    /** No note stands between the two, so only the melisma line keeps them more than the ink gap apart. */
     @ParameterizedTest(name = "{0}")
-    @MethodSource("melismaNudgeCases")
-    void testANoteMovedFarTowardTheOtherEndOfAMelismaLeavesItTheMinimumLength(MelismaNudgeCase testCase) {
+    @MethodSource("pairNudgeCases")
+    void testANoteMovedFarTowardTheOtherEndOfAMelismaLeavesItTheMinimumLength(PairNudgeCase testCase) {
         Supplier<List<StaffElement>> elements = () -> List.of(heldSyllable(), nextSyllable());
         var spaced = layOutMoved(elements, Map.of());
         var nudged = layOutMoved(elements, testCase.nudgesSs());
@@ -534,15 +535,13 @@ class HorizontalNudgesTest extends UnitTest {
         });
     }
 
-    private static Stream<MelismaNudgeCase> nudgesOfAdjacentSyllables() {
-        return Stream.of(
-            new MelismaNudgeCase("the note of the held syllable moved right", Map.of(0, CROSSING_NUDGE_SS)),
-            new MelismaNudgeCase("the note of the next syllable moved left", Map.of(1, -CROSSING_NUDGE_SS)));
+    private static Stream<PairNudgeCase> nudgesOfOneNote() {
+        return pairNudgeCases().filter(testCase -> testCase.nudgesSs().size() == 1);
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("nudgesOfAdjacentSyllables")
-    void testANoteStaysWhereSpacingPutItWhenSpacingLeavesTheMelismaLessThanItsMinimum(MelismaNudgeCase testCase) {
+    @MethodSource("nudgesOfOneNote")
+    void testANoteStaysWhereSpacingPutItWhenSpacingLeavesTheMelismaLessThanItsMinimum(PairNudgeCase testCase) {
         Supplier<List<StaffElement>> elements = () -> List.of(
             syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.MELISMA),
             syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.WORD_END));
@@ -669,6 +668,99 @@ class HorizontalNudgesTest extends UnitTest {
             .isCloseTo(-CROSSING_NUDGE_SS, within(TOLERANCE_SS));
     }
 
+    /** Wide enough that spacing leaves two notes farther apart than the least distance. */
+    private static final double ROOMY_REST_SS = 4.0;
+
+    /** The staff positions of the two notes that a glissando joins. */
+    private enum GlissandoPitches {
+        INSIDE_THE_STAFF(0, 2),
+        ON_LEDGER_LINES(8, 10);
+
+        private final int first;
+
+        private final int second;
+
+        GlissandoPitches(int first, int second) {
+            this.first = first;
+            this.second = second;
+        }
+    }
+
+    /** The two notes that a glissando joins. */
+    private enum GlissandoNotes {
+        ORDINARY {
+            @Override
+            List<StaffElement> make(GlissandoPitches pitches) {
+                return List.of(gliding(note(pitches.first)), note(pitches.second));
+            }
+        },
+        BEAMED {
+            @Override
+            List<StaffElement> make(GlissandoPitches pitches) {
+                return List.of(
+                    gliding(quaver(pitches.first, Stem.AUTO)), quaver(pitches.second, Stem.AUTO));
+            }
+
+            @Override
+            void join(Song song) {
+                Links.addBeam(song, new ElementRange(0, 1));
+            }
+        },
+        PAIRED_GRACE {
+            @Override
+            List<StaffElement> make(GlissandoPitches pitches) {
+                return List.of(gliding(graceQuaver(pitches.first)), note(pitches.second));
+            }
+        };
+
+        abstract List<StaffElement> make(GlissandoPitches pitches);
+
+        void join(Song song) {
+        }
+    }
+
+    private static Stream<Arguments> glissandoNudgeCases() {
+        return Stream.of(GlissandoNotes.values()).flatMap(notes ->
+            Stream.of(GlissandoPitches.values()).flatMap(pitches ->
+                pairNudgeCases().map(nudge -> Arguments.of(notes, pitches, nudge))));
+    }
+
+    private static LayoutResult layOutGlissando(
+        GlissandoNotes notes, GlissandoPitches pitches, Map<Integer, Double> nudgesSs) {
+
+        var song = songOfLines(moved(() -> notes.make(pitches), nudgesSs));
+        notes.join(song);
+
+        return LineLayouts.layOut(song.getLine(0));
+    }
+
+    @ParameterizedTest(name = "{0} {1}: {2}")
+    @MethodSource("glissandoNudgeCases")
+    void testTwoNotesOfAGlissandoMovedTowardEachOtherStopAtTheLeastDistanceWithItsWavesDrawn(
+        GlissandoNotes notes, GlissandoPitches pitches, PairNudgeCase nudge) {
+
+        var nudged = atLineRest(
+            new LineRest(ROOMY_REST_SS), () -> layOutGlissando(notes, pitches, nudge.nudgesSs()));
+        var overfull = LineLayouts.atOverfullWidth(() -> layOutGlissando(notes, pitches, Map.of()));
+
+        assertThat(overfull.overflowsStaffWidth()).as("the line overflows").isTrue();
+        assertThat(distanceAfterSs(nudged, 0))
+            .as("the distance between the two notes")
+            .isCloseTo(distanceAfterSs(overfull, 0), within(TOLERANCE_SS));
+
+        var columns = nudged.lineColumns();
+        var glissando = SlideLayout.of(columns, 0);
+
+        assertThat(glissando).isInstanceOf(SlideLayout.Glissando.class);
+
+        var notesOfRow = new GlissandoBounds.JoinedNotes(
+            SlideLayout.SlideNote.at(columns, 0), SlideLayout.SlideNote.at(columns, 1));
+        var row = GlissandoBounds.of((SlideLayout.Glissando) glissando, notesOfRow);
+
+        assertThat(row.widthSs()).as("the length of the row").isGreaterThanOrEqualTo(
+            WaveRow.of(SlideLayout.Glissando.MIN_WAVES_WHEN_SPACED).lengthSs() - TOLERANCE_SS);
+    }
+
     private static double firstColumnXSs(LayoutResult layout) {
         return layout.lineColumns().columns().getFirst().getXSs();
     }
@@ -684,12 +776,10 @@ class HorizontalNudgesTest extends UnitTest {
     }
 
     private static LayoutResult layOutOverfullLineWithBrokenTie(double nudgeSs, Key secondLineKey) {
-        var layout = testLayout();
-        var narrowestRest = new StoredLayout(
-            layout.lineWidth(), new LineRest(LineRest.MIN_SS), layout.attributionUserYOffsetSs());
         var nudges = new BrokenTieNudges(nudgeSs, 0.0);
-        var song = atLayout(
-            narrowestRest, () -> LineLayouts.atOverfullWidth(() -> songWithBrokenTie(nudges, secondLineKey)));
+        var song = atLineRest(
+            new LineRest(LineRest.MIN_SS),
+            () -> LineLayouts.atOverfullWidth(() -> songWithBrokenTie(nudges, secondLineKey)));
 
         return LineLayouts.layOut(song.getLine(0));
     }

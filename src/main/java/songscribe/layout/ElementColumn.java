@@ -306,6 +306,41 @@ public final class ElementColumn {
         return getRightExtentFacingSs(right.leftFacingBand());
     }
 
+    /**
+     * Pitches are not compared: a drag that holds one of the two notes on the pitch of the other must not
+     * move the notes.
+     *
+     * @param next the column directly after this one
+     * @return whether a glissando leads from this column into {@code next}
+     */
+    boolean slidesInto(ElementColumn next) {
+        // A projected line still holds a glissando that its edit removes by leaving no pitched note
+        // directly after the first note.
+        return hasGlissando() && next.getElement().getType().isPitchedNote();
+    }
+
+    /**
+     * @param next a column that this one {@link #slidesInto}
+     * @return from origin to origin, the least distance that gives the glissando its room
+     */
+    double minGlissandoDistanceToSs(ElementColumn next) {
+        var source = slideNoteWithInkTo(rightExtentTowardSs(next));
+        var target = next.slideNoteWithInkTo(next.getRightExtentSs());
+
+        return source.inkExtent().rightXSs() - target.inkExtent().xSs() + source.minInkSpaceToSs(target);
+    }
+
+    /**
+     * The element of this column must be a note.
+     *
+     * @return the note with its origin at X 0, and with the ink that spacing counts, which can include
+     *     the flag
+     */
+    private SlideLayout.SlideNote slideNoteWithInkTo(double inkRightSs) {
+        return SlideLayout.SlideNote.withInk(
+            (NoteElement) element, 0, Footprint.spanning(getLeftExtentSs(), inkRightSs));
+    }
+
     public double getLeftEdgeXSs() {
         return getXSs() + getLeftExtentSs();
     }

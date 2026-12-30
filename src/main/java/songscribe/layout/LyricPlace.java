@@ -369,11 +369,6 @@ sealed interface LyricPlace {
             return host.getNoteheadWidthSs() + graceToHostDistanceSs;
         }
 
-        /** From the origin of the grace note to the origin of the host. */
-        double minDistanceToHostSs() {
-            return pairGap().strutSs();
-        }
-
         private ColumnGap pairGap() {
             return ColumnGap.isolated(textColumn, host);
         }

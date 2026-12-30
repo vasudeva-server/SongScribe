@@ -204,10 +204,7 @@ public final class StaffElementFactory {
     }
 
     public static NoteElement crotchetWithGlissando() {
-        var note = crotchet();
-        note.setSlide(Slide.GLISSANDO);
-
-        return note;
+        return gliding(crotchet());
     }
 
     public static RestElement semibreveRest() {
@@ -270,7 +267,11 @@ public final class StaffElementFactory {
     }
 
     public static NoteElement graceQuaverWithGlissando() {
-        var note = graceQuaver();
+        return gliding(graceQuaver());
+    }
+
+    /** @return {@code note}, given a glissando */
+    public static NoteElement gliding(NoteElement note) {
         note.setSlide(Slide.GLISSANDO);
 
         return note;

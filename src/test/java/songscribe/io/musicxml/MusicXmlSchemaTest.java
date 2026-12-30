@@ -99,6 +99,7 @@ import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.dottedQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
@@ -398,8 +399,7 @@ class MusicXmlSchemaTest extends UnitTest {
             ElementWrite.writeDetached(decorated, new ElementWrite.PutArticulation(moved(new Articulation(articulationType))));
         }
 
-        var glissando = crotchet();
-        ElementWrite.writeDetached(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
+        var glissando = crotchetWithGlissando();
 
         elements.addAll(List.of(
             decorated, movedSideways(breathMark(), OFFSET_SS), crotchet(), movedSideways(breathMark(), OFFSET_SS),

@@ -132,13 +132,7 @@ final class ColumnGap {
     }
 
     private double glissandoReservationFloorSs() {
-        // A projected line still holds a glissando that its edit removes by leaving no pitched note
-        // directly after the first note.
-        if (!prev.hasGlissando() || !curr.getElement().getType().isPitchedNote()) {
-            return 0;
-        }
-
-        return prev.touchingDistanceToSs(curr) + SlideLayout.Glissando.MIN_RESERVATION_SS;
+        return prev.slidesInto(curr) ? prev.minGlissandoDistanceToSs(curr) : 0;
     }
 
     /** The gap may give a little, so that a fixed gap never makes a line too long that would fit otherwise. */

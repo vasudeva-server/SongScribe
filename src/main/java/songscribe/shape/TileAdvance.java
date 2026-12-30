@@ -18,18 +18,26 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.engraving;
+package songscribe.shape;
 
 /**
- * Dimensions of slides, in staff spaces.
+ * The distance from one copy of a repeated shape to the next.
+ *
+ * @param ss greater than 0
  */
-public final class SlideMetrics {
+public record TileAdvance(double ss) {
 
-    private static final double GLISSANDO_STROKE_MULTIPLIER = 1.75;
+    // A span is built from two edges, so a span exactly n tiles wide can measure a rounding
+    // error short of n advances.
+    private static final double WHOLE_TILE_TOLERANCE = 1e-9;
 
-    public static final double GLISSANDO_STROKE_SS =
-        EngravingConstants.LILYPOND_BASE_THICKNESS_SS * GLISSANDO_STROKE_MULTIPLIER;
-
-    private SlideMetrics() {
+    /**
+     * @param lengthSs can be negative
+     * @return how many whole advances fit in the length. A length a rounding error short of a whole
+     *     number of advances holds that whole number. The result is 0 for a length shorter than one
+     *     advance, a negative length included.
+     */
+    public int wholeIn(double lengthSs) {
+        return (int) Math.max(0, Math.floor(lengthSs / ss + WHOLE_TILE_TOLERANCE));
     }
 }

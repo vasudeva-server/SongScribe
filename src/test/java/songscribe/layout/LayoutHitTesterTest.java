@@ -41,6 +41,7 @@ import songscribe.dom.StaffElementFactory;
 import songscribe.dom.Stem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
@@ -54,7 +55,6 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverWithFall;
-import static songscribe.NullGuards.assertNonNull;
 
 class LayoutHitTesterTest extends UnitTest {
 
@@ -161,7 +161,7 @@ class LayoutHitTesterTest extends UnitTest {
                     + assertNonNull(StemGeometry.flagBBoxLocalSs(flaggedNote, Beaming.UNBEAMED)).rightSs()),
             overAMark("over the fall of a note", noteWithFall,
                 noteXSs -> SlideLayout.Fall
-                    .after(SlideLayout.NoteAnchors.of(noteWithFall, noteXSs, Beaming.UNBEAMED))
+                    .after(SlideLayout.SlideNote.of(noteWithFall, noteXSs, Beaming.UNBEAMED))
                     .inkRectSs()
                     .getMaxX()),
             new PointerCase("left of the first element", twoNotes,

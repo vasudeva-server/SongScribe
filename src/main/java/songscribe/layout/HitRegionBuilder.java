@@ -41,7 +41,7 @@ public final class HitRegionBuilder {
 
     private static final double STAFF_HIT_RADIUS_SS = 2.0;
 
-    /** Deliberately wider than the drawn line so a thin diagonal stays easy to click. */
+    /** Deliberately wider than the drawn waves so a thin slanted row of them stays easy to click. */
     private static final DocPx SLIDE_HIT_THICKNESS = new DocPx(8.0);
 
     private HitRegionBuilder() {
@@ -136,8 +136,8 @@ public final class HitRegionBuilder {
 
             switch (slideLayout) {
                 case SlideLayout.Fall fall -> builder.add(fall.inkRectSs(), target);
-                // A strip and not the bounding box, which for a slanted line also covers space far
-                // from the line.
+                // A strip and not the bounding box, which for a slanted row of waves also covers space
+                // far from the waves.
                 case SlideLayout.Glissando glissando -> builder.add(
                     glissando.stripSs(DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2),
                     target);

@@ -28,15 +28,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
-import songscribe.dom.Slide;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
+import static songscribe.dom.StaffElementFactory.gliding;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 
@@ -50,13 +49,12 @@ class LayoutEngineTest extends UnitTest {
     private static final int GLISSANDO_SOURCE_POSITION = 6;
     private static final int GLISSANDO_TARGET_POSITION = 2;
 
-    /** Far above the first note, so a segment to the grace note would be long enough to draw. */
+    /** Far above the first note, so a glissando to the grace note would have room for a wave. */
     private static final int WAITING_GRACE_POSITION = -4;
 
     @Test
     void testAGlissandoIsNotLaidOutWhileAGraceNoteWaitsBetweenItsNotes() {
-        var source = note(GLISSANDO_SOURCE_POSITION);
-        ElementWrite.writeDetached(source, new ElementWrite.SetSlide(Slide.GLISSANDO));
+        var source = gliding(note(GLISSANDO_SOURCE_POSITION));
         var song = songOfLines(List.of(source, note(GLISSANDO_TARGET_POSITION)));
         var line = song.getLine(0);
 

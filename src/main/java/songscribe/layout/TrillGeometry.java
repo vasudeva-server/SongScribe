@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import songscribe.dom.Trill;
+import songscribe.shape.TileAdvance;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -36,10 +37,6 @@ public final class TrillGeometry {
     private static final double GLYPH_WIDTH_SS =
         SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).widthSs();
 
-    // A span is built from two edges, so a span exactly n tiles wide can measure a rounding
-    // error short of n advances.
-    private static final double WHOLE_TILE_TOLERANCE = 1e-9;
-
     private TrillGeometry() {}
 
     /**
@@ -51,13 +48,14 @@ public final class TrillGeometry {
 
         private static final SMuFLGlyph TILE_GLYPH = SMuFLGlyph.WIGGLE_TRILL_FASTER;
 
-        private static final double TILE_ADVANCE_SS = SMuFLMetadata.advanceWidthSs(TILE_GLYPH);
+        private static final TileAdvance TILE_ADVANCE =
+            new TileAdvance(SMuFLMetadata.advanceWidthSs(TILE_GLYPH));
 
         private final List<Double> tileOriginXsSs;
 
         private WavyLine(double startXSs, int tileCount) {
             tileOriginXsSs = IntStream.range(0, tileCount)
-                .mapToObj(i -> startXSs + i * TILE_ADVANCE_SS)
+                .mapToObj(i -> startXSs + i * TILE_ADVANCE.ss())
                 .toList();
         }
 
@@ -93,8 +91,7 @@ public final class TrillGeometry {
      */
     public static WavyLine wavyLine(Footprint extent) {
         var startXSs = signOriginXSs(extent) + SMuFLMetadata.advanceWidthSs(SMuFLGlyph.ORNAMENT_TRILL);
-        var lengthInTiles = (extent.rightXSs() - startXSs) / WavyLine.TILE_ADVANCE_SS;
-        var tileCount = (int) Math.floor(lengthInTiles + WHOLE_TILE_TOLERANCE);
+        var tileCount = WavyLine.TILE_ADVANCE.wholeIn(extent.rightXSs() - startXSs);
 
         return new WavyLine(startXSs, Math.max(1, tileCount));
     }

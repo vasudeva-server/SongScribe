@@ -44,16 +44,14 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
-import songscribe.dom.StoredLayout;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
-import static songscribe.dom.SongFactory.atLayout;
+import static songscribe.dom.SongFactory.atLineRest;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -146,10 +144,7 @@ class InsertionPlacementTest extends UnitTest {
     void testANoteInsertedBetweenADynamicAndTheCrescendoAfterItLandsWhereTheCommittedLayoutPutsIt(
         DynamicType first, DynamicType last) {
 
-        var layout = testLayout();
-        var narrowestRest = new StoredLayout(
-            layout.lineWidth(), new LineRest(LineRest.MIN_SS), layout.attributionUserYOffsetSs());
-        var song = atLayout(narrowestRest, () -> buildSong(draft -> {
+        var song = atLineRest(new LineRest(LineRest.MIN_SS), () -> buildSong(draft -> {
             draft.append(marked(demiSemiquaver(), new DynamicAttachment(first)));
             draft.append(demiSemiquaver());
             draft.append(marked(demiSemiquaver(), new DynamicAttachment(last)));

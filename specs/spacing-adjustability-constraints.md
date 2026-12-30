@@ -81,7 +81,7 @@ Shaped by endpoint / control-point fields, not offsets. Not user-adjustable for 
 
 * * *
 ## Slides
-`Glissando` and `Fall` are sealed inner types of `StaffElement`, caching hit geometry. Not independently positioned; the note's spring spacing reserves glissando clearance (`ensureGlissandoSpacing`). No user offset.
+`Slide` is an enum on the note (`GLISSANDO`, `FALL`), and `SlideLayout` places it. `ColumnGap` reserves the space of a glissando from `SlideLayout.SlideNote.minInkSpaceToSs`, and `HorizontalNudges` keeps that space when a note has a stored offset. The user cannot move a slide.
 
 * * *
 ## Decisions encoded

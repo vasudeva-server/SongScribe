@@ -104,6 +104,17 @@ public final class SongFactory {
         return atLayout(new StoredLayout(new LineWidth(new Ss(lineWidthSs)), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
     }
 
+    /**
+     * Runs {@code body}, in which every song this factory builds has {@code lineRest}.
+     *
+     * @return what {@code body} answers
+     */
+    public static <T> T atLineRest(LineRest lineRest, Supplier<T> body) {
+        var layout = testLayout();
+
+        return atLayout(new StoredLayout(layout.lineWidth(), lineRest, layout.attributionUserYOffsetSs()), body);
+    }
+
     /** Where {@link #notesAroundKeyChange} puts its key change in a line that was empty. */
     public static final int MID_LINE_KEY_CHANGE_INDEX = 2;
 
