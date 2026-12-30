@@ -68,12 +68,10 @@ their time, and reopens a decision that the code and the tests build on. Before 
 write a question for the user, or confirm a finding whose fix changes what the user of
 the app sees or hears, search for the decision in all of these places:
 
-1. `specs/settled-promises.md`, which holds how the app acts, as the user decided it.
-   Search it by subject and by synonym, because a heading does not name every subject;
-2. the Javadoc, the guides and the test descriptions **at the commit that the review
+1. the Javadoc, the guides and the test descriptions **at the commit that the review
    started from**. A sentence that the change under review wrote settles nothing;
-3. the decision documents that the prompt names;
-4. the history: `git log -S'<words of the promise>' -- src guides specs plans` and
+2. the decision documents that the prompt names;
+3. the history: `git log -S'<words of the promise>' -- src guides specs plans` and
    `git log --grep='<subject>'`. A commit that made the app act this way on purpose
    settles the promise.
 

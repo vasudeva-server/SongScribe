@@ -82,6 +82,3 @@ For a clause of type 5 or a full contract that encodes a judgment about music â€
 tuplets, beaming, ties, melisma placement, key changes â€” propose the promise
 and get it confirmed before you write it. A confident, plausible, wrong promise
 is worse than none, because everything downstream derives from it.
-
-Search `specs/settled-promises.md` before you ask. A promise that is there is confirmed, except
-where its first paragraph says to ask again.

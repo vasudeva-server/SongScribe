@@ -231,39 +231,18 @@ Read `.claude/rules/java.md` and `.claude/rules/ide.md` first. Do not compile in
    Delete `src/main/resources/fonts/BravuraText.otf`, which no code loads. Keep `TiroBangla-Italic.ttf`, although
    no code loads it, because the user wants it for future use. After the edit, compare the entries with
    `src/main/resources/fonts`: each font file there has an entry.
-6. In `specs/settled-promises.md`:
-   - Under **Spacing**, add:
-     - A glissando is a row of waves with the shape of Finale Maestro's smallest, fastest vibrato wave, not
-       Bravura's. Each wave is 0.67 staff space long and 0.37 high, and the row turns to the slope between its two
-       notes. The waves are never stretched or squeezed. As many as fit are drawn, centered between the notes.
-     - A glissando stops at least 0.3 staff space from the edge of the notehead, measured at the middle of its height,
-       or from the accidental or the last dot. It never touches a ledger line: it stays at least 0.13 staff space from
-       each. It keeps the 0.3 gap where that already leaves 0.13, and only otherwise moves away from the ledger line.
-     - Two notes that a glissando joins always stand far enough apart for two waves, also on a full line. That is 2.13
-       staff spaces from ink to ink, and up to 2.64 where the notes have ledger lines. A line that fitted with the
-       straight glissando can then be too long, and the user accepted that. The preview of a grace note held over the
-       next note can show one wave, because those notes do not have that space yet. It can show none when the next
-       note has an accidental, or when a note has ledger lines on a crowded line.
-   - Under **Spacing**, add to the line that starts "Where two stems point the same way": "The space of two waves
-     comes first: where a glissando joins the two notes, a lower second note stands no closer than that space, so
-     it can stand as far away as a level one. This applies to a grace note and its main note, and to two ordinary
-     notes."
-   - Under **Marks moved by hand**, add: "A file whose sideways offset would leave the glissando of a note less room
-     than two waves is treated in the same two ways as for a tie: the note stops where the glissando has room for two
-     waves. The reason is "A note was moved to make room for a glissando." A beamed note that also has a glissando
-     stops at that larger distance, with that reason."
-7. In `specs/spacing-adjustability-constraints.md`, replace the text under "## Slides", which names types and a
+6. In `specs/spacing-adjustability-constraints.md`, replace the text under "## Slides", which names types and a
    method that do not exist. State that `Slide` is an enum on the note (`GLISSANDO`, `FALL`), that
    `SlideLayout` places it, that `ColumnGap` reserves the space of a glissando from
    `SlideLayout.Glissando.minInkSpaceSs`, that `HorizontalNudges` keeps that space when a note has a stored
    offset, and that the user cannot move a slide.
-8. In `specs/grace-spacing.md`, add a bullet under "## Caveats on the third column", with the heading "**A paired
+7. In `specs/grace-spacing.md`, add a bullet under "## Caveats on the third column", with the heading "**A paired
    grace note has a floor.**": the tables show a grace note with no glissando. A glissando reserves
    `SlideLayout.Glissando.minInkSpaceSs` between the ink of the grace note and the ink of the host: 2.132 staff
    spaces, and more where one of the two has ledger lines. Where that floor is larger than a value in the tables, the gap has the size of the floor.
-9. Do not change `src/main/resources/icons/connecting-glissando.svg`. The user makes the new toolbar icon.
-10. Run `ide_optimize_imports` on each `.java` file under `src/main` that `git status --porcelain` lists as
-    added, modified or untracked.
+8. Do not change `src/main/resources/icons/connecting-glissando.svg`. The user makes the new toolbar icon.
+9. Run `ide_optimize_imports` on each `.java` file under `src/main` that `git status --porcelain` lists as
+   added, modified or untracked.
 
 ## ✅ Phase 4: Tests
 

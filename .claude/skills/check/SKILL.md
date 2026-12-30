@@ -382,12 +382,6 @@ or question, with `Edit`. Say in it whether the user, the advisor or you gave it
 answer that exists only in the conversation is lost to a new session and to the agent
 that writes the fixes.
 
-**Write each answer of the user about how the app acts or looks, or about music, also
-into `specs/settled-promises.md`**, one line for each, under the heading of its subject,
-as soon as you have it. Replace a line only when the user changes that decision. The
-findings file does not outlive the review, and a later review asks again for a decision
-that is not in that list. This holds for an answer in Phase 4 too.
-
 Then write a **Decision:** line under every finding: approved, or declined with
 the reason. A line under *Dropped findings* is settled and needs none. A confirmed finding is declined only when the user's answer makes it
 pointless. Size, age, and a place outside the review target are never reasons.
@@ -548,8 +542,7 @@ it is this skill's working state and a new review refuses to start while it
 exists.
 
 When the review made no fix, commit only the yield line, with the argument
-*"Commit only `plans/check-yield.md`."* Name `specs/settled-promises.md` in it too when
-this review wrote an answer there. The other changes in the tree are the
+*"Commit only `plans/check-yield.md`."* The other changes in the tree are the
 user's own work, which the review did not touch. Then say that the review found
 nothing, or say in one sentence for each finding why it was declined, and stop.
 

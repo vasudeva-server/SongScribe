@@ -35,7 +35,6 @@ When spawning a fresh subagent (with `subagent_type`) for Java work, include in 
 
 Before a task that touches an area below, read the linked guide; these subsystems have project-specific conventions that override language and framework defaults.
 
-- **A question for the user about how the app acts or looks, or a change to it**: search [Settled Promises](specs/settled-promises.md), which holds what the user already decided. Its first paragraph states when to ask about one of these again. Add each new decision there.
 - **A change to a type, or a run of an e2e test, that [Open Findings](plans/open-findings.md) names**: search that file for the name. It holds refused designs and test failures with no known cause.
 - **Accidentals** — the chain walk, the five note states, or the accidental actions: [Accidentals](guides/subsystems/accidentals.md).
 - **Writing or changing a method, class, or package contract** — any new or changed nontrivial API: [Contracts](.claude/rules/contracts.md).
