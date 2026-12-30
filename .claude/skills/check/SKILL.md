@@ -511,10 +511,33 @@ does. Only an intended change goes to the user, with its two images.
 
 Every review ends here, one that found nothing or declined every finding included.
 
-1. **Set the Status line to `Fixed`**, when `plans/check-findings.md` exists.
-2. **Append the yield line**, as *The yield line* states.
-3. **Commit, and report**, as *Commit and report* states. Each commit that it names is
-   the user's standing request, so do not ask before it.
+1. **Ask whether to close the related issue**, as *The related issue* states, when the
+   review made a fix.
+2. **Set the Status line to `Fixed`**, when `plans/check-findings.md` exists.
+3. **Append the yield line**, as *The yield line* states.
+4. **Commit, and report**, as *Commit and report* states. The commit that it names is
+   the user's standing request, so do not ask whether to make it.
+
+#### The related issue
+
+Get the candidate numbers from these two places:
+
+- **The branch**: a number in the name that `git branch --show-current` prints.
+- **An uncommitted plan**: each file that
+  `git status --porcelain --untracked-files=all -- plans/` lists, except
+  `plans/check-findings.md` and `plans/open-findings.md`. The number is at the start of
+  the file name, or after `#` in the first heading. Read only that heading, and use
+  `git show HEAD:<path>` for a deleted plan.
+
+Run `gh issue view <N> --json number,title,state,url` for each different number. Drop a
+number that is not an open issue: `gh` prints `Could not resolve` for it, or its `state` is
+not `OPEN`, or its `url` contains `/pull/`. When `gh` fails for another reason, such as no
+network, keep the number, and say in the question that you could not read the issue.
+
+With no number left, ask nothing. Otherwise ask with AskUserQuestion, one question for
+each issue: whether the commit closes it. Give its number and title, and say in one
+sentence what of the review is not done or fails, if anything. Wait for the answer. It
+goes into the argument of the commit.
 
 #### The yield line
 
@@ -535,18 +558,21 @@ take the file count from `scope.md`, and write 0 for each source that ran. When
 
 #### Commit and report
 
-Commit every change in the working tree except `plans/check-findings.md`: start the
-agent that commits, with the argument *"Commit every changed and untracked file
-except `plans/check-findings.md`."* The findings file stays uncommitted, because
-it is this skill's working state and a new review refuses to start while it
-exists.
-
-When the review made no fix, commit only the yield line, with the argument
-*"Commit only `plans/check-yield.md`."* The other changes in the tree are the
-user's own work, which the review did not touch. Then say that the review found
+When the review made no fix, commit nothing: the changes in the tree are the
+user's own work, which the review did not touch. Say that the review found
 nothing, or say in one sentence for each finding why it was declined, and stop.
 
-Otherwise read the **Settled** line and the **Result:** paragraphs, and summarize what
+Otherwise commit every change in the working tree except `plans/check-findings.md`:
+start the agent that commits, with the argument *"Commit every changed and untracked
+file except `plans/check-findings.md`."* The findings file stays uncommitted, because
+it is this skill's working state and a new review refuses to start while it exists.
+Git ignores `plans/check-yield.md`. Never add it with `git add -f`.
+
+For each issue that the user was asked about, add a sentence to that argument: *"The
+user said to close issue #N: end the body with `Closes #N`."* after a yes, and
+*"Reference issue #N with `refs #N`, and do not close it."* after a no.
+
+After the commit, read the **Settled** line and the **Result:** paragraphs, and summarize what
 changed, design and contract changes first. For each fix, say what the code or
 test did before, what it does now, and what that means in practice, in the plain
 language that `reference/check-findings.md` asks for. Name each decision that the
