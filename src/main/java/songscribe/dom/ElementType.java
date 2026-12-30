@@ -243,7 +243,7 @@ public enum ElementType {
      * A type that cannot take part in a beam answers 0.
      */
     public int beamCount() {
-        return isBeamable() && value != null ? value.flagCount() : 0;
+        return isPitchedNote() && value != null ? value.flagCount() : 0;
     }
 
     public boolean isRepeat() {
