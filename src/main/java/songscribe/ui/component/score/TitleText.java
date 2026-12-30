@@ -24,6 +24,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -55,7 +56,28 @@ final class TitleText {
      */
     record Block(String text, Ss wrapWidthSs, Font font, ViewScale scale) {}
 
-    private record MeasuredLine(String text, InkBounds inkViewPx) {
+    /** The distance from the top of the ink of a line to that of the next, in ink heights. */
+    private static final double LINE_HEIGHT_FACTOR = 1.2;
+
+    /** {@code baselineViewPx} is the distance below the baseline of the first line. */
+    private record MeasuredLine(String text, InkBounds inkViewPx, int baselineViewPx) {
+
+        static MeasuredLine first(String text, Font viewFont) {
+            return new MeasuredLine(text, TextMeasurement.inkBounds(text, viewFont), 0);
+        }
+
+        /**
+         * Measured from ink to ink, not from baseline to baseline, so that the two lines never
+         * overlap, also when only the lower one has tall letters or accented capitals.
+         */
+        MeasuredLine next(String nextText, Font viewFont) {
+            var nextInkViewPx = TextMeasurement.inkBounds(nextText, viewFont);
+            var distanceViewPx = inkViewPx.height() * LINE_HEIGHT_FACTOR
+                - inkViewPx.aboveBaseline()
+                + nextInkViewPx.aboveBaseline();
+
+            return new MeasuredLine(nextText, nextInkViewPx, baselineViewPx + (int) Math.ceil(distanceViewPx));
+        }
 
         /**
          * Rounded up: a fraction of a pixel left unreserved is a fraction clipped.
@@ -75,10 +97,9 @@ final class TitleText {
     }
 
     /**
-     * {@code lines} is never empty: {@link #topInkPaddingViewPx} and {@link #bottomInkPaddingViewPx}
-     * index it unguarded, which rests on {@link TitleKind#maxRenderedLines()} being at least 1, and
-     * on only text with {@linkplain TextRule#hasVisibleText visible text} being measured.
-     * {@link BalancedWrap#wrap} gives no line exactly for text without it.
+     * {@code lines} is never empty, which rests on {@link TitleKind#maxRenderedLines()} being at
+     * least 1, and on only text with {@linkplain TextRule#hasVisibleText visible text} being
+     * measured. {@link BalancedWrap#wrap} gives no line exactly for text without it.
      */
     private record MeasuredText(FontMetrics metrics, List<MeasuredLine> lines, boolean clamped) {
 
@@ -86,16 +107,11 @@ final class TitleText {
             return lines.stream().mapToInt(MeasuredLine::widthViewPx).max().orElseThrow();
         }
 
-        int blockHeightViewPx() {
-            return TextMeasurement.textBlockHeight(metrics, lines.size());
-        }
-
-        int topInkPaddingViewPx() {
-            return lines.getFirst().inkViewPx().extraAbove(metrics.getAscent());
-        }
-
-        int bottomInkPaddingViewPx() {
-            return lines.getLast().inkViewPx().extraBelow(metrics.getDescent());
+        /** @return the distance from the baseline of the first line to the bottom of the block */
+        int heightBelowFirstBaselineViewPx() {
+            var lastLine = lines.getLast();
+            var descentViewPx = metrics.getDescent();
+            return lastLine.baselineViewPx() + descentViewPx + lastLine.inkViewPx().extraBelow(descentViewPx);
         }
     }
 
@@ -128,9 +144,7 @@ final class TitleText {
         }
 
         var measured = measure(block);
-        var heightViewPx = firstLineTopViewPx(block, measured)
-            + measured.blockHeightViewPx()
-            + measured.bottomInkPaddingViewPx();
+        var heightViewPx = firstBaselineViewPx(block, measured) + measured.heightBelowFirstBaselineViewPx();
 
         return new Dimension(measured.maxWidthViewPx(), heightViewPx);
     }
@@ -146,8 +160,7 @@ final class TitleText {
 
         try (var _ = GraphicsState.save(g2)) {
             var measured = measure(block);
-            var metrics = measured.metrics();
-            g2.setFont(metrics.getFont());
+            g2.setFont(measured.metrics().getFont());
 
             g2.setColor(
                 measured.clamped()
@@ -155,19 +168,20 @@ final class TitleText {
                     : ScoreColors.ELEMENT_COLOR
             );
 
-            var lineHeightViewPx = metrics.getHeight();
-            var yViewPx = (float) (firstLineTopViewPx(block, measured) + metrics.getAscent());
+            var firstBaselineViewPx = firstBaselineViewPx(block, measured);
 
             for (var line : measured.lines()) {
-                g2.drawString(line.text(), line.centeredXViewPx(containerWidthViewPx), yViewPx);
-                yViewPx += lineHeightViewPx;
+                g2.drawString(
+                    line.text(),
+                    line.centeredXViewPx(containerWidthViewPx),
+                    firstBaselineViewPx + line.baselineViewPx());
             }
         }
     }
 
-    /** @return the distance from the top of the component to the top of the first line */
-    private int firstLineTopViewPx(Block block, MeasuredText measured) {
-        return kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx();
+    private int firstBaselineViewPx(Block block, MeasuredText measured) {
+        return kind.firstBaselineViewPx(
+            block.scale(), measured.metrics(), measured.lines().getFirst().inkViewPx());
     }
 
     private MeasuredText measure(Block block) {
@@ -187,11 +201,12 @@ final class TitleText {
             line -> new ViewPx(Math.ceil(TextMeasurement.textAdvance(font, line))),
             lineWidth);
         var renderedCount = Math.min(wrapped.size(), kind.maxRenderedLines());
-        var lines = wrapped
-            .subList(0, renderedCount)
-            .stream()
-            .map(line -> new MeasuredLine(line, TextMeasurement.inkBounds(line, font)))
-            .toList();
+        var lines = new ArrayList<MeasuredLine>();
+
+        for (var line : wrapped.subList(0, renderedCount)) {
+            lines.add(lines.isEmpty() ? MeasuredLine.first(line, font) : lines.getLast().next(line, font));
+        }
+
         var measured = new MeasuredText(metrics, lines, renderedCount < wrapped.size());
 
         memo = new Memo(key, measured);

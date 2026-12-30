@@ -20,6 +20,7 @@
 
 package songscribe.ui.component.score;
 
+import java.awt.FontMetrics;
 import java.util.function.Function;
 
 import songscribe.dom.LineBudget;
@@ -28,6 +29,7 @@ import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
+import songscribe.font.InkBounds;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.ViewScale;
 import songscribe.ui.dialog.SongSettingsDialog;
@@ -96,10 +98,21 @@ public enum TitleKind {
         return editorSection;
     }
 
-    int topGapViewPx(ViewScale scale) {
+    /**
+     * The ink of a title starts at the top of its component, because that is the top margin of the
+     * page: the space that a font has above its capitals would make the margin larger.
+     *
+     * @param firstLineInk in view pixels, as {@code metrics} is
+     * @return the distance from the top of the component to the baseline of the first line
+     */
+    int firstBaselineViewPx(ViewScale scale, FontMetrics metrics, InkBounds firstLineInk) {
         return switch (this) {
-            case TITLE -> 0;
-            case SUBTITLE -> scale.toViewPx(new Ss(FlatLafKey.SCORE_SUBTITLE_GAP.get())).positionPx();
+            case TITLE -> (int) Math.ceil(firstLineInk.aboveBaseline());
+            case SUBTITLE -> {
+                var gapViewPx = scale.toViewPx(new Ss(FlatLafKey.SCORE_SUBTITLE_GAP.get())).positionPx();
+                var ascentViewPx = metrics.getAscent();
+                yield gapViewPx + ascentViewPx + firstLineInk.extraAbove(ascentViewPx);
+            }
         };
     }
 }
