@@ -18,9 +18,9 @@ test should exist at all.
 - Treat as non-UI any code whose risk is logic, computation, state, data transformation or model
   mutation, such as `dom`, `layout`, `io`, controllers, mutation records and actions.
 - Choose the level of a UI behavior by [Choosing the level](#choosing-the-level), and never
-  propose a way to make UI testable: when the behavior needs new surface to be observed, say the
-  verification is manual and stop, because a test that needs injection, a mocked singleton, a
-  suppressed dialog or a test-only accessor verifies the scaffolding.
+  add surface to make UI testable, because a test that needs injection, a mocked singleton, a
+  suppressed dialog or a test-only accessor verifies the scaffolding: when no public state shows
+  the behavior, read it from a captured image.
 - Write no unit test for wiring: a dialog's controller carries the unit tests (see
   [dialogs.md](./dialogs.md#rules)), and an e2e test proves the wiring along one path.
 
@@ -76,14 +76,16 @@ test should exist at all.
   [E2E Test Guide](./testing-e2e.md)).
 - Write an e2e test for any UI promise that a test reads from public component or model state
   after real events: a dialog's open, OK and Cancel path, a selection, a scroll position, a
-  component's bounds, the selected tab, the focus owner, an enabled state, and a color or an icon
-  read by painting the component into an image and comparing its pixels with the production
-  color or icon.
+  component's bounds, the selected tab, the focus owner, and an enabled state.
+- Write an e2e test that captures the component into an image and checks its pixels for any promise
+  about how the UI looks that no public state shows: a color, an icon, the place or size of drawn
+  ink, or whether two marks or two states look the same (see
+  [E2E Test Guide](./testing-e2e.md#rules)).
 - Write an e2e test for a promise about a selection from the OS-native menu bar (see
   [E2E Test Guide](./testing-e2e.md#the-native-menu-bar)).
-- Write a manual check only for what no e2e test can observe: audio, a restart, the look of an
-  OS-native menu, a second monitor, a judgment of time ("no perceptible delay"), a visual judgment
-  (whether two marks look different), and a promise whose result needs new surface to be read (see
+- Write a manual check only for what no unit test, e2e test or captured image can observe, as
+  *A manual check is the last resort* in `~/.claude/guides/design.md` states: audio, a restart, the
+  look of an OS-native menu, a second monitor, and a judgment of time ("no perceptible delay") (see
   [Manual Verification Guide](./testing-manual.md)).
 - Write no manual check for the wording of a message, because every message comes from
   `strings.properties` and the user approves its wording when it is written (see

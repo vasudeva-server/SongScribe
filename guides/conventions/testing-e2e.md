@@ -61,8 +61,11 @@ here.
 - Close every modal dialog that a test opens before the test ends.
 - Find a dialog control by its component name, never by its label text or its position in the
   container.
-- Assert a color or an icon by painting the component into an image with `PixelCapture` and comparing its pixels with the production color or with the production icon painted
-  the same way, never with a stored image, because fonts and anti-aliasing differ between
+- Assert how something looks by painting the component into an image with `PixelCapture`: compare
+  its pixels with the production color, with the production icon painted the same way, or with
+  another capture of the same run, or compare the bounds of its ink with the expected place and
+  size.
+- Never compare a capture with a stored image, because fonts and anti-aliasing differ between
   machines.
 - Add no save/load round-trip helper to a driver; assert save and load fidelity in the unit tests
   in `songscribe.io.musicxml`.
