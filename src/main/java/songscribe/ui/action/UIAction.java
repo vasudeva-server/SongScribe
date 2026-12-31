@@ -287,7 +287,7 @@ public abstract class UIAction extends AbstractAction {
             var line = elementRange.line();
             var replacement = new ElementChange.Replacement(line, newElements);
 
-            return new SelectionActionApplier.Plan.Replacing(replacement);
+            return new SelectionActionApplier.Plan.Replacing(line, replacement);
         }
     }
 

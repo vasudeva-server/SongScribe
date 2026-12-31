@@ -24,9 +24,9 @@ Read `ModificationSession` first.
 
 ## Rules
 
-- Judge state that no single change can judge in a `ModificationRule`, or in `MetronomeMarks` for
-  a tempo change or a beat change, never in a record emitter, because only the close of the
-  outermost bracket sees the whole edit.
+- Judge state that no single change can judge in a `ModificationRule`, in `MetronomeMarks` for a
+  tempo change or a beat change, or in `LineStarts` for a line start and its barline, never in a
+  record emitter, because only the close of the outermost bracket sees the whole edit.
 - Add a `ModificationRule` only for state that cannot be judged against the projection of its
   own line.
 - Write an element that is on a line only through `Line.write` with `ElementWrite` values, because

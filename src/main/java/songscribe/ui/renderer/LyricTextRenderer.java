@@ -23,8 +23,10 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.geom.Line2D;
 
 import songscribe.dom.Ss;
+import songscribe.layout.LineStartMarkLayout;
 import songscribe.layout.LyricBoxLayout;
 import songscribe.util.GraphicsState;
 
@@ -48,6 +50,12 @@ public final class LyricTextRenderer {
         }
 
         var layoutResult = invariants.layoutResult();
+        var lineStartMark = layoutResult.getLineStartMark(element);
+
+        if (lineStartMark != null) {
+            drawLineStartMark(g2, lineStartMark);
+        }
+
         var syllable = layoutResult.getLyricBox(element);
         var placeholder = layoutResult.getLyricPlaceholder(element);
         var lyricFontMetrics = invariants.lyricFontMetrics();
@@ -85,6 +93,17 @@ public final class LyricTextRenderer {
             g2.setFont(viewScale.toViewFont(font));
             g2.setColor(color);
             g2.drawString(box.text(), viewScale.toViewPx(new Ss(box.xSs())).positionPx(), yViewPx);
+        }
+    }
+
+    /** @param g2 its transform maps the staff-space coordinates of {@code mark} */
+    public static void drawLineStartMark(Graphics2D g2, LineStartMarkLayout mark) {
+        try (var _ = GraphicsState.save(g2)) {
+            g2.setColor(ScoreColors.getLineStartMarkColor());
+            RoundStrokes.drawRoundedLine(
+                g2,
+                new Line2D.Double(mark.centerXSs(), mark.topYSs(), mark.centerXSs(), mark.bottomYSs()),
+                LineStartMarkLayout.THICKNESS_SS);
         }
     }
 }

@@ -21,10 +21,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
@@ -133,69 +130,7 @@ public final class LineSpans {
         line.applyChange(new SpanRemoval(line, span), () -> removeChild(index));
     }
 
-    private record SpanAt<S extends Span<?>>(S span, ElementRange range) {
-    }
-
-    private record Removal(Span<?> span, ChangeReason reason) {
-    }
-
-    /**
-     * @param deleted       the spans a deletion takes whole, each once; their removal is the one
-     *     the user asked for, so none is reported
-     * @param removed        the spans the change removes, each once, with its reason; a span in
-     *     {@code deleted} is not here
-     * @param reshapedHairpins the hairpins the change reshapes, grouped by kind, each paired with
-     *     its range over the change's projection; a hairpin in {@code deleted} or
-     *     {@code removed} is not here
-     * @param reshapedAlone  the other spans the change reshapes, each paired with its range over the
-     *     change's projection; none of them merges with a neighbor
-     */
-    record SweepDecision(
-        List<Span<?>> deleted,
-        List<Removal> removed,
-        Map<Hairpin.Kind, List<SpanAt<Hairpin>>> reshapedHairpins,
-        List<SpanAt<Span<?>>> reshapedAlone
-    ) {
-
-        static SweepDecision empty() {
-            return new SweepDecision(
-                new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>(), new ArrayList<>());
-        }
-
-        void collectReshape(SpanOutcome.Reshape reshape) {
-            var range = reshape.range();
-
-            if (reshape.span() instanceof Hairpin hairpin) {
-                reshapedHairpins
-                    .computeIfAbsent(hairpin.getKind(), kind -> new ArrayList<>())
-                    .add(new SpanAt<>(hairpin, range));
-            } else {
-                reshapedAlone.add(new SpanAt<>(reshape.span(), range));
-            }
-        }
-    }
-
-    /**
-     * A deletion that takes every element a span covers takes the span with them without asking
-     * it: the user deleted the whole span.
-     */
-    private SweepDecision decide(ElementChange change) {
-        var decision = SweepDecision.empty();
-
-        for (var span : spans) {
-            if (change instanceof ElementChange.Deletion deletion && deletion.range().contains(span.range())) {
-                decision.deleted().add(span);
-                continue;
-            }
-
-            switch (span.outcomeFor(change)) {
-                case SpanOutcome.Keep _ -> { }
-                case SpanOutcome.Remove remove -> decision.removed().add(new Removal(span, remove.reason()));
-                case SpanOutcome.Reshape reshape -> decision.collectReshape(reshape);
-            }
-        }
-
-        return decision;
+    record SpanAt<S extends Span<?>>(S span, ElementRange range) {
     }
 
     /**
@@ -209,153 +144,45 @@ public final class LineSpans {
      * back one at a time, and a sweep after the first could remove an ending the step's own
      * later insertions restore.
      * <p>
-     * The whole decision is made before any of it is acted on, so one span's removal cannot
-     * change what a later span is judged against. A span a deletion takes whole is removed with
-     * {@link Span#removeFrom}; each other span the decision removes is removed with
-     * {@link Span#removeReported}, so the user is told why. A span that the decision reshapes is
-     * still there for the user, so its removal is not reported.
+     * A span a deletion takes whole is removed with {@link Span#removeFrom}, and so is one that a
+     * reshaped span takes the place of; each other span the change removes is removed with
+     * {@link Span#removeReported}, so the user is told why.
      */
     void sweep(ElementChange change) {
         if (spans.isEmpty() || line.getSong().isReplaying()) {
             return;
         }
 
-        var decision = decide(change);
+        var sweep = SpanSweep.of(change, spans);
 
-        decision.deleted().forEach(Span::removeFrom);
-        decision.removed().forEach(removal -> removal.span().removeReported(removal.reason()));
+        sweep.deleted().forEach(Span::removeFrom);
+        sweep.removed().forEach(removal -> removal.span().removeReported(removal.reason()));
 
-        var elementsAtSweep = elementsAtSweep(change);
+        for (var reshaping : sweep.reshaped()) {
+            // The removals precede the addition, so that undo, which runs in reverse, drops the
+            // reshaped span before it restores the ones that it took the place of.
+            reshaping.replaced().forEach(Span::removeFrom);
 
-        for (var reshaped : decision.reshapedAlone()) {
-            moveTo(reshaped.span(), reshaped.range(), elementsAtSweep);
-        }
-
-        var reshapedHairpins = decision.reshapedHairpins();
-
-        for (var entry : reshapedHairpins.entrySet()) {
-            // A deletion answers Reshape for every hairpin it keeps, so the other kind's
-            // reshaped hairpins are every one of that kind that survives the change.
-            var oppositeRanges = reshapedHairpins.getOrDefault(entry.getKey().opposite(), List.of()).stream()
-                .map(SpanAt::range)
-                .toList();
-
-            mergeAdjacentSpans(entry.getValue(), oppositeRanges, elementsAtSweep);
+            // With no displacement: Span.addTo would merge again over the line as it stands before the
+            // change, and could absorb a hairpin across one of the opposite kind.
+            add(reshaping.replacement());
         }
     }
 
     /**
-     * @return for each position of the change's projection, the element on this line that a
-     *     reshaped span can end on there before the change lands
+     * @param span   a span of this registry
+     * @param change a change to this line, not yet applied
+     * @return false also when the change leaves the span with new ends
      */
-    private List<? extends StaffElement> elementsAtSweep(ElementChange change) {
-        // The new elements are on no line yet. The replacement moves nothing, and it points each
-        // span end at the new element when it lands (repoint).
-        return change instanceof ElementChange.Replacement ? line.getElements() : change.projectedElements();
+    public boolean isRemovedBy(Span<?> span, ElementChange change) {
+        return SpanSweep.removes(change, span);
     }
 
     /**
-     * The removal precedes the addition so reverse-order undo drops the copy before restoring the
-     * original.
-     *
-     * @param range a range of {@code elementsAtSweep}
+     * Whether a {@link ElementType#SINGLE_BARLINE} inserted at {@code index} would remove a span.
      */
-    private <E extends StaffElement> void moveTo(
-        Span<E> span, ElementRange range, List<? extends StaffElement> elementsAtSweep
-    ) {
-        span.removeFrom();
-        add(span.copy(
-            span.narrowEndpoint(elementsAtSweep.get(range.begin())),
-            span.narrowEndpoint(elementsAtSweep.get(range.end()))));
-    }
-
-    /**
-     * Runs of one whose endpoints both survive are left untouched, so a deletion that misses a
-     * hairpin emits no hairpin mutations.
-     * <p>
-     * A run ends before a hairpin that would make the joined range share more than one element
-     * with a range in {@code oppositeRanges} ({@link Span#overlappingBeyondEndpoint}). A
-     * crescendo on {@code [0, 2]}, a diminuendo on {@code [2, 3]} and a crescendo on
-     * {@code [3, 5]} stay three hairpins, since the joined crescendo would hold the whole
-     * diminuendo.
-     */
-    private void mergeAdjacentSpans(
-        List<SpanAt<Hairpin>> hairpinSpans,
-        List<ElementRange> oppositeRanges,
-        List<? extends StaffElement> survivors
-    ) {
-        hairpinSpans.sort(Comparator.comparingInt((SpanAt<Hairpin> span) -> span.range().begin()));
-
-        var run = new ArrayList<SpanAt<Hairpin>>();
-
-        // The run's post-deletion range; null exactly when the run is empty.
-        @Nullable RunRange runRange = null;
-
-        for (var span : hairpinSpans) {
-            var range = span.range();
-
-            if (runRange != null && !runRange.admits(range, oppositeRanges)) {
-                applySpanRun(run, runRange.range(), survivors);
-                run.clear();
-                runRange = null;
-            }
-
-            run.add(span);
-            runRange = runRange == null ? new RunRange(range) : runRange.joinedWith(range);
-        }
-
-        if (runRange != null) {
-            applySpanRun(run, runRange.range(), survivors);
-        }
-    }
-
-    private record RunRange(ElementRange range) {
-
-        /**
-         * @param later it begins at or after this run's begin
-         */
-        boolean admits(ElementRange later, List<ElementRange> oppositeRanges) {
-            // One surviving element between two hairpins is still a break in the gesture.
-            if (later.begin() > range.end() + SPAN_ADJACENCY_REACH) {
-                return false;
-            }
-
-            var overlapsBeyondEndpoint = Span.overlappingBeyondEndpoint(joinedWith(later).range());
-
-            return oppositeRanges.stream().noneMatch(overlapsBeyondEndpoint::test);
-        }
-
-        /**
-         * @param later a range that begins at or after this run's begin
-         */
-        RunRange joinedWith(ElementRange later) {
-            return new RunRange(new ElementRange(range.begin(), Math.max(range.end(), later.end())));
-        }
-    }
-
-    /**
-     * The joined hairpin is registered through {@link #add}, with no displacement:
-     * {@link Span#addTo} would merge again over the line as it stands before the deletion, and
-     * could absorb a same-kind hairpin across a hairpin of the opposite kind.
-     *
-     * @param run the hairpins to replace, ordered by their post-deletion start
-     */
-    private void applySpanRun(List<SpanAt<Hairpin>> run, ElementRange runRange, List<? extends StaffElement> survivors) {
-        var first = run.getFirst().span();
-
-        if (run.size() == 1
-                && first.getAnchorElement() == survivors.get(runRange.begin())
-                && first.getEndElement() == survivors.get(runRange.end())) {
-            return;
-        }
-
-        // The first hairpin is reshaped and every other one in the run is absorbed into it; the
-        // reshaped hairpin covers them all, so no removal is reported.
-        for (var absorbed : run.subList(1, run.size())) {
-            absorbed.span().removeFrom();
-        }
-
-        moveTo(first, runRange, survivors);
+    boolean breaksWithBarlineAt(int index) {
+        return SpanSweep.isBrokenByBarlineAt(line, index, spans);
     }
 
     /**

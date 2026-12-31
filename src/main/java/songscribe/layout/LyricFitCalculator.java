@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.List;
 
 import songscribe.dom.Line;
 import songscribe.dom.LyricChain;
@@ -28,6 +29,7 @@ import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.ProjectedLine;
 import songscribe.dom.ProjectedSong;
+import songscribe.dom.ProvisionalStamps;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
@@ -104,11 +106,7 @@ public final class LyricFitCalculator {
     public static EditFitGate.Verdict judge(
         LyricPosition<Line> position, LyricEdit edit, LyricMeasurement lyricMeasurement) {
 
-        var script = lyricMeasurement.script();
-        var filledLines = ProjectedSong.afterLyricEdit(position, script, edit)
-            .linesWithChangedLyrics(script).stream()
-            .filter(projectedLine -> !fits(projectedLine, lyricMeasurement))
-            .map(ProjectedLine::line)
+        var filledLines = fullLinesAfter(position, edit, lyricMeasurement).stream()
             .filter(line -> lineFits(line, lyricMeasurement))
             .toList();
 
@@ -119,5 +117,23 @@ public final class LyricFitCalculator {
         return filledLines.contains(position.run())
             ? new EditFitGate.Verdict.EditedLineFull(position.run())
             : new EditFitGate.Verdict.OtherLineFull();
+    }
+
+    /**
+     * The accidentals that the edit gives the notes are off them again when this returns, so the caller
+     * can measure the lines as they are now.
+     */
+    private static List<Line> fullLinesAfter(
+        LyricPosition<Line> position, LyricEdit edit, LyricMeasurement lyricMeasurement) {
+
+        var script = lyricMeasurement.script();
+        var settledSong = ProjectedSong.afterLyricEdit(position, script, edit);
+
+        try (var _ = new ProvisionalStamps(settledSong.walk())) {
+            return settledSong.linesWithChangedLyrics(script).stream()
+                .filter(projectedLine -> !fits(projectedLine, lyricMeasurement))
+                .map(ProjectedLine::line)
+                .toList();
+        }
     }
 }

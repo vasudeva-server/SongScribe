@@ -21,6 +21,7 @@
 package songscribe.message.notification;
 
 import songscribe.dom.ChangeReport;
+import songscribe.dom.DeliveredEdit;
 import songscribe.dom.Song;
 import songscribe.message.mutation.MutationBatch;
 
@@ -31,13 +32,25 @@ import songscribe.message.mutation.MutationBatch;
 public final class SongWasEditedNotification extends SongDidChangeNotification {
 
     private final ChangeReport report;
+    private final boolean lostLineStart;
 
-    public SongWasEditedNotification(Song song, MutationBatch batch, ChangeReport report) {
+    /**
+     * @param lostLineStart as {@link DeliveredEdit#lostLineStart} answers it for the edit
+     */
+    public SongWasEditedNotification(Song song, MutationBatch batch, ChangeReport report, boolean lostLineStart) {
         super(song, batch);
         this.report = report;
+        this.lostLineStart = lostLineStart;
     }
 
     public ChangeReport getReport() {
         return report;
+    }
+
+    /**
+     * As {@link DeliveredEdit#lostLineStart}.
+     */
+    public boolean lostLineStart() {
+        return lostLineStart;
     }
 }

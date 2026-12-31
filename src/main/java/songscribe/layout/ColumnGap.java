@@ -91,9 +91,10 @@ final class ColumnGap {
     }
 
     /**
-     * The least distance between the two columns that keeps their lyrics apart. A lone syllable keeps
-     * its room beside a column with no lyric. Two "?" stay clear of each other with no gap, and a "?"
-     * beside a column with no text requires nothing.
+     * The least distance between the two columns that keeps their lyrics apart, and keeps the lyric text
+     * of one clear of the other when that is a rest. A lone syllable keeps its room beside a column with
+     * no lyric. Two "?" stay clear of each other with no gap. A "?" beside a column that has no text and
+     * is no rest requires nothing, and neither do two columns with no text, also when one is a rest.
      */
     double lyricRequirementSs() {
         return lyricRequirementSs;

@@ -107,7 +107,6 @@ public final class AccidentalChain {
 
     /**
      * Decides every note {@code edit} can reach in {@code view}, under the rule in {@link ChainedAccidental}'s class Javadoc.
-     * {@link ProjectedEdit} and {@link KeyEdit} pair a projected view with the edit it projects.
      *
      * @param view the song the edit has landed in, or a projection of it as the edit will
      *             leave it
@@ -120,6 +119,33 @@ public final class AccidentalChain {
         // A removal at the end of the song, or of its last line, starts one past every element.
         var first = existingAtOrAfter(view, edit.start());
         return (first == null) ? List.of() : new Walk(view, edit, first).run();
+    }
+
+    /**
+     * As {@link #walk(AccidentalScanView, ChainEdit)}, for changes that belong to one edit. Touches no
+     * note.
+     *
+     * @param edits each in {@code view}'s coordinates; one that inserts notes that are
+     *              {@code Chosen} or {@code Adopting} stands before every other, because the walk of a
+     *              later one can read what those notes sound
+     * @return names each note at most once
+     */
+    static List<Restamp> walk(AccidentalScanView view, List<ChainEdit> edits) {
+        var stamps = new ArrayList<ProvisionalStamp>();
+
+        try {
+            for (var edit : edits) {
+                // Each walk finds the notes that the walks before it decided already stamped, so it
+                // decides none of them again.
+                for (var restamp : walk(view, edit)) {
+                    stamps.add(restamp.stampProvisionally());
+                }
+            }
+        } finally {
+            stamps.reversed().forEach(ProvisionalStamp::restore);
+        }
+
+        return stamps.stream().map(ProvisionalStamp::restamp).toList();
     }
 
     /** Null at the end of the song. */

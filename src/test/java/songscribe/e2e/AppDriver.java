@@ -624,6 +624,12 @@ final class AppDriver {
      * thread until it closes, so queue the call, as {@link DialogDriver#awaitAlert(Runnable)} does.
      */
     void sendKey(Component target, KeyStroke keyStroke) {
+        // The shortcut of an action can be a character, which has no key code.
+        if (keyStroke.getKeyEventType() == KeyEvent.KEY_TYPED) {
+            sendCharacter(target, keyStroke.getKeyChar());
+            return;
+        }
+
         var now = System.currentTimeMillis();
 
         for (var id : new int[]{KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED}) {

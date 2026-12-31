@@ -68,10 +68,10 @@ import songscribe.message.mutation.TieRemoval;
 import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.beamOver;
-import static songscribe.NullGuards.assertNonNull;
 
 /**
  * That an edit is named for what it acted on: the category every element shares, and how many
@@ -234,10 +234,12 @@ class OpNamesTest extends UnitTest {
     }
 
     /**
-     * The ranks {@code OpNames.changesName} promises, weakest first. An accidental restamp ranks
-     * below every other kind, because it never names an edit that holds a change of another kind.
+     * The ranks {@code OpNames.changesName} promises, weakest first. An accidental restamp and a
+     * change of where a line of the lyrics begins rank below every other kind, because neither names an
+     * edit that holds a change of another kind: the entry of the first note of a song also starts a line
+     * there.
      */
-    private enum Rank { ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY, ELEMENT, LINE }
+    private enum Rank { LINE_PLACE, ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY, ELEMENT, LINE }
 
     /**
      * One change of one concrete kind of {@link Mutation}.
@@ -299,6 +301,9 @@ class OpNamesTest extends UnitTest {
             new Representative("a tie removed", Rank.SPAN_OR_TIE,
                 line -> new TieRemoval(line, line.noteAt(0))),
 
+            new Representative("a line of the lyrics started", Rank.LINE_PLACE,
+                line -> ElementModification.begin(line, 0, line.getElement(0), Set.of(ElementField.LINE_PLACE))
+                    .finish()),
             new Representative("an accidental restamped", Rank.ACCIDENTAL_RESTAMP, line -> {
                 var note = line.noteAt(0);
                 return AccidentalRestamp.stamping(line, note, note.accidentalState());
@@ -329,7 +334,7 @@ class OpNamesTest extends UnitTest {
             return switch (earlier.rank()) {
                 case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
                 case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
-                case ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> OpNames.changesName(batchOf(earlierChange));
+                case LINE_PLACE, ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> OpNames.changesName(batchOf(earlierChange));
             };
         }
 

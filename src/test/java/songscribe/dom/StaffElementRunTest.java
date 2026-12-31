@@ -34,6 +34,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -41,6 +42,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.annotatedBar;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
+import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -59,8 +61,12 @@ import static songscribe.dom.StaffElementFactory.soundingElementOf;
  * composes the breath-mark placement rule for a run's two ends with the single-element insertion
  * rule it otherwise defers to, and {@link StaffElementRun#canInsertKeyChangeAt} adds a mid-line
  * key change's own slot rules to both, and {@link StaffElementRun#canReplaceElementAt} refuses
- * either half of a pair. {@link StaffElementRun#effectiveRange} widens a named range over
- * the element paired with either end, behind every kind of bar a key change can stand behind,
+ * either half of a pair, and a bar in front of a line start for anything but another bar.
+ * {@link StaffElementRun#effectiveRange} widens a named range over
+ * the element paired with either end, behind every kind of bar a key change can stand behind and
+ * over the single barline of a line start whose whole opening goes,
+ * {@link StaffElementRun#leavesLineStartWithoutBar} says whether the deletion of that range takes the
+ * last bar in front of a line start,
  * and {@link StaffElementRun#beginIncludingKeyChangeBarline} takes the barline half of that
  * widening without the grace-note half. {@link StaffElementRun#keyBefore(int, Key)} reads the key
  * a position is in under a supposed start key. {@link StaffElementRun#joinedRepeatIndex} joins a
@@ -247,6 +253,9 @@ class StaffElementRunTest extends UnitTest {
 
     private static final LineSource INSERT_RUN_LINE = test -> test.insertRunLine;
     private static final LineSource PAIRING_LINE = test -> test.pairingLine;
+    /** A line whose element at index 1 is the bar in front of a line start. */
+    private static final LineSource BAR_OF_LINE_START =
+        test -> LineStartNotation.song("*N=a | *N=b").getLine(FIRST_LINE);
 
     /** A line of a song, for a rule that reads the song: the line's neighbors decide the answer. */
     private static LineSource lineOfSong(int lineIndex, String... notations) {
@@ -413,6 +422,100 @@ class StaffElementRunTest extends UnitTest {
     }
 
     /**
+     * One range of a run that holds a line start, in the notation of {@link LineStartNotation}.
+     *
+     * @param description  the case, as the test's display name
+     * @param named        the range the caller names
+     * @param widened      the range that a deletion of {@code named} takes
+     * @param takesLastBar whether that deletion leaves a line start with no bar, although it is not first
+     *                     in the run
+     */
+    private record LineStartRangeCase(
+        String description, String run, ElementRange named, ElementRange widened, boolean takesLastBar
+    ) {
+
+        StaffElementRun build() {
+            return new DetachedRun(LineStartNotation.elements(run));
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineStartRangeCases")
+    void testADeletionTakesTheBarlineOfALineStartOnlyWithTheWholeOpeningOfTheLine(LineStartRangeCase testCase) {
+        assertThat(testCase.build().effectiveRange(testCase.named()).range()).isEqualTo(testCase.widened());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineStartRangeCases")
+    void testADeletionThatLeavesALineStartWithNoBarIsRecognized(LineStartRangeCase testCase) {
+        var run = testCase.build();
+
+        assertThat(run.leavesLineStartWithoutBar(run.effectiveRange(testCase.named())))
+            .isEqualTo(testCase.takesLastBar());
+    }
+
+    static Stream<LineStartRangeCase> lineStartRangeCases() {
+        return Stream.of(barOfLineStartCases(), openingAtRestCases(), rangesUpToTheBar()).flatMap(cases -> cases);
+    }
+
+    private static Stream<LineStartRangeCase> barOfLineStartCases() {
+        var barsThatStay = barTypesBeforeTheSongsEnd()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
+            .map(type -> new LineStartRangeCase("a line start leaves a " + type,
+                "N " + LineStartNotation.notation(new DetachedRun(List.of(bar(type)))) + " *N=a",
+                ElementRange.single(2), ElementRange.single(2), false));
+
+        return Stream.concat(barsThatStay, Stream.of(
+            new LineStartRangeCase("a line start takes its single barline",
+                "N | *N=a", ElementRange.single(2), rangeOf(1, 2), false),
+            new LineStartRangeCase("a line start leaves its annotated single barline",
+                "N |a *N=a", ElementRange.single(2), ElementRange.single(2), false),
+            new LineStartRangeCase("the host of a line-starting grace note takes the grace note and the barline",
+                "N | *g/=a N", ElementRange.single(3), rangeOf(1, 3), false),
+            new LineStartRangeCase("a line start leaves the key change in front of it and the barline of that",
+                "N | K:ONE_SHARP *N=a", ElementRange.single(3), ElementRange.single(3), false),
+            new LineStartRangeCase("a key change leaves the bar to the line start behind it",
+                "N | K:ONE_SHARP *N=a", ElementRange.single(2), ElementRange.single(2), false),
+            new LineStartRangeCase("a key change that is named with its bar takes it",
+                "N | K:ONE_SHARP *N=a", rangeOf(1, 2), rangeOf(1, 2), true)));
+    }
+
+    private static Stream<LineStartRangeCase> openingAtRestCases() {
+        return Stream.of(
+            new LineStartRangeCase("a starting rest alone leaves the barline to its syllable",
+                "N | *R N=a", ElementRange.single(2), ElementRange.single(2), false),
+            new LineStartRangeCase("the syllable behind a starting rest alone leaves the rest and the barline",
+                "N | *R N=a", ElementRange.single(3), ElementRange.single(3), false),
+            new LineStartRangeCase("a starting rest and its syllable take the barline",
+                "N | *R N=a", rangeOf(2, 3), rangeOf(1, 3), false),
+            new LineStartRangeCase("a starting rest and its syllable leave a repeat",
+                "N :| *R N=a", rangeOf(2, 3), rangeOf(2, 3), false),
+            new LineStartRangeCase("a barline and the starting rest behind it, without the syllable",
+                "N | *R N=a", rangeOf(1, 2), rangeOf(1, 2), true));
+    }
+
+    private static Stream<LineStartRangeCase> rangesUpToTheBar() {
+        return Stream.of(
+            new LineStartRangeCase("a bar alone",
+                "N | *N=a", ElementRange.single(1), ElementRange.single(1), true),
+            new LineStartRangeCase("a repeat alone",
+                "N :| *N=a", ElementRange.single(1), ElementRange.single(1), true),
+            new LineStartRangeCase("a bar behind another bar",
+                "N | | *N=a", ElementRange.single(2), ElementRange.single(2), false),
+            new LineStartRangeCase("every element from the start of the run up to the bar",
+                "N N | *N=a", rangeOf(0, 2), rangeOf(0, 2), false),
+            new LineStartRangeCase("the elements from a later one up to the bar",
+                "N N | *N=a", rangeOf(1, 2), rangeOf(1, 2), true),
+            new LineStartRangeCase("an element in front of the bar",
+                "N N | *N=a", ElementRange.single(1), ElementRange.single(1), false));
+    }
+
+    /**
      * One {@link StaffElementRun#beginIncludingKeyChangeBarline} call on {@link #pairingLine}.
      *
      * @param description the case, as the test's display name
@@ -512,6 +615,10 @@ class StaffElementRunTest extends UnitTest {
             new ReplaceCase("a key change may not", PAIRING_KEY_CHANGE, false),
             new ReplaceCase("the barline a key change sits behind may not", PAIRING_BARLINE, false),
             new ReplaceCase("a barline no key change sits behind may", PAIRING_LONE_BARLINE, true),
+            new ReplaceCase("the bar of a line start may not be replaced by a note",
+                BAR_OF_LINE_START, 1, ElementType.CROTCHET, false),
+            new ReplaceCase("the bar of a line start may be replaced by another bar",
+                BAR_OF_LINE_START, 1, ElementType.DOUBLE_BARLINE, true),
             new ReplaceCase("an index past the run protects nothing", PAST_THE_PAIRING_LINE, true)
         );
     }
@@ -930,6 +1037,10 @@ class StaffElementRunTest extends UnitTest {
                     List.of(
                         StaffElementRun.ElementRange.single(FIRST_KEY_CHANGE_INDEX),
                         pairAt(SECOND_KEY_CHANGE_INDEX))),
+                new StrandedCase(
+                    "a restating key change leaves its barline to the line start behind it",
+                    LineStartNotation.elements("N | K:" + RUNNING_KEY.name() + " *N=a"), 1, RUNNING_KEY,
+                    List.of(StaffElementRun.ElementRange.single(FIRST_KEY_CHANGE_INDEX))),
                 new StrandedCase(
                     "a key change that changes the key is not stranded",
                     keyChangeRun(OTHER_KEY), 1, RUNNING_KEY, List.of()),

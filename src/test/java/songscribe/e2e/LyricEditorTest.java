@@ -39,9 +39,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LyricNotes;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricLayoutBuilder;
+import songscribe.ui.action.LineStartAction;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.ScoreColors;
@@ -63,7 +65,7 @@ import static org.assertj.core.api.Assertions.within;
  * At a repeat, the keys that continue a word or a melisma stop: on the last note before one, and in
  * an empty editor on the first note after one, each leaves the editor on the note and changes no
  * lyric. Where a chain stops is unit-tested in {@code LyricChainTest}; this proves the editor's
- * refusal reaches the user. The beep of each refusal is checked by hand in {@code LyricEditor.md}.
+ * refusal reaches the user, with one beep.
  * <p>
  * The tests also cover what happens to the typed text when a command replaces or prints the song,
  * when the editor loses the focus and when the user clicks on the score, and a syllable on a line's
@@ -74,14 +76,21 @@ import static org.assertj.core.api.Assertions.within;
  * <p>
  * Tab moves the editor to the next note and Shift-Tab moves it back, keeping the word and the melisma
  * that each note is in. Escape writes nothing that was typed.
+ * <p>
+ * Slash stops and starts a line of the lyrics while the editor stays open, moves the start of a line
+ * that begins at a rest, and is refused with one beep. After a key or a click deletes a line start, an
+ * alert says so one time.
  */
 class LyricEditorTest extends E2ETest {
 
     /** The keys that continue a word, a melisma and a compound word onto the next note. */
-    private static final List<String> CHAIN_KEYS = List.of("-", "_", "=");
+    private static final List<Character> CHAIN_KEYS = List.of('-', '_', '=');
 
     /** The key that, in an empty editor, extends a melisma back from the lyric before. */
-    private static final String EXTEND_BACK_KEY = "_";
+    private static final char EXTEND_BACK_KEY = '_';
+
+    /** The key that starts and stops a line of the lyrics, as {@link LyricEditorDriver#type} takes it. */
+    private static final String LINE_START_KEY = String.valueOf(LineStartAction.KEY);
 
     private static final String WIDEST_LETTER = "W";
 
@@ -102,6 +111,9 @@ class LyricEditorTest extends E2ETest {
 
     /** How far apart two positions in staff spaces can be and still be the same. */
     private static final double TOLERANCE_SS = 0.0001;
+
+    /** How far two distances can differ when each comes from bounds that are rounded to pixels. */
+    private static final double ROUNDING_VIEW_PX = 2;
 
     /** How many notes {@link SongFixture#THREE_NOTES} holds. */
     private static final int NOTES_OF_THREE_NOTES = 3;
@@ -146,7 +158,7 @@ class LyricEditorTest extends E2ETest {
                 scoreDriver.selectNote(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE))));
     }
 
-    static Stream<String> chainKeys() {
+    static Stream<Character> chainKeys() {
         return CHAIN_KEYS.stream();
     }
 
@@ -367,7 +379,7 @@ class LyricEditorTest extends E2ETest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainKeys")
-    void testAKeyThatContinuesAChainChangesNothingOnTheLastNoteBeforeARepeat(String key) {
+    void testAKeyThatContinuesAChainChangesNothingOnTheLastNoteBeforeARepeat(char key) {
         score.loadFixture(SongFixture.REPEAT_BETWEEN_NOTE_PAIRS);
 
         openAndAssertRefused(key, SongFixture.REPEAT_BETWEEN_NOTE_PAIRS.at(Place.LAST_NOTE_BEFORE_REPEAT),
@@ -382,11 +394,11 @@ class LyricEditorTest extends E2ETest {
             "in an empty editor on the first note after a repeat");
     }
 
-    private void openAndAssertRefused(String key, ElementLocation noteLocation, String where) {
+    private void openAndAssertRefused(char key, ElementLocation noteLocation, String where) {
         var before = songNotation();
 
         lyrics.openLyricEditorOn(noteLocation);
-        lyrics.type(key);
+        lyrics.typeRefused(key);
 
         lyrics.assertEditorOn(noteLocation, key + " " + where + " leaves the editor on the note");
         assertThat(songNotation()).as(key + " " + where + " changes no lyric").isEqualTo(before);
@@ -475,7 +487,7 @@ class LyricEditorTest extends E2ETest {
     }
 
     private void assertTheSyllableIsDropped(List<String> lyricsBefore) {
-        assertNoAlertShows("one refused click shows one alert");
+        dialogs.assertNoAlertShows("one refused click shows one alert");
         assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getActiveLyricEditor()))
             .as("the refused click closes the editor")
             .isNull();
@@ -634,6 +646,149 @@ class LyricEditorTest extends E2ETest {
         lyrics.closeEditor();
     }
 
+    @Test
+    void testSlashStopsAndStartsALineWithTheEditorOpenOverItsNote() {
+        var fixture = SongFixture.LYRIC_LINE_STARTS;
+        score.loadFixture(fixture);
+        var before = lyrics.lineStartNotation();
+        var note = fixture.at(Place.LINE_START_NOTE);
+        lyrics.openLyricEditorOn(note);
+        var text = editorText();
+        var noteCenterX = score.elementBoundsInView(note).getCenterX();
+        var editorOffset = editorCenterXInView() - noteCenterX;
+        assertThat(editorShowsLineStartMark()).as("the open editor shows the mark").isTrue();
+
+        lyrics.type(LINE_START_KEY);
+
+        assertThat(lyrics.lineStartNotation()).as("the line start goes, and its barline with it")
+            .containsExactly("*N=one N=two N=three N=four", before.getLast());
+        var noteWithoutBarline = new ElementLocation(note.lineIndex(), note.elementIndex() - 1);
+        assertTheEditorStands(noteWithoutBarline, text, editorOffset);
+        assertThat(score.elementBoundsInView(noteWithoutBarline).getCenterX())
+            .as("the note moves, so the editor had to follow it").isLessThan(noteCenterX - ROUNDING_VIEW_PX);
+        assertThat(editorShowsLineStartMark()).as("the open editor shows no mark").isFalse();
+
+        lyrics.type(LINE_START_KEY);
+
+        assertThat(lyrics.lineStartNotation()).as("the line start and its barline are back").isEqualTo(before);
+        assertTheEditorStands(note, text, editorOffset);
+        assertThat(editorShowsLineStartMark()).as("the open editor shows the mark again").isTrue();
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testSlashOnTheSyllableBehindAStartingRestMovesTheLineStartToItAndASecondSlashStopsTheLine() {
+        var fixture = SongFixture.LYRIC_LINE_START_AT_REST;
+        score.loadFixture(fixture);
+        var note = fixture.at(Place.NOTE_AFTER_LINE_START_REST);
+        lyrics.openLyricEditorOn(note);
+        assertThat(editorShowsLineStartMark()).as("the mark is under the rest, not in the open editor").isFalse();
+
+        lyrics.type(LINE_START_KEY);
+
+        assertThat(lyrics.lineStartNotation()).as("the line starts at the syllable, behind a barline of its own")
+            .containsExactly("*R N=one N=two | R | *N=strengths R N=stretched F");
+        lyrics.assertEditorOn(
+            new ElementLocation(note.lineIndex(), note.elementIndex() + 1), "the editor stays open on its note");
+        assertThat(editorShowsLineStartMark()).as("the open editor shows the mark").isTrue();
+
+        lyrics.type(LINE_START_KEY);
+
+        assertThat(lyrics.lineStartNotation()).as("the line stops, and only the barline of the start goes")
+            .containsExactly("*R N=one N=two | R N=strengths R N=stretched F");
+        lyrics.assertEditorOn(note, "the editor stays open on its note");
+        assertThat(editorShowsLineStartMark()).as("the mark goes").isFalse();
+        lyrics.closeEditor();
+    }
+
+    @Test
+    void testSlashOnASyllableNextToALineStartBeepsOneTimeAndChangesNothing() {
+        var fixture = SongFixture.LYRIC_LINE_STARTS;
+        score.loadFixture(fixture);
+        var before = lyrics.lineStartNotation();
+        var note = fixture.at(Place.LAST_NOTE_OF_FIRST_LINE);
+        lyrics.openLyricEditorOn(note);
+        var text = editorText();
+
+        lyrics.typeRefused(LineStartAction.KEY);
+
+        lyrics.assertEditorOn(note, "the editor stays open on its note");
+        assertEditorHolds(text, "the text stays");
+        assertThat(lyrics.lineStartNotation()).as("no line starts").isEqualTo(before);
+        lyrics.closeEditor();
+    }
+
+    private void assertTheEditorStands(ElementLocation note, String text, double offsetFromNote) {
+        lyrics.assertEditorOn(note, "the editor stays open on its note");
+        assertEditorHolds(text, "the text stays");
+        assertThat(editorCenterXInView() - score.elementBoundsInView(note).getCenterX())
+            .as("the editor stands over its note").isCloseTo(offsetFromNote, within(ROUNDING_VIEW_PX));
+    }
+
+    private double editorCenterXInView() {
+        return AppDriver.readOnEventThread(() -> {
+            var editor = lyrics.activeEditor();
+
+            return SwingUtilities.convertRectangle(
+                editor.getParent(), editor.getBounds(), score.viewport().getView()).getCenterX();
+        });
+    }
+
+    private boolean editorShowsLineStartMark() {
+        var image = PixelCapture.capture(AppDriver.readOnEventThread(lyrics::activeEditor));
+
+        return PixelCapture.containsColor(
+            image,
+            new Rectangle(image.getWidth(), image.getHeight()),
+            AppDriver.readOnEventThread(ScoreColors::getLineStartMarkColor));
+    }
+
+    @Test
+    void testEnterInAClearedEditorOnALineStartWarnsOneTimeAndErasesTheLyric() {
+        openAndClearTheLineStart();
+
+        var alert = dialogs.awaitAlert(
+            () -> app.sendKey(lyrics.activeEditor(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
+
+        assertTheLineStartIsErasedWhileTheAlertIsOpen();
+        dialogs.dismissLineStartAlert(alert);
+    }
+
+    @Test
+    void testAClickOnAnotherNoteWithALineStartClearedSelectsThatNoteAndThenWarnsOneTime() {
+        openAndClearTheLineStart();
+        var clicked = SongFixture.LYRIC_LINE_STARTS.at(Place.FIRST_NOTE);
+
+        score.selectNote(clicked);
+
+        var alert = dialogs.awaitAlert();
+        var selection = score.selection();
+        assertThat(selection).as("the click selects a note before the alert closes").isNotNull();
+        assertThat(selection.range()).as("the clicked note alone")
+            .isEqualTo(ElementRange.single(clicked.elementIndex()));
+        assertTheLineStartIsErasedWhileTheAlertIsOpen();
+        dialogs.dismissLineStartAlert(alert);
+    }
+
+    private void openAndClearTheLineStart() {
+        score.loadFixture(SongFixture.LYRIC_LINE_STARTS);
+        lyrics.openLyricEditorOn(SongFixture.LYRIC_LINE_STARTS.at(Place.LINE_START_NOTE));
+        GuiActionRunner.execute(() -> {
+            var editor = lyrics.activeEditor();
+            editor.selectAll();
+            editor.replaceSelection("");
+        });
+        assertEditorHolds("", "the editor is cleared");
+    }
+
+    private void assertTheLineStartIsErasedWhileTheAlertIsOpen() {
+        assertThat(GuiActionRunner.execute(() -> ScoreDriver.scoreView().getActiveLyricEditor()))
+            .as("the edit is over").isNull();
+        assertThat(lyrics.lineStartNotation().getFirst())
+            .as("the lyric goes, with its line start and its barline")
+            .isEqualTo("*N=one N=two N N=four");
+    }
+
     private String editorText() {
         return AppDriver.readOnEventThread(() -> lyrics.activeEditor().getText());
     }
@@ -700,16 +855,16 @@ class LyricEditorTest extends E2ETest {
     @Test
     void testALongSyllableOnALinesLastNoteClosesTheLineUpSoAHyphenShowsInsideTheStaff() {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
-        var lastNote = AppDriver.readOnEventThread(() -> new ElementLocation(
-            ScoreDriver.FIRST_LINE, score.song().getLine(ScoreDriver.FIRST_LINE).elementCount() - 1));
+        var lastNote = new ElementLocation(ScoreDriver.FIRST_LINE, score.elementCount(ScoreDriver.FIRST_LINE) - 1);
         var lastNoteXSsBefore = elementXSs(lastNote);
 
         lyrics.openLyricEditorOn(lastNote);
         lyrics.type(LONG_SYLLABLE);
-        typeExpectingNoAlert('-');
+        // The hyphen joins the next line's first syllable, which starts a line of the lyrics, to the word.
+        dialogs.dismissLineStartAlert(dialogs.awaitAlert(() -> lyrics.typeNow('-')));
         lyrics.assertEditorOn(
             SongFixture.LONG_LAST_SYLLABLE.at(Place.FIRST_NOTE_OF_SECOND_LINE),
-            "the hyphen fits, so the editor moves on to the next line's first note");
+            "the hyphen fits, so the editor moves on to the next line's first note and stays open under the alert");
         lyrics.closeEditor();
 
         assertThat(elementXSs(lastNote))
@@ -748,7 +903,7 @@ class LyricEditorTest extends E2ETest {
         var alert = dialogs.awaitAlert();
         assertThat(dialogs.showingAlerts()).as("the switch and the return show one alert").hasSize(1);
         closeLineFullAlert(alert);
-        assertNoAlertShows("no second alert shows after OK");
+        dialogs.assertNoAlertShows("no second alert shows after OK");
 
         assertTheSyllableIsRefused(syllable, before);
     }
@@ -798,27 +953,6 @@ class LyricEditorTest extends E2ETest {
         var layout = score.layoutResultOf(location.lineIndex());
 
         return AppDriver.readOnEventThread(() -> layout.requireElementColumn(score.song().elementAt(location)).getXSs());
-    }
-
-    /**
-     * Queues the key on the event thread, because a key that opens the modal alert holds that
-     * thread, and asserts that no alert shows.
-     */
-    private void typeExpectingNoAlert(char character) {
-        SwingUtilities.invokeLater(() -> lyrics.typeNow(character));
-        app.robot().waitForIdle();
-        app.pause();
-
-        assertNoAlertShows("'" + character + "' shows no alert that the line is too full");
-    }
-
-    /**
-     * An alert that does show is closed first, so that no dialog stays open for the next class.
-     */
-    private void assertNoAlertShows(String promise) {
-        var alerts = dialogs.showingAlerts();
-        alerts.forEach(alert -> new JOptionPaneFixture(app.robot(), alert).okButton().click());
-        assertThat(alerts).as(promise).isEmpty();
     }
 
     private void paste(String syllable) {

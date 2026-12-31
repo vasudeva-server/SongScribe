@@ -128,7 +128,8 @@ public final class UndoHistory implements EditListener {
 
     @Override
     public void edited(DeliveredEdit edit, ChangeReport report, @Nullable OpName label) {
-        messageCenter.post(new SongWasEditedNotification(edit.song(), edit.batch(), report));
+        messageCenter.post(
+            new SongWasEditedNotification(edit.song(), edit.batch(), report, edit.lostLineStart()));
 
         // After the post: a handler of the notification that reads the selection range runs before
         // any reader of the history, and the history's own notification refreshes those readers.

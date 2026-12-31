@@ -22,6 +22,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementInsertion;
@@ -92,7 +93,7 @@ public final class ProvisionalInsertion {
      * @param host a note in no line
      */
     public boolean soundsPitchOfHostToInsert(NoteElement host) {
-        var landing = ProjectedEdit.inserting(line, index + 1, List.of(host));
+        var landing = ProjectedEdit.inserting(line, index + 1, List.of(host)).settled();
         return note.soundsSamePitchAs(host, landing.decidedFor(host));
     }
 
@@ -103,7 +104,38 @@ public final class ProvisionalInsertion {
      * @param host in no line
      */
     public ProjectedEdit projectedPairing(StaffElement host) {
-        return ProjectedEdit.pairing(this, host);
+        return ProjectedEdit.pairing(this, host).settled();
+    }
+
+    /**
+     * Commits this insertion and pairs its note with the host that {@code landHost} gives, which stands
+     * directly behind the note afterwards. Must be called where {@link #commit} must be.
+     *
+     * @param landHost gives the host, and puts it on the line when it is not there yet
+     * @return the host
+     */
+    public <H extends StaffElement> H pairWith(Supplier<? extends H> landHost) {
+        return pairOn(line, this::commit, landHost);
+    }
+
+    /**
+     * As {@link #pairWith}, on this insertion's line or on the projection of it, so that the projection
+     * cannot differ from the edit.
+     *
+     * <p>The order of the steps matters. The insertion is committed before the host lands, while the
+     * element behind the note is still the one that the note was inserted in front of. The pair is
+     * normalized after the glissando is on, because only the glissando makes the two a pair.
+     *
+     * @param commitOnRun commits this insertion on {@code run}
+     */
+    <H extends StaffElement> H pairOn(LyricRun<?> run, Runnable commitOnRun, Supplier<? extends H> landHost) {
+        commitOnRun.run();
+
+        var host = landHost.get();
+        run.write(note, new ElementWrite.SetSlide(Slide.GLISSANDO));
+        run.normalizeGracePair(index);
+
+        return host;
     }
 
     /**

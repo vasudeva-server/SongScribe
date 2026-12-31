@@ -31,10 +31,14 @@ import songscribe.Strings;
 import songscribe.dom.Direction;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementRangeInLine;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
+import songscribe.dom.LineStartToggle;
+import songscribe.dom.LineStarts;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalPitchShift;
@@ -303,7 +307,7 @@ public final class MusicEditOperations {
             standIns.put(index, write.applied(line.noteAt(index)));
         }
 
-        var verdict = EditFitGate.judge(ProjectedEdit.substituting(line, standIns), lyricMeasurement);
+        var verdict = EditFitGate.judge(ProjectedEdit.substituting(line, standIns).settled(), lyricMeasurement);
         var editedLineFull = new FitRefusals.EditedLineFullAlert(
             Strings.ALERT_TITLE_INSERT_ERROR, LocalizedMessage.of(lineFullMessage(slide)));
 
@@ -325,6 +329,36 @@ public final class MusicEditOperations {
             case FALL -> Strings.ERROR_LINE_FULL_FALL;
             case GLISSANDO -> Strings.ERROR_LINE_FULL_GLISSANDO;
         };
+    }
+
+    /**
+     * Call it with no edit of the song open.
+     *
+     * @return {@link EditResult#REFUSED} when a line of the lyric text can neither start nor stop
+     *     starting at the element ({@link LineStarts#toggleAt}); {@link EditResult#REPORTED} when the
+     *     barline that a new or a moved line start needs has no room
+     */
+    public static EditResult toggleLineStart(LyricPosition<Line> position, LyricMeasurement lyricMeasurement) {
+        var toggle = new LineStartToggle(position);
+
+        if (toggle.effect() == LineStarts.Toggle.REFUSED) {
+            return EditResult.REFUSED;
+        }
+
+        if (toggle.addsBarline() && !barlineFitsOrTellsUser(toggle, lyricMeasurement)) {
+            return EditResult.REPORTED;
+        }
+
+        toggle.line().getSong().withModification(
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_LINE_START), toggle::make);
+
+        return EditResult.MODIFIED;
+    }
+
+    private static boolean barlineFitsOrTellsUser(LineStartToggle toggle, LyricMeasurement lyricMeasurement) {
+        return FitRefusals.fitsOrTellsUser(
+            EditFitGate.judge(toggle, lyricMeasurement), null,
+            FitRefusals.elementDoesNotFitAlert(ElementType.SINGLE_BARLINE.kind()));
     }
 
     public TupletMenuState tupletMenuState() {

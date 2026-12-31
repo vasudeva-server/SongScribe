@@ -217,10 +217,11 @@ class LyricChainTest extends UnitTest {
                 SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal-", "-", "-", "lu"))),
             new CommitCase("erasing the first syllable of a word removes the carriers after it",
                 List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.WORD_END),
                     syllable("hal", SyllableEnd.CONTINUES),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     syllable("lu", SyllableEnd.WORD_END))),
-                FIRST_NOTE, ERASE, FIRST_NOTE, List.of(List.of("", "", "lu"))),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("la", "", "", "lu"))),
             new CommitCase("erasing the last syllable of a word ends the word on the syllable before it",
                 List.of(List.of(
                     syllable("hal", SyllableEnd.CONTINUES),

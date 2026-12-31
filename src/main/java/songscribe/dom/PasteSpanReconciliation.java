@@ -89,6 +89,14 @@ final class PasteSpanReconciliation {
     }
 
     /**
+     * The copied spans that no span of the line keeps out. {@link #settle} can still refuse one of them
+     * at its place.
+     */
+    List<Span<?>> copiedSpansToLand() {
+        return copiedSpans.kept();
+    }
+
+    /**
      * What becomes of the fragment's spans.
      *
      * @param spansToAdd in the fragment's order; none of them is on a line yet
@@ -99,6 +107,13 @@ final class PasteSpanReconciliation {
             spansToAdd = List.copyOf(spansToAdd);
             reports = List.copyOf(reports);
         }
+    }
+
+    /**
+     * For a paste with no element to land: it lands inside no span, and it has no copied span.
+     */
+    static PasteSpanReconciliation ofDeletion(Line line) {
+        return new PasteSpanReconciliation(line, List.of(), new CopiedSpans(List.of(), List.of()));
     }
 
     /**

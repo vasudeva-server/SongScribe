@@ -129,6 +129,6 @@ class ReportPanelStatusTest extends UnitTest {
      * place of that edit's own report.
      */
     private static SongWasEditedNotification withOneChange(SongWasEditedNotification edit) {
-        return new SongWasEditedNotification(edit.getSong(), edit.getBatch(), ONE_CHANGE);
+        return new SongWasEditedNotification(edit.getSong(), edit.getBatch(), ONE_CHANGE, edit.lostLineStart());
     }
 }

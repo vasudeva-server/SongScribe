@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -454,40 +455,81 @@ public final class Ending extends Span<StaffElement> {
     }
 
     /**
-     * Removes the ending exactly when it would not be well formed after {@code change}. A
+     * An ending whose {@link ElementType#SINGLE_BARLINE} is deleted moves to the nearest note or rest of
+     * its bracket: one that started on the barline starts on the first note or rest that is left of its
+     * first bracket, and one that ended on the barline ends on the last note or rest that is left of its
+     * second. It is removed exactly when it is then not well formed, as when no note or rest is left
+     * there. The deletion of an end of any other kind removes the ending.
+     * <p>
+     * Every other change removes the ending exactly when it would not be well formed afterwards. A
      * replaced endpoint is read as its replacement.
      * <p>
      * The rule about the open section is not judged here, because {@link EndingSectionRule}
      * judges it when the edit is over.
      *
-     * @param change the pending change, not yet applied to {@code change.line()}
-     * @return a {@link SpanOutcome.Remove} carrying the reason the ending would not be well
-     *     formed, otherwise {@link SpanOutcome.Keep#INSTANCE}
+     * @return a {@link SpanOutcome.Reshape} when an end moves; a {@link SpanOutcome.Remove} with
+     *     {@link ChangeReason.General#ENDPOINT_DELETED} when the change deletes an end and the ending
+     *     cannot stay; a {@link SpanOutcome.Remove} carrying the reason the ending would not be well
+     *     formed after any other change; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
-    public SpanOutcome outcomeFor(ElementChange change) {
-        var reason = illFormedReasonAfter(change);
+    SpanOutcome outcomeFor(ElementChange change, ElementRange range) {
+        var anchorIndex = change.projectedIndexOf(range.begin());
+        var endIndex = change.projectedIndexOf(range.end());
+
+        if (anchorIndex == null || endIndex == null) {
+            return outcomeOfDeletedEnd(change, range);
+        }
+
+        var reason = illFormedReason(change.projectedElements(), new ElementRange(anchorIndex, endIndex));
 
         return reason == null ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Remove(reason);
+    }
+
+    private SpanOutcome outcomeOfDeletedEnd(ElementChange change, ElementRange range) {
+        var begin = range.begin();
+        var end = range.end();
+
+        // A walk that finds nothing in its own bracket goes on into the other one, and the range that
+        // this gives holds no split, so it is ill formed.
+        var anchorIndex = endIndexAfter(change, begin, IntStream.rangeClosed(begin, end));
+        var endIndex = endIndexAfter(change, end, IntStream.iterate(end, index -> index >= begin, index -> index - 1));
+
+        if (anchorIndex == null || endIndex == null || anchorIndex >= endIndex) {
+            return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
+        }
+
+        var moved = new ElementRange(anchorIndex, endIndex);
+
+        return illFormedReason(change.projectedElements(), moved) == null
+            ? new SpanOutcome.Reshape(this, moved)
+            : new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
+    }
+
+    /**
+     * @param endpointIndex where one end of the ending stands before the change
+     * @param bracket       the indices before the change that the end can move to, the nearest first
+     * @return where the end stands after the change; {@code null} when the change deletes it and it has
+     *     no note or rest to move to
+     */
+    private static @Nullable Integer endIndexAfter(ElementChange change, int endpointIndex, IntStream bracket) {
+        var kept = change.projectedIndexOf(endpointIndex);
+        var run = change.run();
+
+        if (kept != null || run.getElement(endpointIndex).getType() != ElementType.SINGLE_BARLINE) {
+            return kept;
+        }
+
+        var nearest = bracket
+            .filter(index -> run.getElement(index).getType().isDuration())
+            .filter(index -> change.projectedIndexOf(index) != null)
+            .findFirst();
+
+        return nearest.isPresent() ? change.projectedIndexOf(nearest.getAsInt()) : null;
     }
 
     @Override
     protected ChangeHeading reportHeading() {
         return REPORT_HEADING;
     }
-
-    /**
-     * @return {@code null} when the ending is well formed in the projection
-     */
-    private @Nullable ChangeReason illFormedReasonAfter(ElementChange change) {
-        var anchorIndex = change.projectedEndpointIndexOf(getAnchorElement());
-        var endIndex = change.projectedEndpointIndexOf(getEndElement());
-
-        if (anchorIndex == null || endIndex == null) {
-            return ChangeReason.General.ENDPOINT_DELETED;
-        }
-
-        return illFormedReason(change.projectedElements(), new ElementRange(anchorIndex, endIndex));
-    }
-
 }

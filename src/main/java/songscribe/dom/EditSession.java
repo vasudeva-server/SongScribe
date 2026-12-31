@@ -60,6 +60,9 @@ final class EditSession extends ModificationSession {
 
         private final @Nullable OpName label;
 
+        /** {@code null} for a replay, whose batch already holds what the song settled. */
+        private final LineStarts.@Nullable Before lineStartsBefore;
+
         // Mutable: each removal a modification rule records is appended while the rules run.
         private final List<Mutation> batch = new ArrayList<>();
 
@@ -69,10 +72,13 @@ final class EditSession extends ModificationSession {
 
         private EditOutcome outcome = EditOutcome.ACCEPTED;
 
+        private boolean lostLineStart = false;
+
         private int depth = 0;
 
-        OpenEdit(@Nullable OpName label) {
+        OpenEdit(@Nullable OpName label, LineStarts.@Nullable Before lineStartsBefore) {
             this.label = label;
+            this.lineStartsBefore = lineStartsBefore;
             report = new ChangeReport.Builder();
         }
     }
@@ -130,7 +136,7 @@ final class EditSession extends ModificationSession {
         var edit = openEdit;
 
         if (edit == null) {
-            edit = new OpenEdit(label);
+            edit = new OpenEdit(label, isReplaying() ? null : LineStarts.Before.of(song));
             openEdit = edit;
         }
 
@@ -139,14 +145,21 @@ final class EditSession extends ModificationSession {
     }
 
     /**
-     * The metronome marks are settled after the rules, because a rule can delete an element that
-     * holds a mark, or one that stands before it.
+     * The line starts are settled after the rules, because a rule can delete an element of the opening
+     * of a line of the lyrics or the bar in front of it. The metronome marks are settled after both,
+     * because each can delete an element that holds a mark, or one that stands before it.
      */
     private EditOutcome endModification(OpenEdit edit) {
+        var lineStartsBefore = edit.lineStartsBefore;
+
         try {
-            if (edit.depth == 1 && !edit.batch.isEmpty() && owesRules()) {
+            if (edit.depth == 1 && !edit.batch.isEmpty() && lineStartsBefore != null) {
                 // A copy: each removal a rule records is appended to the live batch.
                 rules.apply(song, List.copyOf(edit.batch));
+
+                var settled = LineStarts.settle(
+                    song.getLines(), lineStartsBefore, ElementSuccessors.of(edit.batch));
+                edit.lostLineStart = settled.lostLineStart();
 
                 if (MetronomeMarks.settle(song) != null) {
                     refuse(edit);
@@ -207,11 +220,7 @@ final class EditSession extends ModificationSession {
             return;
         }
 
-        listener.edited(new DeliveredEdit(this, batch), edit.report.build(), edit.label);
-    }
-
-    private boolean owesRules() {
-        return !isReplaying();
+        listener.edited(new DeliveredEdit(this, batch, edit.lostLineStart), edit.report.build(), edit.label);
     }
 
     private OpenEdit requireOpenEdit(String operation) {

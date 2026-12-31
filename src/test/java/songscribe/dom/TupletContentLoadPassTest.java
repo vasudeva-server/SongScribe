@@ -248,7 +248,7 @@ class TupletContentLoadPassTest extends UnitTest {
             song -> new PendingMarks(
                 List.of(tripletOver(song, testCase.tuplet())),
                 List.of(new PendingEnding(MarkEnds.in(song.getLine(endingLine), ENDING), UserOffset.NONE)),
-                List.of(), List.of(), List.of(), List.of()),
+                List.of(), List.of(), List.of(), List.of(), PendingMarks.LineStartMarks.STATED),
             SONG_KEY, testCase.lines().toArray(String[]::new));
 
         assertThat(EditRelay.open(loaded).getLine(endingLine).spanRegistry().findEndings()).isEmpty();

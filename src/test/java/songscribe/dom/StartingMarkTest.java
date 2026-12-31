@@ -79,7 +79,7 @@ class StartingMarkTest extends UnitTest {
     private static Function<Song, @Nullable StartingMark> replacing(
         int lineIndex, ElementRange range, List<StaffElement> inserted
     ) {
-        return song -> StartingMark.ofEdit(ProjectedEdit.replacing(song.getLine(lineIndex), range, inserted));
+        return song -> StartingMark.ofEdit(ProjectedEdit.replacing(song.getLine(lineIndex), range, inserted).settled());
     }
 
     private static Function<Song, @Nullable StartingMark> deletingLine(int lineIndex) {
@@ -234,7 +234,7 @@ class StartingMarkTest extends UnitTest {
         var markedNote = marked(crotchet(), testCase.mark().get());
         var song = songOfElements(testCase.songTempo(), List.of(List.of(crotchet(), markedNote)));
         var line = song.getLine(FIRST_LINE);
-        var startingMark = StartingMark.ofEdit(ProjectedEdit.replacing(line, ElementRange.single(0), List.of()));
+        var startingMark = StartingMark.ofEdit(ProjectedEdit.replacing(line, ElementRange.single(0), List.of()).settled());
 
         assertThat(startingMark).isNotNull();
 

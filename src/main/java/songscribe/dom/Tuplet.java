@@ -180,16 +180,13 @@ public final class Tuplet extends Span<StaffElement> {
      *       it writes a field for which {@link ElementField#affectsDuration} holds.</li>
      * </ul>
      *
-     * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
      *     {@link TupletValidator.Reason#ONLY_RESTS} for a replacement that leaves the bracket
      *     too few pitched notes, or {@link ChangeReason.General#TUPLET_INTERIOR_CHANGED} when
      *     {@code change} otherwise invalidates it; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
-    public SpanOutcome outcomeFor(ElementChange change) {
-        var range = range();
-
+    SpanOutcome outcomeFor(ElementChange change, ElementRange range) {
         return switch (change) {
             case ElementChange.Insertion insertion -> interiorChangedWhen(
                 range.begin() < insertion.index()
@@ -206,10 +203,10 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     private static SpanOutcome outcomeForReplacement(ElementChange.Replacement replacement, ElementRange range) {
-        var line = replacement.line();
+        var run = replacement.run();
         var unbalanced = replacement.newElements().entrySet().stream()
             .anyMatch(pair -> range.contains(pair.getKey())
-                && replacementUnbalances(line.getElement(pair.getKey()), pair.getValue()));
+                && replacementUnbalances(run.getElement(pair.getKey()), pair.getValue()));
 
         if (unbalanced) {
             return new SpanOutcome.Remove(ChangeReason.General.TUPLET_INTERIOR_CHANGED);

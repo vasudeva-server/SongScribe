@@ -23,6 +23,7 @@ package songscribe.io.musicxml;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.EditRelay;
 import songscribe.dom.FermataAttachment;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
@@ -57,6 +59,9 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.dom.TempoSongs.tempoChange;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.assertRefused;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
@@ -66,6 +71,9 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  * breath mark and a single barline, read back as written. A song that a load repaired, in each of
  * the ways that {@link #repairCases} names, loads clean after a save. The lyrics are compared in the
  * notation of {@code LyricNotes.notation}.
+ *
+ * <p>Every line start reads back as written, and the lyric before it says to other programs that a line
+ * ends there. A document that does not say that it states its line starts gets the default ones.
  */
 class MusicXmlLyricChainTest extends UnitTest {
 
@@ -129,6 +137,115 @@ class MusicXmlLyricChainTest extends UnitTest {
         var read = roundTrip(song);
 
         assertThat(notation(read)).isEqualTo(withTerminalBarline(notation(song)));
+    }
+
+    /**
+     * A song whose line starts a write and a read must leave as they were, in the notation of
+     * {@link LineStartNotation}.
+     *
+     * @param endedLyrics every {@code <lyric>} of the document in order, as {@link #writtenLyrics} gives
+     *                    them
+     */
+    private record LineStartCase(String description, List<String> lines, List<String> endedLyrics) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LineStartCase> lineStartCases() {
+        return Stream.of(
+            new LineStartCase("behind a barline and first on a line",
+                List.of("*N=a N=b | *N=c N=d", "*N=e N=f"),
+                List.of("1:a", "1:b/", "1:c", "1:d/", "1:e", "1:f")),
+            new LineStartCase("a line with none",
+                List.of("*N=a N=b", "N=c N=d"),
+                List.of("1:a", "1:b", "1:c", "1:d")),
+            new LineStartCase("on a note with no syllable, which a barline separates from the next syllable",
+                List.of("*N=a N=b | *N | N=c N=d"),
+                List.of("1:a", "1:b/", "1:c", "1:d")),
+            new LineStartCase("on a grace note",
+                List.of("*N=a N=b | *g/=c_ N=| N=d"),
+                List.of("1:a", "1:b/", "1:c", "1:", "1:d")),
+            new LineStartCase("behind a rest and its barline",
+                List.of("*N=a N=b | R | *N=c N=d"),
+                List.of("1:a", "1:b/", "1:c", "1:d")),
+            new LineStartCase("on a rest in front of a syllable",
+                List.of("*N=a N=b | *R N=c N=d"),
+                List.of("1:a", "1:b/", "1:c", "1:d")),
+            new LineStartCase("on the rest that opens the song, and on one that opens a later line",
+                List.of("*R N=a N=b", "*R N=c N=d"),
+                List.of("1:a", "1:b/", "1:c", "1:d")),
+            new LineStartCase("behind the end of a melisma",
+                List.of("*N=a N=b_ N=| | *N=c N=d"),
+                List.of("1:a", "1:b", "1:/", "1:c", "1:d")),
+            new LineStartCase("on a note with a syllable in one script only",
+                List.of("*N=a;e N=b;f | *N=;g N=c;h"),
+                List.of("1:a", "2:e", "1:b/", "2:f/", "2:g", "1:c", "2:h")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineStartCases")
+    void testAWriteAndAReadLeaveEveryLineStartAsItWas(LineStartCase testCase) throws Exception {
+        var song = LineStartNotation.song(testCase.lines().toArray(String[]::new));
+
+        assertThat(LineStartNotation.notation(roundTrip(song)))
+            .isEqualTo(withFinalBarline(testCase.lines()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineStartCases")
+    void testTheLyricBeforeALineStartEndsALineInEachScript(LineStartCase testCase) throws Exception {
+        var document = writeToString(LineStartNotation.song(testCase.lines().toArray(String[]::new)));
+
+        assertThat(writtenLyrics(document)).isEqualTo(testCase.endedLyrics());
+    }
+
+    @Test
+    void testADocumentThatPredatesLineStartsGetsTheDefaultOnes() throws Exception {
+        var document = writeToString(LineStartNotation.song("*N=a N=b | *N=c N=d", "N=e N=f"))
+            .replaceAll("<supports[^>]*\"" + MusicXmlTags.END_LINE + "\"[^>]*/>", "")
+            .replaceAll("<" + MusicXmlTags.OTHER_NOTATION + "[^>]*>[^<]*</" + MusicXmlTags.OTHER_NOTATION + ">", "")
+            .replaceAll("<" + MusicXmlTags.END_LINE + "\\s*/>", "");
+
+        assertThat(document).doesNotContain(MusicXmlTags.END_LINE, MusicXmlTags.LYRIC_LINE_START);
+        assertThat(LineStartNotation.notation(parse(document)))
+            .containsExactly("*N=a N=b | N=c N=d", "*N=e N=f F");
+    }
+
+    @Test
+    void testAFileWithAnUnknownTextInTheLineStartStatementIsRefused() throws Exception {
+        var document = writeToString(LineStartNotation.song("*N=a N=b"));
+
+        assertRefused(new DocumentCase("another text in the line-start statement",
+            () -> document.replace(MusicXmlTags.LYRIC_LINE_START, "no-such-statement")));
+    }
+
+    /** A load ends the last line with a final double barline. */
+    private static List<String> withFinalBarline(List<String> lines) {
+        var expected = new ArrayList<>(lines);
+        expected.add(expected.removeLast() + " F");
+
+        return expected;
+    }
+
+    private static final Pattern LYRIC = Pattern.compile("<lyric[^>]*number=\"(\\d+)\"[^>]*>(.*?)</lyric>", Pattern.DOTALL);
+
+    private static final Pattern LYRIC_TEXT = Pattern.compile("<text>(.*?)</text>");
+
+    /**
+     * Each {@code <lyric>} of {@code document}: its number, a colon, its text, which is empty for a
+     * melisma that ends, and a slash when it holds {@code <end-line/>}.
+     */
+    private static List<String> writtenLyrics(String document) {
+        return LYRIC.matcher(document).results().map(lyric -> {
+            var content = lyric.group(2);
+            var text = LYRIC_TEXT.matcher(content);
+            var endLine = content.contains("<" + MusicXmlTags.END_LINE) ? "/" : "";
+
+            return lyric.group(1) + ":" + (text.find() ? text.group(1) : "") + endLine;
+        }).toList();
     }
 
     /** A load ends the last line with a barline, which carries no lyric. */

@@ -78,6 +78,7 @@ public final class Actions {
     public final StemDirectionAction flipStemDirectionAction;
     public final StemDirectionAction autoStemDirectionAction;
     public final EditLyricAction editLyricAction;
+    public final LineStartAction lineStartAction;
     public final TrillAction trillAction;
 
     public final HairpinAction hairpinCrescendoAction;
@@ -205,6 +206,7 @@ public final class Actions {
         flipStemDirectionAction = register(StemDirectionAction.createFlipAction(context));
         autoStemDirectionAction = register(StemDirectionAction.createAutoAction(context));
         editLyricAction = register(EditLyricAction.createAction(context));
+        lineStartAction = register(LineStartAction.createAction(context));
         trillAction = register(TrillAction.createAction(context));
 
         hairpinCrescendoAction = register(HairpinAction.createCrescendoAction(context));

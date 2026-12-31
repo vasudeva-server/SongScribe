@@ -46,7 +46,6 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
-import songscribe.dom.SyllabicSequence;
 import songscribe.dom.UserOffset;
 import songscribe.error.RuntimeError;
 
@@ -102,7 +101,7 @@ final class MeasureBuilder {
     private static final class ScoreState {
 
         private int nextMeasureNumber = FIRST_MEASURE_NUMBER;
-        private final SyllabicSequence syllabics = new SyllabicSequence();
+        private final LyricBuilder lyricBuilder = new LyricBuilder();
         private final WrittenNotes writtenNotes = new WrittenNotes();
 
         private boolean isAtFirstMeasure() {
@@ -347,7 +346,7 @@ final class MeasureBuilder {
             context, element, new ElementLocation(line.index(), elementIndex)));
         addIfPresent(items, annotation);
 
-        LyricBuilder.addLyrics(context, element, pmNote, state.syllabics);
+        state.lyricBuilder.addLyrics(context, element, pmNote);
         items.add(pmNote);
 
         noteElements.add(element);

@@ -49,7 +49,10 @@ enum SupportedFeature {
      * this feature wrote its layout position there, which the reader must not take for an
      * offset.
      */
-    NOTE_RELATIVE_X(MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X);
+    NOTE_RELATIVE_X(MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X),
+
+    /** A document that declares this states every line start of its lyrics. */
+    END_LINE(MusicXmlTags.END_LINE, null);
 
     final String element;
 

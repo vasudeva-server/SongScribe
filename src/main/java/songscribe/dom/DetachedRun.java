@@ -40,6 +40,14 @@ record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun>
         }
     }
 
+    public void clearLineStarts() {
+        for (var element : elements) {
+            if (element instanceof DottableElement dottable) {
+                writeLinePlace(dottable, LinePlace.IN_LINE);
+            }
+        }
+    }
+
     /**
      * Afterwards the last element has no glissando that leads to nothing, so a paste never makes
      * one into the element it lands in front of.
@@ -83,6 +91,14 @@ record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun>
     @Override
     public boolean isSongStartAt(int index) {
         return false;
+    }
+
+    /**
+     * This run knows no span, so only a glissando counts.
+     */
+    @Override
+    public boolean breaksSpanWithBarlineAt(int index) {
+        return hasGlissandoInto(index);
     }
 
     @Override

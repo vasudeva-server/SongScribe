@@ -19,36 +19,43 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumMap;
+import java.util.Map;
+
+import org.audiveris.proxymusic.Empty;
 import org.audiveris.proxymusic.Extend;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.StartStopContinue;
 
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllabicSequence;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
 
 /**
- * Builds the {@code <lyric>} children of a {@link Note} from a {@link StaffElement}'s per-script
- * {@link Lyric}s.
+ * Builds the {@code <lyric>} children of the {@link Note}s of one song from each
+ * {@link StaffElement}'s per-script {@link Lyric}s. One instance serves one song, and must be
+ * given every element that writes a {@code <note>}, in song order.
+ *
+ * <p>The last lyric that each script wrote before the musical start of a line of the lyrics holds
+ * {@code <end-line/>}, also when it is the end of a melisma.
  */
 final class LyricBuilder {
 
-    private LyricBuilder() {}
+    private final SyllabicSequence syllabics = new SyllabicSequence();
 
-    /**
-     * @param syllabics advanced by every syllable written, so it must see the syllables in song
-     *                  order
-     */
-    static void addLyrics(
-        BuildContext context,
-        StaffElement element,
-        Note pmNote,
-        SyllabicSequence syllabics
-    ) {
+    private final Map<Script, org.audiveris.proxymusic.Lyric> lastLyrics = new EnumMap<>(Script.class);
+
+    void addLyrics(BuildContext context, StaffElement element, Note pmNote) {
         var factory = context.factory();
+
+        if (LinePlace.of(element) == LinePlace.LINE_START) {
+            endLines(factory.createEmpty());
+        }
 
         for (var entry : element.getLyrics().entrySet()) {
             var script = entry.getKey();
@@ -96,7 +103,12 @@ final class LyricBuilder {
             }
 
             pmNote.getLyric().add(pmLyric);
+            lastLyrics.put(script, pmLyric);
         }
+    }
+
+    private void endLines(Empty endLine) {
+        lastLyrics.values().forEach(pmLyric -> pmLyric.setEndLine(endLine));
     }
 
     private static Extend buildExtend(ObjectFactory factory, StartStopContinue type) {

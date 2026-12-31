@@ -23,7 +23,6 @@ package songscribe.ui.component;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
 
@@ -54,6 +53,7 @@ import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EntryStateDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -209,12 +209,17 @@ final class ScoreViewRefresh {
         // off the line.
         score.getMainPanel().invalidateLineLayouts();
 
-        // A modal alert runs the event loop, and the code that made the edit has not yet put its own
-        // state back, so the alert must not open until that code finishes.
-        SwingUtilities.invokeLater(() -> OptionDialogs.showErrorMessage(
+        score.deferredAlerts().show(() -> OptionDialogs.showErrorMessage(
             null,
             Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
             LocalizedMessage.of(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
+    }
+
+    @Handler
+    public void songWasEdited(SongWasEditedNotification message) {
+        if (message.lostLineStart()) {
+            score.deferredAlerts().show(LineStartPrompt::tellOfLoss);
+        }
     }
 
     @Handler

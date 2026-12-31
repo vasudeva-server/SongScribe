@@ -48,8 +48,8 @@ import static songscribe.dom.SpanFactory.trillOver;
  * What a {@link Fragment} holds and does.
  *
  * <p>{@link Fragment#capture} copies a range of a line: a span goes with it only when both its
- * ends are inside, and a tie or a glissando only when the note it leads to is. Every paste lands
- * fresh objects, so one capture can be pasted again and again.
+ * ends are inside, and a tie or a glissando only when the note it leads to is. A line start never goes
+ * with it. Every paste lands fresh objects, so one capture can be pasted again and again.
  *
  * <p>A fragment carries its own key changes, so the same content can change the key in one place
  * and restate it in another. A paste leaves out a key change that restates the running key.
@@ -187,6 +187,18 @@ class FragmentTest extends UnitTest {
             new RangeCase("the range stops on the span's anchor", new ElementRange(0, CAPTURED_SPAN.begin())),
             new RangeCase("the range starts on the span's end", new ElementRange(CAPTURED_SPAN.end(), CAPTURED_SPAN.end() + 1))
         );
+    }
+
+    @Test
+    void testACopyHoldsNoLineStartAndTheSourceLineKeepsItsOwn() {
+        var notation = "*N=a N=b | *N=c N=d | *R N=e N=f";
+        var line = LineStartNotation.song(notation).getLine(0);
+
+        var fragment = FragmentPasteFactory.captured(line, wholeRangeOf(line));
+
+        assertThat(LineStartNotation.notation(new DetachedRun(fragment.elements())))
+            .isEqualTo("N=a N=b | N=c N=d | R N=e N=f");
+        assertThat(LineStartNotation.notation(line)).isEqualTo(notation);
     }
 
     /**

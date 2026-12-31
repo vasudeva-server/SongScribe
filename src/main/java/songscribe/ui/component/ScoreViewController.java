@@ -34,6 +34,7 @@ import songscribe.dom.Fragment;
 import songscribe.dom.FragmentPaste;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricWrite;
 import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
@@ -183,7 +184,8 @@ public final class ScoreViewController {
     }
 
     /**
-     * Changes nothing when the user cancels the question about the starting tempo.
+     * Changes nothing when the user cancels the question about the starting tempo, or when the range
+     * takes the barline that a line start behind it needs.
      *
      * @param label        as in {@link #editSelection}
      * @param whenAccepted a change to state outside the song that belongs to the deletion
@@ -194,8 +196,13 @@ public final class ScoreViewController {
         // Widened once here and passed to the prediction and to the deletion, so the range the
         // question is asked about is the range that goes.
         var bounds = line.effectiveRange(selected.range());
-        var startingMarkStep = StartingMarkPrompt.ask(
-            StartingMark.ofEdit(ProjectedEdit.replacing(line, bounds.range(), List.of())));
+
+        if (LineStartPrompt.refuseBarlineDeletion(line, bounds)) {
+            return;
+        }
+
+        var edit = ProjectedEdit.replacing(line, bounds.range(), List.of()).settled();
+        var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
 
         if (startingMarkStep == null) {
             return;
@@ -336,10 +343,11 @@ public final class ScoreViewController {
                 // The selection layer clears a selection that is no longer live, so a selected
                 // lyric's element is in a line.
                 var lyricLine = element.requireParentLine();
-                var index = lyricLine.getElementIndex(element);
+                var position = new LyricPosition<>(lyricLine, element);
+                var erasure = new LyricEdit.Write(new LyricWrite.Erase());
 
                 yield lyricLine.getSong().edit(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
-                    lyricLine.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
+                    lyricLine.lyricChain(script).commit(position.index(), erasure));
             }
         };
     }
@@ -471,6 +479,10 @@ public final class ScoreViewController {
         // deletion is: the deletion this authorizes also takes the barline in front of a key
         // change at begin, which the raw begin would leave out of the spacing measurement.
         var effective = line.effectiveRange(range.range());
+
+        if (LineStartPrompt.refuseBarlineDeletion(line, effective)) {
+            return;
+        }
 
         var preparation = preparePaste(line, new StaffElementRun.InsertionTarget.Replacing(effective));
 

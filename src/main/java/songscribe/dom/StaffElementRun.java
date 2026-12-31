@@ -34,9 +34,15 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Some elements cannot stand without a neighbor, so a range naming one of them really covers
  * both: a <b>paired grace note</b> goes with its host, a <b>key change</b> with the barline or
- * repeat in front of it ({@link KeyChangeElement}'s position invariant), and a <b>breath mark</b>
- * with the element before it. The pairs are not symmetric. {@link #effectiveRange} is the one
- * definition of the pairing; a caller must not reimplement it.
+ * repeat in front of it ({@link KeyChangeElement}'s position invariant), a <b>breath mark</b>
+ * with the element before it, and the <b>opening of a line of the lyric text</b> with the single
+ * barline in front of it. The pairs are not symmetric. {@link #effectiveRange} is the one definition
+ * of the pairing; a caller must not reimplement it.
+ *
+ * <p>A line of the lyric text has two starts. Its <b>musical start</b> is the note, grace note or rest
+ * where it begins for the performer ({@link #startsLineAt}). Its <b>lyric start</b> is the first note
+ * or grace note at or after the musical start ({@link #lyricStartOf}). For a line that begins on a
+ * note, both are that note. The opening of the line is the two and what stands between them.
  */
 public interface StaffElementRun {
 
@@ -84,6 +90,27 @@ public interface StaffElementRun {
     }
 
     /**
+     * @return whether a barline or a repeat stands directly before {@code index}, or a key change
+     *     that itself stands behind one
+     */
+    default boolean isBehindBar(int index) {
+        return isBarAt(index - 1) || isKeyChangeBehindBarline(index - 1);
+    }
+
+    /**
+     * Whether the song must put a {@link ElementType#SINGLE_BARLINE} in front of the element, because
+     * a line of the lyric text begins there and the element is neither first in this run nor behind
+     * a bar.
+     */
+    default boolean owesLineStartBarline(int index) {
+        return index > 0 && startsLineAt(index) && !isBehindBar(index);
+    }
+
+    default boolean isFollowedByLineStart(int index) {
+        return hasIndex(index + 1) && startsLineAt(index + 1);
+    }
+
+    /**
      * A copy must take the barline in front of a key change, because without it the copy breaks the
      * position rule of {@link KeyChangeElement} wherever it lands.
      *
@@ -101,14 +128,13 @@ public interface StaffElementRun {
      * same pairs and already shows both selected. An edit that removes a key change the user did
      * not select takes {@link #restatingKeyChangeRange} instead.
      *
+     * <p>The barline of a line of the lyric text is not judged here but in {@link #effectiveRange},
+     * because it depends on both ends of the range.
+     *
      * @invariant no deletion of the range this begins leaves a key change at index 0
      */
     default int effectiveBegin(int begin) {
-        if (isPairedGraceNoteTarget(begin)) {
-            return begin - 1;
-        }
-
-        return beginIncludingKeyChangeBarline(begin);
+        return beginIncludingKeyChangeBarline(isPairedGraceNoteTarget(begin) ? begin - 1 : begin);
     }
 
     default int effectiveEnd(int end) {
@@ -128,13 +154,57 @@ public interface StaffElementRun {
      * {@link #effectiveBegin} and {@link #effectiveEnd}. Every query that asks about a deletion
      * must ask about this range, not the caller's raw selection.
      *
+     * <p>The bar in front of a key change at the beginning of {@code range} stays when the element
+     * directly behind the widened range starts a line of the lyric text, because the bar then
+     * belongs to that line start too.
+     *
+     * <p>A {@link ElementType#SINGLE_BARLINE} without an annotation directly in front of the musical
+     * start of a line of the lyric text goes with the line start, also one that the user placed: a
+     * range that begins at the musical start and holds everything through the lyric start takes it.
+     * Every other bar there stays, and so does the barline when the range leaves the lyric start,
+     * because the line then begins at what is left of its opening ({@link LineStarts}).
+     *
      * @param range the elements the caller named
      * @return the widened range, whose {@link EffectiveRange#range()} always contains
-     *     {@code range}
+     *     {@code range}. Its removal can still take the bar of a line start behind it:
+     *     {@link #leavesLineStartWithoutBar}
      */
     default EffectiveRange effectiveRange(ElementRange range) {
-        return new EffectiveRange(
-            new ElementRange(effectiveBegin(range.begin()), effectiveEnd(range.end())));
+        var end = effectiveEnd(range.end());
+        var leavesBarToLineStart = isKeyChangeAt(range.begin()) && isFollowedByLineStart(end);
+        var begin = leavesBarToLineStart ? range.begin() : effectiveBegin(range.begin());
+        var paired = new ElementRange(begin, end);
+        var takesBarOfLineStart = isUnannotatedSingleBarlineAt(begin - 1) && beginsWithLineOpening(paired);
+
+        return new EffectiveRange(takesBarOfLineStart ? new ElementRange(begin - 1, end) : paired);
+    }
+
+    private boolean beginsWithLineOpening(ElementRange range) {
+        var begin = range.begin();
+
+        return startsLineAt(begin)
+            && lyricStartOf(begin) instanceof Integer lyricStart
+            && range.contains(lyricStart);
+    }
+
+    /**
+     * Whether the removal of {@code range} leaves a line of the lyric text that begins neither first in
+     * this run nor behind a bar. The line of a musical start that {@code range} holds counts when its
+     * lyric start stays.
+     */
+    default boolean leavesLineStartWithoutBar(EffectiveRange range) {
+        var removed = range.range();
+
+        return removed.begin() > 0
+            && !isBehindBar(removed.begin())
+            && (isFollowedByLineStart(removed.end()) || leavesLyricStartOfRemovedStart(removed));
+    }
+
+    private boolean leavesLyricStartOfRemovedStart(ElementRange removed) {
+        return lineStartIndexes()
+            .filter(removed::contains)
+            .anyMatch(lineStart ->
+                lyricStartOf(lineStart) instanceof Integer lyricStart && lyricStart > removed.end());
     }
 
     /**
@@ -146,17 +216,26 @@ public interface StaffElementRun {
      * the key change goes. It never adds another type of bar or an annotation, so any other bar is
      * one that the user wrote, and an edit in another place must not remove it.
      *
+     * <p>The bar stays, whatever its type, when the element directly behind the key change starts a
+     * line of the lyric text, because the bar then belongs to that line start too.
+     *
      * @param index the index of a key change
      */
     default EffectiveRange restatingKeyChangeRange(int index) {
         var keyChangeOnly = ElementRange.single(index);
 
-        return canBeBarlineAddedForKeyChange(index - 1)
+        return isUnannotatedSingleBarlineAt(index - 1)
             ? effectiveRange(keyChangeOnly)
             : new EffectiveRange(keyChangeOnly);
     }
 
-    private boolean canBeBarlineAddedForKeyChange(int index) {
+    /**
+     * The song adds only a bar of this kind, for a key change or for a line start. Any other bar is one
+     * that the user wrote, so the song must not remove it on its own.
+     *
+     * @param index can be -1, before the first element, and the answer is then false
+     */
+    default boolean isUnannotatedSingleBarlineAt(int index) {
         return isTypeAt(index, ElementType.SINGLE_BARLINE)
             && getElement(index).findAttachment(AttachmentKind.ANNOTATION) == null;
     }
@@ -236,6 +315,13 @@ public interface StaffElementRun {
     }
 
     /**
+     * @param index an insertion index, {@code 0..}{@link #elementCount()}
+     * @return whether a {@link ElementType#SINGLE_BARLINE} inserted at {@code index} would end a span
+     *     or a glissando
+     */
+    boolean breaksSpanWithBarlineAt(int index);
+
+    /**
      * @return the pitched note directly after {@code index}, which can be a note at the same pitch;
      *     {@code null} when another element, or nothing, stands there
      */
@@ -311,6 +397,19 @@ public interface StaffElementRun {
         return isKeyChangeBehindBarline(index + 1);
     }
 
+    private boolean isBarDirectlyBeforeLineStartAt(int index) {
+        return isBarAt(index) && isFollowedByLineStart(index);
+    }
+
+    /**
+     * @return whether the element is the barline or the repeat that a line start stands
+     *     {@linkplain #isBehindBar behind}, also when a key change stands between the two
+     */
+    default boolean isBarOfLineStartAt(int index) {
+        return isBarDirectlyBeforeLineStartAt(index)
+            || (isKeyChangeBehindBarline(index + 1) && isFollowedByLineStart(index + 1));
+    }
+
     /**
      * Whether the element at {@code index} may be replaced in place, keeping its index, by an
      * element of type {@code incoming}.
@@ -324,6 +423,10 @@ public interface StaffElementRun {
      * slot, or on the host of a paired grace note at that slot. A replacement by anything but a
      * pitched note takes the paired grace note in front of it along, so the barline would then
      * stand where the grace note stood.
+     *
+     * <p>A <b>bar directly in front of an element that starts a line</b> of the lyric text
+     * ({@link #startsLineAt}) is refused unless {@code incoming} is a bar too, because the line start
+     * must stand behind one.
      *
      * <p>Says nothing about what may be <em>inserted</em> at {@code index}: a replacement takes
      * the element's place, while an insertion lands in front of it.
@@ -344,6 +447,7 @@ public interface StaffElementRun {
         return !getElement(index).getType().isGraceNote()
             && !isKeyChangeAt(index)
             && !isKeyChangeBarlineAt(index)
+            && (incoming.isBar() || !isBarDirectlyBeforeLineStartAt(index))
             && !(incoming.isBar() && isSongStartAt(effectiveBegin(index)));
     }
 
@@ -528,6 +632,45 @@ public interface StaffElementRun {
      */
     default @Nullable Lyric lyricAt(int index, Script script) {
         return getElement(index).getLyricForScript(script);
+    }
+
+    /**
+     * A rule about a run asks this and not the element, because the projection of an edit answers with
+     * the place that the edit leaves, which the element does not hold yet.
+     */
+    default LinePlace linePlaceAt(int index) {
+        return LinePlace.of(getElement(index));
+    }
+
+    /**
+     * Whether the element is the musical start of a line of the lyric text.
+     */
+    default boolean startsLineAt(int index) {
+        return linePlaceAt(index) == LinePlace.LINE_START;
+    }
+
+    /**
+     * The index of each musical start on this run, ascending.
+     */
+    default IntStream lineStartIndexes() {
+        return IntStream.range(0, elementCount()).filter(this::startsLineAt);
+    }
+
+    /**
+     * @param lineStartIndex the index of a musical start
+     * @return the index of its lyric start; {@code null} when no note and no grace note stands there or
+     *     behind it on this run, as when the opening of the song is the only element of its line
+     */
+    default @Nullable Integer lyricStartOf(int lineStartIndex) {
+        return firstNoteIndexFrom(lineStartIndex);
+    }
+
+    /**
+     * @param from a position in {@code 0..elementCount()}
+     * @return {@code null} when no note and no grace note stands at {@code from} or behind it
+     */
+    default @Nullable Integer firstNoteIndexFrom(int from) {
+        return firstIndexAmong(IntStream.range(from, elementCount()), this::getElement, ElementType::isNote);
     }
 
     /**

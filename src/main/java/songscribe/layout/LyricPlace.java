@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.LyricMetrics;
@@ -38,6 +39,9 @@ import songscribe.engraving.LyricMetrics;
  * is one column, or a paired grace note and its host, which share the syllable that the grace note
  * holds. A grace note with no glissando, or with no column after it, is an ordinary note here, and
  * so is the note after it.
+ *
+ * <p>A place takes room in the lyric row when it holds lyric text, or when its column is a rest, because
+ * lyric text never stands under a rest. The room of a rest is its note column, its dots included.
  */
 sealed interface LyricPlace {
 
@@ -113,6 +117,51 @@ sealed interface LyricPlace {
         return null;
     }
 
+    /**
+     * Where a hyphen ends whose word has no next syllable yet.
+     *
+     * @param columns      the columns of a whole line, which must be solved
+     * @param openingIndex the column that the hyphen starts from
+     * @param startXSs     the X at which the hyphen starts
+     * @param note         a column behind the opening one, whose note waits for the next syllable
+     * @return the left edge of {@code note}. When a line of the lyrics starts at a rest in front of
+     *     {@code note}, the usual word gap left of that rest, so that the hyphen stays clear of the mark
+     *     under the rest; but never less than the width of one hyphen right of {@code startXSs}, so that
+     *     the hyphen stays clear of its syllable too
+     */
+    static double waitingHyphenEndXSs(
+        List<ElementColumn> columns, int openingIndex, double startXSs, ElementColumn note) {
+
+        var rest = startingRestBetween(columns, openingIndex, note);
+
+        if (rest == null) {
+            return note.getLeftEdgeXSs();
+        }
+
+        var widths = rest.lyricWidths();
+
+        return Math.max(rest.getLeftEdgeXSs() - widths.wordGapSs(), startXSs + widths.hyphenWidthSs());
+    }
+
+    /**
+     * @param end a column behind the one at {@code openingIndex}
+     * @return the first rest between the two at which a line of the lyrics starts; {@code null} when
+     *     there is none
+     */
+    static @Nullable ElementColumn startingRestBetween(
+        List<ElementColumn> columns, int openingIndex, ElementColumn end) {
+
+        for (var index = openingIndex + 1; columns.get(index) != end; index++) {
+            var column = columns.get(index);
+
+            if (column.isRest() && column.linePlace() == LinePlace.LINE_START) {
+                return column;
+            }
+        }
+
+        return null;
+    }
+
     static boolean canBearSyllableAt(List<ElementColumn> columns, int index) {
         var predecessor = index > 0 ? columns.get(index - 1).getElement() : null;
 
@@ -140,6 +189,10 @@ sealed interface LyricPlace {
         return textColumn().lyricSlot() instanceof ElementColumn.MeasuredSyllable;
     }
 
+    private boolean isRest() {
+        return textColumn().isRest();
+    }
+
     private boolean continuesWord() {
         return textColumn().getLyric() instanceof Lyric.Syllable syllable && syllable.end().continuesWord();
     }
@@ -150,16 +203,17 @@ sealed interface LyricPlace {
     }
 
     /**
-     * How far the lyric reaches left of the origin of the place's first column. Negative for a
-     * syllable narrower than its notehead, but never for a pair or for the "?" of a missing lyric, so
-     * a "?" makes no gap smaller than the gap is without it.
+     * How far the room of the place in the lyric row reaches left of the origin of the place's first
+     * column. Negative for a syllable narrower than its notehead, but never for a pair or for the "?" of
+     * a missing lyric, so a "?" makes no gap smaller than the gap is without it. It is 0 for a place that
+     * takes no room.
      */
     double leftReachSs(PairDistance pairDistance);
 
     /**
-     * How far the lyric reaches right of the origin of the place's last column. For a pair, this
-     * includes the least length of a melisma that the host ends. It is 0 for no text, and it can be 0
-     * for a syllable of a pair too.
+     * How far the room of the place in the lyric row reaches right of the origin of the place's last
+     * column. For a pair, this includes the least length of a melisma that the host ends. It is 0 for a
+     * place that takes no room, and it can be 0 for a syllable of a pair too.
      */
     double rightReachSs(PairDistance pairDistance);
 
@@ -184,11 +238,23 @@ sealed interface LyricPlace {
     /**
      * @param next the place directly after this one
      * @return the least distance from the origin of this place's last column to the origin of the first
-     *     column of {@code next} that keeps their lyrics apart, or 0 when they need none
+     *     column of {@code next} that keeps their lyrics apart, and that keeps the lyric text of one at
+     *     least {@link LyricWidths#wordGapSs} from the other when that is a rest; 0 when they need none,
+     *     as two places with no text do, also when one of them is a rest
      */
     default double minDistanceToSs(LyricPlace next) {
+        if (!textColumn().hasLyricText() && !next.textColumn().hasLyricText()) {
+            return 0;
+        }
+
         var rightReachSs = rightReachSs(PairDistance.SPACED);
         var leftReachSs = next.leftReachSs(PairDistance.SPACED);
+
+        if (isRest() || next.isRest()) {
+            var gapSs = Math.max(gapAfterSs(), textColumn().lyricWidths().wordGapSs());
+
+            return rightReachSs + gapSs + leftReachSs;
+        }
 
         if (!holdsSyllable() && !next.holdsSyllable()) {
             var bothMissing = textColumn().isLyricMissing() && next.textColumn().isLyricMissing();
@@ -288,6 +354,10 @@ sealed interface LyricPlace {
 
         @Override
         public double leftReachSs(PairDistance pairDistance) {
+            if (textColumn.isRest()) {
+                return -textColumn.getLeftExtentSs();
+            }
+
             if (!textColumn.hasLyricText()) {
                 return 0;
             }
@@ -299,6 +369,10 @@ sealed interface LyricPlace {
 
         @Override
         public double rightReachSs(PairDistance pairDistance) {
+            if (textColumn.isRest()) {
+                return textColumn.getRightExtentSs();
+            }
+
             return textColumn.hasLyricText()
                 ? (textColumn.getLyricTextWidthSs() + textColumn.getNoteheadWidthSs()) / 2
                 : 0;

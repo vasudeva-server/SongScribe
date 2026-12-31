@@ -45,6 +45,7 @@ import songscribe.ui.renderer.KeySignatureRenderer;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.LyricConnectorRenderer;
+import songscribe.ui.renderer.LyricLineBarIconRenderer;
 import songscribe.ui.renderer.LyricTextRenderer;
 import songscribe.ui.renderer.RoundStrokes;
 import songscribe.ui.renderer.ScoreColors;
@@ -272,6 +273,7 @@ class LineRenderer {
 
         AttachmentRenderer.render(invariants, frame, g2);
         LyricTextRenderer.render(invariants, frame, g2);
+        LyricLineBarIconRenderer.render(invariants, frame, g2);
     }
 
     /** @param g2 in view pixels, with no staff-space scale */

@@ -119,7 +119,9 @@ final class MeasureMapper {
 
         mapper.changes.reportTo(song);
 
-        return pairing.pendingMarks();
+        return pairing.pendingMarks(features.contains(SupportedFeature.END_LINE)
+            ? PendingMarks.LineStartMarks.STATED
+            : PendingMarks.LineStartMarks.NOT_STATED);
     }
 
     private static List<ChildSite> flatten(ScorePartwise.Part part) {

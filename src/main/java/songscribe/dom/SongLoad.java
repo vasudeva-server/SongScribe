@@ -96,6 +96,13 @@ public final class SongLoad {
      * @invariant no tuplet holds a bar, a repeat or a breath mark inside it, or a tempo change or a
      *     beat change after its first element, and the report has one entry for each that the load
      *     removed
+     * @invariant when {@code build} answers {@link PendingMarks.LineStartMarks#NOT_STATED}, one line of
+     *     the lyric text begins on each line behind the opening of the song that can hold a line start:
+     *     at the first note that can start one, or at the first of the rests with which the line leads up
+     *     to that note ({@link LineStarts#markDefaults})
+     * @invariant the line starts and the barlines in front of them are as {@link LineStarts} states,
+     *     and the report has no entry for a line start that the load added or dropped for that, nor for
+     *     a barline that it added
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
@@ -175,7 +182,7 @@ public final class SongLoad {
             TieLoadPass.run(song, marks.ties());
             SpanLoadPass.run(song, marks.beams());
             SpanLoadPass.run(song, marks.trills());
-            return new PlacedLoad(song);
+            return new PlacedLoad(song, marks.lineStartMarks());
         }
     }
 
@@ -183,7 +190,7 @@ public final class SongLoad {
      * A load in which every mark the file carried is placed or reported, and the repairs that remove
      * and replace elements have not run.
      */
-    private record PlacedLoad(Song song) {
+    private record PlacedLoad(Song song, PendingMarks.LineStartMarks lineStartMarks) {
 
         /**
          * The order has these reasons:
@@ -208,6 +215,11 @@ public final class SongLoad {
          *       or on a last element it replaces, is judged by the span sweep and reported.</li>
          *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
          *       first is removed and can leave a barline first.</li>
+         *   <li>The line starts are settled after the lyric stage, because they are judged by the
+         *       syllables that it leaves, and after every stage that removes an element, because a
+         *       removal can take the bar in front of a line start. They are settled before the
+         *       final accidental stamp, because the chain walk judges what stands behind a bar, and the
+         *       settlement adds barlines.</li>
          *   <li>The dynamics under a hairpin and the fermatas inside a tuplet are removed after every
          *       stage that removes or replaces an element, because such a change can move the ends of
          *       a hairpin or remove a tuplet, and a fermata stays when its tuplet is gone.</li>
@@ -227,6 +239,12 @@ public final class SongLoad {
             LyricLoadPass.repair(song);
             BreathMarkLoadPass.run(song);
             SongStartRule.removeLeadingBars(song);
+
+            if (lineStartMarks == PendingMarks.LineStartMarks.NOT_STATED) {
+                LineStarts.markDefaults(song);
+            }
+
+            LineStarts.settle(song.getLines(), LineStarts.Before.NONE, ElementSuccessors.none());
 
             for (var line : song.getLines()) {
                 SpanAttachmentRule.removeForbiddenAttachments(song, line);

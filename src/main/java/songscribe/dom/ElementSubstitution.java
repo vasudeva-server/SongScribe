@@ -28,9 +28,11 @@ import songscribe.dom.StaffElementRun.ElementRange;
  *
  * <p>The replaced element takes along what cannot stand without it: the breath mark behind it,
  * unless the new element is a duration element, and the grace note paired with it, unless the new
- * element is a pitched note. When the new element is then a repeat directly beside its opposite,
- * the two become one {@link ElementType#REPEAT_LEFT_RIGHT}
- * ({@link StaffElementRun#joinedRepeatIndex}). At most one pair joins.
+ * element is a pitched note. A grace note that starts a line of the lyric text takes along the bar
+ * that a deletion of the grace note takes ({@link StaffElementRun#effectiveRange}). When the new
+ * element is then a repeat directly beside its opposite, the two become one
+ * {@link ElementType#REPEAT_LEFT_RIGHT} ({@link StaffElementRun#joinedRepeatIndex}). At most one
+ * pair joins.
  *
  * <p>The joined repeat keeps the annotation of the repeat that already stood on the line. It takes
  * the annotation of the new element only when that repeat has none.
@@ -88,7 +90,7 @@ public final class ElementSubstitution {
 
         var takenRange = takenRange(line, index, newElement.getType());
         var begin = takenRange.begin();
-        takenGraceNote = begin < index ? line.getElement(begin) : null;
+        takenGraceNote = begin < index ? line.getElement(index - 1) : null;
         takenBreathMark = takenRange.end() > index ? line.getElement(takenRange.end()) : null;
 
         var projectedSong = ProjectedSong.asItStands(line.getSong());
@@ -99,7 +101,7 @@ public final class ElementSubstitution {
 
         if (neighborIndex == null) {
             join = null;
-            projectedEdit = ProjectedEdit.substituted(line, takenRange, newElement, projectedSong);
+            projectedEdit = ProjectedEdit.substituted(line, takenRange, newElement, projectedSong).settled();
             return;
         }
 
@@ -109,18 +111,22 @@ public final class ElementSubstitution {
 
         join = Join.of(projectedLine, neighborIndex, newElement);
         joinOn(projectedLine, join);
-        projectedEdit = ProjectedEdit.substituted(line, joinedRange, join.sign(), projectedSong);
+        projectedEdit = ProjectedEdit.substituted(line, joinedRange, join.sign(), projectedSong).settled();
     }
 
     private static ElementRange takenRange(Line line, int index, ElementType newType) {
         var takesGraceNote = line.isPairedGraceNoteTarget(index) && !newType.isPitchedNote();
         var takesBreathMark = line.isBreathMarkAt(index + 1) && !newType.isDuration();
+        var begin = takesGraceNote
+            ? line.effectiveRange(ElementRange.single(index - 1)).range().begin()
+            : index;
 
-        return new ElementRange(takesGraceNote ? index - 1 : index, takesBreathMark ? index + 1 : index);
+        return new ElementRange(begin, takesBreathMark ? index + 1 : index);
     }
 
     /**
-     * The line that {@link #make} leaves, where one element stands in the place of one range.
+     * The line when the edit that calls {@link #make} closes, where one element stands in the place of
+     * one range.
      */
     public ProjectedEdit projectedEdit() {
         return projectedEdit;
@@ -131,9 +137,13 @@ public final class ElementSubstitution {
      *
      * @return the index of the element that now stands in the place: the joined repeat, or the new
      *     element when nothing joined
-     * @effects the line is as {@link #projectedEdit} states, and one undo of the bracket restores it
+     * @effects when the bracket closes, the line is as {@link #projectedEdit} states, with the line
+     *     starts and the barlines in front of them settled ({@link LineStarts}), and one undo of the
+     *     bracket restores it
      * @effects the change report has an entry for each attachment of the replaced element that the
      *     new element or the joined repeat cannot hold
+     * @effects the change report has an entry when the replacement removes the glissando into the
+     *     replaced element
      */
     public int make() {
         var song = line.getSong();
@@ -159,7 +169,9 @@ public final class ElementSubstitution {
 
     private void replaceOn(EditableRun run) {
         // Before the replacement, which would separate the pair and so end a word on the syllable
-        // of the grace note. A deletion closes the word up instead.
+        // of the grace note. A deletion closes the word up instead. An ending whose barline goes with
+        // the grace note moves to the replaced element, so the replacement still judges it with the new
+        // element in place.
         if (takenGraceNote != null) {
             delete(run, takenGraceNote);
         }

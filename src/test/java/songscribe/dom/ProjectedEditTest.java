@@ -21,7 +21,10 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
@@ -36,6 +39,8 @@ import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.FragmentPasteFactory.captured;
+import static songscribe.dom.FragmentPasteFactory.readyPaste;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
@@ -45,6 +50,7 @@ import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -57,7 +63,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * cannot disagree about a note. A projected walk, taken before anything commits, is compared
  * against the same edit committed for real, over every note: one the projection restamped holds
  * the state it predicted, and every other note keeps the state it had. The projected lyrics are
- * compared in the same way, and so are the notes that a beam joins.
+ * compared in the same way, and so are the notes that a beam joins, the line starts, the barlines in
+ * front of them, and the places where a span or a glissando stands.
  */
 class ProjectedEditTest extends UnitTest {
 
@@ -68,6 +75,8 @@ class ProjectedEditTest extends UnitTest {
 
     /** The index of the first note of the beam of each {@link BeamCase}. */
     private static final int FIRST_BEAMED = 1;
+
+    private static final int SECOND_LINE = 1;
 
     /** A song, the projected edit, and the same edit committed through the live route. */
     private record Fixture(Song song, ProjectedEdit edit, Runnable land) {}
@@ -110,7 +119,7 @@ class ProjectedEditTest extends UnitTest {
     void testAnInsertedNoteIsDecidedBeforeItLandsAsTheChainWalkWillDecideIt(DecidedCase testCase) {
         var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(0);
         var inserted = testCase.inserted().get();
-        var edit = ProjectedEdit.inserting(line, line.elementCount(), List.of(inserted));
+        var edit = ProjectedEdit.inserting(line, line.elementCount(), List.of(inserted)).settled();
 
         assertThat(edit.decidedFor(inserted).sounding()).isEqualTo(testCase.expected());
     }
@@ -151,10 +160,10 @@ class ProjectedEditTest extends UnitTest {
         }
     }
 
-    private record LyricsFixture(Song song, ProjectedSong projectedSong, Runnable land) {
+    private record LyricsFixture(Song song, SettledSong settledSong, Runnable land) {
 
         static LyricsFixture of(Song song, ProjectedEdit edit, Runnable land) {
-            return new LyricsFixture(song, edit.projectedSong(), land);
+            return new LyricsFixture(song, edit.settledSong(), land);
         }
     }
 
@@ -163,9 +172,9 @@ class ProjectedEditTest extends UnitTest {
     void testTheProjectedLyricsAreTheOnesThatTheEditLeavesOnEveryLine(LyricsCase testCase) {
         var fixture = testCase.arrange().get();
         var song = fixture.song();
-        var projectedSong = fixture.projectedSong();
+        var settledSong = fixture.settledSong();
         var projected = song.getLines().stream()
-            .map(line -> lyricsOf(projectedSong.projectedLine(line)))
+            .map(line -> lyricsOf(settledSong.projectedLine(line)))
             .toList();
 
         song.withModification(fixture.land());
@@ -237,6 +246,10 @@ class ProjectedEditTest extends UnitTest {
             new BeamCase("a click that replaces a quaver with a quaver", 3,
                 line -> click(line, second, ElementType.QUAVER)),
             new BeamCase("a change of all the notes to crotchets", 3, ProjectedEditTest::beamToCrotchets),
+            new BeamCase("a change that shortens the beam to a new quaver", 3,
+                line -> replacement(line, new TreeMap<>(Map.of(second, quaver(), third, crotchet())))),
+            new BeamCase("a paste with nothing left to land over a middle note", 3,
+                line -> pasteOfNothingOver(line, second)),
             new BeamCase("a quaver inserted inside", 3, line -> insertion(line, second, quaver())),
             new BeamCase("a rest inserted inside", 3, line -> insertion(line, second, crotchetRest())),
             new BeamCase("a paste inside", 3, line -> pasteOfOneQuaver(line, second)));
@@ -244,7 +257,8 @@ class ProjectedEditTest extends UnitTest {
 
     private static BeamFixture deletion(Line line, ElementRange range) {
         return new BeamFixture(
-            ProjectedEdit.replacing(line, range, List.of()), () -> line.deleteRange(line.effectiveRange(range)));
+            ProjectedEdit.replacing(line, range, List.of()).settled(),
+            () -> line.deleteRange(line.effectiveRange(range)));
     }
 
     private static BeamFixture click(Line line, int index, ElementType type) {
@@ -261,22 +275,219 @@ class ProjectedEditTest extends UnitTest {
             crotchets.put(index, StaffElement.convertedFrom(ElementType.CROTCHET, line.getElement(index)));
         }
 
+        return replacement(line, crotchets);
+    }
+
+    private static BeamFixture replacement(Line line, SortedMap<Integer, StaffElement> newElements) {
         return new BeamFixture(
-            ProjectedEdit.substituting(line, crotchets),
-            () -> line.replace(new ElementChange.Replacement(line, crotchets)));
+            ProjectedEdit.substituting(line, newElements).settled(),
+            () -> line.replace(new ElementChange.Replacement(line, new TreeMap<>(newElements))));
     }
 
     private static BeamFixture insertion(Line line, int index, StaffElement inserted) {
         var run = List.of(inserted);
 
-        return new BeamFixture(ProjectedEdit.inserting(line, index, run), () -> line.insertRun(index, run));
+        return new BeamFixture(ProjectedEdit.inserting(line, index, run).settled(), () -> line.insertRun(index, run));
     }
 
     private static BeamFixture pasteOfOneQuaver(Line line, int index) {
-        var fragment = FragmentPasteFactory.captured(lineOfQuavers(1), ElementRange.single(0));
-        var paste = FragmentPasteFactory.readyPaste(fragment, line, index);
+        var fragment = captured(lineOfQuavers(1), ElementRange.single(0));
+        var paste = readyPaste(fragment, line, index);
 
         return new BeamFixture(paste.projectedEdit(), paste::land);
+    }
+
+    /** The fragment is a key change to the key that the line is in, with its barline. */
+    private static BeamFixture pasteOfNothingOver(Line line, int index) {
+        var source = compactSong(
+            Key.ONE_SHARP, OTHER + " | K:" + Key.NO_ACCIDENTALS.name() + " " + OTHER).getLine(0);
+        var fragment = captured(source, new ElementRange(1, 2));
+        var replaced = line.effectiveRange(ElementRange.single(index));
+        var paste = readyPaste(fragment, line, new StaffElementRun.InsertionTarget.Replacing(replaced));
+
+        return new BeamFixture(paste.projectedEdit(), paste::land);
+    }
+
+    /**
+     * A song, what an edit leaves of it, and the same edit through the live route.
+     *
+     * @param inserted the elements that the edit puts in the song
+     */
+    private record SettledFixture(
+        Song song, SettledSong settledSong, List<StaffElement> inserted, List<AccidentalChain.Restamp> walk,
+        Runnable land
+    ) {
+
+        static SettledFixture of(Song song, ProjectedEdit edit, Runnable land) {
+            return new SettledFixture(song, edit.settledSong(), edit.inserted(), edit.walk(), land);
+        }
+
+        static SettledFixture ofToggle(Song song, LineStartToggle toggle) {
+            var settledSong = toggle.settledSong();
+
+            return new SettledFixture(song, settledSong, List.of(), settledSong.walk(), toggle::make);
+        }
+    }
+
+    /**
+     * An edit of a song that holds line starts.
+     *
+     * @param expected             the song when the edit closes, in the notation of
+     *                             {@link LineStartNotation}
+     * @param bringsAccidentalBack whether a barline that the song adds gives a note behind it an
+     *                             accidental to write
+     */
+    private record SettledCase(
+        String description, Supplier<SettledFixture> arrange, List<String> expected, boolean bringsAccidentalBack
+    ) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("settledCases")
+    void testThePreviewHoldsTheLineStartsTheBarlinesTheAccidentalsAndTheSpansThatTheEditLeaves(SettledCase testCase) {
+        var fixture = testCase.arrange().get();
+        var song = fixture.song();
+        var walk = fixture.walk();
+        var projectedLines = song.getLines().stream().map(fixture.settledSong()::projectedLine).toList();
+        var projected = projectedLines.stream().map(LineStartNotation::notation).toList();
+        var projectedSpanInteriors = projectedLines.stream().map(ProjectedEditTest::spanInteriorsOf).toList();
+
+        assertThat(projected).isEqualTo(testCase.expected());
+        assertThat(walk.stream().anyMatch(restamp -> restamp.state().type() == ChainedAccidental.ChainType.REPETITION))
+            .isEqualTo(testCase.bringsAccidentalBack());
+
+        assertWalkAgreesWithLanding(song, fixture.inserted(), walk, fixture.land());
+
+        assertThat(LineStartNotation.notation(song)).isEqualTo(testCase.expected());
+        assertThat(projectedSpanInteriors)
+            .isEqualTo(song.getLines().stream().map(ProjectedEditTest::spanInteriorsOf).toList());
+    }
+
+    /** For each index of {@code run}, whether a barline there would end a span or a glissando. */
+    private static List<Boolean> spanInteriorsOf(StaffElementRun run) {
+        return IntStream.range(0, run.elementCount()).mapToObj(run::breaksSpanWithBarlineAt).toList();
+    }
+
+    static Stream<SettledCase> settledCases() {
+        return Stream.of(
+            new SettledCase("a rest inserted in front of a line start takes the line start",
+                ProjectedEditTest::restBeforeLineStart,
+                List.of("*N=a 3=b", "*R 3=c N=d", "R N"), false),
+            new SettledCase("a rest pasted in front of a line start takes the line start",
+                ProjectedEditTest::pastedRestBeforeLineStart,
+                List.of("*N=a 3=b", "*R 3=c N=d", "R N"), false),
+            new SettledCase("a line start that moves from a rest to its syllable gets a barline",
+                () -> toggled(1, "*N=a 3s=b", "*R 3=c N=d"),
+                List.of("*N=a 3=b", "R | *3=c N=d"), false),
+            new SettledCase("a new line start gets a barline, and its note writes the sharp in force again behind it",
+                () -> toggled(2, "*N=a 3s=b 3=c N=d"),
+                List.of("*N=a 3=b | *3=c N=d"), true),
+            new SettledCase("the first note of the song deleted, so the next one opens it",
+                ProjectedEditTest::firstSyllableDeleted,
+                List.of("*3 3=b N=c", "N"), false),
+            new SettledCase("a note with no lyric pasted over the first note of the song opens it",
+                ProjectedEditTest::noteOverFirstSyllable,
+                List.of("*N 3 3=b N=c", "N"), false),
+            new SettledCase("a triplet that begins with a rest pasted in front of a line start keeps its bracket",
+                () -> spanPastedBeforeLineStart(
+                    "R N N", new ElementRange(0, 2), (line, range) -> tripletOver(line, range, NoteValue.QUARTER)),
+                List.of("*N=a N=b | *R N N N=c N=d", "R N N"), false),
+            new SettledCase("an ending that begins with a rest pasted in front of a line start keeps its brackets",
+                () -> spanPastedBeforeLineStart("|: N R N :| N", new ElementRange(2, 5), SpanFactory::endingOver),
+                List.of("*N=a N=b | R N :| *N N=c N=d", "|: N R N :| N"), false),
+            new SettledCase("the second note of a beam replaced by another quaver keeps the beam",
+                () -> substitutionInSpan(
+                    "*Q=a Q=b N=c", line -> beamOver(line, new ElementRange(0, 1)), 1, ElementType.QUAVER),
+                List.of("*Q=a Q=b N=c"), false),
+            new SettledCase("the third note of a triplet replaced by a crotchet ends the triplet",
+                () -> substitutionInSpan(
+                    "*Q=a Q=b Q=c N=d",
+                    line -> tripletOver(line, new ElementRange(0, 2), NoteValue.EIGHTH), 2, ElementType.CROTCHET),
+                List.of("*Q=a Q=b N=c N=d"), false));
+    }
+
+    private static final String[] LINE_START_BEHIND_A_SHARP = {"*N=a 3s=b", "*3=c N=d", "R N"};
+
+    private static SettledFixture restBeforeLineStart() {
+        var song = LineStartNotation.song(LINE_START_BEHIND_A_SHARP);
+        var line = song.getLine(SECOND_LINE);
+        var inserted = LineStartNotation.elements("R");
+
+        return SettledFixture.of(
+            song, ProjectedEdit.inserting(line, 0, inserted).settled(), () -> line.insertRun(0, inserted));
+    }
+
+    private static SettledFixture pastedRestBeforeLineStart() {
+        var song = LineStartNotation.song(LINE_START_BEHIND_A_SHARP);
+        var restLine = song.getLine(song.lineCount() - 1);
+
+        return pasteFixture(readyPaste(
+            captured(restLine, ElementRange.single(0)), song.getLine(SECOND_LINE), 0), song);
+    }
+
+    /** @param index an index on the last line, where the line start is toggled */
+    private static SettledFixture toggled(int index, String... lines) {
+        var song = LineStartNotation.song(lines);
+
+        return SettledFixture.ofToggle(
+            song, new LineStartToggle(LyricPosition.at(song.getLines().getLast(), index)));
+    }
+
+    private static final String[] SHARP_BEHIND_THE_FIRST_SYLLABLE = {"*N=a 3s 3=b N=c", "N"};
+
+    private static SettledFixture firstSyllableDeleted() {
+        var song = LineStartNotation.song(SHARP_BEHIND_THE_FIRST_SYLLABLE);
+        var line = song.getLine(0);
+        var first = ElementRange.single(0);
+
+        return SettledFixture.of(
+            song, ProjectedEdit.replacing(line, first, List.of()).settled(),
+            () -> line.deleteRange(line.effectiveRange(first)));
+    }
+
+    private static SettledFixture noteOverFirstSyllable() {
+        var song = LineStartNotation.song(SHARP_BEHIND_THE_FIRST_SYLLABLE);
+        var line = song.getLine(0);
+        var first = ElementRange.single(0);
+        var fragment = captured(song.getLine(SECOND_LINE), first);
+
+        return pasteFixture(
+            readyPaste(fragment, line, new StaffElementRun.InsertionTarget.Replacing(line.effectiveRange(first))), song);
+    }
+
+    /**
+     * @param source the line that the span is copied from
+     * @param range  the range of the span, which is what is copied
+     */
+    private static SettledFixture spanPastedBeforeLineStart(
+        String source, ElementRange range, BiFunction<Line, ElementRange, Span<?>> spanOver) {
+
+        var song = LineStartNotation.song("*N=a N=b | *N=c N=d", source);
+        var sourceLine = song.getLine(SECOND_LINE);
+        var lineStartIndex = 3;
+        addWithoutTracking(song, () -> spanOver.apply(sourceLine, range));
+
+        return pasteFixture(readyPaste(captured(sourceLine, range), song.getLine(0), lineStartIndex), song);
+    }
+
+    private static SettledFixture substitutionInSpan(
+        String notation, Function<Line, Span<?>> spanOn, int index, ElementType newType) {
+
+        var song = LineStartNotation.song(notation);
+        var line = song.getLine(0);
+        addWithoutTracking(song, () -> spanOn.apply(line));
+        var substitution = new ElementSubstitution(
+            line, index, StaffElement.convertedFrom(newType, line.getElement(index)));
+
+        return SettledFixture.of(song, substitution.projectedEdit(), substitution::make);
+    }
+
+    private static SettledFixture pasteFixture(FragmentPaste paste, Song song) {
+        return SettledFixture.of(song, paste.projectedEdit(), paste::land);
     }
 
     private record TerminalSubstitutionCase(TerminalType current, TerminalType incoming) {}
@@ -298,7 +509,7 @@ class ProjectedEditTest extends UnitTest {
         var newElements = new TreeMap<Integer, StaffElement>();
         newElements.put(line.elementCount() - 1, newBar);
 
-        var projectedLine = ProjectedEdit.substituting(line, newElements).projectedLine();
+        var projectedLine = ProjectedEdit.substituting(line, newElements).settled().projectedLine();
 
         song.withModification(() -> line.replace(new ElementChange.Replacement(line, newElements)));
 
@@ -344,7 +555,7 @@ class ProjectedEditTest extends UnitTest {
         var run = List.of(inserted);
 
         return LyricsFixture.of(
-            song, ProjectedEdit.inserting(line, SECOND_NOTE, run), () -> line.insertRun(SECOND_NOTE, run));
+            song, ProjectedEdit.inserting(line, SECOND_NOTE, run).settled(), () -> line.insertRun(SECOND_NOTE, run));
     }
 
     private static LyricsFixture restAt(int index) {
@@ -362,7 +573,7 @@ class ProjectedEditTest extends UnitTest {
         var replaced = ElementRange.single(0);
         var pasted = List.<StaffElement>of(syllable("c", SyllableEnd.WORD_END));
 
-        return LyricsFixture.of(song, ProjectedEdit.replacing(line, replaced, pasted), () -> {
+        return LyricsFixture.of(song, ProjectedEdit.replacing(line, replaced, pasted).settled(), () -> {
             line.deleteRange(line.effectiveRange(replaced));
             line.insertRun(0, pasted);
         });
@@ -376,7 +587,7 @@ class ProjectedEditTest extends UnitTest {
         var inserted = List.<StaffElement>of(crotchet());
 
         return LyricsFixture.of(
-            song, ProjectedEdit.inserting(line, line.elementCount(), inserted),
+            song, ProjectedEdit.inserting(line, line.elementCount(), inserted).settled(),
             () -> line.insertRun(line.elementCount(), inserted));
     }
 
@@ -390,23 +601,21 @@ class ProjectedEditTest extends UnitTest {
         }
 
         return LyricsFixture.of(
-            song, ProjectedEdit.substituting(line, minims),
+            song, ProjectedEdit.substituting(line, minims).settled(),
             () -> line.replace(new ElementChange.Replacement(line, minims)));
     }
 
     private static LyricsFixture gracePairInWord() {
         var song = songWithWord();
         var line = song.getLine(0);
-        var grace = graceQuaver();
         var host = crotchet();
-        var insertion = line.insertProvisionally(SECOND_NOTE, grace);
+        var insertion = line.insertProvisionally(SECOND_NOTE, graceQuaver());
 
-        return LyricsFixture.of(song, insertion.projectedPairing(host), () -> {
-            insertion.commit();
+        return LyricsFixture.of(song, insertion.projectedPairing(host), () -> insertion.pairWith(() -> {
             line.insertRun(SECOND_NOTE + 1, List.of(host));
-            line.write(grace, new ElementWrite.SetSlide(Slide.GLISSANDO));
-            line.normalizeGracePair(SECOND_NOTE);
-        });
+
+            return host;
+        }));
     }
 
     private static LyricsFixture syllableInMelisma() {
@@ -424,21 +633,21 @@ class ProjectedEditTest extends UnitTest {
         return Stream.of(
             new NextLineCase("an edited line that is the last",
                 () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER),
-                line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F))), null),
+                line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F))).settled(), null),
             new NextLineCase("a following line that inherits the key the edit moves the edited line to",
                 () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER, String.valueOf(OTHER)),
                 line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F)))
-                    .movingLineKeyTo(Key.ONE_SHARP),
+                    .movingLineKeyTo(Key.ONE_SHARP).settled(),
                 Key.ONE_SHARP),
             new NextLineCase("a following line that inherits the key a fragment ends the edited line in",
                 () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER, String.valueOf(OTHER)),
                 line -> ProjectedEdit.inserting(line, line.elementCount(), List.of(
-                    singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP))),
+                    singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP))).settled(),
                 Key.ONE_SHARP),
             new NextLineCase("a following line with a key of its own",
                 () -> songWithKeyedSecondLine(Key.ONE_FLAT, F + " " + OTHER, String.valueOf(OTHER)),
                 line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F)))
-                    .movingLineKeyTo(Key.ONE_SHARP),
+                    .movingLineKeyTo(Key.ONE_SHARP).settled(),
                 Key.ONE_FLAT)
         );
     }
@@ -488,7 +697,7 @@ class ProjectedEditTest extends UnitTest {
         var line = song.getLine(1);
         var inserted = List.<StaffElement>of(StaffElementFactory.note(F));
 
-        return new Fixture(song, ProjectedEdit.inserting(line, 0, inserted), () -> line.insertRun(0, inserted));
+        return new Fixture(song, ProjectedEdit.inserting(line, 0, inserted).settled(), () -> line.insertRun(0, inserted));
     }
 
     private static Fixture replacementCase() {
@@ -498,7 +707,7 @@ class ProjectedEditTest extends UnitTest {
         var noteBehindTheBarline = 2;
 
         return new Fixture(song,
-            ProjectedEdit.replacing(line, ElementRange.single(noteBehindTheBarline), List.of(keyChange)),
+            ProjectedEdit.replacing(line, ElementRange.single(noteBehindTheBarline), List.of(keyChange)).settled(),
             () -> line.setElement(noteBehindTheBarline, keyChange));
     }
 
@@ -515,7 +724,7 @@ class ProjectedEditTest extends UnitTest {
             StaffElementFactory.keyChange(Key.ONE_SHARP), StaffElementFactory.note(F, Accidental.NATURAL));
 
         return new Fixture(song,
-            ProjectedEdit.inserting(line, 1, fragment),
+            ProjectedEdit.inserting(line, 1, fragment).settled(),
             () -> line.insertRun(1, fragment));
     }
 
@@ -531,7 +740,7 @@ class ProjectedEditTest extends UnitTest {
         var fragment = List.<StaffElement>of(StaffElementFactory.note(F), StaffElementFactory.note(OTHER));
 
         return new Fixture(song,
-            ProjectedEdit.inserting(line, 0, fragment).movingLineKeyTo(Key.ONE_SHARP),
+            ProjectedEdit.inserting(line, 0, fragment).movingLineKeyTo(Key.ONE_SHARP).settled(),
             () -> {
                 line.setKey(Key.ONE_SHARP);
                 line.insertRun(0, fragment);
@@ -550,7 +759,7 @@ class ProjectedEditTest extends UnitTest {
         var emptied = ElementRange.single(0);
 
         return new Fixture(song,
-            ProjectedEdit.replacing(line, emptied, List.of()).movingLineKeyTo(Key.ONE_SHARP),
+            ProjectedEdit.replacing(line, emptied, List.of()).movingLineKeyTo(Key.ONE_SHARP).settled(),
             () -> {
                 line.setKey(Key.ONE_SHARP);
                 line.removeRange(emptied);
@@ -567,6 +776,6 @@ class ProjectedEditTest extends UnitTest {
         var fragment = List.<StaffElement>of(
             singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP));
 
-        return new Fixture(song, ProjectedEdit.inserting(line, 1, fragment), () -> line.insertRun(1, fragment));
+        return new Fixture(song, ProjectedEdit.inserting(line, 1, fragment).settled(), () -> line.insertRun(1, fragment));
     }
 }

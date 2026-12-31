@@ -126,6 +126,13 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
+    static RecordedChange glissandoRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.GLISSANDOS_REMOVED,
+            ChangeReason.General.GLISSANDO_NO_SECOND_NOTE,
+            ChangeLines.on(line));
+    }
+
     static RecordedChange graceGlissandoRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GLISSANDOS_REMOVED,

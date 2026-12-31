@@ -25,15 +25,14 @@ import songscribe.ui.UIUtils;
 
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 
 /**
- * Records the beeps of a text filter, and keeps them from sounding on the computer that runs the
- * tests. It acts only on the thread that opened it, so open, use and close it on the thread that
- * edits the text.
+ * Records the beeps of the code under test, and keeps them from sounding on the computer that runs
+ * the tests. It acts only on the thread that opened it, so open, use and close it on the thread that
+ * runs that code.
  */
-final class RecordedBeep implements AutoCloseable {
+public final class RecordedBeep implements AutoCloseable {
 
     private static final String BEEP_METHOD = "beep";
 
@@ -51,7 +50,12 @@ final class RecordedBeep implements AutoCloseable {
 
     /** Counts the beeps since the start or the last {@link #forget}. */
     void assertSignal(EditFilter.Signal expected) {
-        utils.verify(UIUtils::beep, expected == EditFilter.Signal.BEEP ? times(1) : never());
+        assertCount(expected == EditFilter.Signal.BEEP ? 1 : 0);
+    }
+
+    /** Counts the beeps since the start or the last {@link #forget}. */
+    public void assertCount(int expected) {
+        utils.verify(UIUtils::beep, times(expected));
     }
 
     @Override

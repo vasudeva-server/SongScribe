@@ -306,6 +306,29 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
         }
     }
 
+    /** Sets whether a line of the lyric text begins at a note, a grace note or a rest. */
+    public static final class SetLinePlace extends ElementWrite<DottableElement> {
+        private final LinePlace place;
+
+        public SetLinePlace(LinePlace place) {
+            this.place = place;
+        }
+
+        LinePlace place() {
+            return place;
+        }
+
+        @Override
+        public ElementField field() {
+            return ElementField.LINE_PLACE;
+        }
+
+        @Override
+        void applyTo(DottableElement element) {
+            element.setLinePlace(place);
+        }
+    }
+
     /**
      * Gives a note or a rest a number of augmentation dots.
      */
@@ -416,6 +439,14 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
             this.lyric = lyric;
         }
 
+        Script script() {
+            return script;
+        }
+
+        Lyric lyric() {
+            return lyric;
+        }
+
         @Override
         public ElementField field() {
             return ElementField.LYRIC;
@@ -433,6 +464,10 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
         public RemoveLyric(Script script) {
             this.script = script;
+        }
+
+        Script script() {
+            return script;
         }
 
         @Override

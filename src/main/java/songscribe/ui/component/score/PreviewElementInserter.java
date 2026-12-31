@@ -84,7 +84,7 @@ final class PreviewElementInserter {
         var insertionIndex = click.insertionIndex();
         var replacement =
             StaffElement.convertedFrom(click.previewElement().getType(), line.getElement(insertionIndex));
-        var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement)));
+        var edit = ProjectedEdit.substituting(line, new TreeMap<>(Map.of(insertionIndex, replacement))).settled();
 
         if (!fits(lineComponent, edit, FitRefusals.elementDoesNotFitAlert(replacement.getType().kind()))) {
             return;
@@ -128,9 +128,9 @@ final class PreviewElementInserter {
         var line = click.line();
         var insertionIndex = click.insertionIndex();
         var previewElement = click.previewElement();
-        var inserting = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement));
+        var inserting = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement)).settled();
         var projectedLine = inserting.projectedLine();
-        var joinedRepeatIndex = projectedLine.joinedRepeatIndex(insertionIndex);
+        var joinedRepeatIndex = projectedLine.joinedRepeatIndex(inserting.settledIndex());
 
         if (joinedRepeatIndex != null) {
             var neighborIndex = line.getElementIndex(projectedLine.getElement(joinedRepeatIndex));
@@ -172,9 +172,9 @@ final class PreviewElementInserter {
         var noRoom = new FitRefusals.EditedLineFullAlert(
             Strings.ALERT_TITLE_GRACE_NOTE_ERROR, LocalizedMessage.of(Strings.ERROR_GRACE_NOTE_NO_ROOM));
 
-        return accept(
-            lineComponent, ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)),
-            previewNote, noRoom);
+        var edit = ProjectedEdit.inserting(click.line(), click.insertionIndex(), List.of(previewNote)).settled();
+
+        return accept(lineComponent, edit, previewNote, noRoom);
     }
 
     static @Nullable AcceptedInsertion<NoteElement> acceptHost(
@@ -199,7 +199,7 @@ final class PreviewElementInserter {
         }
 
         return new AcceptedInsertion<>(
-            lineComponent.getScoreView().editMode(), edit.line(), edit.index(), element);
+            lineComponent.getScoreView().editMode(), edit.line(), edit.landingIndex(), element);
     }
 
     /**

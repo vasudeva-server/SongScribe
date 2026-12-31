@@ -40,15 +40,18 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
+import songscribe.dom.Ss;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
 import songscribe.layout.DecorationLayout;
 import songscribe.layout.DecorationLayouts;
+import songscribe.layout.LineStartMarkLayout;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.renderer.ScoreColors;
 
@@ -74,7 +77,8 @@ import static songscribe.e2e.ScoreDriver.THIRD_LINE;
  * <p>
  * The marks that differ from an ordinary decoration: a tie is drawn by two lines, a grace note's
  * glissando refuses a selection, and a lyric takes a click in note input. Delete erases a selected
- * lyric's syllable and keeps its note.
+ * lyric's syllable and keeps its note. Slash starts and stops a line of the lyrics at a selected
+ * lyric, note or rest.
  */
 class ScoreMarkSelectionTest extends E2ETest {
 
@@ -468,6 +472,137 @@ class ScoreMarkSelectionTest extends E2ETest {
 
         undo.undo();
         assertThat(lyrics.lyricNotationOfElement(note)).as("Undo puts the syllable back").isEqualTo(before);
+    }
+
+    @Test
+    void testSlashWithALyricSelectedStartsALineAndDrawsItsMarkAndUndoRestoresTheLine() {
+        var fixture = SongFixture.LYRIC_LINE_STARTS;
+        score.loadFixture(fixture);
+        var cleanTitle = undo.cleanTitle();
+        var before = lyrics.lineStartNotation();
+        var note = fixture.at(Place.THIRD_NOTE_OF_SECOND_LINE);
+        assertThat(hasLineStartMark(note)).as("the note has no mark").isFalse();
+        hitRegions.selectDecoration(SECOND_LINE, hitRegions.lyricTarget(note, Script.LATIN));
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as("a line starts at the selected syllable, behind a barline")
+            .containsExactly(before.getFirst(), "*N=five N=six | *N=seven N=eight F");
+        var noteBehindBarline = new ElementLocation(SECOND_LINE, note.elementIndex() + 1);
+        assertThat(hasLineStartMark(noteBehindBarline)).as("the mark is drawn in its color").isTrue();
+
+        undo.undo();
+
+        assertThat(lyrics.lineStartNotation()).as("one Undo restores the line").isEqualTo(before);
+        assertThat(hasLineStartMark(note)).as("the mark goes").isFalse();
+        undo.assertUnmodified(cleanTitle, "after Undo");
+    }
+
+    @Test
+    void testSlashWithANoteSelectedStartsALineAndASecondSlashStopsIt() {
+        var fixture = SongFixture.LYRIC_LINE_STARTS;
+        score.loadFixture(fixture);
+        var before = lyrics.lineStartNotation();
+        score.selectNote(fixture.at(Place.THIRD_NOTE_OF_SECOND_LINE));
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as(
+                "a line starts at the selected note, behind a barline")
+            .containsExactly(before.getFirst(), "*N=five N=six | *N=seven N=eight F");
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as("the note stays selected, and its line start " +
+                "goes")
+            .isEqualTo(before);
+    }
+
+    @Test
+    void testSlashWithALyricSelectedInNoteInputStartsALineAndASecondSlashStopsIt() {
+        var fixture = SongFixture.LYRIC_LINE_STARTS;
+        score.loadFixture(fixture);
+        var before = lyrics.lineStartNotation();
+        var lyric = hitRegions.lyricTarget(
+            fixture.at(Place.THIRD_NOTE_OF_SECOND_LINE),
+            Script.LATIN
+        );
+        score.enterEditMode();
+        app.clickAt(hitRegions.screenPointOf(SECOND_LINE, lyric));
+        assertThat(hitRegions.selectedTarget()).as("the click selects the lyric").isEqualTo(lyric);
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as(
+                "a line starts at the selected lyric, behind a barline")
+            .containsExactly(before.getFirst(), "*N=five N=six | *N=seven N=eight F");
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as(
+            "the lyric stays selected, and its line start goes").isEqualTo(before);
+    }
+
+    @Test
+    void testSlashWithARestSelectedStopsTheLineThatStartsThereAndASecondSlashStartsIt() {
+        var fixture = SongFixture.LYRIC_LINE_START_AT_REST;
+        score.loadFixture(fixture);
+        var before = lyrics.lineStartNotation();
+        var rest = fixture.at(Place.LINE_START_REST);
+        var noteAfterRest = fixture.at(Place.NOTE_AFTER_LINE_START_REST);
+        assertThat(hasLineStartMarkUnder(rest, noteAfterRest)).as("the starting rest has the mark").isTrue();
+        assertThat(hasLineStartMark(noteAfterRest)).as("the syllable behind it has none").isFalse();
+        score.selectNote(rest);
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as("the line start goes, and its barline with it")
+            .containsExactly("*R N=one N=two R N=strengths R N=stretched F");
+        assertThat(hasLineStartMarkUnder(oneElementBefore(rest), oneElementBefore(noteAfterRest)))
+            .as("the mark goes").isFalse();
+
+        app.pressShortcut(AppDriver.actions().lineStartAction);
+
+        assertThat(lyrics.lineStartNotation()).as("the rest stays selected, and the line starts there again")
+            .isEqualTo(before);
+        assertThat(hasLineStartMarkUnder(rest, noteAfterRest)).as("the mark is back under the rest").isTrue();
+    }
+
+    private static ElementLocation oneElementBefore(ElementLocation location) {
+        return new ElementLocation(location.lineIndex(), location.elementIndex() - 1);
+    }
+
+    /** Whether the color of the mark is in the space that the mark takes, left of the syllable of the note. */
+    private boolean hasLineStartMark(ElementLocation note) {
+        var syllable = syllableBoundsInLine(note);
+        var markWidth = AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getViewScale()
+            .toViewPx(new Ss(LineStartMarkLayout.REACH_LEFT_OF_CONTENT_SS))
+            .sizePx());
+
+        return hasLineStartMark(
+            note.lineIndex(), new Rectangle(syllable.x - markWidth, syllable.y, markWidth, syllable.height));
+    }
+
+    /**
+     * Whether the color of the mark is in the lyric row under the rest.
+     *
+     * @param noteWithSyllable gives the place of the lyric row
+     */
+    private boolean hasLineStartMarkUnder(ElementLocation rest, ElementLocation noteWithSyllable) {
+        var restBounds = score.elementBoundsInLine(rest);
+        var syllable = syllableBoundsInLine(noteWithSyllable);
+
+        return hasLineStartMark(
+            rest.lineIndex(), new Rectangle(restBounds.x, syllable.y, restBounds.width, syllable.height));
+    }
+
+    private Rectangle syllableBoundsInLine(ElementLocation note) {
+        return hitRegions.boundsInLine(note.lineIndex(), hitRegions.lyricTarget(note, Script.LATIN));
+    }
+
+    private boolean hasLineStartMark(int lineIndex, Rectangle boundsInLine) {
+        return containsColor(
+            capture(score.lineComponentOf(lineIndex)), boundsInLine, ScoreColors.getLineStartMarkColor());
     }
 
     private boolean hasSelectionColor(int lineIndex) {

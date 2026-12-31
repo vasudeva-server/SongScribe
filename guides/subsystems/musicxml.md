@@ -29,6 +29,9 @@ Read `MusicXmlWriter` first.
   no `default`. The build makes `MissingCasesInEnumSwitch` an error (`build.gradle.kts`), so a constant
   that the writer gains does not compile until the reader routes it. A case that drops the value says
   so with an empty arm.
+- Read a line start of the lyrics only from the statement on the note or rest, and only in a file that
+  declares the feature `end-line`, never from `<end-line/>`, because the file states each line start
+  twice and `<end-line/>` is for other programs.
 - Convert every `relative-x` and `relative-y` that a builder writes or a mapper reads through
   `MusicXmlUnits`, never in the builder or the mapper.
 - Convert between a closed SongScribe enum and its MusicXML value in a mapping class that states

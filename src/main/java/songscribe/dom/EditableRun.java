@@ -20,8 +20,10 @@
 
 package songscribe.dom;
 
+import java.util.List;
+
 /**
- * A run whose elements an edit replaces and deletes, with the repairs that the edit owes to the
+ * A run whose elements an edit inserts, replaces and deletes, with the repairs that the edit owes to the
  * elements around them. An edit written against this type makes the same steps on a line and on the
  * projection that predicts what they leave.
  */
@@ -31,6 +33,11 @@ interface EditableRun extends StaffElementRun {
      * @param element on this run
      */
     int indexOf(StaffElement element);
+
+    /**
+     * @param index in {@code 0..elementCount()}, where {@link #canInsertElementAt} is true
+     */
+    void insertRun(int index, List<? extends StaffElement> run);
 
     void setElement(int index, StaffElement element);
 

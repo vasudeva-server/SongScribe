@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Read before the edit commits.
  */
-public final class ProjectedSong implements AccidentalScanView {
+public final class ProjectedSong implements SongPreview, AccidentalScanView {
 
     private final Song song;
     private final List<ProjectedLine> projectedLines = new ArrayList<>();
@@ -42,13 +42,17 @@ public final class ProjectedSong implements AccidentalScanView {
      */
     private final Set<StaffElement> untiedAnchors;
 
-    private ProjectedSong(Song song, Set<StaffElement> untiedAnchors) {
+    /** Holds also each copy that this projection has in the place of an element that the edit writes. */
+    private final ElementSuccessors successors;
+
+    private ProjectedSong(Song song, Set<StaffElement> untiedAnchors, ElementSuccessors successors) {
         this.song = song;
         this.untiedAnchors = new HashSet<>(untiedAnchors);
+        this.successors = successors;
     }
 
     public static ProjectedSong asItStands(Song song) {
-        var projectedSong = new ProjectedSong(song, Set.of());
+        var projectedSong = new ProjectedSong(song, Set.of(), ElementSuccessors.none());
 
         for (var line : song.getLines()) {
             projectedSong.projectedLines.add(new ProjectedLine(projectedSong, line));
@@ -58,20 +62,30 @@ public final class ProjectedSong implements AccidentalScanView {
     }
 
     /**
-     * The song as {@link LyricChain#commit} leaves it, and as it stands when the commit refuses
-     * the edit.
+     * The song as {@link LyricChain#commit} leaves it when its edit closes, and as it stands when the
+     * commit refuses the edit.
      *
      * @param position the element that the edit is made on
      */
-    public static ProjectedSong afterLyricEdit(LyricPosition<Line> position, Script script, LyricEdit edit) {
+    public static SettledSong afterLyricEdit(LyricPosition<Line> position, Script script, LyricEdit edit) {
         var projectedSong = asItStands(position.run().getSong());
         projectedSong.projectedLine(position.run()).lyricChain(script).commit(position.index(), edit);
 
-        return projectedSong;
+        return projectedSong.settled();
+    }
+
+    /**
+     * This song as it is when the edit closes.
+     */
+    SettledSong settled() {
+        var copy = copy();
+        var settled = LineStarts.settle(copy.projectedLines, LineStarts.Before.of(song), copy.successors);
+
+        return new SettledSong(copy, settled);
     }
 
     ProjectedSong copy() {
-        var copy = new ProjectedSong(song, untiedAnchors);
+        var copy = new ProjectedSong(song, untiedAnchors, successors.copy());
 
         for (var projectedLine : projectedLines) {
             copy.projectedLines.add(projectedLine.copyIn(copy));
@@ -80,24 +94,18 @@ public final class ProjectedSong implements AccidentalScanView {
         return copy;
     }
 
-    /**
-     * @param line one of the song's lines
-     */
+    @Override
     public ProjectedLine projectedLine(Line line) {
         return run(line.index());
     }
 
-    /**
-     * The lines on which the edit changes a lyric of {@code script}, or changes whether a syllable of
-     * it is missing. A line whose elements the edit changes is always one of them.
-     *
-     * <p>Asked with the accidental states that the edit gives the notes in place, because an
-     * accidental can break a tie, and the note that the tie reached then misses a syllable.
-     *
-     * @return in song order
-     */
+    @Override
     public List<ProjectedLine> linesWithChangedLyrics(Script script) {
         return projectedLines.stream().filter(projectedLine -> projectedLine.changesLyrics(script)).toList();
+    }
+
+    void replaced(StaffElement old, StaffElement successor) {
+        successors.add(old, successor);
     }
 
     void untie(StaffElement anchor) {

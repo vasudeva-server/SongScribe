@@ -382,14 +382,17 @@ class SongLoadTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var inserted = crotchet();
 
+        // An entry in front of the opening note of the song would move the line start of the lyrics too.
+        var behindOpening = 1;
+
         assertThat(loaded.report().changes()).as("the load repaired the song").isNotEmpty();
 
         BatchRecorder.whileRecording(song, recorder -> {
-            song.withModification(() -> line.insertRun(0, List.of(inserted)));
+            song.withModification(() -> line.insertRun(behindOpening, List.of(inserted)));
 
             assertThat(recorder.edits()).singleElement().satisfies(edit ->
                 assertThat(edit.batch().mutations()).satisfiesExactly(
-                    insertion -> assertThat(insertion).isEqualTo(new ElementInsertion(line, 0, inserted)),
+                    insertion -> assertThat(insertion).isEqualTo(new ElementInsertion(line, behindOpening, inserted)),
                     decision -> assertThat(decision)
                         .as("a fresh note has no accidental state of its own until the chain walk decides it")
                         .isInstanceOfSatisfying(AccidentalRestamp.class, restamp ->
@@ -476,7 +479,7 @@ class SongLoadTest extends UnitTest {
                 song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
                 addLines(song, draft -> elements.forEach(draft::append));
 
-                return PendingMarks.NONE;
+                return PendingMarksFactory.none();
             });
     }
 
@@ -485,7 +488,8 @@ class SongLoadTest extends UnitTest {
     }
 
     private static PendingMarks marksOf(List<PendingBeam> beams, List<PendingTie> ties) {
-        return new PendingMarks(List.of(), List.of(), List.of(), beams, List.of(), ties);
+        return new PendingMarks(
+            List.of(), List.of(), List.of(), beams, List.of(), ties, PendingMarks.LineStartMarks.STATED);
     }
 
     private static SongLoad.LoadedSong loadSongThatSeveralStagesRepair() throws RefusedSongException {
@@ -513,7 +517,7 @@ class SongLoadTest extends UnitTest {
                 List.of(new PendingEnding(MarkEnds.in(line, DROPPED_ENDING), UserOffset.NONE)),
                 List.of(new PendingHairpin(
                     Hairpin.Kind.CRESCENDO, MarkEnds.in(line, DROPPED_HAIRPIN), UserOffset.NONE)),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), PendingMarks.LineStartMarks.STATED);
         });
     }
 

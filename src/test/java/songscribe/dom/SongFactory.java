@@ -190,6 +190,9 @@ public final class SongFactory {
      * {@link AccidentalState.Adopting Adopting} outside a load, so a song a test edits or writes out
      * has to start stamped.
      *
+     * <p>The first note or rest starts a line of the lyrics, as in every song that a load or an edit
+     * leaves. No other line start is settled.
+     *
      * @param builders one per line, in song order
      * @return the song, every note holding a {@link ChainedAccidental}
      * @throws IllegalArgumentException when a line holds a key change that restates the key in effect
@@ -233,7 +236,19 @@ public final class SongFactory {
 
     private static Song openedForEditing(Song song) {
         song.stampAccidentalsAfterParsing();
+        startLyricsAtOpening(song);
+
         return EditRelay.open(song);
+    }
+
+    /** Every load and every edit leaves a line start on the first note or rest ({@link LineStarts}). */
+    private static void startLyricsAtOpening(Song song) {
+        song.getLines().stream()
+            .flatMap(line -> line.getElements().stream())
+            .filter(DottableElement.class::isInstance)
+            .map(DottableElement.class::cast)
+            .findFirst()
+            .ifPresent(opening -> opening.setLinePlace(LinePlace.LINE_START));
     }
 
     /**
@@ -401,7 +416,7 @@ public final class SongFactory {
      */
     public static SongLoad.LoadedSong loadSong(LineBuilder... builders)
         throws RefusedSongException {
-        return loadSongWithMarks(song -> PendingMarks.NONE, builders);
+        return loadSongWithMarks(song -> PendingMarksFactory.none(), builders);
     }
 
     /**
@@ -428,7 +443,7 @@ public final class SongFactory {
      */
     public static SongLoad.LoadedSong loadCompactSong(Key startingKey, String... notations)
         throws RefusedSongException {
-        return loadCompactSong(song -> PendingMarks.NONE, startingKey, notations);
+        return loadCompactSong(song -> PendingMarksFactory.none(), startingKey, notations);
     }
 
     /**
@@ -504,7 +519,7 @@ public final class SongFactory {
                 recording.accept(song, changes);
                 changes.reportTo(song);
 
-                return PendingMarks.NONE;
+                return PendingMarksFactory.none();
             },
             builders);
     }
@@ -512,7 +527,7 @@ public final class SongFactory {
     /**
      * @param marksOf names the marks over the lines, which exist once it is called
      */
-    private static SongLoad.LoadedSong loadSongWithMarks(
+    public static SongLoad.LoadedSong loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
         return SongLoad.<RuntimeException, RuntimeException>run(testLayout(), new OpeningNoteOffsetLimits(), song -> {

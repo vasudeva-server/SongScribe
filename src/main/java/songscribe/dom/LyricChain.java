@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -428,6 +429,27 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
+     * What an element holds in the script of a chain.
+     */
+    enum Holding {
+        NOTHING,
+        /** The first or the only syllable of a word. */
+        WORD_START,
+        /** A carrier, a melisma carrier included, or a later syllable of a word. */
+        WITHIN_WORD
+    }
+
+    Holding holdingAt(int index) {
+        var position = at(index);
+
+        return switch (lyricAt(position)) {
+            case null -> Holding.NOTHING;
+            case Lyric.Carrier _ -> Holding.WITHIN_WORD;
+            case Lyric.Syllable _ -> wordRunningInto(position) == null ? Holding.WORD_START : Holding.WITHIN_WORD;
+        };
+    }
+
+    /**
      * @return {@code null} when the lyric at {@code opener} is not a syllable whose word or
      *     melisma goes on past it
      */
@@ -683,16 +705,25 @@ public final class LyricChain<R extends LyricRun<R>> {
      * @param firstSyllable on any run
      */
     void deleteWord(LyricPosition<R> firstSyllable) {
+        // All are found before the carriers that lead from one to the next are removed.
+        syllablesOfWord(firstSyllable).forEach(this::eraseWithCarriers);
+    }
+
+    /**
+     * @param firstSyllable on any run
+     * @return in song order; empty when {@code firstSyllable} holds no syllable
+     */
+    private List<LyricAt<R, Lyric.Syllable>> syllablesOfWord(LyricPosition<R> firstSyllable) {
+        var syllables = new ArrayList<LyricAt<R, Lyric.Syllable>>();
         @Nullable LyricPosition<R> position = firstSyllable;
 
         while (position != null && lyricAt(position) instanceof Lyric.Syllable syllable) {
             var found = new LyricAt<>(position, syllable);
-            // Read before the carriers that lead to it are removed.
-            var next = nextSyllableOfWord(found);
-
-            eraseWithCarriers(found);
-            position = next;
+            syllables.add(found);
+            position = nextSyllableOfWord(found);
         }
+
+        return syllables;
     }
 
     private void eraseWithCarriers(LyricAt<R, Lyric.Syllable> found) {

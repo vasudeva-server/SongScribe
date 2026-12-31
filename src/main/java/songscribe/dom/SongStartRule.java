@@ -78,11 +78,9 @@ final class SongStartRule implements ModificationRule {
      *     becomes the line's own key; where several stand first, the line's own key is
      *     that of the last key change removed. No other line's key moves and no key change is
      *     stranded
-     * @effects a span with an endpoint on a removed element, such as an ending that starts on the
-     *     barline, is removed with it
+     * @effects an ending that starts on a removed barline moves as {@link Ending#outcomeFor} states
      * @effects records to the report one entry per line it removed barlines or repeats from, naming that line
-     *     and whether the removal moved a key, in line order, each before the entries of the spans
-     *     its removal takes
+     *     and whether the removal moved a key, in line order
      */
     static void removeLeadingBars(Song song) {
         var lineIndex = song.firstNonEmptyLineIndex();

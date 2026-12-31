@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
@@ -45,41 +46,43 @@ import songscribe.dom.StaffElement;
 public final class ElementColumn {
 
     private final StaffElement element;
+    private final LinePlace linePlace;
     private final double glyphWidthSs;
     private final Extents extents;
     private final LyricSlot lyricSlot;
     private final @Nullable Beam beam;
-    private final double minGapToNextSyllableSs;
+    private final LyricWidths lyricWidths;
     private double spacedXSs = 0;
     private double nudgeSs = 0;
 
     /**
-     * @param beam null when the element is unbeamed
+     * @param linePlace as {@link songscribe.dom.StaffElementRun#linePlaceAt} answers it, which can differ
+     *                  from what the element itself holds
+     * @param beam      null when the element is unbeamed
      */
     ElementColumn(
         MeasuredElement measuredElement,
+        LinePlace linePlace,
         LyricSlot lyricSlot,
         @Nullable Beam beam,
-        LyricWidths widths) {
+        LyricWidths lyricWidths) {
         element = measuredElement.element();
+        this.linePlace = linePlace;
         glyphWidthSs = measuredElement.glyphWidthSs();
         this.lyricSlot = lyricSlot;
         this.beam = beam;
+        this.lyricWidths = lyricWidths;
         extents = Extents.of(measuredElement, Beaming.of(beam));
-
-        // A column with no syllable also keeps a gap, so a syllable after it stays clear.
-        minGapToNextSyllableSs = lyricSlot instanceof MeasuredSyllable measured
-            ? widths.gapAfterSyllableSs(measured.syllable().end())
-            : widths.wordGapSs();
     }
 
     private ElementColumn(ElementColumn source, double shiftSs) {
         element = source.element;
+        linePlace = source.linePlace;
         glyphWidthSs = source.glyphWidthSs;
         extents = source.extents;
         lyricSlot = source.lyricSlot;
         beam = source.beam;
-        minGapToNextSyllableSs = source.minGapToNextSyllableSs;
+        lyricWidths = source.lyricWidths;
         spacedXSs = source.spacedXSs + shiftSs;
         nudgeSs = source.nudgeSs;
     }
@@ -95,7 +98,7 @@ public final class ElementColumn {
     }
 
     /**
-     * An element with the width of its glyph in the line under measurement.
+     * An element as the line under measurement holds it.
      *
      * @param glyphWidthSs for a key change, it follows the key before the change in that line, as
      *                     {@link songscribe.dom.StaffElementRun#glyphWidthSs} answers it. That key can
@@ -207,6 +210,10 @@ public final class ElementColumn {
 
     LyricSlot lyricSlot() {
         return lyricSlot;
+    }
+
+    LinePlace linePlace() {
+        return linePlace;
     }
 
     public boolean isRest() {
@@ -449,9 +456,19 @@ public final class ElementColumn {
         };
     }
 
-    /** The closest the next syllable may ever come. */
+    /**
+     * The closest the next syllable may ever come: to the lyric text of this column, to the ink of a
+     * rest, and to the origin of any other column with no text.
+     */
     public double getMinGapToNextSyllableSs() {
-        return minGapToNextSyllableSs;
+        return lyricSlot instanceof MeasuredSyllable measured
+            ? lyricWidths.gapAfterSyllableSs(measured.syllable().end())
+            : lyricWidths.wordGapSs();
+    }
+
+    /** In the font that the lyric of this column was measured in. */
+    LyricWidths lyricWidths() {
+        return lyricWidths;
     }
 
     public Beaming beaming() {

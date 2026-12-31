@@ -34,12 +34,11 @@ import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -56,6 +55,7 @@ import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamedSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.movedSideways;
@@ -75,8 +75,9 @@ import static songscribe.layout.LineLayouts.songWithTiedNotes;
 /**
  * {@link InsertionPlacement} places an inserted note as the committed layout will: a note
  * inserted first, after a beamed note whose offset the layout limits, inside a hairpin, between a
- * hairpin and the dynamic in front of it, or as the host of a grace note, lands where the committed layout
- * puts it, the host as far from its grace note. An insertion is accepted exactly where the line that it leaves fits.
+ * hairpin and the dynamic in front of it, or as the host of a grace note, and a rest inserted between two
+ * syllables, land where the committed layout puts them, the host as far from its grace note. An insertion
+ * is accepted exactly where the line that it leaves fits.
  */
 class InsertionPlacementTest extends UnitTest {
 
@@ -127,6 +128,13 @@ class InsertionPlacementTest extends UnitTest {
         addInEdit(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, bothNotes));
 
         assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, crotchet());
+    }
+
+    @Test
+    void testARestInsertedBetweenTwoWideSyllablesLandsWhereTheCommittedLayoutPutsIt() {
+        var line = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE)).getLine(0);
+
+        assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, crotchetRest());
     }
 
     static Stream<Arguments> dynamicPairs() {
@@ -198,12 +206,11 @@ class InsertionPlacementTest extends UnitTest {
 
         assertThat(host.accidentalState()).as("the measurement leaves the host as it was").isEqualTo(hostStateBefore);
 
-        song.withModification(() -> {
-            provisional.commit();
+        song.withModification(() -> provisional.pairWith(() -> {
             line.insertRun(graceIndex + 1, List.of(host));
-            line.write(grace, new ElementWrite.SetSlide(Slide.GLISSANDO));
-            line.normalizeGracePair(graceIndex);
-        });
+
+            return host;
+        }));
 
         // From the grace note, because the lyrics of the edited line can move the grace note too.
         var committed = layOut(line);
@@ -213,18 +220,41 @@ class InsertionPlacementTest extends UnitTest {
             .isCloseTo(committedGapSs, within(TOLERANCE_SS));
     }
 
-    @Test
-    void testTheElementDirectlyBehindAnInsertedNoteMovesByTheShift() {
-        var line = buildSong(draft -> {
-            draft.append(crotchet());
-            draft.append(crotchet());
-        }).getLine(0);
-        var next = line.getElement(INSERTION_INDEX);
-        var nextXSsBefore = layOut(line).getElementXSs(next);
-        var inserted = crotchet();
+    /**
+     * @param line     the line before the insertion, in the notation of {@link LineStartNotation}
+     * @param inserted the compact notation of the inserted element
+     */
+    private record ShiftCase(String description, String line, int index, String inserted) {
 
-        var insertion = InsertionPlacement.of(layOut(line), INSERTION_INDEX, inserted);
-        line.getSong().withModification(() -> line.insertRun(INSERTION_INDEX, List.of(inserted)));
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ShiftCase> shiftCases() {
+        return Stream.of(
+            new ShiftCase("a note between two notes", "N N", INSERTION_INDEX, "N"),
+            new ShiftCase("a rest between two wide syllables",
+                "*N=" + LONG_SYLLABLE + " N=" + LONG_SYLLABLE, INSERTION_INDEX, "R"),
+            new ShiftCase("a rest before the opening of the song, which takes the line start",
+                "*N=a N", 0, "R"),
+            new ShiftCase("a rest behind the barline of a line start, which takes the line start",
+                "*N=a N=b | *N=c N=d", 3, "R"),
+            new ShiftCase("a second breath mark in front of a line start at a rest, whose syllable then gets a barline",
+                "*N=a N=b | *R B R N=c N=d", 6, "B"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shiftCases")
+    void testTheNextElementOfTheLineBehindAnInsertedOneMovesByTheShift(ShiftCase testCase) {
+        var line = LineStartNotation.song(testCase.line()).getLine(0);
+        var next = line.getElement(testCase.index());
+        var nextXSsBefore = layOut(line).getElementXSs(next);
+        var inserted = LineStartNotation.elements(testCase.inserted());
+
+        var insertion = InsertionPlacement.of(layOut(line), testCase.index(), inserted.getFirst());
+        line.getSong().withModification(() -> line.insertRun(testCase.index(), inserted));
 
         assertThat(nextXSsBefore + insertion.shiftForSubsequentElementsSs())
             .isCloseTo(layOut(line).getElementXSs(next), within(TOLERANCE_SS));

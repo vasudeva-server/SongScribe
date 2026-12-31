@@ -314,9 +314,12 @@ public final class HorizontalSpacingCalculator {
      *     {@link HairpinMetrics#MINIMUM_LENGTH_SS} without it
      * @invariant two neighboring lyrics, a "?" beside a syllable included, keep at least the usual gap
      *     between them, also on a line that overflows the staff
-     * @invariant an element with neither a syllable nor a "?" asks only that the next syllable start the
-     *     usual gap right of the element's origin. The host of a paired grace note that has a syllable is
-     *     no such element, because the two notes share the syllable
+     * @invariant the text of a lyric, a syllable or a "?", stays at least the usual gap between two words
+     *     away from the note column of a rest directly beside it, the dots of the rest included, also on
+     *     a line that overflows the staff
+     * @invariant an element that is no rest and has neither a syllable nor a "?" asks only that the next
+     *     syllable start the usual gap right of the element's origin. The host of a paired grace note that
+     *     has a syllable is no such element, because the two notes share the syllable
      * @invariant a melisma line that the host of a paired grace note ends, where it is drawn, is at least
      *     {@link LyricMetrics#MIN_MELISMA_LENGTH_SS} long before the next syllable, also on a line that
      *     overflows the staff

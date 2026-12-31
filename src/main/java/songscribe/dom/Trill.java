@@ -120,7 +120,6 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     /**
      * A replaced endpoint counts as its replacement.
      *
-     * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} with
      *     {@link ChangeReason.General#ENDPOINT_DELETED} when an endpoint is gone after the
      *     change, with {@link ChangeReason.General#TRILL_ENDPOINT_UNUSABLE} when an end is not
@@ -129,9 +128,9 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
      *     a breath mark; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
-    public SpanOutcome outcomeFor(ElementChange change) {
-        var anchorIndex = change.projectedEndpointIndexOf(getAnchorElement());
-        var endIndex = change.projectedEndpointIndexOf(getEndElement());
+    SpanOutcome outcomeFor(ElementChange change, ElementRange range) {
+        var anchorIndex = change.projectedIndexOf(range.begin());
+        var endIndex = change.projectedIndexOf(range.end());
 
         if (anchorIndex == null || endIndex == null) {
             return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);

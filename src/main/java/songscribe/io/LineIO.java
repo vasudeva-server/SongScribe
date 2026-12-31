@@ -284,7 +284,7 @@ public final class LineIO {
         PendingMarks pendingMarks() {
             return new PendingMarks(
                 pendingTupletData, pendingEndingData, pendingHairpinData, pendingBeamData, pendingTrillData,
-                pendingTieData);
+                pendingTieData, PendingMarks.LineStartMarks.NOT_STATED);
         }
 
         private void parseHairpinEntries(Hairpin.Kind kind, String str) {

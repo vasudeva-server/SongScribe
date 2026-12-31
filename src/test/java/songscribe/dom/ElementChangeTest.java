@@ -112,26 +112,22 @@ class ElementChangeTest extends UnitTest {
         var projected = change.projectedElements();
         var survivors = new ArrayList<StaffElement>();
 
-        for (var index = 0; index < line.elementCount(); index++) {
-            var element = line.getElement(index);
-            var projectedIndex = change.projectedIndexOf(element);
+        var arrivals = testCase.arrivals();
 
+        for (var index = 0; index < line.elementCount(); index++) {
             if (testCase.removedIndices().contains(index)) {
-                assertThat(projectedIndex).as("the element at %d goes", index).isNull();
                 continue;
             }
+
+            var element = line.getElement(index);
+            var projectedIndex = change.projectedIndexOf(index);
 
             assertThat(projectedIndex).as("the element at %d stays", index).isNotNull();
             assertThat(projected.get(projectedIndex)).isSameAs(element);
             survivors.add(element);
         }
 
-        var arrivals = testCase.arrivals();
-
-        arrivals.forEach((index, arriving) -> {
-            assertThat(change.projectedIndexOf(arriving)).isEqualTo(index);
-            assertThat(projected.get(index)).isSameAs(arriving);
-        });
+        arrivals.forEach((index, arriving) -> assertThat(projected.get(index)).isSameAs(arriving));
 
         assertThat(projected).hasSize(survivors.size() + arrivals.size());
     }
@@ -162,8 +158,7 @@ class ElementChangeTest extends UnitTest {
         var line = fixtureLine();
         var change = testCase.change().apply(line);
 
-        assertThat(change.projectedEndpointIndexOf(line.getElement(testCase.endpoint())))
-            .isEqualTo(testCase.expected());
+        assertThat(change.projectedIndexOf(testCase.endpoint())).isEqualTo(testCase.expected());
     }
 
     static Stream<EndpointCase> endpointCases() {

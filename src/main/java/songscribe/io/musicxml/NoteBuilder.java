@@ -30,8 +30,10 @@ import org.audiveris.proxymusic.Fermata;
 import org.audiveris.proxymusic.Notations;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.Ornaments;
+import org.audiveris.proxymusic.OtherNotation;
 import org.audiveris.proxymusic.Pitch;
 import org.audiveris.proxymusic.Slide;
+import org.audiveris.proxymusic.StartStopSingle;
 import org.audiveris.proxymusic.Stem;
 import org.audiveris.proxymusic.Tied;
 import org.audiveris.proxymusic.TimeModification;
@@ -43,6 +45,7 @@ import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Direction;
 import songscribe.dom.DottableElement;
 import songscribe.dom.Line;
+import songscribe.dom.LinePlace;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -70,6 +73,7 @@ final class NoteBuilder {
     private static final int ORDER_ARTICULATIONS = 4;
     private static final int ORDER_DYNAMICS = 5;
     private static final int ORDER_FERMATA = 6;
+    private static final int ORDER_OTHER_NOTATION = 7;
 
     private NoteBuilder() {}
 
@@ -195,6 +199,7 @@ final class NoteBuilder {
             case Articulations ignored -> ORDER_ARTICULATIONS;
             case Dynamics ignored -> ORDER_DYNAMICS;
             case Fermata ignored -> ORDER_FERMATA;
+            case OtherNotation ignored -> ORDER_OTHER_NOTATION;
             default -> throw RuntimeError.exit(
                 "No <notations> rank for " + member.getClass().getSimpleName());
         };
@@ -260,6 +265,14 @@ final class NoteBuilder {
                 pmFermata.setRelativeY(relative.y());
             });
             addNotation(context, pmNote, pmFermata);
+        }
+
+        if (LinePlace.of(element) == LinePlace.LINE_START) {
+            var pmLineStart = factory.createOtherNotation();
+            pmLineStart.setType(StartStopSingle.SINGLE);
+            pmLineStart.setPrintObject(YesNo.NO);
+            pmLineStart.setValue(MusicXmlTags.LYRIC_LINE_START);
+            addNotation(context, pmNote, pmLineStart);
         }
     }
 

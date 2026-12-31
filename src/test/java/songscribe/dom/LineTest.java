@@ -36,12 +36,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.ElementModification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfQuavers;
@@ -67,7 +69,7 @@ import static songscribe.dom.TempoSongs.marked;
  *
  * <p>{@link Line#insertRun} repairs both of its seams — the successor's against the last element
  * of the run, the predecessor's against the first — and a glissando loses its target to an
- * insertion, to {@link Line#deleteRange} and to {@link Line#replace} alike.
+ * insertion, to {@link Line#deleteRange} and to {@link Line#replace} alike, each reported once.
  * {@link Line#canInsertElementAt} and
  * {@link Line#canBearSyllableAt} are the two questions every caller asks about a position, and
  * both turn on the closed pairs a line can hold. {@link Line#keyAtEndOfLineAfterRemoving} reads
@@ -130,7 +132,7 @@ class LineTest extends UnitTest {
         }
     }
 
-    private static Stream<FollowerEdit> followerEdits() {
+    static Stream<FollowerEdit> followerEdits() {
         return Stream.of(
             new FollowerEdit("a non-pitched run inserted after it",
                 line -> insertRun(line, List.of(singleBarline(), keyChange(Key.NO_ACCIDENTALS))), false),
@@ -179,6 +181,24 @@ class LineTest extends UnitTest {
         var expectedSlide = hasTarget && !testCase.edit().leavesNoteBehind() ? null : testCase.slide();
 
         assertThat(source.getSlide()).isEqualTo(expectedSlide);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("followerEdits")
+    void testAGlissandoThatLosesItsSecondNoteIsReportedOnce(FollowerEdit testCase) {
+        // No two notes next to each other sound the same pitch, because such a glissando goes unreported.
+        var line = LineStartNotation.song("3/ N 3", EMPTY_LINE).getLine(0);
+
+        ReportRecorder.whileEditing(line, testCase.edit(), reports -> {
+            if (testCase.leavesNoteBehind()) {
+                assertThat(reports.entries()).isEmpty();
+            } else {
+                assertThat(reports.entries()).containsExactly(new ReportedChange(
+                    ChangeHeading.GLISSANDOS_REMOVED,
+                    ChangeReason.General.GLISSANDO_NO_SECOND_NOTE,
+                    ReportedChanges.onLine(0)));
+            }
+        });
     }
 
     /**

@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -137,7 +138,7 @@ class SongStartRuleTest extends UnitTest {
     /**
      * {@link SongStartRule#removeLeadingBars}, as {@link SongLoad#run} runs it: a barline or repeat that
      * stands first in a loaded song is removed and reported on the line it stood on, with the key change behind
-     * it, before any span that its removal takes; the song's terminal is never removed.
+     * it, and an ending on it moves to the first note; the song's terminal is never removed.
      */
     @Nested
     class Loading {
@@ -276,19 +277,22 @@ class SongStartRuleTest extends UnitTest {
                 .containsExactly(removed(ChangeReason.General.LEADING_BAR, ReportedChanges.onLine(FIRST_LINE)));
         }
 
-        /** A leading barline, two notes, a right repeat and two notes. */
-        private static final String ENDING_ON_LEADING_BAR = "| 3 3 :| 3 3";
-
-        /** From the leading barline of {@link #ENDING_ON_LEADING_BAR} to its last note. */
-        private static final ElementRange ENDING = new ElementRange(0, 5);
-
-        @Test
-        void testTheEntryForARemovedLeadingBarLinePrecedesTheEntryForTheEndingItsRemovalTakes()
+        /** @param leadingBars the bars that go; the ending starts on the last of them */
+        @ParameterizedTest
+        @ValueSource(strings = {"|", "|: |"})
+        void testAnEndingOnARemovedLeadingBarlineMovesToTheFirstNoteUnreported(String leadingBars)
             throws RefusedSongException {
-            var loaded = loadCompactSongWithEnding(ENDING, Key.NO_ACCIDENTALS, ENDING_ON_LEADING_BAR);
+            var barCount = SongFactory.compactTokens(leadingBars).size();
+            var lastNoteIndex = 4;
+            var ending = new ElementRange(barCount - 1, barCount + lastNoteIndex);
 
+            var loaded = loadCompactSongWithEnding(ending, Key.NO_ACCIDENTALS, leadingBars + " 3 3 :| 3 3");
+
+            assertThat(EditRelay.open(loaded).getLine(FIRST_LINE).spanRegistry().findEndings())
+                .extracting(Ending::range)
+                .containsExactly(new ElementRange(0, lastNoteIndex));
             assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
-                .containsExactly(ChangeHeading.LEADING_BARS_REMOVED, ChangeHeading.ENDINGS_REMOVED);
+                .containsExactly(ChangeHeading.LEADING_BARS_REMOVED);
         }
     }
 }

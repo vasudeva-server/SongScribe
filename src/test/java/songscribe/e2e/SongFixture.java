@@ -185,6 +185,27 @@ enum SongFixture {
     LONG_LAST_SYLLABLE("long-last-syllable", Map.of(
         Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
 
+    /**
+     * One line: a rest, the words {@code one two}, a single barline, a rest, and the words
+     * {@code strengths stretched} with a rest between them. A line of the lyrics starts at the first two
+     * rests, and none at the third.
+     */
+    LYRIC_LINE_START_AT_REST("lyric-line-start-at-rest", Map.of(
+        Place.LINE_START_REST, onFirstLine(4),
+        Place.NOTE_AFTER_LINE_START_REST, onFirstLine(5))),
+
+    /**
+     * Two lines of four notes, each note with a word: {@code one two | three four} and
+     * {@code five six seven eight}. A line of the lyrics starts at {@code one}, at {@code three},
+     * which stands behind a single barline, and at {@code five}.
+     */
+    LYRIC_LINE_STARTS("lyric-line-starts", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.BARLINE, onFirstLine(2),
+        Place.LINE_START_NOTE, onFirstLine(3),
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(4),
+        Place.THIRD_NOTE_OF_SECOND_LINE, onSecondLine(2))),
+
     /** Two notes on each of more lines than the score view shows at once. */
     MANY_LINES("many-lines", Map.of(
         Place.SECOND_NOTE_OF_THIRD_LINE, onThirdLine(1))),
@@ -398,9 +419,17 @@ enum SongFixture {
         LAST_NOTE,
         LAST_NOTE_BEFORE_REPEAT,
         LAST_NOTE_OF_FIRST_LINE,
+
+        /** A note where a line of the lyrics starts, which is not the first one of the song. */
+        LINE_START_NOTE,
+
+        /** A rest where a line of the lyrics starts, which is not the first one of the song. */
+        LINE_START_REST,
+
         MARKED_NOTE,
         NOTE_AFTER_KEY_CHANGE_OF_SECOND_LINE,
         NOTE_AFTER_KEY_CHANGE_OF_THIRD_LINE,
+        NOTE_AFTER_LINE_START_REST,
         NOTE_WITHOUT_LYRIC,
         REPEAT,
         REST,
@@ -411,6 +440,7 @@ enum SongFixture {
         SECOND_NOTE_OF_THIRD_LINE,
         TEMPO_CHANGE_NOTE,
         THIRD_NOTE,
+        THIRD_NOTE_OF_SECOND_LINE,
         TRILL_NOTE
     }
 

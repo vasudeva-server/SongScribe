@@ -36,6 +36,7 @@ import org.audiveris.proxymusic.EmptyPlacement;
 import org.audiveris.proxymusic.Fermata;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.Ornaments;
+import org.audiveris.proxymusic.OtherNotation;
 import org.audiveris.proxymusic.Slide;
 import org.audiveris.proxymusic.StartStop;
 import org.audiveris.proxymusic.StartStopContinue;
@@ -61,6 +62,7 @@ import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.NotatableValue;
@@ -202,6 +204,7 @@ final class NoteMapper {
             if (ProxyMusicAccess.isRest(pmNote)) {
                 var restWrites = new ArrayList<ElementWrite<? super RestElement>>();
                 restWrites.add(new ElementWrite.SetDots(dotsOf(pmNote)));
+                restWrites.add(new ElementWrite.SetLinePlace(notations.linePlace()));
                 element = written(value.newRest(), restWrites, writes);
             } else {
                 var pitchedWrites = noteWrites(pmNote, notations, facts);
@@ -267,6 +270,8 @@ final class NoteMapper {
             writes.add(new ElementWrite.SetSlide(slide));
         }
 
+        writes.add(new ElementWrite.SetLinePlace(notations.linePlace()));
+
         return writes;
     }
 
@@ -304,7 +309,8 @@ final class NoteMapper {
         @Nullable UserOffset fermataOffset,
         @Nullable ReadDynamic dynamic,
         songscribe.dom.@Nullable Slide slide,
-        @Nullable Ss breathMarkXOffsetSs
+        @Nullable Ss breathMarkXOffsetSs,
+        LinePlace linePlace
     ) {}
 
     /**
@@ -316,6 +322,7 @@ final class NoteMapper {
         ReadDynamic dynamic = null;
         songscribe.dom.Slide slide = null;
         Ss breathMarkXOffsetSs = null;
+        var linePlace = LinePlace.IN_LINE;
 
         for (var child : notationChildren(pmNote)) {
             switch (child) {
@@ -358,13 +365,24 @@ final class NoteMapper {
                             MusicXmlUnits.readOffset(new RelativeTenths(dynamics.getRelativeX(), dynamics.getRelativeY())));
                     }
                 }
+                case OtherNotation other -> {
+                    if (!MusicXmlTags.LYRIC_LINE_START.equals(other.getValue())) {
+                        throw DocumentValidation.corrupt(
+                            "unrecognised {} value: '{}'",
+                            new TagName(MusicXmlTags.OTHER_NOTATION),
+                            other.getValue());
+                    }
+
+                    linePlace = LinePlace.LINE_START;
+                }
                 default -> {
                     // Span-borne children, slurs, technicals and the rest.
                 }
             }
         }
 
-        return new NoteNotations(articulationOffsets, fermataOffset, dynamic, slide, breathMarkXOffsetSs);
+        return new NoteNotations(
+            articulationOffsets, fermataOffset, dynamic, slide, breathMarkXOffsetSs, linePlace);
     }
 
     /**

@@ -259,7 +259,9 @@ class TupletTest extends UnitTest {
             WriteRow.onInterior(new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC)),
             WriteRow.onInterior(new ElementWrite.PutLyric(Script.LATIN,
                 new Lyric.Syllable(text("la"), SyllableEnd.WORD_END))),
-            WriteRow.onInterior(new ElementWrite.RemoveLyric(Script.LATIN))
+            WriteRow.onInterior(new ElementWrite.RemoveLyric(Script.LATIN)),
+            // No line starts inside a tuplet, so this is the only place that such a write can give.
+            WriteRow.onInterior(new ElementWrite.SetLinePlace(LinePlace.IN_LINE))
         );
     }
 

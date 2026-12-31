@@ -31,12 +31,23 @@ public record PendingMarks(
     List<PendingHairpin> hairpins,
     List<PendingBeam> beams,
     List<PendingTrill> trills,
-    List<PendingTie> ties
+    List<PendingTie> ties,
+    LineStartMarks lineStartMarks
 ) {
 
+    /**
+     * Whether a file states where the lines of the lyric text begin ({@link LinePlace}).
+     */
+    public enum LineStartMarks {
+        /** A line begins only where the file says so, which can be nowhere. */
+        STATED,
+        /** The file says nothing, so the load gives each line its default line start. */
+        NOT_STATED
+    }
+
     /** A file that states no mark of any kind. */
-    public static final PendingMarks NONE =
-        new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    public static final PendingMarks NONE = new PendingMarks(
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), LineStartMarks.NOT_STATED);
 
     public PendingMarks {
         tuplets = List.copyOf(tuplets);

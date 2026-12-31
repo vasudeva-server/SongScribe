@@ -29,6 +29,22 @@ Letting a word or a melisma run past an element. Every element except a repeat c
 so a rest, a barline, a breath mark or a key change carries one without taking a syllable.
 Modeled by `ElementType`.
 
+## Line start
+
+The place where a line of the lyric text begins, for every script. The line is one of the poem, not
+a line of staff. It has a musical start and a lyric start.
+
+## Musical start
+
+The note, grace note or rest where a line of the lyric text begins for the performer. A line start
+with no other name is this one. Modeled by `LinePlace`.
+
+## Lyric start
+
+The first note or grace note at or after the musical start of a line of the lyric text, where the
+line's words begin. It is the musical start itself, unless that is a rest. Modeled by
+`StaffElementRun`.
+
 ## Lyric band
 
 The room that a line keeps below its staff for the row of lyrics. It is not the drag band of

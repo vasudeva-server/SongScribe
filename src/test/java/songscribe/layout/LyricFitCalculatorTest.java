@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
@@ -45,6 +46,7 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.NARROWER_LYRICS_FONT;
@@ -101,9 +103,18 @@ class LyricFitCalculatorTest extends UnitTest {
             new LyricEditCase("a longer syllable in the place of a short one",
                 () -> songWithTwoWords(SHORT_SYLLABLE),
                 0, wordEdit(LONG_SYLLABLE), 0, editedLineFull),
+            new LyricEditCase("a longer syllable in front of a rest",
+                LyricFitCalculatorTest::songWithWordsAroundARest,
+                0, wordEdit(LONG_SYLLABLE), 0, editedLineFull),
+            new LyricEditCase("a longer syllable behind a rest",
+                LyricFitCalculatorTest::songWithWordsAroundARest,
+                2, wordEdit(LONG_SYLLABLE), 0, editedLineFull),
             new LyricEditCase("a shorter syllable in the place of a long one",
                 () -> songWithTwoWords(LONG_SYLLABLE),
-                0, wordEdit(SHORT_SYLLABLE), 0, null));
+                0, wordEdit(SHORT_SYLLABLE), 0, null),
+            new LyricEditCase("the end of a melisma in the place of a syllable that starts a line, whose barline then goes",
+                () -> LineStartNotation.song("*N=a N=b | *N=c N=d"),
+                3, new LyricEdit.ExtendMelismaBack(), 0, null));
     }
 
     private static LyricEdit wordEdit(String word) {
@@ -114,6 +125,15 @@ class LyricFitCalculatorTest extends UnitTest {
     private static Song songWithTwoWords(String firstWord) {
         return buildSong(line -> {
             line.append(syllable(firstWord, SyllableEnd.WORD_END));
+            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
+        });
+    }
+
+    /** One line: a note with a short word, a rest, and another such note. */
+    private static Song songWithWordsAroundARest() {
+        return buildSong(line -> {
+            line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
+            line.append(crotchetRest());
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
         });
     }

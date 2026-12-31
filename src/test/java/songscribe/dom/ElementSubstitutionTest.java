@@ -38,6 +38,7 @@ import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
 import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.compactElement;
 import static songscribe.dom.SongFactory.compactSong;
@@ -51,8 +52,9 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * projected line is the line that the edit leaves, and one undo restores the song. The joined
  * repeat keeps the annotation of the repeat that already stood there, and only an annotation that
  * is lost is reported. A glissando into the clicked note stays only when the new element is a
- * pitched note, and a word that runs over a paired grace note and its host closes up over the new
- * element.
+ * pitched note, and its removal is reported. A grace note that starts a line of the lyric text and
+ * goes with its host takes its barline along, and a word that runs over a paired grace note and its
+ * host closes up over the new element.
  */
 class ElementSubstitutionTest extends UnitTest {
 
@@ -163,11 +165,19 @@ class ElementSubstitutionTest extends UnitTest {
      *
      * @param before the line, with {@link #GLISSANDO_MARK} behind the first note; no two notes sound
      *               the same pitch, because a glissando between such notes is removed for that reason
-     * @param stays  whether the first element has a glissando after the edit
+     * @param stays    whether the first element has a glissando after the edit
+     * @param reported the reason of each entry of the edit's report
      */
     private record GlissandoCase(
-        String description, String before, int index, ElementType newType, boolean stays
+        String description, String before, int index, ElementType newType, boolean stays,
+        List<ChangeReason> reported
     ) {
+
+        /** The edit puts something other than a pitched note after the first note. */
+        static GlissandoCase losingItsSecondNote(String description, String before, ElementType newType) {
+            return new GlissandoCase(
+                description, before, 1, newType, false, List.of(ChangeReason.General.GLISSANDO_NO_SECOND_NOTE));
+        }
 
         @Override
         public String toString() {
@@ -177,21 +187,22 @@ class ElementSubstitutionTest extends UnitTest {
 
     static Stream<GlissandoCase> glissandoCases() {
         return Stream.of(
-            new GlissandoCase("a rest on the second note", "1/ 3 5", 1, ElementType.CROTCHET_REST, false),
-            new GlissandoCase("a single barline on the second note",
-                "1/ 3 5", 1, ElementType.SINGLE_BARLINE, false),
-            new GlissandoCase("a repeat on the second note that joins nothing",
-                "1/ 3 5", 1, ElementType.REPEAT_LEFT, false),
-            new GlissandoCase("a repeat on the second note that joins its neighbor",
-                "1/ 3 |: 5", 1, ElementType.REPEAT_RIGHT, false),
-            new GlissandoCase("a quaver on the second note", "1/ 3 5", 1, ElementType.QUAVER, true),
-            new GlissandoCase("a quaver on the first note", "1/ 3 5", 0, ElementType.QUAVER, true),
-            new GlissandoCase("a rest on the first note", "1/ 3 5", 0, ElementType.CROTCHET_REST, false));
+            GlissandoCase.losingItsSecondNote("a rest on the second note", "1/ 3 5", ElementType.CROTCHET_REST),
+            GlissandoCase.losingItsSecondNote(
+                "a single barline on the second note", "1/ 3 5", ElementType.SINGLE_BARLINE),
+            GlissandoCase.losingItsSecondNote(
+                "a repeat on the second note that joins nothing", "1/ 3 5", ElementType.REPEAT_LEFT),
+            GlissandoCase.losingItsSecondNote(
+                "a repeat on the second note that joins its neighbor", "1/ 3 |: 5", ElementType.REPEAT_RIGHT),
+            new GlissandoCase("a quaver on the second note", "1/ 3 5", 1, ElementType.QUAVER, true, List.of()),
+            new GlissandoCase("a quaver on the first note", "1/ 3 5", 0, ElementType.QUAVER, true, List.of()),
+            new GlissandoCase(
+                "a rest on the first note", "1/ 3 5", 0, ElementType.CROTCHET_REST, false, List.of()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("glissandoCases")
-    void testAGlissandoStaysOnlyBetweenTwoPitchedNotesAndItsRemovalIsUnreported(GlissandoCase testCase) {
+    void testAGlissandoStaysOnlyBetweenTwoPitchedNotesAndTheLossOfItsSecondNoteIsReported(GlissandoCase testCase) {
         var line = editableLine(testCase.before());
         var substitution = substitutionAt(line, testCase.index(), testCase.newType());
 
@@ -199,8 +210,29 @@ class ElementSubstitutionTest extends UnitTest {
             makeThenUndo(line, substitution, resultIndex ->
                 assertThat(line.hasGlissandoInto(1)).isEqualTo(testCase.stays()));
 
-            assertThat(recorder.reports()).as("the edit reports nothing").isEmpty();
+            assertThat(recorder.entries()).extracting(ReportedChange::reason).isEqualTo(testCase.reported());
         });
+    }
+
+    /** The accidental of the grace note is in force on the next line until the edit takes it. */
+    @Test
+    void testARestOnTheHostOfALineStartingGraceNoteTakesTheGraceNoteAndItsBarline() {
+        var after = "*N=a N=b R";
+        var song = LineStartNotation.song("*N=a N=b | *g1s/=c_ N=|", "1=d");
+        var line = song.getLine(0);
+        var barlineIndex = 2;
+        var substitution = substitutionAt(line, line.elementCount() - 1, ElementType.CROTCHET_REST);
+        var edit = substitution.projectedEdit();
+        var walk = edit.walk();
+
+        assertThat(edit.landingIndex()).isEqualTo(barlineIndex);
+        assertThat(LineStartNotation.notation(edit.projectedLine())).isEqualTo(after);
+        assertThat(walk).extracting(AccidentalChain.Restamp::note)
+            .containsExactly((NoteElement) song.getLine(1).getElement(0));
+
+        assertWalkAgreesWithLanding(song, edit.inserted(), walk, substitution::make);
+
+        assertThat(LineStartNotation.notation(line)).isEqualTo(after);
     }
 
     @Test

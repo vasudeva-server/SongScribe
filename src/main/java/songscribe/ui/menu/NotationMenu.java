@@ -70,6 +70,7 @@ final class NotationMenu extends JMenu {
         add(actions.toggleTieAction);
         add(createStemDirectionMenu(actions));
         add(actions.editLyricAction);
+        add(actions.lineStartAction);
 
         addSeparator();
 

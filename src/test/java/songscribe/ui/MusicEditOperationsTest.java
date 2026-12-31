@@ -47,6 +47,8 @@ import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LineStartNotation;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Slide;
@@ -78,6 +80,9 @@ import static songscribe.dom.SpanFactory.tripletOver;
  * <p>
  * A fall toggled over notes of which some have one gives a fall to each that has none. It removes
  * the falls only when every selected note has one.
+ * <p>
+ * A toggle of a line start is refused where no line can start, and otherwise only when the barline
+ * that it adds has no room. The user is told about that one.
  */
 class MusicEditOperationsTest extends UnitTest {
 
@@ -360,6 +365,71 @@ class MusicEditOperationsTest extends UnitTest {
 
         assertThat(IntStream.rangeClosed(THREE_NOTES.begin(), THREE_NOTES.end()))
             .allSatisfy(index -> assertThat(line.noteAt(index).hasFall()).isEqualTo(testCase.fallsOnEvery()));
+    }
+
+    /**
+     * A toggle of the line start at one element of a song of one line, in the notation of
+     * {@link LineStartNotation}.
+     *
+     * @param song builds the song before the toggle
+     */
+    private record LineStartToggleCase(
+        String description, Supplier<Song> song, int index, EditResult expected, String after) {
+
+        static LineStartToggleCase onAWideLine(
+            String description, String line, int index, EditResult expected, String after) {
+
+            return new LineStartToggleCase(description, () -> LineStartNotation.song(line), index, expected, after);
+        }
+
+        /** The line has no room for another element. */
+        static LineStartToggleCase onAFullLine(
+            String description, String line, int index, EditResult expected, String after) {
+
+            return new LineStartToggleCase(
+                description, () -> LineLayouts.narrowestSongToFit(() -> LineStartNotation.song(line), 0),
+                index, expected, after);
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LineStartToggleCase> lineStartToggleCases() {
+        var fourSyllables = "*N=a N=b N=c N=d";
+
+        return Stream.of(
+            LineStartToggleCase.onAWideLine("a line start that needs a barline",
+                fourSyllables, 2, EditResult.MODIFIED, "*N=a N=b | *N=c N=d"),
+            LineStartToggleCase.onAWideLine("a line start that is cleared",
+                "*N=a N=b | *N=c N=d", 3, EditResult.MODIFIED, fourSyllables),
+            LineStartToggleCase.onAFullLine("a line start that needs a barline, on a full line",
+                fourSyllables, 2, EditResult.REPORTED, fourSyllables),
+            LineStartToggleCase.onAFullLine("a line start on a rest that needs a barline, on a full line",
+                "*N=a N=b R N=c N=d", 2, EditResult.REPORTED, "*N=a N=b R N=c N=d"),
+            LineStartToggleCase.onAFullLine("a line start that stands behind a bar, on a full line",
+                "*N=a N=b | N=c N=d", 3, EditResult.MODIFIED, "*N=a N=b | *N=c N=d"),
+            LineStartToggleCase.onAWideLine("a line start that moves from a rest to its syllable",
+                "*N=a N=b | *R N=c N=d", 4, EditResult.MODIFIED, "*N=a N=b | R | *N=c N=d"),
+            LineStartToggleCase.onAFullLine("a line start that moves and needs a barline, on a full line",
+                "*N=a N=b | *R N=c N=d", 4, EditResult.REPORTED, "*N=a N=b | *R N=c N=d"),
+            LineStartToggleCase.onAFullLine(
+                "a note that cannot start a line, on a full line, is refused before its barline is measured",
+                fourSyllables, 1, EditResult.REFUSED, fourSyllables));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineStartToggleCases")
+    void testALineStartIsToggledOnlyWhereItsBarlineFits(LineStartToggleCase testCase) {
+        var song = testCase.song().get();
+        var position = LyricPosition.at(song.getLine(FIRST_LINE), testCase.index());
+
+        var result = MusicEditOperations.toggleLineStart(position, LineLayouts.LYRIC_MEASUREMENT);
+
+        assertThat(result).isEqualTo(testCase.expected());
+        assertThat(LineStartNotation.notation(song)).containsExactly(testCase.after());
     }
 
     private static void putOnEveryElement(Line line, Supplier<? extends Attachment> mark) {

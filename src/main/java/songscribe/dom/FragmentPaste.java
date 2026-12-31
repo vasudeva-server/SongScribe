@@ -214,41 +214,25 @@ public final class FragmentPaste {
     /**
      * @invariant its inserted elements are exactly the elements that {@link #land} puts on the
      *     line, in order, and there are none when nothing is left to land
-     * @invariant its predicted line has the elements and the starting key that the line has
-     *     directly after {@link #land}, before the edit closes
-     * @invariant its predicted line holds no beam that {@link #land} removes; a beam that
-     *     {@link #land} adds is not known there
+     * @invariant its predicted line has the elements and the starting key that {@link #land} gives the
+     *     line, with the line starts, and the barlines in front of them, that the line has when the
+     *     edit closes ({@link LineStarts}). A copied span that the place refuses, as a tuplet whose
+     *     time does not fit the beat there, counts as landing
      */
     public ProjectedEdit projectedEdit() {
-        var elements = content.elements();
-        var deleteRange = target.deleteRange();
-        var splice = (deleteRange == null)
-            ? ProjectedEdit.inserting(line, target.insertIndex(), elements)
-            : ProjectedEdit.replacing(line, deleteRange.range(), elements);
+        var pasted = ProjectedEdit.pasting(line, target, content.elements(), reconcileSpans());
         var movedKey = content.movedKey();
-        var landed = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
+        var landed = (movedKey == null) ? pasted : pasted.movingLineKeyTo(movedKey);
 
-        return landed.withoutBeams(beamsRemovedByLanding()).withoutRestatedKeyChanges();
+        return landed.withoutRestatedKeyChanges().settled();
     }
 
-    /**
-     * The beams that {@link #land} removes because the paste lands inside them, not those that the
-     * change to the elements removes.
-     */
-    private List<Beam> beamsRemovedByLanding() {
-        // With no element to land, the paste is a deletion, which a beam can outlive.
-        if (content.elements().isEmpty()) {
-            return List.of();
-        }
-
-        return reconciliation().targetSpansToRemove().stream()
-            .filter(Beam.class::isInstance)
-            .map(Beam.class::cast)
-            .toList();
-    }
-
-    private PasteSpanReconciliation reconciliation() {
-        return PasteSpanReconciliation.reconcile(line, target, content.spans());
+    /** Asked of the line before the paste changes it. */
+    private PasteSpanReconciliation reconcileSpans() {
+        // With no element to land, the paste is a deletion, which a span can outlive.
+        return content.elements().isEmpty()
+            ? PasteSpanReconciliation.ofDeletion(line)
+            : PasteSpanReconciliation.reconcile(line, target, content.spans());
     }
 
     /**
@@ -264,8 +248,9 @@ public final class FragmentPaste {
      * @effects the target's range, when it has one, is deleted, and the fragment's elements
      *     stand at the target's insert index
      * @effects the open bracket's change report holds one entry per fragment span that lost an
-     *     endpoint to a dropped element, one per destination span removed, and one per other
-     *     fragment span the paste leaves out
+     *     endpoint to a dropped element, one per destination span removed, one per other fragment
+     *     span the paste leaves out, and one when the paste removes the glissando of the note in
+     *     front of the target
      * @effects every fragment span the paste keeps is on the line, as the span that creating it
      *     by hand there would give, with the adjustments the user made to the copied span
      * @invariant the entry of a span that lost an endpoint names the line
@@ -308,7 +293,7 @@ public final class FragmentPaste {
 
         // The reconciliation and the destination removals read indices of the line as it stood
         // before the paste, so they precede the deletion and the insertion.
-        var reconciliation = reconciliation();
+        var reconciliation = reconcileSpans();
 
         for (var lost : reconciliation.targetSpansToRemove()) {
             lost.removeReported(ChangeReason.General.PASTE_STRADDLED);

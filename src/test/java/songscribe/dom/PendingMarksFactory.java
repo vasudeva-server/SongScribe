@@ -22,25 +22,34 @@ package songscribe.dom;
 
 import java.util.List;
 
-/** {@link PendingMarks} that hold marks of one kind only. */
+import static songscribe.dom.PendingMarks.LineStartMarks.STATED;
+
+/**
+ * {@link PendingMarks} that hold marks of one kind only, or none. Each says that the file states its
+ * line starts, so the load adds only the one of the song's first syllable.
+ */
 public final class PendingMarksFactory {
 
     private PendingMarksFactory() {
     }
 
+    public static PendingMarks none() {
+        return tuplets(List.of());
+    }
+
     public static PendingMarks tuplets(List<PendingTuplet> tuplets) {
-        return new PendingMarks(tuplets, List.of(), List.of(), List.of(), List.of(), List.of());
+        return new PendingMarks(tuplets, List.of(), List.of(), List.of(), List.of(), List.of(), STATED);
     }
 
     public static PendingMarks endings(List<PendingEnding> endings) {
-        return new PendingMarks(List.of(), endings, List.of(), List.of(), List.of(), List.of());
+        return new PendingMarks(List.of(), endings, List.of(), List.of(), List.of(), List.of(), STATED);
     }
 
     public static PendingMarks hairpins(List<PendingHairpin> hairpins) {
-        return new PendingMarks(List.of(), List.of(), hairpins, List.of(), List.of(), List.of());
+        return new PendingMarks(List.of(), List.of(), hairpins, List.of(), List.of(), List.of(), STATED);
     }
 
     public static PendingMarks ties(List<PendingTie> ties) {
-        return new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), ties);
+        return new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), ties, STATED);
     }
 }

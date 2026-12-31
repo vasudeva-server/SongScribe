@@ -31,11 +31,9 @@ import songscribe.Strings;
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProvisionalInsertion;
-import songscribe.dom.Slide;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -53,7 +51,6 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PointerLookup;
 import songscribe.ui.component.score.Press;
 import songscribe.ui.component.score.PreviewElementManager;
-
 
 /**
  * The entry of a grace note and its host, from the press that places the grace note until the grace
@@ -537,28 +534,17 @@ public final class GraceEntry {
 
     /** @param landHost gives the host note, and is run inside the modification bracket */
     private void pair(Unpaired grace, Supplier<? extends StaffElement> landHost) {
-        var note = grace.note();
-        var line = grace.line();
-        var graceNoteIndex = grace.index();
+        var song = grace.line().getSong();
 
         // The song change that the bracket posts places the preview while the entry is in progress.
         activeGrace = new Pairing();
 
-        line.getSong().withModification(() -> {
-            // Before the host lands, while the element after the grace note is still the one the
-            // grace note was inserted in front of.
-            grace.insertion().commit();
-
-            var hostNote = landHost.get();
-
-            line.write(note, new ElementWrite.SetSlide(Slide.GLISSANDO));
-
-            // Runs after the glissando: the pair must be established for the sync to converge.
-            line.normalizeGracePair(graceNoteIndex);
+        song.withModification(() -> {
+            var hostNote = grace.insertion().pairWith(landHost);
 
             // The entry must still be a Pairing when this runs: the layout of the line is stale then,
             // and only an entry in progress keeps the new preview element from being placed on it.
-            line.getSong().whenAccepted(() -> actionReflector.takeChoicesFrom(hostNote));
+            song.whenAccepted(() -> actionReflector.takeChoicesFrom(hostNote));
         });
 
         resetState();

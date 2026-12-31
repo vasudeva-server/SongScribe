@@ -27,9 +27,11 @@ import javax.swing.KeyStroke;
 import org.assertj.swing.edt.GuiActionRunner;
 
 import songscribe.dom.ElementLocation;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.LyricNotes;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.LyricEditor;
+import songscribe.ui.component.RecordedBeep;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -78,6 +80,17 @@ final class LyricEditorDriver {
         app.sendCharacter(activeEditor(), character);
     }
 
+    /** Types a character that the editor refuses, and asserts that it asks for exactly one beep. */
+    void typeRefused(char character) {
+        GuiActionRunner.execute(() -> {
+            try (var recordedBeep = new RecordedBeep()) {
+                typeNow(character);
+                recordedBeep.assertCount(1);
+            }
+        });
+        app.pause();
+    }
+
     /**
      * {@link AppDriver#pressKey} sends to the score view, which holds none of the editor's key
      * bindings.
@@ -114,6 +127,11 @@ final class LyricEditorDriver {
             var expected = score.song().elementAt(location);
             assertThat(activeEditor().editedLyric().element()).as(promise).isSameAs(expected);
         });
+    }
+
+    /** Each line of the song with its lyrics and its line starts, in the notation of {@link LineStartNotation}. */
+    List<String> lineStartNotation() {
+        return AppDriver.readOnEventThread(() -> LineStartNotation.notation(score.song()));
     }
 
     String lyricNotationOfElement(ElementLocation location) {

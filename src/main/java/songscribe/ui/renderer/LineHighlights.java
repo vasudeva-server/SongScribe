@@ -34,7 +34,6 @@ import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
-import songscribe.dom.SpanOutcome;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LyricConnectorLayout;
@@ -382,8 +381,8 @@ public final class LineHighlights {
         return colorFor(facts);
     }
 
-    private static boolean removes(ElementChange change, Beam beam) {
-        return beam.outcomeFor(change) instanceof SpanOutcome.Remove;
+    private boolean removes(ElementChange change, Beam beam) {
+        return line.spanRegistry().isRemovedBy(beam, change);
     }
 
     /**

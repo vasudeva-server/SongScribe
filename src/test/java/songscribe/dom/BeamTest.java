@@ -238,7 +238,11 @@ class BeamTest extends UnitTest {
             new ShorteningCase("replacing the first two notes with crotchets in one replacement",
                 line -> line.replace(new ElementChange.Replacement(
                     line, new TreeMap<>(Map.of(ANCHOR_INDEX, crotchet(), INTERIOR_INDEX, crotchet())))),
-                lastTwo)
+                lastTwo),
+            new ShorteningCase("replacing the end with a crotchet and the note before it with a quaver in one replacement",
+                line -> line.replace(new ElementChange.Replacement(
+                    line, new TreeMap<>(Map.of(END_INDEX - 1, quaver(), END_INDEX, crotchet())))),
+                withoutLast)
         );
     }
 

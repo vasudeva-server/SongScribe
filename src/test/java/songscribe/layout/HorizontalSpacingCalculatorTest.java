@@ -27,19 +27,23 @@ import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Direction;
+import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricNotes.UnsungFollower;
 import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -65,6 +69,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.restOf;
 import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.SANS_SERIF_MEASUREMENT;
@@ -82,9 +87,10 @@ import static songscribe.layout.LineLayouts.fittedLines;
  * line that fits ends inside that staff. A grace note with no glissando and the note after it each keep
  * room for their own syllable. A melisma that a paired grace note's host ends is at least its minimum
  * length before the next syllable. The "?" of a missing lyric keeps the usual gap from a syllable beside
- * it, and a note that a tie reaches has no "?" and gets no room for one. A hairpin has room for its
- * minimum length while the line has it, widens no gap that already holds that length, gets shorter only
- * when every other gap is at its narrowest, and never makes a line too long.
+ * it, and a note that a tie reaches has no "?" and gets no room for one. Lyric text keeps the word gap from
+ * the note column of a rest beside it, and a rest widens no gap in a line with no lyrics. A hairpin has
+ * room for its minimum length while the line has it, widens no gap that already holds that length, gets
+ * shorter only when every other gap is at its narrowest, and never makes a line too long.
  */
 class HorizontalSpacingCalculatorTest extends UnitTest {
 
@@ -459,6 +465,141 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         assertThat(sungColumn.getXSs() - tiedColumn.getXSs())
             .as("the distance from the tied note to the note with the syllable")
             .isCloseTo(syllableLeftReachSs + LYRIC_FONT_METRICS.widths().wordGapSs(), within(TOLERANCE_SS));
+    }
+
+    /**
+     * A line that holds a rest with lyric text directly beside it.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param elements    makes the elements that the line holds
+     * @param textBefore  the element whose lyric text stands in front of the rest, or {@code null}
+     * @param rest        the index of the rest
+     * @param textAfter   the element whose lyric text stands behind the rest, or {@code null}
+     */
+    private record RestBesideLyricCase(
+        String description, Supplier<List<StaffElement>> elements, @Nullable Integer textBefore, int rest,
+        @Nullable Integer textAfter
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RestBesideLyricCase> restBesideLyricCases() {
+        return Stream.of(
+            new RestBesideLyricCase("a wide syllable in front of a rest",
+                () -> List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END), crotchetRest()), 0, 1, null),
+            new RestBesideLyricCase("a wide syllable behind a rest",
+                () -> List.of(crotchetRest(), syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), null, 0, 1),
+            new RestBesideLyricCase("a wide syllable on each side of a rest",
+                () -> List.of(
+                    syllable(LONG_SYLLABLE, SyllableEnd.WORD_END),
+                    crotchetRest(),
+                    syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)),
+                0, 1, 2),
+            new RestBesideLyricCase("a wide syllable on each side of a rest with a dot",
+                () -> List.of(
+                    syllable(LONG_SYLLABLE, SyllableEnd.WORD_END),
+                    restOf(NoteValue.QUARTER, Dots.ONE),
+                    syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)),
+                0, 1, 2),
+            new RestBesideLyricCase("a word that passes a rest",
+                () -> List.of(
+                    syllable(LONG_SYLLABLE, SyllableEnd.CONTINUES),
+                    crotchetRest(),
+                    syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)),
+                0, 1, 2),
+            new RestBesideLyricCase("a \"?\" in front of a rest",
+                () -> List.of(crotchet(), crotchetRest(), syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), 0, 1, 2),
+            new RestBesideLyricCase("a \"?\" behind a rest",
+                () -> List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END), crotchetRest(), crotchet()), 0, 1, 2),
+            new RestBesideLyricCase("the host of a paired grace note in front of a rest",
+                () -> List.of(
+                    pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.WORD_END)),
+                    crotchet(),
+                    crotchetRest()),
+                0, 2, null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("restBesideLyricCases")
+    void testLyricTextKeepsTheWordGapFromTheNoteColumnOfARest(RestBesideLyricCase testCase) {
+        Supplier<Song> build = () -> buildSong(
+            line -> testCase.elements().get().forEach(line::append),
+            line -> line.append(crotchet()));
+
+        for (var fitted : fittedLines(build, SANS_SERIF_MEASUREMENT)) {
+            assertLyricTextIsClearOfTheRest(
+                testCase, fitted.layout(), "at a line width of " + fitted.lineWidthSs());
+        }
+
+        // Every gap of this line is at its narrowest.
+        assertLyricTextIsClearOfTheRest(
+            testCase, layOutOverfull(build, SANS_SERIF_MEASUREMENT), "on a line that overflows");
+    }
+
+    private static void assertLyricTextIsClearOfTheRest(
+        RestBesideLyricCase testCase, LayoutResult layout, String where) {
+
+        var columns = layout.lineColumns().columns();
+        var rest = columns.get(testCase.rest());
+        var textBefore = testCase.textBefore();
+        var textAfter = testCase.textAfter();
+        var leastGapSs = LYRIC_FONT_METRICS.widths().wordGapSs() - TOLERANCE_SS;
+
+        if (textBefore != null) {
+            var box = textBox(layout, columns.get(textBefore));
+
+            assertThat(rest.getLeftEdgeXSs() - (box.xSs() + box.widthSs()))
+                .as("the gap in front of the rest %s", where)
+                .isGreaterThanOrEqualTo(leastGapSs);
+        }
+
+        if (textAfter != null) {
+            var box = textBox(layout, columns.get(textAfter));
+
+            assertThat(box.xSs() - rest.getRightEdgeXSs())
+                .as("the gap behind the rest %s", where)
+                .isGreaterThanOrEqualTo(leastGapSs);
+        }
+    }
+
+    @Test
+    void testARestThatStartsALineOfTheLyricsAndOneThatStartsNoneGiveTheSameDistances() {
+        var syllable = "N=" + LONG_SYLLABLE;
+        var starting = columnXSsOfOverfull("*N=a " + syllable + " | *R " + syllable + " N=d");
+        var notStarting = columnXSsOfOverfull("*N=a " + syllable + " | R " + syllable + " N=d");
+
+        assertThat(starting).isEqualTo(notStarting);
+    }
+
+    /** @param notation a line in the notation of {@link LineStartNotation} */
+    private static List<Double> columnXSsOfOverfull(String notation) {
+        return layOutOverfull(() -> LineStartNotation.song(notation), SANS_SERIF_MEASUREMENT)
+            .lineColumns().columns().stream()
+            .map(ElementColumn::getXSs)
+            .toList();
+    }
+
+    /**
+     * In the default lyrics font, the ink of the notes and the rests keeps them farther apart than the "?"
+     * under each note asks for.
+     */
+    @Test
+    void testARestWidensNoGapInALineWithNoLyrics() {
+        var columns = LineLayouts.columnsOf(LineStartNotation.song("*N R R N").getLine(0)).columns();
+
+        assertThat(IntStream.range(0, columns.size() - 1)).allSatisfy(gapIndex -> {
+            var gapWithNoText = ColumnGap.isolated(
+                LineLayouts.bareColumn(columns.get(gapIndex).getElement()),
+                LineLayouts.bareColumn(columns.get(gapIndex + 1).getElement()));
+
+            assertThat(gapWithNoText.lyricRequirementSs()).isZero();
+            assertThat(ColumnGap.at(columns, gapIndex).strutSs())
+                .isCloseTo(gapWithNoText.strutSs(), within(TOLERANCE_SS));
+        });
     }
 
     /** The place of the notes of a hairpin on a line that has notes on both sides of them. */

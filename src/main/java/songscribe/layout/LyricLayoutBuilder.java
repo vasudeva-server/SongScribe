@@ -27,6 +27,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.LyricMetrics;
@@ -44,6 +45,7 @@ public final class LyricLayoutBuilder {
     private final Map<StaffElement, LyricBoxLayout> boxes;
     private final Map<StaffElement, LyricBoxLayout> placeholders;
     private final List<LyricConnectorLayout> connectors;
+    private final Map<StaffElement, Double> lineStartMarkCentersXSs;
     /** {@code null} when neither a melisma nor a word is open. */
     private @Nullable OpenMark openMark;
 
@@ -54,6 +56,7 @@ public final class LyricLayoutBuilder {
         boxes = new HashMap<>(columns.size());
         placeholders = new HashMap<>(columns.size());
         connectors = new ArrayList<>(columns.size());
+        lineStartMarkCentersXSs = new HashMap<>(columns.size());
         openMark = switch (edges.enteringMark()) {
             case EXTENDER -> new OpenExtender(edges.limits().entryXSs(), new LyricConnectorLayout.OnEarlierLine());
             case HYPHEN -> new EnteringWord();
@@ -65,18 +68,22 @@ public final class LyricLayoutBuilder {
      * @param boxes            the syllable boxes, by the element that carries each
      * @param placeholders     the boxes of the "?" of each missing lyric, by element
      * @param markIntoNextLine the next line's {@link LineEdges#enteringMark}
+     * @param lineStartMarkCentersXSs the {@link LineStartMarkLayout#centerXSs} of each element that
+     *                         starts a line of the lyric text, by element
      */
     public record Result(
         Map<StaffElement, LyricBoxLayout> boxes,
         Map<StaffElement, LyricBoxLayout> placeholders,
         List<LyricConnectorLayout> connectors,
-        EnteringMark markIntoNextLine
+        EnteringMark markIntoNextLine,
+        Map<StaffElement, Double> lineStartMarkCentersXSs
     ) {
 
         public Result {
             boxes = Map.copyOf(boxes);
             placeholders = Map.copyOf(placeholders);
             connectors = List.copyOf(connectors);
+            lineStartMarkCentersXSs = Map.copyOf(lineStartMarkCentersXSs);
         }
     }
 
@@ -110,11 +117,14 @@ public final class LyricLayoutBuilder {
      * <p>
      * <b>Hyphens.</b> A syllable that continues its word
      * ({@link songscribe.dom.SyllableEnd#continuesWord}) opens a hyphen at the syllable's end, which
-     * ends at the next syllable on the line. A hyphen that reaches no syllable on the line ends in one
-     * of two ways. When a note after it that can bear a syllable holds no lyric, it is a
+     * ends at the next syllable on the line. A hyphen that reaches no syllable on the line, or none in
+     * front of a rest at which a line of the lyrics starts, ends in one of two ways. When a note after it that can bear a syllable holds no lyric, it is a
      * {@link LyricConnectorLayout.Kind#DANGLING_HYPHEN} that ends at the left edge of the first such
-     * note. Otherwise the word runs off the line, and the hyphen is a
-     * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineCrossingLimits#exitXSs}.
+     * note. When a line of the lyrics starts at a rest in front of that note, the hyphen ends
+     * {@link LyricWidths#wordGapSs} left of the rest instead, so that it does not meet the mark under the
+     * rest, but it is never shorter there than {@link LyricWidths#hyphenWidthSs}. Otherwise the word runs
+     * off the line, and the hyphen is a {@link LyricConnectorLayout.Kind#HYPHEN} that ends at
+     * {@link LineCrossingLimits#exitXSs}.
      * <p>
      * A word that enters the line draws a hyphen from the notehead of the first note that can bear a
      * syllable to the next syllable, when that note holds the word's carrier. When that note holds a
@@ -159,11 +169,34 @@ public final class LyricLayoutBuilder {
     private Result build() {
         for (var columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
             placeColumn(columnIndex);
+            placeLineStartMark(columns.get(columnIndex));
         }
 
         var markIntoNextLine = endLine();
 
-        return new Result(boxes, placeholders, connectors, markIntoNextLine);
+        return new Result(boxes, placeholders, connectors, markIntoNextLine, lineStartMarkCentersXSs);
+    }
+
+    private void placeLineStartMark(ElementColumn column) {
+        if (column.linePlace() != LinePlace.LINE_START) {
+            return;
+        }
+
+        lineStartMarkCentersXSs.put(
+            column.getElement(), column.isRest() ? column.getNoteheadCenterXSs() : markCenterLeftOfNoteXSs(column));
+    }
+
+    private double markCenterLeftOfNoteXSs(ElementColumn column) {
+        var element = column.getElement();
+        var box = boxes.get(element);
+
+        if (box == null) {
+            box = placeholders.get(element);
+        }
+
+        var leftEdgeXSs = box != null ? box.xSs() : column.getNoteheadLeftEdgeXSs();
+
+        return leftEdgeXSs - LineStartMarkLayout.CENTER_LEFT_OF_CONTENT_SS;
     }
 
     private void placeColumn(int columnIndex) {
@@ -203,7 +236,7 @@ public final class LyricLayoutBuilder {
         var box = new LyricBoxLayout(boxXSs, widthSs, syllable.text().value());
         boxes.put(columns.get(columnIndex).getElement(), box);
 
-        closeMarkAtSyllable(boxXSs);
+        closeMarkAtSyllable(columns.get(columnIndex), boxXSs);
 
         var syllableEndXSs = boxXSs + widthSs;
 
@@ -214,13 +247,18 @@ public final class LyricLayoutBuilder {
         }
     }
 
-    private void closeMarkAtSyllable(double boxLeftXSs) {
+    private void closeMarkAtSyllable(ElementColumn syllableColumn, double boxLeftXSs) {
         // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
         // so the gap before the following word is a word space, never a hyphen cell.
         var extenderLimitXSs = boxLeftXSs - widths.spaceWidthSs();
 
         switch (openMark) {
             case EnteringWord _ -> addEnteringHyphens(boxLeftXSs - widths.hyphenCellWidthSs(), boxLeftXSs);
+            // No word passes a rest that starts a line, so the note behind the rest holds no lyric, and the
+            // hyphen waits in front of it as it does with no syllable after it.
+            case PendingHyphen pending
+                when LyricPlace.startingRestBetween(columns, pending.columnIndex(), syllableColumn) != null ->
+                endHyphen(pending);
             case PendingHyphen pending -> addHyphen(pending, boxLeftXSs, LyricConnectorLayout.Kind.HYPHEN);
             case OpenExtender open -> addExtender(open, extenderLimitXSs);
             case EndedExtender ended -> addExtender(ended, Math.min(ended.endXSs(), extenderLimitXSs));
@@ -273,7 +311,9 @@ public final class LyricLayoutBuilder {
         var emptyNote = LyricPlace.emptyNoteAfter(columns, hyphen.columnIndex());
 
         if (emptyNote != null) {
-            addHyphen(hyphen, emptyNote.getLeftEdgeXSs(), LyricConnectorLayout.Kind.DANGLING_HYPHEN);
+            var endXSs = LyricPlace.waitingHyphenEndXSs(
+                columns, hyphen.columnIndex(), hyphen.startXSs(), emptyNote);
+            addHyphen(hyphen, endXSs, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
 
             return EnteringMark.NONE;
         }

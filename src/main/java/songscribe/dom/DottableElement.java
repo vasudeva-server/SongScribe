@@ -24,11 +24,13 @@ import songscribe.error.RuntimeError;
 
 /**
  * A note, a grace note or a rest: an element with a note value. A note and a rest take augmentation
- * dots. A grace note never has dots, whatever is written to it.
+ * dots. A grace note never has dots, whatever is written to it. A line of the lyric text can begin at
+ * each of the three, and an element that is converted to another of them keeps its {@link LinePlace}.
  */
 public abstract sealed class DottableElement extends StaffElement permits NoteElement, RestElement {
 
     private Dots dots = Dots.NONE;
+    private LinePlace linePlace = LinePlace.IN_LINE;
 
     protected DottableElement(ElementType type) {
         super(type);
@@ -44,6 +46,14 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
 
     void setDots(Dots dots) {
         this.dots = getType().isGraceNote() ? Dots.NONE : dots;
+    }
+
+    public LinePlace getLinePlace() {
+        return linePlace;
+    }
+
+    void setLinePlace(LinePlace linePlace) {
+        this.linePlace = linePlace;
     }
 
     /** The name in lower case. */
@@ -69,11 +79,16 @@ public abstract sealed class DottableElement extends StaffElement permits NoteEl
 
     @Override
     protected void copySubtypeStateFrom(StaffElement source) {
-        setDots(((DottableElement) source).dots());
+        takeDotsAndLinePlaceOf(source);
     }
 
     @Override
     protected void applySubtypeConversionFrom(StaffElement source) {
+        takeDotsAndLinePlaceOf(source);
+    }
+
+    private void takeDotsAndLinePlaceOf(StaffElement source) {
         setDots(dotsOf(source));
+        setLinePlace(LinePlace.of(source));
     }
 }

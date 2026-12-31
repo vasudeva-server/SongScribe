@@ -26,9 +26,10 @@ import java.util.List;
 
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
+import songscribe.dom.LineStartToggle;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.ProjectedSong;
 import songscribe.dom.ProvisionalStamps;
+import songscribe.dom.SongPreview;
 
 /**
  * The fit gate for an edit that is checked before it is made: answers whether every line that the
@@ -51,10 +52,16 @@ public final class EditFitGate {
      *                    about to land on
      */
     record Edit(
-        ProjectedSong projectedSong, List<Line> editedLines, List<AccidentalChain.Restamp> restamps) {
+        SongPreview song, List<Line> editedLines, List<AccidentalChain.Restamp> restamps) {
 
         static Edit of(ProjectedEdit edit) {
-            return new Edit(edit.projectedSong(), List.of(edit.line()), edit.walk());
+            return new Edit(edit.settledSong(), List.of(edit.line()), edit.walk());
+        }
+
+        static Edit of(LineStartToggle toggle) {
+            var settledSong = toggle.settledSong();
+
+            return new Edit(settledSong, List.of(toggle.line()), settledSong.walk());
         }
     }
 
@@ -91,13 +98,20 @@ public final class EditFitGate {
     }
 
     /**
+     * As {@link #judge(ProjectedEdit, LyricMeasurement)}, for a line start that moves or is new.
+     */
+    public static Verdict judge(LineStartToggle toggle, LyricMeasurement lyricMeasurement) {
+        return judge(Edit.of(toggle), lyricMeasurement);
+    }
+
+    /**
      * As {@link #judge(ProjectedEdit, LyricMeasurement)}, for an edit that can write on several lines:
      * {@link Verdict.EditedLineFull} holds the first of {@link Edit#editedLines} that has no room.
      */
     static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement) {
         try (var stamps = new ProvisionalStamps(edit.restamps())) {
             for (var line : edit.editedLines()) {
-                if (!lineFits(edit.projectedSong(), line, lyricMeasurement)) {
+                if (!lineFits(edit.song(), line, lyricMeasurement)) {
                     return new Verdict.EditedLineFull(line);
                 }
             }
@@ -111,12 +125,12 @@ public final class EditFitGate {
         }
     }
 
-    private static boolean lineFits(ProjectedSong projectedSong, Line line, LyricMeasurement lyricMeasurement) {
-        return MeasuredLine.from(projectedSong.projectedLine(line), lyricMeasurement).fits();
+    private static boolean lineFits(SongPreview song, Line line, LyricMeasurement lyricMeasurement) {
+        return MeasuredLine.from(song.projectedLine(line), lyricMeasurement).fits();
     }
 
     private static boolean otherLinesFit(Edit edit, ProvisionalStamps stamps, LyricMeasurement lyricMeasurement) {
-        var projectedSong = edit.projectedSong();
+        var song = edit.song();
         var changed = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
 
         stamps.stamps().stream()
@@ -125,12 +139,12 @@ public final class EditFitGate {
             .forEach(changed::add);
 
         // Asked only now, with the stamps in place.
-        for (var projectedLine : projectedSong.linesWithChangedLyrics(lyricMeasurement.script())) {
+        for (var projectedLine : song.linesWithChangedLyrics(lyricMeasurement.script())) {
             changed.add(projectedLine.line());
         }
 
         edit.editedLines().forEach(changed::remove);
 
-        return changed.stream().allMatch(line -> lineFits(projectedSong, line, lyricMeasurement));
+        return changed.stream().allMatch(line -> lineFits(song, line, lyricMeasurement));
     }
 }

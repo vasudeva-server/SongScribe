@@ -35,10 +35,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.editableLine;
@@ -56,15 +58,15 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatLeftRight;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
-import static songscribe.NullGuards.assertNonNull;
 
 /**
  * {@link Ending#spanning}: which ranges of a line hold an ending, per the class invariant on
  * {@link Ending}, and the reason it gives for each range it refuses — including the section rule,
  * which reads the song across lines, and the rule that no bar follows the end bar. And the sweep
- * every edit runs through {@link Ending#outcomeFor}: an edit that would leave an attached ending
- * ill formed removes it and reports the reason, and every other edit keeps it, with
- * {@link Ending#spanning} still accepting the kept ending's range afterward. Also which bar is
+ * every edit runs through {@link Ending#outcomeFor}: an ending whose single barline is deleted moves
+ * to the nearest note or rest of its bracket, an edit that would leave an attached ending ill formed
+ * removes it and reports the reason, and every other edit keeps it, with {@link Ending#spanning}
+ * still accepting the kept ending's range afterward. Also which bar is
  * an ending's end bar ({@link Ending#getEndBar}), and which elements an ending over a selection
  * covers ({@link Ending#spanningContentOf}).
  */
@@ -632,6 +634,61 @@ class EndingTest extends UnitTest {
         });
     }
 
+    /**
+     * The deletion of one element that an ending starts or ends on.
+     *
+     * @param buildFixture builds a fresh line with one well-formed ending attached
+     * @param deletedIndex the index of the element that is deleted
+     * @param moved        the range of the ending afterwards
+     */
+    private record MoveCase(
+        String description, Supplier<Fixture> buildFixture, int deletedIndex, ElementRange moved
+    ) {}
+
+    static Stream<MoveCase> moveCases() {
+        return Stream.of(
+            new MoveCase("an ending that started on the barline starts on the note behind it",
+                () -> frontedFixture(singleBarline(), crotchet()),
+                FRONTED_ANCHOR_INDEX, new ElementRange(1, 4)),
+
+            new MoveCase("an ending that started on the barline starts on the rest behind a grace note",
+                () -> fixtureOf(new ElementRange(1, 5),
+                    crotchet(), singleBarline(), graceQuaver(), crotchetRest(), repeatRight(), crotchet()),
+                1, new ElementRange(2, 4)),
+
+            new MoveCase("an ending that ended on the barline ends on the note in front of it",
+                () -> fixtureOf(new ElementRange(NOTE_A_INDEX, END_INDEX),
+                    crotchet(), crotchet(), repeatRight(), crotchet(), singleBarline(), crotchet()),
+                END_INDEX, new ElementRange(NOTE_A_INDEX, NOTE_Y_INDEX)),
+
+            new MoveCase("an ending that ended on the barline ends on the note in front of a breath mark",
+                () -> fixtureOf(new ElementRange(NOTE_A_INDEX, END_INDEX + 1),
+                    crotchet(), crotchet(), repeatRight(), crotchet(), breathMark(), singleBarline(), crotchet()),
+                END_INDEX + 1, new ElementRange(NOTE_A_INDEX, NOTE_Y_INDEX)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("moveCases")
+    void testAnEndingWhoseSingleBarlineIsDeletedMovesUnreportedAndOneUndoPutsItBack(MoveCase testCase) {
+        var fixture = testCase.buildFixture().get();
+        var song = fixture.song();
+        var line = fixture.line();
+        var rangeBefore = fixture.ending().range();
+        var before = SongReading.from(song);
+
+        ReportRecorder.whileRecording(song, reports -> BatchRecorder.whileRecording(song, recorder -> {
+            song.withModification(() -> line.removeRange(ElementRange.single(testCase.deletedIndex())));
+
+            assertThat(line.spanRegistry().findEndings()).extracting(Ending::range).containsExactly(testCase.moved());
+            assertThat(reports.reports()).as("a moved ending is not reported").isEmpty();
+
+            recorder.edits().getFirst().undo();
+
+            assertThat(line.spanRegistry().findEndings()).extracting(Ending::range).containsExactly(rangeBefore);
+            assertThat(SongReading.from(song)).as("one undo restores the song").isEqualTo(before);
+        }));
+    }
+
     /** The fixture line {@code A X :| Y ||}, with the ending over all five elements. */
     private static final int NOTE_A_INDEX = 0;
     private static final int NOTE_X_INDEX = 1;
@@ -716,6 +773,16 @@ class EndingTest extends UnitTest {
             new RemoveCase("deleting the end removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.removeRange(ElementRange.single(END_INDEX)),
+                ChangeReason.General.ENDPOINT_DELETED),
+
+            new RemoveCase("deleting a SINGLE_BARLINE anchor with the only note of the first bracket removes the ending",
+                () -> frontedFixture(singleBarline(), crotchet()),
+                line -> line.removeRange(new ElementRange(FRONTED_ANCHOR_INDEX, FRONTED_ANCHOR_INDEX + 1)),
+                ChangeReason.General.ENDPOINT_DELETED),
+
+            new RemoveCase("deleting a SINGLE_BARLINE anchor directly behind a repeat removes the ending",
+                () -> frontedFixture(singleBarline(), crotchet(), repeatLeftRight()),
+                line -> line.removeRange(ElementRange.single(FRONTED_ANCHOR_INDEX + 1)),
                 ChangeReason.General.ENDPOINT_DELETED),
 
             new RemoveCase("deleting the split removes the ending",

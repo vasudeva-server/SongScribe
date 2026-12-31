@@ -310,7 +310,8 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * element would. So a repeat that takes the place of a barline ends a word that ran over the
      * barline.
      * <p>
-     * A glissando into a replaced element stays only when the new element is a pitched note.
+     * A glissando into a replaced element stays only when the new element is a pitched note. The
+     * change report has an entry for each glissando that is removed.
      *
      * @param replacement the pairs to apply, built against this line in its current state; a new
      *     element holds lyrics only when its type can bear a syllable
@@ -331,7 +332,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * @param replacement the pairs to apply, built against this line in its current state
      */
     void replaceStructurally(ElementChange.Replacement replacement) {
-        if (replacement.line() != this) {
+        if (replacement.run() != this) {
             throw new IllegalArgumentException("replacement is for another line");
         }
 
@@ -417,6 +418,11 @@ public final class Line implements LyricRun<Line>, EditableRun {
         spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(writes)));
 
         song.applyWrite(index, element, writes);
+    }
+
+    @Override
+    public void reportGlissandoRemoved() {
+        song.report(RecordedChange.glissandoRemoved(this));
     }
 
     @Override
@@ -513,7 +519,10 @@ public final class Line implements LyricRun<Line>, EditableRun {
      * @param run the elements to insert, in the order they land; must not be empty
      * @effects this run holds the elements of {@code run} from {@code index}, with the neighbor
      *     repairs applied
+     * @effects the change report has an entry when the insertion removes the glissando of the note in
+     *     front of the run
      */
+    @Override
     public void insertRun(int index, List<? extends StaffElement> run) {
         insertWithRepairs(index, run, () -> {
             for (var i = 0; i < run.size(); i++) {
@@ -563,6 +572,7 @@ public final class Line implements LyricRun<Line>, EditableRun {
      *     computed before another deletion on this line does not qualify
      * @effects removes the elements {@code effectiveRange} covers, and the glissando into them
      *     from the note in front of the range
+     * @effects the change report has an entry when that glissando is removed
      */
     @Override
     public void deleteRange(EffectiveRange effectiveRange) {
@@ -599,7 +609,10 @@ public final class Line implements LyricRun<Line>, EditableRun {
         // one they ran in under the key change.
         adoptKeyOfDroppedLeadingBars(leadingBars);
 
-        deleteRanges(leadingBars.ranges());
+        // One deletion, because an ending that moves off its barline must not be judged behind a bar that
+        // goes too.
+        var end = leadingBars.ranges().getLast().range().end();
+        deleteRange(effectiveRange(new ElementRange(0, end)));
 
         return true;
     }
@@ -915,6 +928,11 @@ public final class Line implements LyricRun<Line>, EditableRun {
         var firstNonEmptyLineIndex = song.firstNonEmptyLineIndex();
 
         return firstNonEmptyLineIndex == null || firstNonEmptyLineIndex >= index();
+    }
+
+    @Override
+    public boolean breaksSpanWithBarlineAt(int index) {
+        return hasGlissandoInto(index) || spans.breaksWithBarlineAt(index);
     }
 
     /**

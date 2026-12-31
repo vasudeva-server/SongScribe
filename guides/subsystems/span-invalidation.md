@@ -9,6 +9,7 @@ Read `LineSpans` first.
 - `ElementChange`
 - `ProjectedElements`
 - `LineSpans`
+- `SpanSweep`
 - `Displacement`
 - `Spanning`
 - `TupletValidator`

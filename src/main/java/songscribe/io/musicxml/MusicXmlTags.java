@@ -88,4 +88,10 @@ final class MusicXmlTags {
     static final String SYLLABIC       = "syllabic";
     static final String DYNAMICS       = "dynamics";
     static final String FIFTHS         = "fifths";
+
+    static final String END_LINE       = "end-line";
+    static final String OTHER_NOTATION = "other-notation";
+
+    /** The text of the {@code <other-notation>} that states a line start of the lyrics. */
+    static final String LYRIC_LINE_START = "lyric-line-start";
 }

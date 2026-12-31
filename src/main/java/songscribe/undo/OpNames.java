@@ -22,6 +22,7 @@ package songscribe.undo;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -49,6 +50,7 @@ import songscribe.dom.TupletGrade;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
@@ -299,8 +301,9 @@ public final class OpNames {
     /**
      * Names an edit that has no name of its own by the change in it that outranks the others: a
      * line change outranks an element change, which outranks a property change, which outranks a
-     * span or tie change. An accidental restamp never names the edit that holds a change of another
-     * kind, because the restamp follows the change that caused it.
+     * span or tie change. An accidental restamp and a change of where a line of the lyrics begins never
+     * name the edit that holds a change of another kind, because each follows the change that caused
+     * it.
      *
      * <p>Of the changes of the highest rank, changes of one kind name the edit together: several
      * notes taken out are {@code Remove Notes}. Element changes of mixed kinds are
@@ -320,12 +323,13 @@ public final class OpNames {
         return switch (rank) {
             case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
             case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
-            case ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> changeName(List.of(first));
+            case LINE_PLACE, ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> changeName(List.of(first));
         };
     }
 
     /** Declared weakest first: a later constant outranks an earlier one. */
     private enum LabelPrecedence {
+        LINE_PLACE,
         ACCIDENTAL_RESTAMP,
         SPAN_OR_TIE,
         PROPERTY,
@@ -336,6 +340,10 @@ public final class OpNames {
     private static LabelPrecedence precedenceOf(Mutation mutation) {
         return switch (mutation) {
             case LineInsertion _, LineDeletion _ -> LabelPrecedence.LINE;
+
+            case ElementModification modification when modification.fields().equals(Set.of(ElementField.LINE_PLACE)) ->
+                LabelPrecedence.LINE_PLACE;
+
             case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _ ->
                 LabelPrecedence.ELEMENT;
 

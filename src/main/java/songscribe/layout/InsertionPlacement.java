@@ -56,14 +56,16 @@ public final class InsertionPlacement {
      * @invariant on a line with room to spare, {@link #xSs()} is the X that the committed layout gives
      *     the inserted element, for as long as the elements in front of it stay where they are
      * @invariant on a line with room to spare, {@link #shiftForSubsequentElementsSs()} is how far to the
-     *     right the committed layout moves the element directly behind the inserted one, for as long as
-     *     the elements in front of the inserted one stay where they are. It is 0 when that element would
-     *     move left, when the layout {@linkplain LayoutResult#isPinnedAtStaffEnd pins} it at the end of
-     *     the staff, and when there is none. The elements farther right can move by another distance
+     *     right the committed layout moves the first element behind the inserted one that is on the line
+     *     already, for as long as the elements in front of the inserted one stay where they are. A
+     *     barline that the song adds between the two ({@link songscribe.dom.LineStarts}) counts in the
+     *     distance. It is 0 when that element would move left, when the layout
+     *     {@linkplain LayoutResult#isPinnedAtStaffEnd pins} it at the end of the staff, and when there
+     *     is none. The elements farther right can move by another distance
      */
     public static InsertionPlacement of(LayoutResult layout, int index, StaffElement element) {
         var line = layout.lineColumns().line();
-        return measure(ProjectedEdit.inserting(line, index, List.of(element)), layout);
+        return measure(ProjectedEdit.inserting(line, index, List.of(element)).settled(), layout);
     }
 
     /**
@@ -77,8 +79,8 @@ public final class InsertionPlacement {
     }
 
     private static InsertionPlacement measure(ProjectedEdit edit, LayoutResult layout) {
-        var line = edit.line();
-        var insertIndex = edit.index();
+        var projectedLine = edit.projectedLine();
+        var insertIndex = edit.settledIndex();
         MeasuredLine measuredLine;
 
         // The projection measures a tie by the pitches of its notes, and a note not yet on a line
@@ -88,7 +90,7 @@ public final class InsertionPlacement {
         }
 
         // Layout pins the terminal barline flush right, so the insertion does not shift it.
-        var columns = measuredLine.columns().subList(0, edit.projectedLine().effectiveElementCount());
+        var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
         var solution = measuredLine.solve();
         var springs = solution.springs();
 
@@ -102,19 +104,24 @@ public final class InsertionPlacement {
         } else if (insertIndex == 0) {
             xSs = solution.firstXSs();
         } else {
-            var previousIndex = insertIndex - 1;
             // The live element, because the projection can hold a copy of it that is in no layout.
-            xSs = layout.spacedXSs(line.getElement(previousIndex))
-                + springs.get(previousIndex).naturalLengthSs();
+            var previousElement = edit.line().getElement(edit.landingIndex() - 1);
+            xSs = layout.spacedXSs(previousElement) + springs.get(insertIndex - 1).naturalLengthSs();
         }
 
         var shiftSs = 0.0;
-        var nextIndex = insertIndex + 1;
+        var requiredXSs = xSs;
 
-        if (nextIndex < columns.size()) {
-            var requiredNextXSs = xSs + springs.get(insertIndex).naturalLengthSs();
-            // Never negative: a gap that is already wide enough stays as it is.
-            shiftSs = Math.max(0, requiredNextXSs - layout.spacedXSs(line.getElement(insertIndex)));
+        for (var index = insertIndex + 1; index < columns.size(); index++) {
+            requiredXSs += springs.get(index - 1).naturalLengthSs();
+            var elementOnLine = projectedLine.lineElementAt(index);
+
+            // Null for a barline that the song adds behind the inserted element, which is in no layout.
+            if (elementOnLine != null) {
+                // Never negative: a gap that is already wide enough stays as it is.
+                shiftSs = Math.max(0, requiredXSs - layout.spacedXSs(elementOnLine));
+                break;
+            }
         }
 
         return new InsertionPlacement(
@@ -127,8 +134,8 @@ public final class InsertionPlacement {
     }
 
     /**
-     * How far the element directly behind the inserted one moves to the right, under the condition that
-     * {@link #of} states; never negative.
+     * How far the next element of the line behind the inserted one moves to the right, under the
+     * condition that {@link #of} states; never negative.
      */
     public double shiftForSubsequentElementsSs() {
         return shiftForSubsequentElementsSs;

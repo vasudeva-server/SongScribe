@@ -155,6 +155,8 @@ public final class ScoreView extends JComponent {
 
     private final NoteDragHandler noteDragHandler = new NoteDragHandler();
 
+    private final DeferredAlerts deferredAlerts = new DeferredAlerts(this);
+
     // The lyric editor among the overlays, if any, held so that getActiveLyricEditor() doesn't
     // have to scan getComponents() per paint.
     @Nullable private LyricEditor activeLyricEditor;
@@ -361,6 +363,10 @@ public final class ScoreView extends JComponent {
 
     public NoteDragHandler getNoteDragHandler() {
         return noteDragHandler;
+    }
+
+    DeferredAlerts deferredAlerts() {
+        return deferredAlerts;
     }
 
     /** True from the press on a note, before any note moves, until the drag ends. */

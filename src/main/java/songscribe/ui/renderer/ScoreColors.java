@@ -66,6 +66,10 @@ public final class ScoreColors {
         return getOverflowColor();
     }
 
+    public static Color getLineStartMarkColor() {
+        return FlatLafKey.LYRIC_LINE_START_COLOR.get();
+    }
+
     public static Color getOverflowColor() {
         return FlatLafKey.SCORE_OVERFLOW_COLOR.get();
     }

@@ -284,7 +284,6 @@ public final class Beam extends Span<NoteElement> {
      * joining. An insertion at the anchor's own index or just past the end lands outside the
      * beam and keeps it.
      *
-     * @param change the pending change, not yet applied to {@code change.line()}
      * @return {@link SpanOutcome.Keep#INSTANCE} when the beam keeps both ends; a
      *     {@link SpanOutcome.Reshape} to the first and the last member that are left when an end
      *     goes and the rest can stay one beam; otherwise a {@link SpanOutcome.Remove} whose reason
@@ -294,26 +293,27 @@ public final class Beam extends Span<NoteElement> {
      *     that can be beamed is an end that the beam keeps.
      */
     @Override
-    public SpanOutcome outcomeFor(ElementChange change) {
+    SpanOutcome outcomeFor(ElementChange change, ElementRange range) {
         return switch (change) {
-            case ElementChange.Deletion _ -> outcomeFor(change, ChangeReason.General.ENDPOINT_DELETED);
-            case ElementChange.Replacement _ -> outcomeFor(change, ChangeReason.General.BEAM_NOT_BEAMABLE);
+            case ElementChange.Deletion _ -> outcomeFor(change, range, ChangeReason.General.ENDPOINT_DELETED);
+            case ElementChange.Replacement _ ->
+                outcomeFor(change, range, ChangeReason.General.BEAM_NOT_BEAMABLE);
             case ElementChange.Insertion _ ->
-                outcomeFor(change, ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
+                outcomeFor(change, range, ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
             case ElementChange.Modification _ -> SpanOutcome.Keep.INSTANCE;
         };
     }
 
-    private SpanOutcome outcomeFor(ElementChange change, ChangeReason removalReason) {
-        var stood = change.projectedRangeOf(range());
+    private SpanOutcome outcomeFor(ElementChange change, ElementRange range, ChangeReason removalReason) {
+        var stood = change.projectedRangeOf(range);
         var left = stood == null ? null : rangeLeft(change.projectedElements(), stood);
 
         if (left == null) {
             return new SpanOutcome.Remove(removalReason);
         }
 
-        var anchorIndex = change.projectedEndpointIndexOf(getAnchorElement());
-        var endIndex = change.projectedEndpointIndexOf(getEndElement());
+        var anchorIndex = change.projectedIndexOf(range.begin());
+        var endIndex = change.projectedIndexOf(range.end());
         var keepsBothEnds = anchorIndex != null && anchorIndex == left.begin()
             && endIndex != null && endIndex == left.end();
 
@@ -321,15 +321,12 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * The one rule for what an edit leaves of a beam, shared by {@link #outcomeFor(ElementChange)}
-     * and {@link ProjectedLine#beamJoining} so they cannot disagree.
-     *
-     * @param elements the elements of a line after an edit
+     * @param elements the elements of a run after an edit
      * @param stood    the range of {@code elements} that holds what is left of the elements the
      *                 beam covered, and what the edit put between them
      * @return the range of {@code elements} that the beam then covers, or null when no beam is left
      */
-    static @Nullable ElementRange rangeLeft(List<? extends StaffElement> elements, ElementRange stood) {
+    private static @Nullable ElementRange rangeLeft(List<? extends StaffElement> elements, ElementRange stood) {
         var begin = stood.begin();
         var end = stood.end();
 

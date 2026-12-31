@@ -146,14 +146,15 @@ final class SpanPairing {
         this.dropped = dropped;
     }
 
-    PendingMarks pendingMarks() {
+    PendingMarks pendingMarks(PendingMarks.LineStartMarks lineStartMarks) {
         return new PendingMarks(
             pendingTuplets,
             pendingEndings,
             pendingHairpins,
             pendingBeams,
             pendingTrills,
-            pendingTies);
+            pendingTies,
+            lineStartMarks);
     }
 
     void pairEndings(List<WalkedChild> children) throws DamagedDocumentException {

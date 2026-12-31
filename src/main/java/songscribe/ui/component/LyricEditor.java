@@ -24,6 +24,7 @@ import java.awt.AWTEvent;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Shape;
@@ -73,9 +74,11 @@ import songscribe.dom.Ss;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 import songscribe.dom.TextRule;
+import songscribe.dom.ViewPx;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.layout.EditFitGate;
+import songscribe.layout.LineStartMarkLayout;
 import songscribe.layout.LyricFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
@@ -85,10 +88,14 @@ import songscribe.ui.ComponentKeyBinding;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.UIUtils;
+import songscribe.ui.action.LineStartAction;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.renderer.LyricTextRenderer;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
+import songscribe.util.RenderingQuality;
 
 /**
  * The text field over the score in which the user types the lyric of one element.
@@ -96,7 +103,11 @@ import songscribe.util.LogUtils;
  * At most one editor is open, and it edits the script that the view showed when it opened, even if
  * the view shows another later. It holds a position in the song, and what is typed in it is not in
  * the song yet. So a command that reads or changes the song must be disabled while the editor is
- * open, or must first end the edit.
+ * open, or must first end the edit. The slash key is the one change of the song that is made with the
+ * editor open.
+ * <p>
+ * Slash starts a line of the lyrics at the element, or stops starting one, as the lyrics in the song
+ * permit. Text that is typed and not written yet does not count, and it stays in the field.
  * <p>
  * Enter, Tab, Shift-Tab, a loss of the focus and a click on the score or in the Messages panel write
  * what the field holds into the song. A menu, and a control that takes no focus, such as a zoom
@@ -122,6 +133,8 @@ public final class LyricEditor extends BaseTextField {
 
     private static final char HYPHEN_KEY = '-';
     private static final char UNDERSCORE_KEY = '_';
+
+    private static final LyricEdit ERASURE = new LyricEdit.Write(new LyricWrite.Erase());
 
     /**
      * A letter that lyrics need and that a keyboard layout does not type directly.
@@ -174,10 +187,11 @@ public final class LyricEditor extends BaseTextField {
     private static final Ss EDITOR_VERTICAL_PADDING_SS = new Ss(0.25);
 
     /**
-     * The padding on each side. Swing highlights selected text from the allocation origin to the
-     * caret advance, so the frame is centered on that span, not on the glyph ink bounds.
+     * The padding on each side, in which the mark of a line start stands on the left. Swing highlights
+     * selected text from the allocation origin to the caret advance, so the frame is centered on that
+     * span, not on the glyph ink bounds.
      */
-    private static final Ss EDITOR_HORIZONTAL_PADDING_SS = new Ss(0.5);
+    private static final Ss EDITOR_HORIZONTAL_PADDING_SS = new Ss(LineStartMarkLayout.REACH_LEFT_OF_CONTENT_SS);
 
     private static final int LINE_BORDER_WIDTH_VIEW_PX = 1;
     private static final int EXTRA_VERTICAL_PADDING_VIEW_PX = 1;
@@ -236,10 +250,10 @@ public final class LyricEditor extends BaseTextField {
     private final @Nullable Lyric openingLyric;
 
     /**
-     * The modal "lyric will not fit" alert steals focus, which fires {@link #editingFocusLost}
-     * and re-enters {@link #ensureLyricFits}; this stops a second dialog.
+     * A modal alert takes the focus from the editor, and a press on its button is a press outside the
+     * editor. Neither may end the edit. Set only by {@link #runWithAlerts}.
      */
-    private boolean showingLyricFitAlert;
+    private boolean showingAlert;
 
     /**
      * macOS follows the consumed Alt-A key press with a key typed carrying the layout's Option-A
@@ -361,6 +375,37 @@ public final class LyricEditor extends BaseTextField {
         ));
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        if (position.run().startsLineAt(position.index())) {
+            paintLineStartMark(g);
+        }
+    }
+
+    private void paintLineStartMark(Graphics g) {
+        var viewScale = score.getViewScale();
+        var insets = getInsets();
+
+        // Measured from the field's text and not from the layout, because what is typed can be wider
+        // than the lyric that the layout holds.
+        var textLeftSs = viewScale.toSs(new ViewPx(insets.left)).value();
+        var mark = new LineStartMarkLayout(
+            textLeftSs - LineStartMarkLayout.CENTER_LEFT_OF_CONTENT_SS,
+            viewScale.toSs(new ViewPx(insets.top)).value(),
+            viewScale.toSs(new ViewPx(getHeight() - insets.bottom)).value());
+        var g2 = (Graphics2D) g.create();
+
+        try {
+            RenderingQuality.apply(g2);
+            g2.scale(viewScale.viewPxPerSs(), viewScale.viewPxPerSs());
+            LyricTextRenderer.drawLineStartMark(g2, mark);
+        } finally {
+            g2.dispose();
+        }
+    }
+
     /**
      * Scopes the text-view customization to this overlay, not the global look-and-feel.
      */
@@ -439,6 +484,10 @@ public final class LyricEditor extends BaseTextField {
 
     @Override
     protected void editingFocusLost(FocusEvent e) {
+        if (showingAlert) {
+            return;
+        }
+
         // An open menu takes the focus and gives it back when it closes, so the edit goes on.
         if (getParent() == null || MenuSelectionManager.defaultManager().getSelectedPath().length > 0) {
             return;
@@ -574,6 +623,11 @@ public final class LyricEditor extends BaseTextField {
                     case HYPHEN_KEY -> { e.consume(); logState("key HYPHEN"); handleHyphen(); }
                     case '=', '+' -> { e.consume(); logState("key COMPOUND"); handleCompound(); }
                     case UNDERSCORE_KEY -> { e.consume(); logState("key UNDERSCORE"); handleUnderscore(); }
+                    case LineStartAction.KEY -> {
+                        e.consume();
+                        logState("key LINE START");
+                        runWithAlerts(LyricEditor.this::toggleLineStart);
+                    }
                 }
             }
         });
@@ -599,10 +653,8 @@ public final class LyricEditor extends BaseTextField {
         bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), ACTION_KEY_ENTER,
             () -> { logState("key ENTER"); finish(); });
 
-        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), ACTION_KEY_ESCAPE, () -> {
-            logState("key ESCAPE");
-            discardAndEnd();
-        });
+        bindKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), ACTION_KEY_ESCAPE,
+            () -> { logState("key ESCAPE"); discardAndEnd(); });
     }
 
     /**
@@ -622,10 +674,9 @@ public final class LyricEditor extends BaseTextField {
                 return;
             }
 
-            // The buttons of the alert that refuses a key's commit are presses too. The editor asks
-            // for the focus only after it opens, and a further quick press before it has the focus must not
-            // close the editor that has just opened.
-            if (showingLyricFitAlert || !hasHadFocus) {
+            // The editor asks for the focus only after it opens, and a further quick press before it
+            // has the focus must not close the editor that has just opened.
+            if (showingAlert || !hasHadFocus) {
                 return;
             }
 
@@ -641,43 +692,22 @@ public final class LyricEditor extends BaseTextField {
      */
     private void endOnPress() {
         logState("press");
+        var alerts = score.deferredAlerts();
+        alerts.waitForRelease();
+
         var edit = new LyricEdit.Write(neutralWrite());
         var verdict = judge(edit);
 
         if (verdict instanceof EditFitGate.Verdict.Fits) {
             writeAndEnd(edit);
-            return;
+        } else {
+            alerts.show(() -> tellRefusal(verdict));
+            discardAndEnd();
         }
-
-        discardAndEnd();
-        tellRefusalOnRelease(verdict);
     }
 
-    /**
-     * A modal alert that opens before the release of a press takes the release from the component
-     * that was pressed, so a row of the Messages panel would not act and a drag of a note would
-     * stay open.
-     */
-    private static void tellRefusalOnRelease(EditFitGate.Verdict verdict) {
-        var toolkit = Toolkit.getDefaultToolkit();
-
-        toolkit.addAWTEventListener(new AWTEventListener() {
-            @Override
-            public void eventDispatched(AWTEvent event) {
-                if (event.getID() != MouseEvent.MOUSE_RELEASED) {
-                    return;
-                }
-
-                toolkit.removeAWTEventListener(this);
-
-                // The toolkit calls this listener before the component handles the release.
-                SwingUtilities.invokeLater(() -> tellRefusal(verdict));
-            }
-        }, AWTEvent.MOUSE_EVENT_MASK);
-    }
-
-    private static boolean tellRefusal(EditFitGate.Verdict verdict) {
-        return FitRefusals.fitsOrTellsUser(verdict, null, new FitRefusals.EditedLineFullAlert(
+    private static void tellRefusal(EditFitGate.Verdict verdict) {
+        FitRefusals.fitsOrTellsUser(verdict, null, new FitRefusals.EditedLineFullAlert(
             Strings.ALERT_TITLE_LINE_TOO_FULL, LocalizedMessage.of(Strings.ERROR_LINE_FULL_LYRIC)));
     }
 
@@ -694,7 +724,7 @@ public final class LyricEditor extends BaseTextField {
     private void discardAndEnd() {
         if (openingLyric == null) {
             setText("");
-            commitEdit(new LyricEdit.Write(new LyricWrite.Erase()));
+            commitEdit(ERASURE);
         }
 
         endEditing();
@@ -756,20 +786,52 @@ public final class LyricEditor extends BaseTextField {
      * already-overflowing line never blocks an edit, and an edit that erases the syllable is never
      * blocked.
      */
-    private boolean ensureLyricFits(LyricEdit edit) {
-        if (showingLyricFitAlert) {
-            // The alert's focus-steal re-entered this check; refuse without stacking a second alert.
+    private boolean mayCommit(LyricEdit edit) {
+        if (showingAlert) {
+            // The Quit command of macOS works while an alert is open, and it asks the editor to
+            // finish. Refuse without a second alert.
             return false;
         }
 
         var verdict = judge(edit);
-        showingLyricFitAlert = true;
+
+        if (verdict instanceof EditFitGate.Verdict.Fits) {
+            return true;
+        }
+
+        runWithAlerts(() -> tellRefusal(verdict));
+
+        return false;
+    }
+
+    /**
+     * Every alert that shows while the editor is open must come from {@code body}, or it ends the
+     * edit.
+     */
+    void runWithAlerts(Runnable body) {
+        showingAlert = true;
 
         try {
-            return tellRefusal(verdict);
+            body.run();
         } finally {
-            showingLyricFitAlert = false;
+            showingAlert = false;
         }
+    }
+
+    private void toggleLineStart() {
+        switch (MusicEditOperations.toggleLineStart(position, lyricMeasurement())) {
+            case MODIFIED -> {
+                // The barline that came or went moved the element.
+                recomputeBounds();
+                repaint();
+            }
+            case REFUSED -> reject("no line of the lyrics can start or stop starting here");
+            case REPORTED -> { }
+        }
+    }
+
+    private LyricMeasurement lyricMeasurement() {
+        return new LyricMeasurement(score.getLyricFontMetrics(), activeScript);
     }
 
     private EditFitGate.Verdict judge(LyricEdit edit) {
@@ -778,8 +840,7 @@ public final class LyricEditor extends BaseTextField {
             return new EditFitGate.Verdict.Fits();
         }
 
-        var lyricMeasurement = new LyricMeasurement(score.getLyricFontMetrics(), activeScript);
-        var verdict = LyricFitCalculator.judge(position, edit, lyricMeasurement);
+        var verdict = LyricFitCalculator.judge(position, edit, lyricMeasurement());
 
         trace("fit check: {} at {}: {}", edit, position.index(), verdict);
         return verdict;
@@ -872,7 +933,7 @@ public final class LyricEditor extends BaseTextField {
     private void advanceTo(LyricWrite write, @Nullable LyricPosition<Line> target) {
         var edit = new LyricEdit.Write(write);
 
-        if (!ensureLyricFits(edit)) {
+        if (!mayCommit(edit)) {
             trace("advance: refused, the lyric does not fit");
             return;
         }
@@ -936,7 +997,7 @@ public final class LyricEditor extends BaseTextField {
 
         var edit = new LyricEdit.ContinueWord();
 
-        if (!ensureLyricFits(edit)) {
+        if (!mayCommit(edit)) {
             return;
         }
 
@@ -1002,7 +1063,7 @@ public final class LyricEditor extends BaseTextField {
     private void startMelismaOnNextElement(SyllableText syllable) {
         var edit = new LyricEdit.RunMelismaOn(syllable);
 
-        if (!ensureLyricFits(edit)) {
+        if (!mayCommit(edit)) {
             return;
         }
 
@@ -1023,7 +1084,7 @@ public final class LyricEditor extends BaseTextField {
     private void extendChainBackward(String noPredecessorReason) {
         var edit = new LyricEdit.ExtendMelismaBack();
 
-        if (!ensureLyricFits(edit)) {
+        if (!mayCommit(edit)) {
             return;
         }
 
@@ -1059,7 +1120,7 @@ public final class LyricEditor extends BaseTextField {
         logState("finish");
         var edit = new LyricEdit.Write(neutralWrite());
 
-        if (!ensureLyricFits(edit)) {
+        if (!mayCommit(edit)) {
             return false;
         }
 

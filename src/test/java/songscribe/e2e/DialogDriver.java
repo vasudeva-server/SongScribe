@@ -172,6 +172,24 @@ final class DialogDriver {
         dismissAlert(alert);
     }
 
+    /** Asserts that {@code alert} says that a line start of the lyrics was deleted, and that no alert follows it. */
+    void dismissLineStartAlert(JOptionPaneFixture alert) {
+        assertThat(messageOf(alert)).as("the alert says that a line start was deleted")
+            .isEqualTo(Strings.ALERT_LINE_START.get());
+        dismissAlert(alert);
+        app.pause();
+        assertNoAlertShows("the message shows one time");
+    }
+
+    /**
+     * An alert that does show is closed first, so that no dialog stays open for the next class.
+     */
+    void assertNoAlertShows(String promise) {
+        var alerts = showingAlerts();
+        alerts.forEach(alert -> new JOptionPaneFixture(app.robot(), alert).okButton().click());
+        assertThat(alerts).as(promise).isEmpty();
+    }
+
     String messageOf(JOptionPaneFixture alert) {
         return String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage()));
     }

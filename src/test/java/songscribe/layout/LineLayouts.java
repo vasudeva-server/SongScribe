@@ -30,6 +30,7 @@ import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
@@ -126,7 +127,8 @@ public final class LineLayouts {
      */
     static ElementColumn bareColumn(StaffElement element) {
         return new ElementColumn(
-            measuredAsItStands(element), new ElementColumn.NoLyric(), null, LYRIC_MEASUREMENT.metrics().widths());
+            measuredAsItStands(element), LinePlace.IN_LINE, new ElementColumn.NoLyric(), null,
+            LYRIC_MEASUREMENT.metrics().widths());
     }
 
     /**

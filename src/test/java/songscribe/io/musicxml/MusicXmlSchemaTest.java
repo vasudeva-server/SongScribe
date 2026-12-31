@@ -57,6 +57,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRest;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
@@ -135,6 +136,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  *       change, on every {@link BeatUnit};</li>
  *   <li>an annotation of every alignment and placement;</li>
  *   <li>every {@link SyllableEnd} and {@link Lyric.Carrier.Kind} in every {@link Script};</li>
+ *   <li>a note that starts a line of the lyric text behind a syllable and behind a melisma, and a rest
+ *       that starts one;</li>
  *   <li>a line with no elements.</li>
  * </ul>
  *
@@ -170,7 +173,7 @@ class MusicXmlSchemaTest extends UnitTest {
         accent accent@relative-x accent@relative-y staccato staccato@relative-x staccato@relative-y
         falloff breath-mark breath-mark@relative-x fermata fermata@relative-x fermata@relative-y
         dynamics@placement dynamics@relative-x dynamics@relative-y pp p mp mf f ff
-        lyric@number syllabic text extend@type
+        lyric@number syllabic text extend@type end-line other-notation
         """.strip().split("\\s+");
 
     @Test
@@ -276,7 +279,8 @@ class MusicXmlSchemaTest extends UnitTest {
         lines.add(compact("N :|"));
         lines.addAll(List.of(
             durations(), pitchesAndKeys(), noteMarks(), bars(), metronomeMarks(), annotations(), lyrics(),
-            List.of(), compact("N F")));
+            LineStartNotation.elements("*N=a N=b | *N=c N=d_ N=| | *N=e N=f | *R N=g N=h"), List.of(),
+            compact("N F")));
 
         var layout = new StoredLayout(
             TEST_LINE_WIDTH, new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), new Ss(OFFSET_SS));

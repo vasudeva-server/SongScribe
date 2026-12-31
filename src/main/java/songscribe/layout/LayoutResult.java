@@ -299,6 +299,51 @@ public final class LayoutResult {
     }
 
     /**
+     * The mark is as tall as the ink row of the lyrics. For a note, its center is
+     * {@value LineStartMarkLayout#CENTER_LEFT_OF_CONTENT_SS} staff spaces left of the syllable, else of
+     * the "?" of a missing syllable, else of the notehead. For a rest, its center is the center of the
+     * rest. The mark asks for no room of its own, but spacing keeps lyric text clear of the rest above it
+     * ({@link HorizontalSpacingCalculator#solveLine}).
+     *
+     * @return {@code null} when the element is no musical start of a line of the lyric text
+     */
+    public @Nullable LineStartMarkLayout getLineStartMark(StaffElement element) {
+        var centerXSs = lyricLayout.lineStartMarkCentersXSs().get(element);
+
+        if (centerXSs == null) {
+            return null;
+        }
+
+        var topYSs = lyricAreaBaseYSs();
+
+        return new LineStartMarkLayout(centerXSs, topYSs, topYSs + lyricRowGeometry().lyricBoxHeightSs());
+    }
+
+    /**
+     * @param index the index of an element in the line that this result lays out
+     * @return the X that each {@link LyricLineBarIcon} is centered on: the leading edge of a left
+     *     repeat, the trailing edge of a right repeat, and the center of any other bar. {@code null}
+     *     when the element is not the bar of a line start
+     *     ({@link songscribe.dom.StaffElementRun#isBarOfLineStartAt}).
+     */
+    public @Nullable Double lyricLineBarIconCenterXSs(int index) {
+        var line = lineColumns().line();
+
+        if (!line.isBarOfLineStartAt(index)) {
+            return null;
+        }
+
+        var bar = line.getElement(index);
+        var barWidthSs = bar.getGlyphWidthSs();
+
+        return getElementXSs(bar) + switch (bar.getType()) {
+            case REPEAT_LEFT -> 0;
+            case REPEAT_RIGHT -> barWidthSs;
+            default -> barWidthSs / 2;
+        };
+    }
+
+    /**
      * @return {@code null} unless a lyric is missing at the element
      *     ({@link songscribe.dom.StaffElementRun#isSyllableMissingAt}) in {@link #script()}
      */
@@ -378,6 +423,29 @@ public final class LayoutResult {
 
     public List<LyricConnectorLayout> getLyricConnectors() {
         return lyricLayout.connectors();
+    }
+
+    /**
+     * @param hyphen  a {@link LyricConnectorLayout.Kind#DANGLING_HYPHEN} of this result
+     * @param element an element of any line
+     * @return where the hyphens end that lead from the syllable of {@code hyphen} to {@code element}, as
+     *     {@link LyricPlace#waitingHyphenEndXSs} places them; {@code null} when the element is not on the
+     *     line of this result, or does not stand right of the start of {@code hyphen}
+     */
+    public @Nullable Double hyphenEndTowardXSs(LyricConnectorLayout hyphen, StaffElement element) {
+        var column = getElementColumn(element);
+        var startXSs = hyphen.extent().xSs();
+
+        if (column == null || column.getLeftEdgeXSs() <= startXSs) {
+            return null;
+        }
+
+        var openingIndex = switch (hyphen.anchor()) {
+            case LyricConnectorLayout.OnThisLine(var elementIndex) -> elementIndex;
+            case LyricConnectorLayout.OnEarlierLine _ -> 0;
+        };
+
+        return LyricPlace.waitingHyphenEndXSs(lineColumns().columns(), openingIndex, startXSs, column);
     }
 
     public LyricLayoutBuilder.EnteringMark getLyricMarkIntoNextLine() {

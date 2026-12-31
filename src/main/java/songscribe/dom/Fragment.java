@@ -67,6 +67,7 @@ public final class Fragment {
      *     is copied too, so a paste never ties or slides into what it lands in front of
      * @invariant no hyphenated word and no melisma reaches past either end of the copy, so a
      *     paste never joins the copied syllables to what they land next to
+     * @invariant no copied element starts a line of the lyric text
      * @effects none; {@code line} is unchanged
      */
     public static @Nullable Fragment capture(Line line, StaffElementRun.ElementRange range) {
@@ -104,6 +105,7 @@ public final class Fragment {
         // element sits there. The clones are a run of their own, and this ends every
         // chain inside it — the same repair an edit runs, applied to the same lyrics.
         clones.endDanglingChains();
+        clones.clearLineStarts();
 
         return new Fragment(run.elements(), run.spans());
     }

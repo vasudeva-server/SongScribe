@@ -127,8 +127,12 @@ public final class SelectionActionApplier {
             }
         }
 
-        /** A change that puts new elements in the places of old ones. */
-        record Replacing(ElementChange.Replacement replacement) implements Plan {
+        /**
+         * A change that puts new elements in the places of old ones.
+         *
+         * @param replacement built against {@code line}
+         */
+        record Replacing(Line line, ElementChange.Replacement replacement) implements Plan {
 
             @Override
             public SortedMap<Integer, StaffElement> standIns() {
@@ -137,7 +141,7 @@ public final class SelectionActionApplier {
 
             @Override
             public void run() {
-                replacement.line().replace(replacement);
+                line.replace(replacement);
             }
         }
     }
@@ -178,8 +182,8 @@ public final class SelectionActionApplier {
 
         if (action.widensColumn()) {
             var standIns = plan.standIns();
-            var verdict = EditFitGate.judge(
-                ProjectedEdit.substituting(line, standIns), score.getLyricMeasurement());
+            var edit = ProjectedEdit.substituting(line, standIns).settled();
+            var verdict = EditFitGate.judge(edit, score.getLyricMeasurement());
 
             if (!FitRefusals.fitsOrTellsUser(verdict, score, editedLineFullAlert(standIns, toggle))) {
                 return Outcome.REFUSED;

@@ -55,6 +55,28 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * {@code element} is on this run.
+     */
+    default void writeLinePlace(DottableElement element, LinePlace place) {
+        write(element, new ElementWrite.SetLinePlace(place));
+    }
+
+    /**
+     * In at least one script the element holds a syllable that begins a word, and in no script it
+     * holds a carrier or a later syllable of a word.
+     */
+    default boolean holdsWordStart(int index) {
+        var holdings = EnumSet.noneOf(LyricChain.Holding.class);
+
+        for (var script : Script.values()) {
+            holdings.add(lyricChain(script).holdingAt(index));
+        }
+
+        return holdings.contains(LyricChain.Holding.WORD_START)
+            && !holdings.contains(LyricChain.Holding.WITHIN_WORD);
+    }
+
+    /**
      * {@code null} for the song's first line, and for a run that belongs to no line.
      */
     @Nullable R previousRun();
@@ -157,6 +179,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     private void settleGlissandoOutOf(int index) {
         if (hasGlissandoWithoutSecondNote(index)) {
             removeSlide(index);
+            reportGlissandoRemoved();
         }
     }
 
@@ -169,7 +192,14 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     private void removeGlissandoInto(int index) {
         if (hasGlissandoInto(index)) {
             removeSlide(index - 1);
+            reportGlissandoRemoved();
         }
+    }
+
+    /**
+     * Tells the user that an edit removed a glissando of this run on its own.
+     */
+    default void reportGlissandoRemoved() {
     }
 
     /**

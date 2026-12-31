@@ -91,7 +91,15 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
             return null;
         }
 
-        return copy(narrowEndpoint(clonedAnchor), narrowEndpoint(clonedEnd));
+        return copyTo(clonedAnchor, clonedEnd);
+    }
+
+    /**
+     * {@link #copy} for ends that this span's kind can stand on, which the caller knows and the type
+     * does not say.
+     */
+    final Span<E> copyTo(StaffElement newAnchor, StaffElement newEnd) {
+        return copy(narrowEndpoint(newAnchor), narrowEndpoint(newEnd));
     }
 
     private @Nullable Line getAnchorLine() {
@@ -165,20 +173,14 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * @param change not yet applied to {@code change.line()}, so judge against the change's own
-     *     terms or {@link ElementChange#projectedElements}, never the line as though it landed
+     * Judge from {@code change} and {@code range} alone, and never through this span's line, because
+     * the span can be judged on the projection of an edit, where it is on no line.
+     *
+     * @param change not yet applied to {@code change.run()}, so judge against the change's own
+     *     terms or {@link ElementChange#projectedElements}, never the run as though it landed
+     * @param range  this span's place on {@code change.run()} before the change
      */
-    public SpanOutcome outcomeFor(ElementChange change) {
-        return outcomeWhen(
-            change instanceof ElementChange.Deletion deletion && isEndpointDeletedBy(deletion),
-            ChangeReason.General.ENDPOINT_DELETED);
-    }
-
-    protected final boolean isEndpointDeletedBy(ElementChange.Deletion deletion) {
-        var deletedElements = deletion.deletedElements();
-
-        return deletedElements.contains(anchorElement) || deletedElements.contains(endElement);
-    }
+    abstract SpanOutcome outcomeFor(ElementChange change, ElementRange range);
 
     protected static SpanOutcome outcomeWhen(boolean invalidated, ChangeReason reason) {
         return invalidated ? new SpanOutcome.Remove(reason) : SpanOutcome.Keep.INSTANCE;

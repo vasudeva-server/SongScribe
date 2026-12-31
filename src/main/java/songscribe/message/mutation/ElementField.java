@@ -36,6 +36,9 @@ public enum ElementField {
     ANNOTATION,
     LYRIC,
 
+    /** Whether a line of the lyric text begins at a note. */
+    LINE_PLACE,
+
     /**
      * The key of a key change. A modification that rewrites it must name this field, because the
      * keys that the following lines inherit are brought up to date only for a modification that
@@ -55,7 +58,7 @@ public enum ElementField {
         return switch (this) {
             case DOT_COUNT -> true;
             case SLIDE, PITCH, STEM, FERMATA, ACCIDENTAL, ARTICULATION, DYNAMIC, METRONOME, ANNOTATION,
-                 LYRIC, KEY, USER_X_OFFSET -> false;
+                 LYRIC, LINE_PLACE, KEY, USER_X_OFFSET -> false;
         };
     }
 
@@ -68,7 +71,7 @@ public enum ElementField {
         return switch (this) {
             case PITCH, ACCIDENTAL, KEY -> true;
             case SLIDE, STEM, FERMATA, DOT_COUNT, ARTICULATION, DYNAMIC, METRONOME, ANNOTATION, LYRIC,
-                 USER_X_OFFSET -> false;
+                 LINE_PLACE, USER_X_OFFSET -> false;
         };
     }
 }

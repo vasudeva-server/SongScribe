@@ -181,7 +181,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      * class invariant in the projection, and answer {@link SpanOutcome.Remove}
      * or {@link SpanOutcome.Keep#INSTANCE}. Under {@link ElementChange.Replacement} an
      * endpoint that is a replaced element is read as having <em>become</em> its
-     * replacement — see {@link ElementChange#projectedEndpointIndexOf}.
+     * replacement — see {@link ElementChange#projectedIndexOf}.
      * <p>
      * A deletion can pull an endpoint in, so it answers
      * {@link SpanOutcome.Reshape} — <b>even when the hairpin's span is unchanged</b>,
@@ -194,7 +194,6 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      * ({@link #canAnchorAt}). One that cannot, such as a grace note whose host the deletion
      * takes, is passed over like a deleted anchor.
      *
-     * @param change the pending change, not yet applied to {@code change.line()}
      * @return {@link SpanOutcome.Keep#INSTANCE} or a {@link SpanOutcome.Remove} for a
      *     change that removes no element; for a deletion this hairpin survives, a
      *     {@link SpanOutcome.Reshape} naming this hairpin and its projected span, and otherwise
@@ -208,9 +207,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *     {@value #MIN_PITCHED_NOTES} pitched notes
      */
     @Override
-    public SpanOutcome outcomeFor(ElementChange change) {
-        var range = range();
-
+    SpanOutcome outcomeFor(ElementChange change, ElementRange range) {
         if (change instanceof ElementChange.Deletion deletion) {
             return outcomeForDeletion(deletion, range);
         }
@@ -219,14 +216,13 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         // all are answered alike — one call rather than an arm apiece saying the same thing.
         // The exhaustive switches in the other kinds' outcomeFor are what force a new shape
         // to be considered, and this is where a hairpin considers it.
-        var line = change.line();
-        return outcomeForRepointing(change, line.getElement(range.begin()), line.getElement(range.end()));
+        return outcomeForRepointing(change, range);
     }
 
-    private SpanOutcome outcomeForRepointing(ElementChange change, StaffElement anchor, StaffElement end) {
+    private static SpanOutcome outcomeForRepointing(ElementChange change, ElementRange range) {
         var projected = change.projectedElements();
-        var anchorIndex = change.projectedEndpointIndexOf(anchor);
-        var endIndex = change.projectedEndpointIndexOf(end);
+        var anchorIndex = change.projectedIndexOf(range.begin());
+        var endIndex = change.projectedIndexOf(range.end());
 
         if (anchorIndex == null || endIndex == null || endIndex <= anchorIndex) {
             return new SpanOutcome.Remove(ChangeReason.HairpinEndpoint.NO_LONGER_USABLE);
@@ -266,7 +262,8 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         }
 
         var begin = resolveBeginIndex(survivors, projected);
-        var end = resolveEndIndex(survivors, projected);
+        var keptEnd = deletion.projectedIndexOf(span.end());
+        var end = keptEnd != null ? keptEnd : lastEndIndex(survivors, projected);
 
         if (begin == null || end == null || end <= begin) {
             return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
@@ -326,7 +323,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
     /**
      * @return {@code null} when no survivor can begin a hairpin
      */
-    private @Nullable Integer resolveBeginIndex(ElementRange survivors, List<? extends StaffElement> candidates) {
+    private static @Nullable Integer resolveBeginIndex(ElementRange survivors, List<? extends StaffElement> candidates) {
         var first = survivors.begin();
         var last = survivors.end();
 
@@ -345,15 +342,10 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *
      * @return {@code null} when no survivor can end a hairpin
      */
-    private @Nullable Integer resolveEndIndex(ElementRange survivors, List<? extends StaffElement> candidates) {
-        var first = survivors.begin();
-        var last = survivors.end();
+    private static @Nullable Integer lastEndIndex(
+        ElementRange survivors, List<? extends StaffElement> candidates) {
 
-        if (candidates.get(last) == getEndElement()) {
-            return last;
-        }
-
-        for (var i = last; i >= first; i--) {
+        for (var i = survivors.end(); i >= survivors.begin(); i--) {
             if (canEndAt(candidates, i)) {
                 return i;
             }

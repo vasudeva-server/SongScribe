@@ -51,6 +51,7 @@ public class ElementColumnBuilder {
     ElementColumn columnAt(Line line, int index) {
         return new ElementColumn(
             measuredElementAt(line, index, line.getRunningKey()),
+            line.linePlaceAt(index),
             lyricSlotAt(line, index),
             line.spanRegistry().findBeamJoining(index),
             lyricFontMetrics.widths());
@@ -64,6 +65,7 @@ public class ElementColumnBuilder {
         for (var i = 0; i < elementCount; i++) {
             columns.add(new ElementColumn(
                 measuredElementAt(projectedLine, i, startKey),
+                projectedLine.linePlaceAt(i),
                 lyricSlotAt(projectedLine, i),
                 projectedLine.beamJoining(i),
                 lyricFontMetrics.widths()));

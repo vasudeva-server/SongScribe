@@ -32,10 +32,12 @@ public final class DeliveredEdit {
 
     private final EditSession session;
     private final MutationBatch batch;
+    private final boolean lostLineStart;
 
-    DeliveredEdit(EditSession session, MutationBatch batch) {
+    DeliveredEdit(EditSession session, MutationBatch batch, boolean lostLineStart) {
         this.session = session;
         this.batch = batch;
+        this.lostLineStart = lostLineStart;
     }
 
     public Song song() {
@@ -44,6 +46,14 @@ public final class DeliveredEdit {
 
     public MutationBatch batch() {
         return batch;
+    }
+
+    /**
+     * Whether a line of the lyric text lost its start, so that the user must mark a new one. A line
+     * start that moves is not lost, and neither is one that the user stopped or the opening of the song.
+     */
+    public boolean lostLineStart() {
+        return lostLineStart;
     }
 
     /**

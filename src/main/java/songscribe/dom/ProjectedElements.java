@@ -24,8 +24,8 @@ import java.util.Objects;
 import java.util.function.IntFunction;
 
 /**
- * A read-only view of a line's elements as a pending {@link ElementChange} will leave them.
- * The view reads the live line, so it is valid only as long as {@link ElementChange}'s class
+ * A read-only view of the elements of a run as a pending {@link ElementChange} will leave them.
+ * The view reads the live run, so it is valid only as long as {@link ElementChange}'s class
  * Javadoc states.
  */
 final class ProjectedElements extends AbstractList<StaffElement> {

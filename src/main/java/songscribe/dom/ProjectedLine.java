@@ -21,14 +21,13 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,9 +37,12 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Read before the edit commits.
  *
- * <p>An element is the live one, so its own lyrics are those from before the edit: ask
- * {@link #lyricAt}. Only a note whose slide the edit changes is a copy. A write to this run changes
- * the projection, and never an element of the line.
+ * <p>An element is the live one, so its own lyrics and its own {@link LinePlace} are those from
+ * before the edit: ask {@link #lyricAt} and {@link #linePlaceAt}. Only a note whose slide the edit
+ * changes is a copy. A write to this run changes the projection, and never an element of the line.
+ *
+ * <p>The spans over the line are projected too: each step of the edit does to them what the same step
+ * does on the line ({@link SpanSweep}).
  *
  * <p>The edit leaves the song's terminal, when the line holds it, as the last element.
  */
@@ -50,31 +52,46 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
      * @param lineIndex the index on the line whose place the element keeps, also when it replaces the
      *                  element there; null for an element that the edit inserts
      * @param lyrics    the lyrics that the edit leaves on the element
+     * @param linePlace the place that the edit leaves the element in
      */
-    private record Slot(StaffElement element, @Nullable Integer lineIndex, Map<Script, Lyric> lyrics) {
+    private record Slot(
+        StaffElement element,
+        @Nullable Integer lineIndex,
+        Map<Script, Lyric> lyrics,
+        LinePlace linePlace
+    ) {
 
         static Slot of(StaffElement element, @Nullable Integer lineIndex) {
-            return new Slot(element, lineIndex, element.getLyrics());
-        }
-
-        boolean keepsPlaceIn(ElementRange lineRange) {
-            return lineIndex != null && lineRange.contains(lineIndex);
+            return new Slot(element, lineIndex, element.getLyrics(), LinePlace.of(element));
         }
 
         Slot withElement(StaffElement newElement) {
-            return new Slot(newElement, lineIndex, lyrics);
+            return new Slot(newElement, lineIndex, lyrics, linePlace);
         }
 
-        Slot after(Script script, LyricWrite lyricWrite) {
-            var written = new EnumMap<Script, Lyric>(Script.class);
-            written.putAll(lyrics);
+        Slot withLinePlace(LinePlace newLinePlace) {
+            return new Slot(element, lineIndex, lyrics, newLinePlace);
+        }
 
-            switch (lyricWrite) {
-                case LyricWrite.Erase() -> written.remove(script);
-                case LyricWrite.Store(var lyric) -> written.put(script, lyric);
-            }
+        Slot withLyric(Script script, Lyric lyric) {
+            var written = copyOfLyrics();
+            written.put(script, lyric);
 
-            return new Slot(element, lineIndex, written);
+            return new Slot(element, lineIndex, written, linePlace);
+        }
+
+        Slot withoutLyric(Script script) {
+            var written = copyOfLyrics();
+            written.remove(script);
+
+            return new Slot(element, lineIndex, written, linePlace);
+        }
+
+        private Map<Script, Lyric> copyOfLyrics() {
+            var copy = new EnumMap<Script, Lyric>(Script.class);
+            copy.putAll(lyrics);
+
+            return copy;
         }
     }
 
@@ -82,11 +99,14 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     private final Line line;
     private final List<Slot> slots;
 
-    /** Beams of the line that the edit removes, whatever it does to their elements. */
-    private final Set<Beam> beamsLeftOut = new HashSet<>();
-
     /** Null when the line inherits the key it starts in. */
     private @Nullable Key ownKey;
+
+    /**
+     * Each stands on elements of this projection. One that the edit leaves as it was is the span of the
+     * line, so none of them may be changed.
+     */
+    private List<Span<?>> spans;
 
     /**
      * The line as it stands.
@@ -94,32 +114,43 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
      * @param line one of its song's lines
      */
     ProjectedLine(ProjectedSong projectedSong, Line line) {
-        this(projectedSong, line, new ArrayList<>(line.elementCount()), line.getKey());
+        this(projectedSong, line, new ArrayList<>(line.elementCount()), line.spanRegistry().getSpans());
+        ownKey = line.getKey();
 
         for (var i = 0; i < line.elementCount(); i++) {
             slots.add(Slot.of(line.getElement(i), i));
         }
     }
 
-    private ProjectedLine(ProjectedSong projectedSong, Line line, List<Slot> slots, @Nullable Key ownKey) {
+    private ProjectedLine(ProjectedSong projectedSong, Line line, List<Slot> slots, List<Span<?>> spans) {
         this.projectedSong = projectedSong;
         this.line = line;
         this.slots = slots;
-        this.ownKey = ownKey;
+        this.spans = List.copyOf(spans);
     }
 
     ProjectedLine copyIn(ProjectedSong copiedSong) {
-        var copy = new ProjectedLine(copiedSong, line, new ArrayList<>(slots), ownKey);
-        copy.beamsLeftOut.addAll(beamsLeftOut);
+        var copy = new ProjectedLine(copiedSong, line, new ArrayList<>(slots), spans);
+        copy.ownKey = ownKey;
 
         return copy;
     }
 
+    void removeSpans(List<Span<?>> removed) {
+        spans = spans.stream().filter(span -> !removed.contains(span)).toList();
+    }
+
     /**
-     * @param beams beams of the line, which {@link #beamJoining} then never answers
+     * A hairpin that the finished edit joins to a neighbor stays apart here.
+     *
+     * @param added on elements of this projection, and on no line yet
      */
-    void leaveOut(List<Beam> beams) {
-        beamsLeftOut.addAll(beams);
+    void addSpans(List<Span<?>> added) {
+        spans = Stream.concat(spans.stream(), added.stream()).toList();
+    }
+
+    private void sweepSpans(ElementChange change) {
+        spans = SpanSweep.of(change, spans).appliedTo(spans);
     }
 
     void rekeyTo(Key key) {
@@ -131,9 +162,15 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
      *
      * @param index in {@code 0..elementCount()}
      */
-    void insertRun(int index, List<? extends StaffElement> run) {
-        insertWithRepairs(
-            index, run, () -> slots.addAll(index, run.stream().map(element -> Slot.of(element, null)).toList()));
+    @Override
+    public void insertRun(int index, List<? extends StaffElement> run) {
+        insertWithRepairs(index, run, () -> {
+            for (var i = 0; i < run.size(); i++) {
+                var element = run.get(i);
+                sweepSpans(new ElementChange.Insertion(this, index + i, element));
+                slots.add(index + i, Slot.of(element, null));
+            }
+        });
     }
 
     @Override
@@ -152,6 +189,7 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
                 projectedSong.untie(anchor);
             }
 
+            sweepSpans(new ElementChange.Deletion(this, range));
             slots.subList(range.begin(), range.end() + 1).clear();
         });
     }
@@ -163,10 +201,6 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
         ranges.reversed().forEach(this::deleteRange);
     }
 
-    /**
-     * As {@link Line#setElement}. A tie into the replaced element is judged against what then
-     * follows its anchor.
-     */
     @Override
     public void setElement(int index, StaffElement element) {
         var newElements = new TreeMap<Integer, StaffElement>();
@@ -176,31 +210,73 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     }
 
     /**
-     * As {@link Line#replace}.
+     * As {@link Line#replace}. A tie into a replaced element is judged against what then follows its
+     * anchor.
      */
     void replace(SortedMap<Integer, ? extends StaffElement> newElements) {
-        replaceWithRepairs(newElements, () -> newElements.forEach((index, element) ->
-            slots.set(index, Slot.of(element, slots.get(index).lineIndex()))));
+        replaceWithRepairs(newElements, () -> {
+            sweepSpans(new ElementChange.Replacement(this, new TreeMap<>(newElements)));
+
+            newElements.forEach((index, element) -> {
+                var replaced = slots.get(index);
+                slots.set(index, Slot.of(element, replaced.lineIndex()));
+                moveOnto(replaced.element(), element);
+            });
+        });
+    }
+
+    /**
+     * What stood on or was known by {@code replaced} now goes by {@code element}, which has its place.
+     */
+    private void moveOnto(StaffElement replaced, StaffElement element) {
+        projectedSong.replaced(replaced, element);
+        spans = spans.stream().<Span<?>>map(span -> repointed(span, replaced, element)).toList();
+    }
+
+    private static Span<?> repointed(Span<?> span, StaffElement replaced, StaffElement element) {
+        var anchor = span.getAnchorElement();
+        var end = span.getEndElement();
+
+        if (anchor != replaced && end != replaced) {
+            return span;
+        }
+
+        return span.copyTo(anchor == replaced ? element : anchor, end == replaced ? element : end);
     }
 
     @Override
     public <E extends StaffElement> void write(E element, ElementWrite<? super E> write) {
         var index = indexOf(element);
-        var written = ElementWrite.appliedAll(element, write);
+        var slot = slots.get(index);
+        sweepSpans(new ElementChange.Modification(this, index, Set.of(write.field())));
 
-        slots.set(index, slots.get(index).withElement(written));
-    }
+        // Without the type argument, because a switch over the writes of one kind of element accepts no
+        // write of another kind.
+        ElementWrite<?> made = write;
 
-    @Override
-    public void writeLyric(StaffElement element, Script script, LyricWrite lyricWrite) {
-        var index = indexOf(element);
-
-        slots.set(index, slots.get(index).after(script, lyricWrite));
+        switch (made) {
+            case ElementWrite.SetLinePlace setLinePlace ->
+                slots.set(index, slot.withLinePlace(setLinePlace.place()));
+            case ElementWrite.PutLyric putLyric ->
+                slots.set(index, slot.withLyric(putLyric.script(), putLyric.lyric()));
+            case ElementWrite.RemoveLyric removeLyric ->
+                slots.set(index, slot.withoutLyric(removeLyric.script()));
+            default -> {
+                var written = ElementWrite.appliedAll(element, write);
+                slots.set(index, slot.withElement(written));
+                moveOnto(element, written);
+            }
+        }
     }
 
     @Override
     public @Nullable Lyric lyricAt(int index, Script script) {
         return slots.get(index).lyrics().get(script);
+    }
+
+    @Override
+    public LinePlace linePlaceAt(int index) {
+        return slots.get(index).linePlace();
     }
 
     /**
@@ -281,50 +357,42 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     }
 
     /**
-     * @return null when the element joins no beam of the line after the edit. A beam that the edit
-     *         itself adds is not known here.
+     * Only for its identity and its presence: the beam can stand on elements that are on no line yet,
+     * and it then answers nothing about them.
+     *
+     * @return null when the element joins no beam
      */
     public @Nullable Beam beamJoining(int index) {
         if (!Beam.joinsWithinSpan(getElement(index))) {
             return null;
         }
 
-        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            if (!beamsLeftOut.contains(beam)) {
-                var left = rangeLeftOf(beam);
-
-                if (left != null && left.contains(index)) {
-                    return beam;
-                }
+        for (var span : spans) {
+            if (span instanceof Beam beam
+                    && indexOf(beam.getAnchorElement()) <= index
+                    && index <= indexOf(beam.getEndElement())) {
+                return beam;
             }
         }
 
         return null;
     }
 
-    /**
-     * @return the indices of this projection that {@code beam} covers after the edit; null when the
-     *         edit leaves no beam
-     */
-    private @Nullable ElementRange rangeLeftOf(Beam beam) {
-        var lineRange = beam.range();
-        var standing = IntStream.range(0, slots.size())
-            .filter(index -> slots.get(index).keepsPlaceIn(lineRange))
-            .toArray();
-
-        if (standing.length == 0) {
-            return null;
-        }
-
-        // An element that the edit inserts between two of these is in the range too.
-        return Beam.rangeLeft(
-            new ProjectedElements(elementCount(), this::getElement),
-            new ElementRange(standing[0], standing[standing.length - 1]));
-    }
-
     @Override
     public StaffElement getElement(int index) {
         return slots.get(index).element();
+    }
+
+    /**
+     * The element of the line that has its place here, also when this projection holds a copy of it or
+     * the element that the edit puts in its place.
+     *
+     * @return null for an element that the edit inserts
+     */
+    public @Nullable StaffElement lineElementAt(int index) {
+        var lineIndex = slots.get(index).lineIndex();
+
+        return lineIndex == null ? null : line.getElement(lineIndex);
     }
 
     @Override
@@ -344,6 +412,11 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     @Override
     public boolean isSongStartAt(int index) {
         return line.isSongStartAt(index);
+    }
+
+    @Override
+    public boolean breaksSpanWithBarlineAt(int index) {
+        return hasGlissandoInto(index) || SpanSweep.isBrokenByBarlineAt(this, index, spans);
     }
 
     /**

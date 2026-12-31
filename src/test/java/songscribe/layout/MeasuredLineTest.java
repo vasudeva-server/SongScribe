@@ -88,7 +88,7 @@ class MeasuredLineTest extends UnitTest {
         var fragment = List.of(singleBarline(), keyChange(PASTED_CHANGE_KEY), crotchet());
 
         var widthBeforePasteSs = widthOnItsLineSs(existingKeyChange);
-        var projectedColumns = measuredLineOf(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment)).columns();
+        var projectedColumns = measuredLineOf(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment).settled()).columns();
         var projectedColumn = projectedColumns.get(MID_LINE_KEY_CHANGE_INDEX + fragment.size());
         var projectedWidthSs = widthSs(projectedColumn);
 
@@ -116,7 +116,7 @@ class MeasuredLineTest extends UnitTest {
         var fragment = List.of(singleBarline(), keyChange(EXISTING_CHANGE_KEY), crotchet());
 
         var measuredLine = measuredLineOf(
-            ProjectedEdit.inserting(line, INSERTION_INDEX, fragment).withoutRestatedKeyChanges());
+            ProjectedEdit.inserting(line, INSERTION_INDEX, fragment).withoutRestatedKeyChanges().settled());
 
         assertThat(measuredLine.columns())
             .extracting(column -> column.getElement().getType())

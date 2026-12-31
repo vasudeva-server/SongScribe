@@ -37,6 +37,7 @@ import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
+import songscribe.dom.LinePlace;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -84,8 +85,11 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static final double HYPHEN_WIDTH_SS = 0.5;
 
-    private static final double HYPHEN_CELL_WIDTH_SS =
-        new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS).hyphenCellWidthSs();
+    private static final LyricWidths LYRIC_WIDTHS = new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS);
+
+    private static final double HYPHEN_CELL_WIDTH_SS = LYRIC_WIDTHS.hyphenCellWidthSs();
+
+    private static final double WORD_GAP_SS = LYRIC_WIDTHS.wordGapSs();
 
     /** A fixture line has no staff header, so a mark entering it begins at its left edge. */
     private static final double ENTRY_XSS = 0.0;
@@ -373,6 +377,10 @@ class LyricLayoutBuilderTest extends UnitTest {
                 "a hyphen left open at the end of a line reaches the next syllable slot",
                 () -> syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES),
                 () -> bareColumn(1, StaffElementFactory.singleBarline())),
+            new DanglingHyphenCase(
+                "a hyphen left open in front of a rest that starts no line of the lyrics passes under the rest",
+                () -> syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES),
+                () -> bareColumn(1, StaffElementFactory.crotchetRest())),
             // A note with a grace note paired in front of it carries the grace's syllable, never one
             // of its own, so it is not the slot the word continues on however note-like its type is.
             new DanglingHyphenCase(
@@ -403,6 +411,36 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(hyphen.extent().rightXSs())
             .as("the hyphen ends at the left edge of the note that will carry the next syllable")
             .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("emptyNoteCases")
+    void testAHyphenLeftOpenEndsAWordGapInFrontOfARestThatStartsALine(EmptyNoteCase emptyNote) {
+        var rest = startingRestColumn(1);
+
+        var result = build(List.of(
+            syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES), rest, emptyNote.columnAt().apply(2)));
+        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
+
+        assertThat(hyphen.extent().widthSs())
+            .as("the fixture reaches the case only if the hyphen has more room than its own width")
+            .isGreaterThan(HYPHEN_WIDTH_SS);
+        assertThat(hyphen.extent().rightXSs())
+            .isCloseTo(rest.getLeftEdgeXSs() - WORD_GAP_SS, within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAHyphenLeftOpenInFrontOfARestThatStartsALineIsNeverShorterThanOneHyphen() {
+        var opening = column(0, StaffElementFactory.crotchet(), new ElementColumn.MeasuredSyllable(
+            new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.CONTINUES),
+            SYLLABLE_THAT_FITS_ALONE_WIDTH_SS, FIRST_GRAPHEME_WIDTH_SS));
+
+        var result = build(List.of(
+            opening, startingRestColumn(1), bareColumn(2, StaffElementFactory.crotchet())));
+        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_HYPHEN);
+
+        assertThat(hyphen.extent().xSs()).isCloseTo(syllableBoxRightXSs(opening), within(TOLERANCE_SS));
+        assertThat(hyphen.extent().widthSs()).isCloseTo(HYPHEN_WIDTH_SS, within(TOLERANCE_SS));
     }
 
     @Test
@@ -1029,7 +1067,8 @@ class LyricLayoutBuilderTest extends UnitTest {
             intervening("a breath mark", StaffElementFactory::breathMark),
             new InterveningColumn("a key change", () -> column(1,
                 new ElementColumn.MeasuredElement(
-                    StaffElementFactory.keyChange(Key.FOUR_SHARPS), Key.FOUR_SHARPS.signatureRun().widthSs()),
+                    StaffElementFactory.keyChange(Key.FOUR_SHARPS),
+                    Key.FOUR_SHARPS.signatureRun().widthSs()),
                 new ElementColumn.NoLyric()))
         );
     }
@@ -1063,8 +1102,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static LyricLayoutBuilder.Result build(
         List<ElementColumn> columns, LyricLayoutBuilder.LineEdges edges) {
 
-        return LyricLayoutBuilder.build(
-            columns, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS), edges);
+        return LyricLayoutBuilder.build(columns, LYRIC_WIDTHS, edges);
     }
 
     /**
@@ -1116,9 +1154,18 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static ElementColumn column(
         int index, ElementColumn.MeasuredElement measuredElement, ElementColumn.LyricSlot lyricSlot) {
 
-        var column = new ElementColumn(
-            measuredElement, lyricSlot, null, new LyricWidths(SPACE_WIDTH_SS, HYPHEN_WIDTH_SS));
+        return placedAt(
+            index, new ElementColumn(measuredElement, LinePlace.IN_LINE, lyricSlot, null, LYRIC_WIDTHS));
+    }
 
+    /** A rest with no lyric that starts a line of the lyrics. */
+    private static ElementColumn startingRestColumn(int index) {
+        return placedAt(index, new ElementColumn(
+            measuredAsItStands(StaffElementFactory.crotchetRest()), LinePlace.LINE_START,
+            new ElementColumn.NoLyric(), null, LYRIC_WIDTHS));
+    }
+
+    private static ElementColumn placedAt(int index, ElementColumn column) {
         column.setSpacedXSs(index * COLUMN_PITCH_SS);
 
         return column;

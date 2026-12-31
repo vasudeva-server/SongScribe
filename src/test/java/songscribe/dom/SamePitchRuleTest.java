@@ -128,11 +128,13 @@ class SamePitchRuleTest extends UnitTest {
 
     /**
      * A grace note deleted from the middle of the word: the word closes up across the gap and runs
-     * over the former host, and the glissando into the grace note goes, as on a deletion.
+     * over the former host, and the glissando into the grace note goes and is reported, as on a
+     * deletion.
      */
     private static SamePitchCase graceNoteDeletion(String description, Supplier<List<StaffElement>> elements, Edit edit) {
         return new SamePitchCase(description, elements, edit,
-            List.of("hal-", "-", "le"), null, List.of(ChangeHeading.GRACE_NOTES_REMOVED));
+            List.of("hal-", "-", "le"), null,
+            List.of(ChangeHeading.GLISSANDOS_REMOVED, ChangeHeading.GRACE_NOTES_REMOVED));
     }
 
     /**

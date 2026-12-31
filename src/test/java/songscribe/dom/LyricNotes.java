@@ -29,8 +29,8 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Named;
 
-import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.NullGuards.assertNonNull;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * Notes that carry a lyric, and the lyrics read back off a line, for tests that arrange words and
@@ -162,7 +162,36 @@ public final class LyricNotes {
                        .toList();
     }
 
-    private static String notation(@Nullable Lyric lyric) {
+    /**
+     * The lyric that {@link #notation(Line)} writes as {@code notation}.
+     *
+     * @return {@code null} for the notation of no lyric
+     */
+    static @Nullable Lyric lyricOf(String notation) {
+        return switch (notation) {
+            case NO_LYRIC -> null;
+            case CONTINUES_MARK -> new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN);
+            case COMPOUND_MARK -> new Lyric.Carrier(Lyric.Carrier.Kind.COMPOUND);
+            case MELISMA_CARRIER_MARK -> new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA);
+            case MELISMA_END_CARRIER_MARK -> new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END);
+            default -> syllableOf(notation);
+        };
+    }
+
+    private static Lyric.Syllable syllableOf(String notation) {
+        // A compound word's mark ends in the mark of a hyphenated word, and every text ends in the empty
+        // mark of a word end, so the order decides.
+        var end = Stream.of(
+                SyllableEnd.CONTINUES_COMPOUND, SyllableEnd.CONTINUES, SyllableEnd.MELISMA, SyllableEnd.WORD_END)
+            .filter(candidate -> notation.endsWith(endMark(candidate)))
+            .findFirst()
+            .orElseThrow();
+
+        return new Lyric.Syllable(
+            text(notation.substring(0, notation.length() - endMark(end).length())), end);
+    }
+
+    static String notation(@Nullable Lyric lyric) {
         return switch (lyric) {
             case null -> NO_LYRIC;
             case Lyric.Carrier carrier -> switch (carrier.kind()) {

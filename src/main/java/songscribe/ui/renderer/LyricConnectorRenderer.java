@@ -26,8 +26,6 @@ import java.awt.font.GlyphVector;
 import java.awt.geom.Line2D;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.engraving.LyricMetrics;
 import songscribe.layout.Footprint;
 import songscribe.util.GraphicsState;
@@ -52,7 +50,7 @@ public final class LyricConnectorRenderer {
         var hyphen = lyricFontMetrics.hyphenGlyphVector();
         var script = layoutResult.script();
         var ySs = layoutResult.lyricBaselineYSsInLine();
-        var previewEndXSs = hyphenChainPreviewEndXSs(invariants);
+        var editedElement = invariants.editedLyricElement();
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setStroke(EXTENDER_STROKE);
@@ -70,7 +68,10 @@ public final class LyricConnectorRenderer {
                         // While the lyric editor is open past the syllable that opened this chain, engrave
                         // the chain up to the edited element instead of parking a single hyphen in the first
                         // gap, so the chain visibly grows as the user hyphenates their way along the line.
-                        var hyphenXSs = previewEndXSs != null && previewEndXSs > startXSs
+                        var previewEndXSs = editedElement == null
+                            ? null
+                            : layoutResult.hyphenEndTowardXSs(connector, editedElement);
+                        var hyphenXSs = previewEndXSs != null
                             ? lyricWidths.spreadHyphenXSs(Footprint.spanning(startXSs, previewEndXSs))
                             : List.of(lyricWidths.centeredHyphenXSs(extent));
                         drawHyphens(hyphen, hyphenXSs, ySs, g2);
@@ -80,22 +81,6 @@ public final class LyricConnectorRenderer {
                 }
             }
         }
-    }
-
-    /**
-     * @return the left edge of the edited element's column, or {@code null} when no editor holds a
-     *     syllable of the drawn script or its element is not on this line
-     */
-    private static @Nullable Double hyphenChainPreviewEndXSs(LineInvariants invariants) {
-        var editedElement = invariants.editedLyricElement();
-
-        if (editedElement == null) {
-            return null;
-        }
-
-        var editedColumn = invariants.layoutResult().getElementColumn(editedElement);
-
-        return editedColumn == null ? null : editedColumn.getLeftEdgeXSs();
     }
 
     private static void drawHyphens(GlyphVector hyphen, List<Double> xSs, double baselineYSs, Graphics2D g2) {
