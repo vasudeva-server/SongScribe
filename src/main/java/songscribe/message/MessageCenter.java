@@ -4,8 +4,10 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.engio.mbassy.bus.SyncMessageBus;
+import net.engio.mbassy.bus.common.PublicationEvent;
 import net.engio.mbassy.bus.error.IPublicationErrorHandler;
 import net.engio.mbassy.bus.error.PublicationError;
+import net.engio.mbassy.listener.Handler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +34,7 @@ public final class MessageCenter {
 
     MessageCenter(IPublicationErrorHandler errorHandler) {
         bus = new SyncMessageBus<>(errorHandler);
+        bus.subscribe(this);
     }
 
     /**
@@ -71,6 +74,14 @@ public final class MessageCenter {
 
     void unsubscribe(Object listener) {
         bus.unsubscribe(listener);
+    }
+
+    // Do not narrow the parameter to DeadMessage. When every subscriber to a message was
+    // unsubscribed or collected, MBassador publishes a FilteredMessage instead
+    // (MessagePublication.execute), and wraps that in a DeadMessage if nothing handles it.
+    @Handler
+    private void onUndeliveredMessage(PublicationEvent event) {
+        LOG.warn("No handler received {}", event.getMessage());
     }
 
     private static void exitOnPublicationError(PublicationError error) {
