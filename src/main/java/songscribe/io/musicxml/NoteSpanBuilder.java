@@ -19,7 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.EnumMap;
 import java.util.List;
 
 import org.audiveris.proxymusic.BeamValue;
@@ -72,57 +71,49 @@ final class NoteSpanBuilder {
 
         for (var entry : score.lines()) {
             for (var beam : entry.line().spanRegistry().findSpans(Beam.class)) {
-                for (var member : beam.members()) {
-                    addBeams(context, writtenNotes.noteOf(member.note()), beamValues(member));
+                for (var run : beam.runs()) {
+                    switch (run) {
+                        case Beam.MemberRun.Shared shared -> {
+                            var members = shared.members();
+                            var lastPosition = members.size() - 1;
+
+                            for (var i = 0; i <= lastPosition; i++) {
+                                BeamValue value;
+
+                                if (i == 0) {
+                                    value = BeamValue.BEGIN;
+                                } else if (i == lastPosition) {
+                                    value = BeamValue.END;
+                                } else {
+                                    value = BeamValue.CONTINUE;
+                                }
+
+                                addBeam(context, writtenNotes.noteOf(members.get(i).note()), shared.level(), value);
+                            }
+                        }
+                        case Beam.MemberRun.Stub stub -> addBeam(
+                            context,
+                            writtenNotes.noteOf(stub.member().note()),
+                            stub.level(),
+                            hookValue(stub.side()));
+                    }
                 }
             }
         }
     }
 
-    private static void addBeams(
-        BuildContext context, Note pmNote, EnumMap<BeamLevel, BeamValue> levelValues) {
-        for (var levelValue : levelValues.entrySet()) {
-            var beam = context.factory().createBeam();
-            beam.setValue(levelValue.getValue());
-            beam.setNumber(levelValue.getKey().number());
-            pmNote.getBeam().add(beam);
-        }
+    private static void addBeam(BuildContext context, Note pmNote, BeamLevel level, BeamValue value) {
+        var beam = context.factory().createBeam();
+        beam.setValue(value);
+        beam.setNumber(level.number());
+        pmNote.getBeam().add(beam);
     }
 
-    private static EnumMap<BeamLevel, BeamValue> beamValues(Beam.Member member) {
-        var values = new EnumMap<BeamLevel, BeamValue>(BeamLevel.class);
-
-        for (@Nullable BeamLevel level = BeamLevel.EIGHTH; level != null; level = level.next()) {
-            var run = member.runAt(level);
-
-            if (run == null) {
-                continue;
-            }
-
-            values.put(level, run.isSingle() ? hookValue(member.stub()) : runValue(member.position(), run));
-        }
-
-        return values;
-    }
-
-    private static BeamValue hookValue(Beam.Stub stub) {
-        return switch (stub) {
+    private static BeamValue hookValue(Beam.StubSide side) {
+        return switch (side) {
             case LEFT -> BeamValue.BACKWARD_HOOK;
             case RIGHT -> BeamValue.FORWARD_HOOK;
-            case NONE -> throw new IllegalStateException("a member alone in a run always has a stub");
         };
-    }
-
-    private static BeamValue runValue(int position, Beam.MemberRun run) {
-        if (position == run.first()) {
-            return BeamValue.BEGIN;
-        }
-
-        if (position == run.last()) {
-            return BeamValue.END;
-        }
-
-        return BeamValue.CONTINUE;
     }
 
     private static void applyTies(BuildContext context, MeasureBuilder.ScoreOutput score) {
@@ -145,9 +136,6 @@ final class NoteSpanBuilder {
         }
     }
 
-    /**
-     * {@code <tied orientation>} is write-forward: the reader ignores it.
-     */
     private static void addTie(
             BuildContext context,
             Note pmNote,
@@ -165,6 +153,7 @@ final class NoteSpanBuilder {
 
         var pmTied = factory.createTied();
         pmTied.setType(end == StartStop.START ? TiedType.START : TiedType.STOP);
+        // SongScribe's reader ignores this attribute. It is there for other programs.
         pmTied.setOrientation(tie.arcDirection().isUp() ? OverUnder.OVER : OverUnder.UNDER);
         NoteBuilder.addNotation(context, pmNote, pmTied);
     }
@@ -278,15 +267,13 @@ final class NoteSpanBuilder {
         NoteBuilder.addNotation(context, pmNote, slide);
     }
 
-    /**
-     * Stops precede starts on a note that carries both, so one hairpin's close and the next
-     * one's open keep a natural order.
-     */
     private static void applyHairpins(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
         for (var entry : lines) {
             var hairpins = entry.line().spanRegistry().findSpans(Hairpin.class);
             var outputs = entry.elements();
 
+            // An end must come before a start on the same note, so that the file never has
+            // two hairpins open at the same time.
             for (var hairpin : hairpins) {
                 MeasureBuilder.NoteContent.of(outputs.get(hairpin.range().end()))
                     .insertWedge(DirectionBuilder.buildHairpinStopDirection(context, hairpin));

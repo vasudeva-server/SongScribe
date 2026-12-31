@@ -611,7 +611,7 @@ final class BeamScoring {
      */
     private double quantBound(double headYUpSs, int beamCount) {
         var widen = ScorerLiterals.QUANT_RANGE_PADDING_SS
-            + (beamCount - 1) * BeamMetrics.BEAM_TRANSLATION_SS
+            + BeamMetrics.levelDistanceSs(beamCount - 1)
             + BeamMetrics.BEAM_THICKNESS_SS / 2.0;
         return headYUpSs + directionSign * widen;
     }
@@ -802,10 +802,10 @@ final class BeamScoring {
         var demerits = 0.0;
 
         for (var j = 1; j <= edgeBeamCount; j++) {
-            var gap1 = edgeY - directionSign * ((j - 1) * BeamMetrics.BEAM_TRANSLATION_SS
+            var gap1 = edgeY - directionSign * (BeamMetrics.levelDistanceSs(j - 1)
                 + BeamMetrics.BEAM_THICKNESS_SS / 2.0
                 - EngravingConstants.STAFF_LINE_THICKNESS_SS / ScorerLiterals.FORBIDDEN_QUANT_FUDGE_FACTOR);
-            var gap2 = edgeY - directionSign * (j * BeamMetrics.BEAM_TRANSLATION_SS
+            var gap2 = edgeY - directionSign * (BeamMetrics.levelDistanceSs(j)
                 - BeamMetrics.BEAM_THICKNESS_SS / 2.0
                 + EngravingConstants.STAFF_LINE_THICKNESS_SS / ScorerLiterals.FORBIDDEN_QUANT_FUDGE_FACTOR);
             var gapBottom = Math.min(gap1, gap2);
@@ -833,14 +833,14 @@ final class BeamScoring {
         var demerits = 0.0;
 
         if (edgeBeamCount >= 2
-            && Math.abs(edgeY - directionSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
+            && Math.abs(edgeY - directionSign * BeamMetrics.levelDistanceSs(1)) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
             && wrongWay
             && Math.abs(fraction - badQuant) < QuantParameters.BEAM_EPS) {
             demerits += extraDemerit;
         }
 
         if (edgeBeamCount >= 3
-            && Math.abs(edgeY - 2.0 * directionSign * BeamMetrics.BEAM_TRANSLATION_SS) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
+            && Math.abs(edgeY - directionSign * BeamMetrics.levelDistanceSs(2)) < Staff.STAFF_HALF_SS + QuantOffsets.INTER_SS
             && wrongWay
             && Math.abs(fraction - QuantOffsets.STRADDLE_SS) < QuantParameters.BEAM_EPS) {
             demerits += extraDemerit;

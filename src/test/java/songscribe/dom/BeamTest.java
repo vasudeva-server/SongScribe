@@ -21,6 +21,8 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -29,12 +31,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.songOfQuavers;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.beamOverAll;
@@ -48,11 +50,11 @@ import static songscribe.dom.StaffElementFactory.semiquaver;
 
 /**
  * The beam rules that hold across calls: the sweep every edit runs through {@link Beam#outcomeFor}
- * (an edit that deletes an endpoint of a beam, or puts an element that is not beamable inside it,
- * removes the beam and reports the reason, and every other edit keeps it), the tie rule
- * {@link Beam#spanning} judges a range by, what {@link Beam#breakBetween} leaves of a beam, and
- * what a beam derives from the beams its members carry: its innermost level and how far French
- * beaming shortens a stem.
+ * (an edit that deletes an end note, or replaces it by an element that is not beamable, shortens
+ * the beam to the members that are left and reports nothing; an edit that leaves fewer than two
+ * members, or puts an element that is not beamable between two of them, removes the beam and
+ * reports the reason; every other edit keeps it), the tie rule {@link Beam#spanning} judges a range
+ * by, what {@link Beam#breakBetween} leaves of a beam, and how far French beaming shortens a stem.
  */
 class BeamTest extends UnitTest {
 
@@ -74,7 +76,7 @@ class BeamTest extends UnitTest {
     private static final int SHORTENED_ONE_LEVEL = 1;
     private static final int SHORTENED_TWO_LEVELS = 2;
 
-    /** A line of quavers, and the beam over {@link #BEAMED}. */
+    /** A line of notes, and the beam over a range of it. */
     private record BeamedLine(Song song, Line line, Beam beam) {}
 
     /**
@@ -118,10 +120,35 @@ class BeamTest extends UnitTest {
      * One edit to a beamed line that removes the beam, and why.
      *
      * @param description the edit, as the test's display name
+     * @param beamed      the range the beam covers before the edit
      * @param edit        makes the edit, inside a modification bracket
      * @param reason      the reason reported
      */
-    private record RemovalCase(String description, Consumer<Line> edit, ChangeReason reason) {}
+    private record RemovalCase(
+        String description, ElementRange beamed, Consumer<Line> edit, ChangeReason reason
+    ) {
+
+        RemovalCase(String description, Consumer<Line> edit, ChangeReason reason) {
+            this(description, BEAMED, edit, reason);
+        }
+    }
+
+    /**
+     * One edit to a beamed line that takes an end of the beam and leaves enough of the rest.
+     *
+     * @param description the edit, as the test's display name
+     * @param notes       makes the notes of the line, with the beam over {@link #BEAMED}
+     * @param edit        makes the edit, inside a modification bracket
+     * @param left        the range of the beam after the edit
+     */
+    private record ShorteningCase(
+        String description, Supplier<List<NoteElement>> notes, Consumer<Line> edit, ElementRange left
+    ) {
+
+        ShorteningCase(String description, Consumer<Line> edit, ElementRange left) {
+            this(description, BeamTest::quavers, edit, left);
+        }
+    }
 
     /**
      * One edit to a beamed line that leaves the beam alone.
@@ -132,17 +159,93 @@ class BeamTest extends UnitTest {
     private record KeptCase(String description, Consumer<Line> edit) {}
 
     private static BeamedLine beamedLine() {
-        var song = songOfQuavers(LINE_LENGTH);
+        return beamedLine(quavers(), BEAMED);
+    }
+
+    private static BeamedLine beamedLine(List<NoteElement> notes, ElementRange range) {
+        var song = buildSong(line -> {
+            line.line().setKey(Key.NO_ACCIDENTALS);
+            notes.forEach(line::append);
+        });
         var line = song.getLine(FIRST_LINE);
-        var beam = addWithoutTracking(song, () -> beamOver(line, BEAMED));
+        var beam = addWithoutTracking(song, () -> beamOver(line, range));
 
         return new BeamedLine(song, line, beam);
+    }
+
+    private static List<NoteElement> quavers() {
+        return Stream.generate(StaffElementFactory::quaver).limit(LINE_LENGTH).toList();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shorteningCases")
+    void testAnEditThatTakesAnEndShortensTheBeamWithoutAReport(ShorteningCase testCase) {
+        var beamed = beamedLine(testCase.notes().get(), BEAMED);
+        var spans = beamed.line().spanRegistry();
+
+        BatchRecorder.whileRecording(beamed.song(), recorder -> {
+            ReportRecorder.whileEditing(
+                beamed.line(), testCase.edit(), reports -> assertThat(reports.reports()).isEmpty());
+
+            assertThat(spans.findSpans(Beam.class))
+                .as("after the edit").extracting(Span::range).containsExactly(testCase.left());
+
+            var edit = recorder.edits().getFirst();
+            edit.undo();
+
+            assertThat(spans.findSpans(Beam.class)).as("after undo").containsExactly(beamed.beam());
+            assertThat(beamed.beam().range()).as("after undo").isEqualTo(BEAMED);
+
+            edit.redo();
+
+            assertThat(spans.findSpans(Beam.class))
+                .as("after redo").extracting(Span::range).containsExactly(testCase.left());
+        });
+    }
+
+    static Stream<ShorteningCase> shorteningCases() {
+        var withoutFirst = new ElementRange(ANCHOR_INDEX + 1, END_INDEX);
+        var withoutLast = new ElementRange(ANCHOR_INDEX, END_INDEX - 1);
+        var firstTwo = new ElementRange(ANCHOR_INDEX, INTERIOR_INDEX);
+        var lastTwo = new ElementRange(END_INDEX - 1, END_INDEX);
+
+        return Stream.of(
+            // The notes behind a deleted first note move one place to the left.
+            new ShorteningCase("deleting the anchor",
+                line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)), withoutLast),
+            new ShorteningCase("deleting the end",
+                line -> line.removeRange(ElementRange.single(END_INDEX)), withoutLast),
+            new ShorteningCase("deleting both ends",
+                line -> {
+                    line.removeRange(ElementRange.single(END_INDEX));
+                    line.removeRange(ElementRange.single(ANCHOR_INDEX));
+                },
+                firstTwo),
+            new ShorteningCase("deleting all but the first two notes",
+                line -> line.removeRange(lastTwo), firstTwo),
+            new ShorteningCase("deleting the first note, with a grace note before the next member",
+                () -> List.of(quaver(), quaver(), graceQuaver(), quaver(), quaver(), quaver()),
+                line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)),
+                new ElementRange(ANCHOR_INDEX + 1, END_INDEX - 1)),
+            new ShorteningCase("replacing the end with a grace note",
+                line -> line.setElement(END_INDEX, graceQuaver()), withoutLast),
+            new ShorteningCase("replacing the first note with a grace note",
+                line -> line.setElement(ANCHOR_INDEX, graceQuaver()), withoutFirst),
+            new ShorteningCase("replacing the end with a crotchet",
+                line -> line.setElement(END_INDEX, crotchet()), withoutLast),
+            new ShorteningCase("replacing the end with a rest",
+                line -> line.setElement(END_INDEX, crotchetRest()), withoutLast),
+            new ShorteningCase("replacing the first two notes with crotchets in one replacement",
+                line -> line.replace(new ElementChange.Replacement(
+                    line, new TreeMap<>(Map.of(ANCHOR_INDEX, crotchet(), INTERIOR_INDEX, crotchet())))),
+                lastTwo)
+        );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("removalCases")
     void testAnEditThatBreaksTheInvariantRemovesTheBeamAndReportsWhy(RemovalCase testCase) {
-        var beamed = beamedLine();
+        var beamed = beamedLine(quavers(), testCase.beamed());
 
         ReportRecorder.whileEditing(beamed.line(), testCase.edit(), reports -> {
             assertThat(beamed.line().spanRegistry().findSpans(Beam.class)).isEmpty();
@@ -164,17 +267,15 @@ class BeamTest extends UnitTest {
 
     static Stream<RemovalCase> removalCases() {
         return Stream.of(
-            new RemovalCase("deleting the anchor",
-                line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)),
-                ChangeReason.General.ENDPOINT_DELETED),
-            new RemovalCase("deleting the end",
-                line -> line.removeRange(ElementRange.single(END_INDEX)),
+            new RemovalCase("deleting all but the last note",
+                line -> line.removeRange(new ElementRange(ANCHOR_INDEX, END_INDEX - 1)),
                 ChangeReason.General.ENDPOINT_DELETED),
             new RemovalCase("replacing an interior note with a crotchet",
                 line -> line.setElement(INTERIOR_INDEX, crotchet()),
                 ChangeReason.General.BEAM_NOT_BEAMABLE),
-            new RemovalCase("replacing the end with a grace note",
-                line -> line.setElement(END_INDEX, graceQuaver()),
+            new RemovalCase("replacing the end of a beam of two notes with a crotchet",
+                new ElementRange(ANCHOR_INDEX, INTERIOR_INDEX),
+                line -> line.setElement(INTERIOR_INDEX, crotchet()),
                 ChangeReason.General.BEAM_NOT_BEAMABLE),
             insertionRemoval("inserting a rest inside it", StaffElementFactory::crotchetRest),
             insertionRemoval("inserting a barline inside it", StaffElementFactory::singleBarline),
@@ -182,10 +283,7 @@ class BeamTest extends UnitTest {
             insertionRemoval("inserting a key change inside it", () -> keyChange(Key.ONE_SHARP)),
             new RemovalCase("inserting a rest at the index of the last note",
                 line -> line.addElement(END_INDEX, crotchetRest()),
-                ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE),
-            new RemovalCase("replacing the first note with a grace note",
-                line -> line.setElement(ANCHOR_INDEX, graceQuaver()),
-                ChangeReason.General.BEAM_NOT_BEAMABLE)
+                ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE)
         );
     }
 
@@ -197,6 +295,8 @@ class BeamTest extends UnitTest {
                 line -> line.setElement(OUTSIDE_INDEX, crotchet())),
             new KeptCase("replacing an interior note with a grace note, which the beam passes over",
                 line -> line.setElement(INTERIOR_INDEX, graceQuaver())),
+            new KeptCase("replacing the end with a semiquaver",
+                line -> line.setElement(END_INDEX, semiquaver())),
             new KeptCase("inserting a quaver inside it",
                 line -> line.addElement(INTERIOR_INDEX, quaver())),
             new KeptCase("inserting a grace note inside it, which the beam passes over",
@@ -259,7 +359,7 @@ class BeamTest extends UnitTest {
     }
 
     private static Line tiedLine(int tiedFrom) {
-        var notes = Stream.generate(StaffElementFactory::quaver).limit(LINE_LENGTH).toList();
+        var notes = quavers();
         var song = buildSong(line -> {
             notes.forEach(line::append);
             line.line().addTie(notes.get(tiedFrom));
@@ -269,26 +369,18 @@ class BeamTest extends UnitTest {
     }
 
     /**
-     * A beamed group, its innermost level, and how far each stem is shortened.
+     * A beamed group, and how far each stem is shortened.
      *
      * @param description        the group, as the test's display name
      * @param notes              makes the notes of the group, all of them beamed; the first and
      *                           the last are not grace notes
-     * @param innermostLevel     the innermost level that a member of the group carries
      * @param frenchShortenings  {@link Beam.Member#frenchShortening()} of each member, in order
      */
     private record GroupCase(
         String description,
         Supplier<List<NoteElement>> notes,
-        BeamLevel innermostLevel,
         List<Integer> frenchShortenings
     ) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("groupCases")
-    void testTheInnermostLevelIsTheInnermostThatAnyMemberCarries(GroupCase testCase) {
-        assertThat(beamOverAll(testCase.notes().get()).innermostLevel()).isEqualTo(testCase.innermostLevel());
-    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("groupCases")
@@ -304,28 +396,25 @@ class BeamTest extends UnitTest {
         return Stream.of(
             new GroupCase("every stem carries a single beam",
                 () -> List.of(quaver(), quaver(), quaver()),
-                BeamLevel.EIGHTH, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
+                List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("sixteenths shorten the middle stem by one level",
                 () -> List.of(semiquaver(), semiquaver(), semiquaver()),
-                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
+                List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
             new GroupCase("a 16th, two 32nds and a 16th shorten the 32nd stems by one level",
                 () -> List.of(semiquaver(), demiSemiquaver(), demiSemiquaver(), semiquaver()),
-                BeamLevel.THIRTY_SECOND,
                 List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, SHORTENED_ONE_LEVEL, NOT_SHORTENED)),
             new GroupCase("thirty-seconds throughout shorten the inner stems by two levels",
                 () -> List.of(demiSemiquaver(), demiSemiquaver(), demiSemiquaver(), demiSemiquaver()),
-                BeamLevel.THIRTY_SECOND,
                 List.of(NOT_SHORTENED, SHORTENED_TWO_LEVELS, SHORTENED_TWO_LEVELS, NOT_SHORTENED)),
             new GroupCase("a break in the secondary beam shortens no stem",
                 () -> List.of(semiquaver(), semiquaver(), quaver(), semiquaver(), semiquaver()),
-                BeamLevel.SIXTEENTH,
                 List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("a quaver among sixteenths leaves the sixteenths to stack the beams",
                 () -> List.of(quaver(), semiquaver(), quaver()),
-                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
+                List.of(NOT_SHORTENED, NOT_SHORTENED, NOT_SHORTENED)),
             new GroupCase("a grace note between members is neither counted nor a neighbor",
                 () -> List.of(semiquaver(), graceQuaver(), semiquaver(), semiquaver()),
-                BeamLevel.SIXTEENTH, List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED))
+                List.of(NOT_SHORTENED, SHORTENED_ONE_LEVEL, NOT_SHORTENED))
         );
     }
 }

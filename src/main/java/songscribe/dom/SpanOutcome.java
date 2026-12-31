@@ -34,8 +34,9 @@ public sealed interface SpanOutcome permits SpanOutcome.Keep, SpanOutcome.Remove
     record Remove(ChangeReason reason) implements SpanOutcome { }
 
     /**
+     * @param span  a hairpin or a beam
      * @param range over the change's {@link ElementChange#projectedElements}, not over the
-     *              pre-change line
+     *              pre-change line. Its ends can be the ends that the span has, for a hairpin only
      */
-    record Reshape(Hairpin hairpin, ElementRange range) implements SpanOutcome { }
+    record Reshape(Span<?> span, ElementRange range) implements SpanOutcome { }
 }

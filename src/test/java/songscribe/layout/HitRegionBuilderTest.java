@@ -43,9 +43,9 @@ import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
-import songscribe.dom.SpanFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StemMetrics;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
@@ -58,6 +58,7 @@ import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.elementOf;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -82,33 +83,46 @@ class HitRegionBuilderTest extends UnitTest {
         var staffPosition = direction.isUp() ? UP_STEM_POSITION : -UP_STEM_POSITION;
         var first = quaver(staffPosition, Stem.AUTO);
         var last = quaver(staffPosition, Stem.AUTO);
-        var line = SpanFactory.beamedSong(List.of(first, last)).getLine(0);
-        var beam = line.spanRegistry().findBeamAt(0);
+        var laidOut = LaidOutBeam.of(List.of(first, last));
+        var beam = laidOut.beam();
 
-        assertThat(beam).as("the notes are beamed").isNotNull();
+        assertThat(beam.direction()).isEqualTo(direction);
 
-        var layout = LineLayouts.layOut(line);
-        var beamLayout = layout.requireBeamLayout(beam);
-
-        assertThat(beamLayout.direction()).isEqualTo(direction);
-
-        var columns = layout.lineColumns();
-        var firstStemLeftXSs = columns.stemCenterXSs(first, direction) - StemMetrics.halfWidthSs();
-        var lastStemRightXSs = columns.stemCenterXSs(last, direction) + StemMetrics.halfWidthSs();
+        var firstStemLeftXSs = laidOut.stemCenterXSs(first) - StemMetrics.halfWidthSs();
+        var lastStemRightXSs = laidOut.stemCenterXSs(last) + StemMetrics.halfWidthSs();
         var target = new HitTarget.Beam(beam);
 
-        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs + BESIDE_EDGE_SS))
+        assertThat(hitOnBeam(laidOut, firstStemLeftXSs + BESIDE_EDGE_SS))
             .as("just inside the left edge of the first stem")
             .isEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, firstStemLeftXSs - BESIDE_EDGE_SS))
+        assertThat(hitOnBeam(laidOut, firstStemLeftXSs - BESIDE_EDGE_SS))
             .as("just outside the left edge of the first stem")
             .isNotEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs - BESIDE_EDGE_SS))
+        assertThat(hitOnBeam(laidOut, lastStemRightXSs - BESIDE_EDGE_SS))
             .as("just inside the right edge of the last stem")
             .isEqualTo(target);
-        assertThat(hitOnBeam(layout, beamLayout, lastStemRightXSs + REGION_MARGIN_SS + BESIDE_EDGE_SS))
+        assertThat(hitOnBeam(laidOut, lastStemRightXSs + REGION_MARGIN_SS + BESIDE_EDGE_SS))
             .as("just outside the right edge of the last stem")
             .isNotEqualTo(target);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Direction.class)
+    void testAClickOnTheInnermostBeamBetweenTwoStemsFindsTheBeam(Direction direction) {
+        var staffPosition = direction.isUp() ? UP_STEM_POSITION : -UP_STEM_POSITION;
+        var first = demiSemiquaver(staffPosition, Stem.AUTO);
+        var last = demiSemiquaver(staffPosition, Stem.AUTO);
+        var laidOut = LaidOutBeam.of(List.of(first, last));
+        var beam = laidOut.beam();
+
+        assertThat(beam.direction()).isEqualTo(direction);
+
+        var betweenStemsXSs = (laidOut.stemCenterXSs(first) + laidOut.stemCenterXSs(last)) / 2;
+        var levelsIn = BeamLevel.THIRTY_SECOND.number() - BeamLevel.EIGHTH.number();
+        var innermostBeamDepthSs = levelsIn * BeamMetrics.BEAM_TRANSLATION_SS + BeamMetrics.BEAM_THICKNESS_SS / 2;
+
+        assertThat(hitInsideTheOuterEdge(laidOut, betweenStemsXSs, innermostBeamDepthSs))
+            .isEqualTo(new HitTarget.Beam(beam));
     }
 
     static Stream<Arguments> articulationsAndStems() {
@@ -237,13 +251,16 @@ class HitRegionBuilderTest extends UnitTest {
         assertThat(hitAt(layout, pastHeader)).isNotEqualTo(new HitTarget.StaffLine());
     }
 
-    /** What a click at {@code xSs} finds, halfway through the thickness of a single beam. */
-    private static @Nullable HitTarget hitOnBeam(
-        LayoutResult layout, BeamLayout beamLayout, double xSs) {
+    /** What a click at {@code xSs} finds, halfway through the thickness of the outermost beam. */
+    private static @Nullable HitTarget hitOnBeam(LaidOutBeam laidOut, double xSs) {
+        return hitInsideTheOuterEdge(laidOut, xSs, BeamMetrics.BEAM_THICKNESS_SS / 2);
+    }
 
-        var ySs = (beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, xSs) + beamLayout.innerEdgeYSs(BeamLevel.EIGHTH, xSs)) / 2;
+    /** @param depthSs from the outer edge of the outermost beam to the click, toward the note heads */
+    private static @Nullable HitTarget hitInsideTheOuterEdge(LaidOutBeam laidOut, double xSs, double depthSs) {
+        var ySs = laidOut.tipLineYAtSs(xSs) + laidOut.towardNoteheadsSs(depthSs);
 
-        return hitAt(layout, new Point2D.Double(xSs, ySs));
+        return hitAt(laidOut.result(), new Point2D.Double(xSs, ySs));
     }
 
     private static @Nullable HitTarget hitAt(LayoutResult layout, Point2D.Double pointSs) {

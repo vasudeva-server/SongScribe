@@ -87,6 +87,37 @@ public sealed interface ElementChange {
     }
 
     /**
+     * A replaced element keeps its position. An element that the change inserts between two
+     * elements of {@code range} is in the answer.
+     *
+     * @param range a range of {@link #line()}
+     * @return the range of {@link #projectedElements} that holds what is left of {@code range}, or
+     *     {@code null} when nothing is left
+     */
+    default @Nullable ElementRange projectedRangeOf(ElementRange range) {
+        @Nullable Integer first = null;
+        @Nullable Integer last = null;
+
+        // No change moves an element past another, so what is left of the range is described by
+        // its first and last position.
+        for (var element : line().getElements(range)) {
+            var projectedIndex = projectedEndpointIndexOf(element);
+
+            if (projectedIndex == null) {
+                continue;
+            }
+
+            if (first == null) {
+                first = projectedIndex;
+            }
+
+            last = projectedIndex;
+        }
+
+        return first == null || last == null ? null : new ElementRange(first, last);
+    }
+
+    /**
      * @param line     the line being changed, still in its pre-insertion state
      * @param index    the position {@code inserted} will occupy, {@code 0..}{@link
      *                 Line#elementCount()}

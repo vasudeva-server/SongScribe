@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -47,6 +48,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.hit.HitTarget;
@@ -54,6 +56,7 @@ import songscribe.layout.LyricConnectorLayout.AnchorSyllable;
 import songscribe.layout.LyricConnectorLayout.OnEarlierLine;
 import songscribe.layout.LyricConnectorLayout.OnThisLine;
 import songscribe.lint.LintReport;
+import songscribe.ui.renderer.LineHighlights.PendingReplacement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -66,11 +69,13 @@ import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SpanFactory.addInEdit;
+import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.crotchetWithGlissando;
 import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.quaver;
 
 class LineHighlightsTest extends UnitTest {
 
@@ -488,13 +493,83 @@ class LineHighlightsTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var mark = testCase.mark().apply(line);
         var highlights = builderOf(song, FIRST_LINE, selectionOf(mark, line))
-            .setReplacementTarget(new ElementLocation(FIRST_LINE, 0))
+            .setPendingReplacement(new PendingReplacement(new ElementLocation(FIRST_LINE, 0), crotchet()))
             .build();
 
         assertThat(highlights.elementHighlight(0))
             .as("the note has the color of a note that an insertion replaces")
             .isEqualTo(ScoreColors.REPLACED_ELEMENT_COLOR);
         assertThat(mark.color().apply(highlights)).isEqualTo(ScoreColors.getSelectionColor());
+    }
+
+    /**
+     * A beam of quavers that fills the first of two lines, under a selection or a pointer.
+     *
+     * @param selected    the selected range of the first line, null for none
+     * @param replacement what a click would replace, null for nothing
+     * @param expected    the color of the beam
+     */
+    private record BeamColorCase(
+        String description,
+        int beamedNotes,
+        @Nullable ElementRange selected,
+        @Nullable PendingReplacement replacement,
+        Color expected
+    ) {
+
+        static BeamColorCase selecting(String description, int beamedNotes, ElementRange selected, Color expected) {
+            return new BeamColorCase(description, beamedNotes, selected, null, expected);
+        }
+
+        static BeamColorCase hovering(
+            String description, int beamedNotes, Place target, StaffElement newElement, Color expected
+        ) {
+            var location = new ElementLocation(target.lineIndex(), target.index());
+
+            return new BeamColorCase(
+                description, beamedNotes, null, new PendingReplacement(location, newElement), expected);
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<BeamColorCase> beamColorCases() {
+        var selection = ScoreColors.getSelectionColor();
+        var replaced = ScoreColors.REPLACED_ELEMENT_COLOR;
+        var plain = ScoreColors.ELEMENT_COLOR;
+
+        return Stream.of(
+            BeamColorCase.selecting("one note of two selected", 2, ElementRange.single(0), selection),
+            BeamColorCase.selecting("two notes of three selected", 3, new ElementRange(0, 1), selection),
+            BeamColorCase.selecting("an end note of three selected", 3, ElementRange.single(0), plain),
+            BeamColorCase.selecting("all but two notes of five selected", 5, new ElementRange(2, 4), plain),
+            BeamColorCase.hovering("a crotchet over one of two notes", 2, first(0), crotchet(), replaced),
+            BeamColorCase.hovering("a rest over the middle note of three", 3, first(1), crotchetRest(), replaced),
+            BeamColorCase.hovering("a crotchet over a middle note of four", 4, first(1), crotchet(), replaced),
+            BeamColorCase.hovering("a quaver over one of two notes", 2, first(0), quaver(), plain),
+            BeamColorCase.hovering("a crotchet over an end note of three", 3, first(2), crotchet(), plain),
+            BeamColorCase.hovering("a crotchet over a note of another line", 2, second(0), crotchet(), plain),
+            BeamColorCase.hovering("a target past the end of the line", 2, first(2), crotchet(), plain));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("beamColorCases")
+    void testABeamIsHighlightedExactlyWhenTheEditWouldRemoveIt(BeamColorCase testCase) {
+        var quavers = Stream.generate(StaffElementFactory::quaver).limit(testCase.beamedNotes()).toList();
+        var song = songOfLines(List.of(quavers, List.of(crotchet())));
+        var line = song.getLine(FIRST_LINE);
+        var beam = addInEdit(song, () -> beamOver(line, new ElementRange(0, testCase.beamedNotes() - 1)));
+        var selection = mock(SelectionProvider.class);
+        when(selection.selectedRange(line)).thenReturn(testCase.selected());
+
+        var highlights = builderOf(song, FIRST_LINE, selection)
+            .setPendingReplacement(testCase.replacement())
+            .build();
+
+        assertThat(highlights.beamColor(beam)).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "{0}")

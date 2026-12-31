@@ -259,32 +259,12 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         ElementRange span
     ) {
         var projected = deletion.projectedElements();
+        var survivors = deletion.projectedRangeOf(span);
 
-        // Nothing outside the range can fall between two elements inside it, so what
-        // survives of the range is still described by its first and last position.
-        @Nullable Integer first = null;
-        @Nullable Integer last = null;
-
-        for (var element : deletion.line().getElements(span)) {
-            // Absent means the element is one of the doomed ones.
-            var projectedIndex = deletion.projectedIndexOf(element);
-
-            if (projectedIndex == null) {
-                continue;
-            }
-
-            if (first == null) {
-                first = projectedIndex;
-            }
-
-            last = projectedIndex;
-        }
-
-        if (first == null || last == null) {
+        if (survivors == null) {
             return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
         }
 
-        var survivors = new ElementRange(first, last);
         var begin = resolveBeginIndex(survivors, projected);
         var end = resolveEndIndex(survivors, projected);
 

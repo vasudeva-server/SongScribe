@@ -124,6 +124,16 @@ public final class LineColumns {
         return StemGeometry.stemCenterXSs(note, require(note).getXSs(), direction);
     }
 
+    /**
+     * @param note      an element of the line these columns lay out, that satisfies
+     *                  {@link songscribe.dom.ElementType#isNoteWithStem()}
+     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
+     * @return from the left to the right edge of the stem
+     */
+    Footprint stemFootprint(NoteElement note, Direction direction) {
+        return StemGeometry.stemFootprint(note, require(note).getXSs(), direction);
+    }
+
     /** @return the columns, in line order */
     public List<ElementColumn> columns() {
         return columns;

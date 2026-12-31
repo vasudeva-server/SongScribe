@@ -34,6 +34,7 @@ Read `LayoutEngine` first.
 - `TypesetItem`
 - `LineStack`
 - `TieLayout`
+- `RoundPen`
 - `StaffSpacing`
 
 ## Rules

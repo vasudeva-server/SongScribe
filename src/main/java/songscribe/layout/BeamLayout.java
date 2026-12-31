@@ -20,6 +20,9 @@
 
 package songscribe.layout;
 
+import java.awt.Shape;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,24 +43,24 @@ public final class BeamLayout {
 
     private static final Logger LOG = LoggerFactory.getLogger(BeamLayout.class);
 
-    // Not the drawn beam thickness, which is BeamMetrics.BEAM_THICKNESS_SS. With the two bounds of the
-    // factor, this gives the least and the greatest addition to that thickness, so the use of the beam
-    // thickness here changes every beam.
-    private static final double THICKENING_BASE_SS = 0.4;
-
-    private static final double MIN_BEAM_THICKENING_FACTOR = 1.033;
-    private static final double MAX_BEAM_THICKENING_FACTOR = 1.088;
-
     private static final double HALF_BEAM_THICKNESS_SS = BeamMetrics.BEAM_THICKNESS_SS / 2.0;
+
+    private static final RoundPen BLOT_PEN = new RoundPen(BeamMetrics.BEAM_BLOT_DIAMETER_SS);
 
     private static final String STEM_LOG_FORMAT = "%.3f";
 
-    private final BeamStack stack;
+    private final BeamLine line;
     private final Map<NoteElement, LayoutResult.StemLayout> stems;
+    private final List<Shape> beams;
 
-    private BeamLayout(BeamStack stack, Map<NoteElement, LayoutResult.StemLayout> stems) {
-        this.stack = stack;
+    private BeamLayout(
+        BeamLine line,
+        Map<NoteElement, LayoutResult.StemLayout> stems,
+        List<Shape> beams) {
+
+        this.line = line;
         this.stems = Map.copyOf(stems);
+        this.beams = List.copyOf(beams);
     }
 
     /** @param beam a beam of the line of {@code lineColumns} */
@@ -101,44 +104,31 @@ public final class BeamLayout {
         }
 
         var beamLine = BeamLine.outerEdgeOf(BeamScoring.solve(stemInputs, stemDirection), stemDirection);
-        var stack = new BeamStack(beamLine, stemDirection, thickeningSsAt(beamLine.slope()));
 
-        return beamLayoutOn(stack, members, lineColumns);
+        return beamLayoutOn(beamLine, beam, lineColumns);
     }
 
     /**
      * The Y of the two ends of the beam stays as {@code committed} has it, because a second scoring could
-     * tilt the beam in another way. The thickening of the beam stays too, because one computed from the
-     * new slope would move the inner beams and the drawn stem ends vertically, which
-     * {@link LayoutEngine#displaced} forbids.
+     * tilt the beam in another way.
      *
      * @param committed a layout of the line of {@code beam}
      * @param displaced the columns of that layout, moved
      */
     static BeamLayout moved(Beam beam, LayoutResult committed, LineColumns displaced) {
-        var committedStack = committed.requireBeamLayout(beam).stack;
-        var direction = committedStack.direction();
+        var committedLayout = committed.requireBeamLayout(beam);
+        var committedLine = committedLayout.line;
+        var stemDirection = committedLine.stemDirection();
         var ends = BeamEnds.of(beam);
-        var heights = committedStack.line().endHeights(ends.inkFootprint(direction, committed));
-        var beamLine = BeamLine.through(ends.inkFootprint(direction, displaced), heights);
+        var heights = committedLine.endHeights(ends.inkFootprint(stemDirection, committed.lineColumns()));
+        var beamLine = BeamLine.through(ends.inkFootprint(stemDirection, displaced), heights, stemDirection);
 
-        return beamLayoutOn(committedStack.withLine(beamLine), beam.members(), displaced);
+        return beamLayoutOn(beamLine, beam, displaced);
     }
 
-    private static double thickeningSsAt(double slope) {
-        // Raster aliasing makes an angled beam look thinner, by the cosine of its angle. The lower bound
-        // is above 1, so a level beam is thickened too.
-        var angle = Math.atan(slope);
-        var factor = Math.clamp(
-            1.0 / Math.cos(angle), MIN_BEAM_THICKENING_FACTOR, MAX_BEAM_THICKENING_FACTOR);
-
-        return THICKENING_BASE_SS * (factor - 1.0);
-    }
-
-    private static BeamLayout beamLayoutOn(
-        BeamStack stack, List<Beam.Member> members, LineColumns lineColumns) {
-
-        var stemDirection = stack.direction();
+    private static BeamLayout beamLayoutOn(BeamLine beamLine, Beam beam, LineColumns lineColumns) {
+        var stemDirection = beamLine.stemDirection();
+        var members = beam.members();
         var stemLayouts = new HashMap<NoteElement, LayoutResult.StemLayout>();
 
         // Only members run to the beam: a grace note's stem stops at its own length, so
@@ -146,7 +136,8 @@ public final class BeamLayout {
         for (var i = 0; i < members.size(); i++) {
             var member = members.get(i);
             var element = member.note();
-            var beamYSs = stack.line().yAtSs(lineColumns.stemCenterXSs(element, stemDirection));
+            var beamYSs = beamLine.outerEdgeYSs(
+                BeamLevel.EIGHTH, lineColumns.stemCenterXSs(element, stemDirection));
             var levelsIn = member.frenchShortening();
 
             if (LogUtils.isTracingBeams(LOG)) {
@@ -165,68 +156,116 @@ public final class BeamLayout {
                     levelsIn);
             }
 
-            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, stack.stemInsetSs(levelsIn)));
+            var drawnInsetSs = HALF_BEAM_THICKNESS_SS + BeamMetrics.levelDistanceSs(levelsIn);
+            stemLayouts.put(element, new LayoutResult.StemLayout(beamYSs, drawnInsetSs));
         }
 
-        return new BeamLayout(stack, stemLayouts);
+        var outlines = beam.runs().stream()
+            .map(run -> outlineOf(beamLine, run.level(), spanOf(run, stemDirection, lineColumns)))
+            .toList();
+
+        return new BeamLayout(beamLine, stemLayouts, outlines);
     }
 
-    /** @return the direction every stem of the group points ({@link Beam#direction()}) */
-    public Direction direction() {
-        return stack.direction();
+    /** @return from the left to the right end of the beam of {@code run} */
+    private static Footprint spanOf(Beam.MemberRun run, Direction stemDirection, LineColumns lineColumns) {
+        return switch (run) {
+            case Beam.MemberRun.Shared shared -> {
+                var members = shared.members();
+
+                yield new BeamEnds(members.getFirst().note(), members.getLast().note())
+                    .inkFootprint(stemDirection, lineColumns);
+            }
+            case Beam.MemberRun.Stub stub -> stubSpanOf(stub, stemDirection, lineColumns);
+        };
+    }
+
+    private static Footprint stubSpanOf(
+        Beam.MemberRun.Stub stub, Direction stemDirection, LineColumns lineColumns) {
+
+        var note = stub.member().note();
+        var stem = lineColumns.stemFootprint(note, stemDirection);
+        var centerXSs = lineColumns.stemCenterXSs(note, stemDirection);
+
+        return switch (stub.side()) {
+            case LEFT -> Footprint.spanning(centerXSs - BeamMetrics.STUB_LENGTH_SS, stem.rightXSs());
+            case RIGHT -> Footprint.spanning(stem.xSs(), centerXSs + BeamMetrics.STUB_LENGTH_SS);
+        };
+    }
+
+    private static Shape outlineOf(BeamLine beamLine, BeamLevel level, Footprint span) {
+        // The inset of the corners and the round pen come from LilyPond's Lookup::beam: the pen gives back
+        // the extent that the inset takes, so only the corners change. On a slope, the pen gives back a little
+        // more. Do not increase the inset to remove that excess, because the beam would then be thinner than
+        // LilyPond's. Lookup::beam keeps the Y of the uninset corner, which makes a beam as short as a stub
+        // steeper than the shared beam. Here the Y is read at the moved X, so every beam of the group is
+        // parallel.
+        var insetSs = BLOT_PEN.reachSs();
+        var leftXSs = span.xSs() + insetSs;
+        var rightXSs = span.rightXSs() - insetSs;
+        var outerInsetSs = beamLine.towardNoteheadsSs(insetSs);
+        var innerInsetSs = beamLine.depthSs() - outerInsetSs;
+        var leftYSs = beamLine.outerEdgeYSs(level, leftXSs);
+        var rightYSs = beamLine.outerEdgeYSs(level, rightXSs);
+
+        var interior = new Path2D.Double();
+        interior.moveTo(leftXSs, leftYSs + outerInsetSs);
+        interior.lineTo(rightXSs, rightYSs + outerInsetSs);
+        interior.lineTo(rightXSs, rightYSs + innerInsetSs);
+        interior.lineTo(leftXSs, leftYSs + innerInsetSs);
+        interior.closePath();
+
+        return BLOT_PEN.inkOf(interior);
+    }
+
+    /**
+     * Returns one closed outline for each run of {@link Beam#runs()}, in layout space. Fill an outline and
+     * never stroke it.
+     *
+     * @return an unmodifiable list, never empty
+     * @invariant the long edges of an outline lie on the outer and the inner edge of the beam at its level,
+     *     which are {@link BeamMetrics#BEAM_THICKNESS_SS} apart, measured vertically. A horizontal outline does
+     *     not pass them. On a slope, the round pen passes each one by at most {@code (1 / cos(angle) - 1) / 2}
+     *     times {@link BeamMetrics#BEAM_BLOT_DIAMETER_SS}, as LilyPond's does
+     * @invariant the tip of each member's stem ({@link LayoutResult.StemLayout}) lies on the outer edge of the
+     *     outermost beam, and the outer edge of each further level lies one
+     *     {@link BeamMetrics#BEAM_TRANSLATION_SS} nearer to the note heads
+     * @invariant a shared beam goes from the outer edge of its first stem to the outer edge of its last stem
+     * @invariant a stub ends {@link BeamMetrics#STUB_LENGTH_SS} from the center of its stem, on its side, and
+     *     covers the width of the stem: a right stub starts at the left edge of the stem, and a left stub ends
+     *     at the right edge
+     * @invariant a stub is parallel to the shared beam
+     */
+    public List<Shape> beamsSs() {
+        return beams;
+    }
+
+    /** @return the box of the ink of every beam of the group, without the stems; a new rectangle for each call */
+    public Rectangle2D boundsSs() {
+        // An empty Rectangle2D.Double is the point (0, 0), so a union that starts from one reaches to the
+        // origin of the line.
+        var bounds = beams.getFirst().getBounds2D();
+
+        for (var beam : beams) {
+            bounds.add(beam.getBounds2D());
+        }
+
+        return bounds;
     }
 
     /** @return the stem of each member of the group; unmodifiable */
-    public Map<NoteElement, LayoutResult.StemLayout> stems() {
+    Map<NoteElement, LayoutResult.StemLayout> stems() {
         return stems;
     }
 
-    /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the stem tips */
-    public double outerEdgeYSs(BeamLevel level, double xSs) {
-        // The primary beam sits on the stem tip; each level further in steps one translation
-        // toward the noteheads.
-        var translationsFromTip = level.number() - BeamLevel.EIGHTH.number();
-
-        return stack.line().yAtSs(xSs)
-            + direction().opposite().ySign() * translationsFromTip
-            * BeamMetrics.beamTranslationSs(stack.thickeningSs());
-    }
-
-    /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the note heads */
-    public double innerEdgeYSs(BeamLevel level, double xSs) {
-        return outerEdgeYSs(level, xSs) + depthSs();
-    }
-
-    /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
-    private double depthSs() {
-        return direction().opposite().ySign() * (BeamMetrics.BEAM_THICKNESS_SS + stack.thickeningSs());
-    }
-
     /**
-     * The stacked beams of a group, without its stems.
+     * The outer edge of the outermost beam of a group: a straight line, on which each member's stem has its
+     * tip, at the stem's center.
      *
-     * @param direction    the direction every stem of the group points
-     * @param thickeningSs what is added to {@link BeamMetrics#BEAM_THICKNESS_SS}
+     * @param stemDirection the direction of every stem of the group
+     * @param slope         the change of Y per unit of X
      */
-    private record BeamStack(BeamLine line, Direction direction, double thickeningSs) {
-
-        BeamStack withLine(BeamLine newLine) {
-            return new BeamStack(newLine, direction, thickeningSs);
-        }
-
-        private double stemInsetSs(int levelsIn) {
-            return HALF_BEAM_THICKNESS_SS + thickeningSs / 2.0
-                + levelsIn * BeamMetrics.beamTranslationSs(thickeningSs);
-        }
-    }
-
-    /**
-     * The outer edge of a beam group's outermost beam: a straight line. Each member's stem ends on it at
-     * the stem's center.
-     *
-     * @param slope the change of Y per unit of X
-     */
-    private record BeamLine(double originXSs, double originYSs, double slope) {
+    private record BeamLine(Direction stemDirection, double originXSs, double originYSs, double slope) {
 
         /** The Y of a beam line at the left and at the right end of a span of X. */
         private record EndHeights(double leftYSs, double rightYSs) {}
@@ -235,21 +274,36 @@ public final class BeamLayout {
         static BeamLine outerEdgeOf(BeamScoring.SolvedBeam solvedBeam, Direction stemDirection) {
             var startYSs = -solvedBeam.leftYUpSs() + stemDirection.ySign() * HALF_BEAM_THICKNESS_SS;
 
-            return new BeamLine(solvedBeam.leftEndXSs(), startYSs, -solvedBeam.slopeYUp());
+            return new BeamLine(stemDirection, solvedBeam.leftEndXSs(), startYSs, -solvedBeam.slopeYUp());
         }
 
-        static BeamLine through(Footprint span, EndHeights heights) {
+        static BeamLine through(Footprint span, EndHeights heights, Direction stemDirection) {
             var riseSs = heights.rightYSs() - heights.leftYSs();
 
-            return new BeamLine(span.xSs(), heights.leftYSs(), riseSs / span.widthSs());
+            return new BeamLine(stemDirection, span.xSs(), heights.leftYSs(), riseSs / span.widthSs());
         }
 
-        double yAtSs(double xSs) {
-            return originYSs + slope * (xSs - originXSs);
+        /** @return the Y, at {@code xSs}, of the edge of the beam at {@code level} that is toward the stem tips */
+        double outerEdgeYSs(BeamLevel level, double xSs) {
+            var levelsIn = level.number() - BeamLevel.EIGHTH.number();
+            var levelYSs = originYSs + towardNoteheadsSs(BeamMetrics.levelDistanceSs(levelsIn));
+
+            return levelYSs + slope * (xSs - originXSs);
+        }
+
+        /** @return the Y of a beam's inner edge less that of its outer edge, at any X and level */
+        double depthSs() {
+            return towardNoteheadsSs(BeamMetrics.BEAM_THICKNESS_SS);
+        }
+
+        /** @return the change of Y of a step of {@code distanceSs} toward the note heads */
+        double towardNoteheadsSs(double distanceSs) {
+            return stemDirection.opposite().ySign() * distanceSs;
         }
 
         EndHeights endHeights(Footprint span) {
-            return new EndHeights(yAtSs(span.xSs()), yAtSs(span.rightXSs()));
+            return new EndHeights(
+                outerEdgeYSs(BeamLevel.EIGHTH, span.xSs()), outerEdgeYSs(BeamLevel.EIGHTH, span.rightXSs()));
         }
     }
 }

@@ -31,6 +31,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SpanFactory.beamOverAll;
+import static songscribe.dom.StaffElementFactory.demiSemiquaver;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.quaver;
 
@@ -123,7 +124,13 @@ class BeamDirectionTest extends UnitTest {
                     quaver(LOW_POSITION, Stem.AUTO),
                     graceQuaver(LOWER_POSITION),
                     quaver(LOWER_POSITION, Stem.AUTO)),
-                Direction.UP)
+                Direction.UP),
+            new DirectionCase("the inner beams of thirty-second notes reach the same grace note, and point down",
+                () -> List.of(
+                    demiSemiquaver(LOW_POSITION, Stem.AUTO),
+                    graceQuaver(LOWER_POSITION),
+                    demiSemiquaver(LOWER_POSITION, Stem.AUTO)),
+                Direction.DOWN)
         );
     }
 }

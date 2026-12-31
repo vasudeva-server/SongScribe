@@ -21,11 +21,14 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,14 +47,18 @@ import org.jspecify.annotations.Nullable;
 public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun {
 
     /**
-     * @param lineIndex the index on the line whose place the element keeps, its beam included; null
-     *                  for an element that the edit inserts
+     * @param lineIndex the index on the line whose place the element keeps, also when it replaces the
+     *                  element there; null for an element that the edit inserts
      * @param lyrics    the lyrics that the edit leaves on the element
      */
     private record Slot(StaffElement element, @Nullable Integer lineIndex, Map<Script, Lyric> lyrics) {
 
         static Slot of(StaffElement element, @Nullable Integer lineIndex) {
             return new Slot(element, lineIndex, element.getLyrics());
+        }
+
+        boolean keepsPlaceIn(ElementRange lineRange) {
+            return lineIndex != null && lineRange.contains(lineIndex);
         }
 
         Slot withElement(StaffElement newElement) {
@@ -74,6 +81,9 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     private final ProjectedSong projectedSong;
     private final Line line;
     private final List<Slot> slots;
+
+    /** Beams of the line that the edit removes, whatever it does to their elements. */
+    private final Set<Beam> beamsLeftOut = new HashSet<>();
 
     /** Null when the line inherits the key it starts in. */
     private @Nullable Key ownKey;
@@ -99,7 +109,17 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     }
 
     ProjectedLine copyIn(ProjectedSong copiedSong) {
-        return new ProjectedLine(copiedSong, line, new ArrayList<>(slots), ownKey);
+        var copy = new ProjectedLine(copiedSong, line, new ArrayList<>(slots), ownKey);
+        copy.beamsLeftOut.addAll(beamsLeftOut);
+
+        return copy;
+    }
+
+    /**
+     * @param beams beams of the line, which {@link #beamJoining} then never answers
+     */
+    void leaveOut(List<Beam> beams) {
+        beamsLeftOut.addAll(beams);
     }
 
     void rekeyTo(Key key) {
@@ -152,13 +172,13 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
         var newElements = new TreeMap<Integer, StaffElement>();
         newElements.put(index, element);
 
-        replaceWithRepairs(newElements, () -> slots.set(index, Slot.of(element, null)));
+        replace(newElements);
     }
 
     /**
-     * As {@link Line#replace}, with each new element in the beam of the element it replaces.
+     * As {@link Line#replace}.
      */
-    void replaceInBeams(SortedMap<Integer, ? extends StaffElement> newElements) {
+    void replace(SortedMap<Integer, ? extends StaffElement> newElements) {
         replaceWithRepairs(newElements, () -> newElements.forEach((index, element) ->
             slots.set(index, Slot.of(element, slots.get(index).lineIndex()))));
     }
@@ -261,13 +281,45 @@ public final class ProjectedLine implements LyricRun<ProjectedLine>, EditableRun
     }
 
     /**
-     * @return null when the element joins no beam, and for an element that the edit inserts,
-     *         because the edit decides its beam only when it lands
+     * @return null when the element joins no beam of the line after the edit. A beam that the edit
+     *         itself adds is not known here.
      */
     public @Nullable Beam beamJoining(int index) {
-        var lineIndex = slots.get(index).lineIndex();
+        if (!Beam.joinsWithinSpan(getElement(index))) {
+            return null;
+        }
 
-        return lineIndex == null ? null : line.spanRegistry().findBeamJoining(lineIndex);
+        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
+            if (!beamsLeftOut.contains(beam)) {
+                var left = rangeLeftOf(beam);
+
+                if (left != null && left.contains(index)) {
+                    return beam;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return the indices of this projection that {@code beam} covers after the edit; null when the
+     *         edit leaves no beam
+     */
+    private @Nullable ElementRange rangeLeftOf(Beam beam) {
+        var lineRange = beam.range();
+        var standing = IntStream.range(0, slots.size())
+            .filter(index -> slots.get(index).keepsPlaceIn(lineRange))
+            .toArray();
+
+        if (standing.length == 0) {
+            return null;
+        }
+
+        // An element that the edit inserts between two of these is in the range too.
+        return Beam.rangeLeft(
+            new ProjectedElements(elementCount(), this::getElement),
+            new ElementRange(standing[0], standing[standing.length - 1]));
     }
 
     @Override

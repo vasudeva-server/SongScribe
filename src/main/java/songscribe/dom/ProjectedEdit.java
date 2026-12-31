@@ -112,7 +112,7 @@ public final class ProjectedEdit {
 
     /**
      * An edit that puts each of {@code newElements} in the place of the element at its index, so a
-     * tie into that element stays when it holds to what then follows it, and so does its beam.
+     * tie into that element stays when it holds to what then follows it.
      *
      * @param line        one of its song's lines
      * @param newElements not empty
@@ -126,7 +126,7 @@ public final class ProjectedEdit {
         newElements.forEach((index, element) -> inserted.set(index - changed.begin(), element));
 
         var projectedSong = ProjectedSong.asItStands(line.getSong());
-        projectedSong.projectedLine(line).replaceInBeams(newElements);
+        projectedSong.projectedLine(line).replace(newElements);
 
         return new ProjectedEdit(line, Change.of(changed.begin(), removed, inserted), projectedSong);
     }
@@ -163,6 +163,15 @@ public final class ProjectedEdit {
     public ProjectedEdit withoutRestatedKeyChanges() {
         return adjusted(projectedLine ->
             projectedLine.deleteRanges(projectedLine.redundantKeyChangeRanges(projectedLine.startKey())));
+    }
+
+    /**
+     * This edit when it also removes {@code beams}, which its change to the elements does not show.
+     *
+     * @param beams beams of its line
+     */
+    ProjectedEdit withoutBeams(List<Beam> beams) {
+        return adjusted(projectedLine -> projectedLine.leaveOut(beams));
     }
 
     private ProjectedEdit adjusted(Consumer<ProjectedLine> adjustment) {

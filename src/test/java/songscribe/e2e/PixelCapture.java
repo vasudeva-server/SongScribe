@@ -22,11 +22,13 @@ package songscribe.e2e;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 import javax.swing.Icon;
 
 /** Paints a component or an icon into an image, and compares the pixels of images. */
@@ -35,12 +37,15 @@ final class PixelCapture {
     /** The bits of an ARGB pixel that hold its color, without its alpha. */
     private static final int RGB_MASK = 0xFF_FFFF;
 
+    /** The alpha of a pixel that the ink covers wholly. */
+    private static final int OPAQUE_ALPHA = 255;
+
     private PixelCapture() {
     }
 
     static BufferedImage capture(Component component) {
         return AppDriver.readOnEventThread(
-            () -> paintedImage(component.getWidth(), component.getHeight(), component::paint));
+            () -> paintedImage(new Dimension(component.getWidth(), component.getHeight()), component::paint));
     }
 
     /**
@@ -49,13 +54,14 @@ final class PixelCapture {
      */
     static BufferedImage captureWithMargin(Component component, int marginViewPx) {
         return AppDriver.readOnEventThread(() -> {
-            var width = component.getWidth() + 2 * marginViewPx;
-            var height = component.getHeight() + 2 * marginViewPx;
+            var size = new Dimension(
+                component.getWidth() + 2 * marginViewPx,
+                component.getHeight() + 2 * marginViewPx);
 
-            return paintedImage(width, height, graphics -> {
+            return paintedImage(size, graphics -> {
                 // JComponent.paint clips to the size of the component when the graphics has no clip,
                 // which leaves the margin empty whatever the component paints.
-                graphics.setClip(0, 0, width, height);
+                graphics.setClip(0, 0, size.width, size.height);
                 graphics.translate(marginViewPx, marginViewPx);
                 component.paint(graphics);
             });
@@ -64,13 +70,12 @@ final class PixelCapture {
 
     static BufferedImage capture(Icon icon, Component host) {
         return AppDriver.readOnEventThread(() -> paintedImage(
-            icon.getIconWidth(),
-            icon.getIconHeight(),
+            new Dimension(icon.getIconWidth(), icon.getIconHeight()),
             graphics -> icon.paintIcon(host, graphics, 0, 0)));
     }
 
-    private static BufferedImage paintedImage(int width, int height, Consumer<? super Graphics2D> painter) {
-        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    private static BufferedImage paintedImage(Dimension size, Consumer<? super Graphics2D> painter) {
+        var image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
         var graphics = image.createGraphics();
 
         try {
@@ -83,25 +88,45 @@ final class PixelCapture {
     }
 
     static boolean containsColor(BufferedImage image, Rectangle bounds, Color color) {
-        var area = bounds.intersection(new Rectangle(image.getWidth(), image.getHeight()));
         var rgb = color.getRGB() & RGB_MASK;
 
-        for (var y = area.y; y < area.y + area.height; y++) {
-            for (var x = area.x; x < area.x + area.width; x++) {
-                if ((image.getRGB(x, y) & RGB_MASK) == rgb) {
-                    return true;
-                }
-            }
-        }
+        // A pixel that nothing painted is 0, which has the color bits of black.
+        return pixelsIn(image, bounds)
+            .filter(PixelCapture::isPainted)
+            .anyMatch(argb -> (argb & RGB_MASK) == rgb);
+    }
 
-        return false;
+    private static boolean isPainted(int argb) {
+        return new Color(argb, true).getAlpha() > 0;
+    }
+
+    /**
+     * @param image one whose background is transparent, as the capture of a component that is not
+     *     opaque is
+     * @return the painted area of {@code area} in pixels; a pixel that the ink covers in part counts
+     *     in part
+     */
+    static double inkAmount(BufferedImage image, Rectangle area) {
+        var alphaSum = pixelsIn(image, area)
+            .mapToLong(argb -> new Color(argb, true).getAlpha())
+            .sum();
+
+        return (double) alphaSum / OPAQUE_ALPHA;
+    }
+
+    /** The ARGB values of the pixels of {@code area} that lie in the image. */
+    private static IntStream pixelsIn(BufferedImage image, Rectangle area) {
+        var within = area.intersection(new Rectangle(image.getWidth(), image.getHeight()));
+
+        return IntStream.range(within.y, within.y + within.height)
+            .flatMap(y -> IntStream.range(within.x, within.x + within.width).map(x -> image.getRGB(x, y)));
     }
 
     /** The smallest rectangle that holds every painted pixel, empty when none is painted. */
     static Rectangle inkBounds(BufferedImage image) {
         var whole = new Rectangle(image.getWidth(), image.getHeight());
 
-        return boundsOfPixels(image, whole, argb -> new Color(argb, true).getAlpha() > 0);
+        return boundsOfPixels(image, whole, PixelCapture::isPainted);
     }
 
     /**

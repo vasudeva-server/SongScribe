@@ -23,7 +23,6 @@ package songscribe.layout;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Beam;
-import songscribe.dom.BeamLevel;
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Hairpin;
@@ -202,7 +201,7 @@ public final class HitRegionBuilder {
 
     private static void addBeams(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            builder.add(beamGroupRectSs(beam, layoutResult), new HitTarget.Beam(beam));
+            builder.add(layoutResult.requireBeamLayout(beam).boundsSs(), new HitTarget.Beam(beam));
         }
     }
 
@@ -233,20 +232,5 @@ public final class HitRegionBuilder {
             layoutResult.staffHeader().rightEdgeXSs(),
             2 * STAFF_HIT_RADIUS_SS);
         builder.add(rectSs, new HitTarget.StaffLine());
-    }
-
-    private static Rectangle2D.Double beamGroupRectSs(Beam beam, LayoutResult layoutResult) {
-        var beamLayout = layoutResult.requireBeamLayout(beam);
-        var footprint = BeamEnds.of(beam).inkFootprint(beamLayout.direction(), layoutResult);
-        var leftXSs = footprint.xSs();
-        var rightXSs = footprint.rightXSs();
-        var innermostLevel = beam.innermostLevel();
-
-        var rectSs = new Rectangle2D.Double(leftXSs, beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, leftXSs), 0, 0);
-        rectSs.add(rightXSs, beamLayout.outerEdgeYSs(BeamLevel.EIGHTH, rightXSs));
-        rectSs.add(leftXSs, beamLayout.innerEdgeYSs(innermostLevel, leftXSs));
-        rectSs.add(rightXSs, beamLayout.innerEdgeYSs(innermostLevel, rightXSs));
-
-        return rectSs;
     }
 }

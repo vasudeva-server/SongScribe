@@ -43,7 +43,6 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Attachment;
 import songscribe.dom.Beam;
-import songscribe.dom.BeamLevel;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
@@ -92,9 +91,6 @@ class DisplacedLayoutTest extends UnitTest {
 
     private static final double SHIFT_SS = 2.0;
 
-    /** So far that a steep beam whose last note moves by it is almost level. */
-    private static final double LEVELING_SHIFT_SS = 100.0;
-
     /** Leaves the melisma line cut by the syllable that moves. */
     private static final double SHORT_SYLLABLE_SHIFT_SS = 0.1;
 
@@ -128,23 +124,6 @@ class DisplacedLayoutTest extends UnitTest {
                 : 0.0;
 
             return new VerticalPlace(layout.ySs(), layout.heightSs(), riseSs);
-        }
-    }
-
-    /** A laid-out line with a beam that starts on its first note. */
-    private record LaidOutBeam(LayoutResult committed, BeamLayout committedBeam, Beam beam) {
-
-        static LaidOutBeam of(Line line) {
-            var committed = layOut(line);
-            var beam = line.spanRegistry().findBeamAt(0);
-
-            assertThat(beam).as("the notes are beamed").isNotNull();
-
-            return new LaidOutBeam(committed, committed.requireBeamLayout(beam), beam);
-        }
-
-        LayoutResult displacedLayout() {
-            return displaced(committed, displacementOf(committed));
         }
     }
 
@@ -281,59 +260,42 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     @Test
-    void testABeamKeepsItsYAtItsTwoEnds() {
-        var laidOut = LaidOutBeam.of(beamedLine());
-        var committed = laidOut.committed();
-        var committedBeam = laidOut.committedBeam();
-        var beam = laidOut.beam();
+    void testAMovedBeamKeepsItsYAtItsTwoEndsAndStaysOnItsStems() {
+        var committedBeam = LaidOutBeam.startingLine(beamedLine());
+        var committed = committedBeam.result();
+        var beam = committedBeam.beam();
 
-        var direction = committedBeam.direction();
+        var direction = beam.direction();
         var ends = BeamEnds.of(beam);
-        var committedFootprint = ends.inkFootprint(direction, committed);
-        var committedLeftYSs = committedBeam.outerEdgeYSs(BeamLevel.EIGHTH, committedFootprint.xSs());
-        var committedRightYSs = committedBeam.outerEdgeYSs(BeamLevel.EIGHTH, committedFootprint.rightXSs());
+        var committedFootprint = ends.inkFootprint(direction, committed.lineColumns());
+        var committedLeftYSs = committedBeam.tipLineYAtSs(committedFootprint.xSs());
+        var committedRightYSs = committedBeam.tipLineYAtSs(committedFootprint.rightXSs());
 
         assertThat(committedRightYSs)
             .as("the beam slopes")
             .isNotCloseTo(committedLeftYSs, within(TOLERANCE_SS));
 
-        var displaced = laidOut.displacedLayout();
-        var displacedBeam = displaced.requireBeamLayout(beam);
-        var displacedFootprint = ends.inkFootprint(direction, displaced);
+        var displaced = displaced(committed, displacementOf(committed));
+        var displacedBeam = new LaidOutBeam(displaced, beam);
+        var displacedFootprint = ends.inkFootprint(direction, displaced.lineColumns());
 
-        assertThat(displacedBeam.outerEdgeYSs(BeamLevel.EIGHTH, displacedFootprint.xSs()))
+        assertThat(displacedBeam.tipLineYAtSs(displacedFootprint.xSs()))
             .as("the left end")
             .isCloseTo(committedLeftYSs, within(TOLERANCE_SS));
-        assertThat(displacedBeam.outerEdgeYSs(BeamLevel.EIGHTH, displacedFootprint.rightXSs()))
+        assertThat(displacedBeam.tipLineYAtSs(displacedFootprint.rightXSs()))
             .as("the right end")
             .isCloseTo(committedRightYSs, within(TOLERANCE_SS));
-    }
 
-    @Test
-    void testABeamKeepsItsThickening() {
-        var steep = LaidOutBeam.of(beamedPair(-4, 4));
-        var level = LaidOutBeam.of(beamedPair(0, 0));
-        var steepDepthSs = depthSs(steep.committedBeam());
+        var bounds = displacedBeam.layout().boundsSs();
 
-        assertThat(steepDepthSs)
-            .as("the steep beam is deeper than a level one")
-            .isGreaterThan(depthSs(level.committedBeam()) + TOLERANCE_SS);
+        assertThat(bounds.getMinX())
+            .as("the left edge of the ink")
+            .isCloseTo(displacedFootprint.xSs(), within(TOLERANCE_SS));
+        assertThat(bounds.getMaxX())
+            .as("the right edge of the ink")
+            .isCloseTo(displacedFootprint.rightXSs(), within(TOLERANCE_SS));
 
-        var committed = steep.committed();
-        var displaced = displaced(committed, displacementOf(committed, LEVELING_SHIFT_SS));
-
-        assertThat(depthSs(displaced.requireBeamLayout(steep.beam())))
-            .isCloseTo(steepDepthSs, within(TOLERANCE_SS));
-    }
-
-    private static Line beamedPair(int firstStaffPosition, int lastStaffPosition) {
-        return beamedSong(List.of(quaver(firstStaffPosition, Stem.AUTO), quaver(lastStaffPosition, Stem.AUTO)))
-            .getLine(0);
-    }
-
-    /** The depth of a beam is the same at every X. */
-    private static double depthSs(BeamLayout beam) {
-        return Math.abs(beam.innerEdgeYSs(BeamLevel.EIGHTH, 0) - beam.outerEdgeYSs(BeamLevel.EIGHTH, 0));
+        displacedBeam.assertEveryStemTipLiesOnTheTipLine();
     }
 
     private static Stream<Arguments> linesWithDecorationsAndShifts() {
@@ -506,11 +468,7 @@ class DisplacedLayoutTest extends UnitTest {
 
     /** Moves every element after the first, and leaves a pinned bar in place. */
     private static ColumnDisplacement displacementOf(LayoutResult committed) {
-        return displacementOf(committed, SHIFT_SS);
-    }
-
-    private static ColumnDisplacement displacementOf(LayoutResult committed, double shiftSs) {
-        return committed.displacementFrom(FIRST_MOVED_INDEX, shiftSs);
+        return committed.displacementFrom(FIRST_MOVED_INDEX, SHIFT_SS);
     }
 
     private static Map<OffsetMark, DecorationLayout> decorationsIn(LayoutResult layout) {

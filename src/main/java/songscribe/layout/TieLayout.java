@@ -20,9 +20,7 @@
 
 package songscribe.layout;
 
-import java.awt.BasicStroke;
 import java.awt.Shape;
-import java.awt.geom.Area;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -89,11 +87,9 @@ public final class TieLayout {
     private static final double APEX_THICKNESS_RATIO = 5.0 / 3.0;
     /** The width of the round pen that outlines the lens of the tie, and is part of the thickness of the tie. */
     private static final double OUTLINE_THICKNESS_SS = 0.05;
-    private static final double OUTLINE_HALF_WIDTH_SS = OUTLINE_THICKNESS_SS / 2;
     // LilyPond outlines the bezier sandwich with a round pen of line-thickness, which blunts the
     // otherwise-sharp cusps where the two curves meet.
-    private static final BasicStroke OUTLINE_STROKE =
-        new BasicStroke((float) OUTLINE_THICKNESS_SS, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final RoundPen OUTLINE_PEN = new RoundPen(OUTLINE_THICKNESS_SS);
     /**
      * The least width that a sideways offset of a note leaves the half of its broken tie. It must stay
      * below the width that spacing alone leaves on a line that fits, or no offset toward the open end is allowed.
@@ -117,10 +113,7 @@ public final class TieLayout {
         this.side = side;
         this.center = center;
 
-        var lens = center.lensSs(MID_THICKNESS_SS);
-        var area = new Area(lens);
-        area.add(new Area(OUTLINE_STROKE.createStrokedShape(lens)));
-        ink = area;
+        ink = OUTLINE_PEN.inkOf(center.lensSs(MID_THICKNESS_SS));
     }
 
     /**
@@ -221,10 +214,7 @@ public final class TieLayout {
         return center.withRiseShiftedBy(side.ySign() * MID_THICKNESS_SS);
     }
 
-    /**
-     * All the painted ink of the tie, to fill. Its outline does not cross itself. Every call returns the same
-     * object, so do not change it.
-     */
+    /** All the painted ink of the tie, to fill. Its outline does not cross itself. */
     public Shape inkSs() {
         return ink;
     }
@@ -369,10 +359,10 @@ public final class TieLayout {
 
         // The ink height runs from the round cap of an end, half the outline on the note side of the baseline,
         // to the outline at the apex. So the outer edge reaches the ink height less that half.
-        return heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_HALF_WIDTH_SS);
+        return heightForOuterEdgeDistSs(HEIGHTENED_INK_HEIGHT_SS - OUTLINE_PEN.reachSs());
     }
 
     private static double heightForOuterEdgeDistSs(double outerEdgeDistSs) {
-        return (outerEdgeDistSs - OUTLINE_HALF_WIDTH_SS) / BezierBow.APEX_RISE_FRACTION - MID_THICKNESS_SS;
+        return (outerEdgeDistSs - OUTLINE_PEN.reachSs()) / BezierBow.APEX_RISE_FRACTION - MID_THICKNESS_SS;
     }
 }

@@ -159,8 +159,19 @@ public final class StemGeometry {
      * @return the X of the center of the stem, in the coordinates of {@code noteXSs}
      */
     public static double stemCenterXSs(NoteElement note, double noteXSs, Direction direction) {
+        return stemFootprint(note, noteXSs, direction).xSs() + StemMetrics.halfWidthSs();
+    }
+
+    /**
+     * @param note      must satisfy {@link ElementType#isNoteWithStem()}
+     * @param noteXSs   the X of the note's origin
+     * @param direction the direction the stem is drawn in, which for a beamed note is the beam's
+     * @return from the left to the right edge of the stem, in the coordinates of {@code noteXSs}
+     */
+    static Footprint stemFootprint(NoteElement note, double noteXSs, Direction direction) {
         var stemLeftXSs = stemLeftXSs(stemSideAnchor(note, direction), direction);
-        return noteXSs + stemLeftXSs + StemMetrics.halfWidthSs();
+
+        return new Footprint(noteXSs + stemLeftXSs, StemMetrics.thicknessSs());
     }
 
     /**

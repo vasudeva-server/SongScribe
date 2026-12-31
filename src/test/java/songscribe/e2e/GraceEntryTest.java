@@ -55,9 +55,9 @@ import songscribe.ui.renderer.ScoreColors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 import static org.assertj.swing.core.MouseButton.RIGHT_BUTTON;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.containsColor;
-import static songscribe.NullGuards.assertNonNull;
 
 /**
  * Grace entry from the press that places a grace note to the click that places its host, with
@@ -101,6 +101,7 @@ class GraceEntryTest extends E2ETest {
     private static final int BRACKET_STROKE_VIEW_PX = 2;
 
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(app);
 
     @AfterEach
@@ -748,7 +749,6 @@ class GraceEntryTest extends E2ETest {
 
         var graceNote = (NoteElement) score.elementsOf(FIRST_LINE).get(graceIndex);
         var lastNoteIndex = score.elementsOf(FIRST_LINE).indexOf(lineNotes().getLast());
-        var hitRegions = new HitRegionDriver(score);
         var lyricPoint = hitRegions.screenPointOf(
             FIRST_LINE,
             hitRegions.lyricTarget(new ElementLocation(FIRST_LINE, lastNoteIndex), Script.LATIN));
@@ -777,25 +777,13 @@ class GraceEntryTest extends E2ETest {
         var endingNote = SongFixture.SPAN_MARKS.at(Place.ENDING_NOTE);
         var lineIndex = endingNote.lineIndex();
         var noteBeforeTheEnding = new ElementLocation(lineIndex, endingNote.elementIndex() - 1);
-        GuiActionRunner.execute(() -> {
-            var lineComponent = score.lineComponentOf(lineIndex);
-            lineComponent.scrollRectToVisible(new Rectangle(lineComponent.getSize()));
-        });
-        app.pause();
-
-        score.selectDuration(AppDriver.graceEighthNoteAction());
-        app.clickAt(score.insertionPointAfter(noteBeforeTheEnding, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.awaitHostCanBePlaced();
+        scrollIntoView(lineIndex);
+        enterAGraceNoteAfter(noteBeforeTheEnding);
         // The grace note took the ending note's index, so the ending's first note is one further on.
-        var ending = new HitRegionDriver(score).endingTarget(new ElementLocation(lineIndex, endingNote.elementIndex() + 1));
-        var committedLeftViewPx = new HitRegionDriver(score).boundsInLine(lineIndex, ending).x;
-        app.robot().moveMouse(score.insertionPointAfter(endingNote, HOST_STAFF_POSITION));
-        app.pause();
+        var ending = hitRegions.endingTarget(new ElementLocation(lineIndex, endingNote.elementIndex() + 1));
+        var committedLeftViewPx = hitRegions.boundsInLine(lineIndex, ending).x;
 
-        var shiftViewPx = AppDriver.readOnEventThread(() ->
-            assertNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
-                .hostPreviewOn(score.lineComponentOf(lineIndex)))
-                .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+        var shiftViewPx = previewTheHostAfter(endingNote);
         var image = capture(score.lineComponentOf(lineIndex));
         var inkTop = PixelCapture.inkBounds(image).y;
         // The ending is the highest mark of the line, so the top rows hold its bracket alone.
@@ -804,6 +792,66 @@ class GraceEntryTest extends E2ETest {
         assertThat((double) bracket.x)
             .as("the left end of the ending's bracket slides right with its first note")
             .isGreaterThan(committedLeftViewPx + shiftViewPx / 2);
+    }
+
+    @Test
+    void testABeamStretchesWithItsNotesWhileTheHostIsPreviewed() {
+        score.loadFixture(SongFixture.BEAMS_ABOVE_THE_STAFF);
+        var firstNote = SongFixture.BEAMS_ABOVE_THE_STAFF.at(Place.FIRST_NOTE);
+        var lineIndex = firstNote.lineIndex();
+        scrollIntoView(lineIndex);
+        enterAGraceNoteAfter(firstNote);
+        var committedBox = hitRegions.beamBoundsInLine(firstNote);
+
+        var shiftViewPx = previewTheHostAfter(firstNote);
+        double viewPxPerSs = AppDriver.readOnEventThread(
+            () -> ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+        var image = capture(score.lineComponentOf(lineIndex));
+
+        assertThat(shiftViewPx).as("the preview of the host moves the second note")
+            .isGreaterThan(viewPxPerSs);
+
+        var stemClearanceViewPx = HitRegionDriver.STEM_CLEARANCE_SS * viewPxPerSs;
+        var firstColumn = (int) Math.ceil(committedBox.x + stemClearanceViewPx);
+        var movedRight = committedBox.x + committedBox.width + shiftViewPx - stemClearanceViewPx;
+
+        for (var x = firstColumn; x < movedRight; x++) {
+            var column = new Rectangle(x, committedBox.y, 1, committedBox.height);
+
+            assertThat(PixelCapture.inkAmount(image, column))
+                .as("the ink of the beam in column %d, between its first note and its moved last note", x)
+                .isPositive();
+        }
+    }
+
+    private void scrollIntoView(int lineIndex) {
+        GuiActionRunner.execute(() -> {
+            var lineComponent = score.lineComponentOf(lineIndex);
+            lineComponent.scrollRectToVisible(new Rectangle(lineComponent.getSize()));
+        });
+        app.pause();
+    }
+
+    /** Clicks a grace note onto the middle staff line, and returns when its host can be placed. */
+    private void enterAGraceNoteAfter(ElementLocation note) {
+        score.selectDuration(AppDriver.graceEighthNoteAction());
+        app.clickAt(score.insertionPointAfter(note, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.awaitHostCanBePlaced();
+    }
+
+    /**
+     * Moves the pointer to where the host of the waiting grace note is previewed.
+     *
+     * @return how far right the preview moves the notes after it, in view pixels
+     */
+    private double previewTheHostAfter(ElementLocation element) {
+        app.robot().moveMouse(score.insertionPointAfter(element, HOST_STAFF_POSITION));
+        app.pause();
+
+        return AppDriver.readOnEventThread(() ->
+            assertNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
+                .hostPreviewOn(score.lineComponentOf(element.lineIndex())))
+                .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
     }
 
     /** The screen point in the slot between the grace note of the loaded pair and its host. */

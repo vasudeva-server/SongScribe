@@ -30,8 +30,7 @@ import com.google.errorprone.annotations.MustBeClosed;
 
 /**
  * A scope that leaves the paint, font, stroke and transform of a {@link Graphics2D} as it found
- * them. It restores nothing else: a clip needs a {@link ClipScope}, and rendering hints need a
- * copy of the graphics.
+ * them. It restores nothing else: a clip and rendering hints need a copy of the graphics.
  */
 public final class GraphicsState implements AutoCloseable {
 
@@ -54,16 +53,13 @@ public final class GraphicsState implements AutoCloseable {
         return new GraphicsState(g2);
     }
 
-    static void restoreTransform(Graphics2D g2, AffineTransform saved) {
-        // SunGraphics2D.setTransform drops its cached font data even when the transform is the same.
-        if (!g2.getTransform().equals(saved)) {
-            g2.setTransform(saved);
-        }
-    }
-
     @Override
     public void close() {
-        restoreTransform(g2, transform);
+        // SunGraphics2D.setTransform drops its cached font data even when the transform is the same.
+        if (!g2.getTransform().equals(transform)) {
+            g2.setTransform(transform);
+        }
+
         g2.setStroke(stroke);
         g2.setFont(font);
         g2.setPaint(paint);

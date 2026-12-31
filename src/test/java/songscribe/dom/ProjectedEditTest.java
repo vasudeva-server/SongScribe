@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -39,10 +40,15 @@ import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
+import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
@@ -51,7 +57,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * cannot disagree about a note. A projected walk, taken before anything commits, is compared
  * against the same edit committed for real, over every note: one the projection restamped holds
  * the state it predicted, and every other note keeps the state it had. The projected lyrics are
- * compared in the same way.
+ * compared in the same way, and so are the notes that a beam joins.
  */
 class ProjectedEditTest extends UnitTest {
 
@@ -59,6 +65,9 @@ class ProjectedEditTest extends UnitTest {
     private static final int OTHER = 4;
 
     private static final int SECOND_NOTE = 1;
+
+    /** The index of the first note of the beam of each {@link BeamCase}. */
+    private static final int FIRST_BEAMED = 1;
 
     /** A song, the projected edit, and the same edit committed through the live route. */
     private record Fixture(Song song, ProjectedEdit edit, Runnable land) {}
@@ -169,6 +178,105 @@ class ProjectedEditTest extends UnitTest {
         return IntStream.range(0, run.elementCount())
             .<@Nullable Lyric>mapToObj(index -> run.lyricAt(index, Script.LATIN))
             .toList();
+    }
+
+    /**
+     * An edit of a line that holds one beam, with a note before it and a note after it.
+     *
+     * @param beamedNotes how many notes the beam joins; the first is at {@link #FIRST_BEAMED}
+     * @param arrange     projects the edit, and gives the same edit through the live route
+     */
+    private record BeamCase(String description, int beamedNotes, Function<Line, BeamFixture> arrange) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record BeamFixture(ProjectedEdit edit, Runnable land) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("beamCases")
+    void testTheNotesOfAProjectedBeamAreTheOnesThatTheEditLeavesInOne(BeamCase testCase) {
+        var beamed = new ElementRange(FIRST_BEAMED, testCase.beamedNotes());
+        var line = lineOfQuavers(testCase.beamedNotes() + 2);
+        var song = line.getSong();
+        addWithoutTracking(song, () -> beamOver(line, beamed));
+
+        var fixture = testCase.arrange().apply(line);
+        var projectedLine = fixture.edit().projectedLine();
+        var projected = elementsWhere(projectedLine, index -> projectedLine.beamJoining(index) != null);
+
+        song.withModification(fixture.land());
+
+        // StaffElement does not override equals, so this compares by identity.
+        assertThat(projected)
+            .isEqualTo(elementsWhere(line, index -> line.spanRegistry().findBeamJoining(index) != null));
+    }
+
+    private static List<StaffElement> elementsWhere(StaffElementRun run, IntPredicate condition) {
+        return IntStream.range(0, run.elementCount())
+            .filter(condition)
+            .mapToObj(run::getElement)
+            .toList();
+    }
+
+    static Stream<BeamCase> beamCases() {
+        var second = FIRST_BEAMED + 1;
+        var third = FIRST_BEAMED + 2;
+
+        return Stream.of(
+            new BeamCase("a deletion of the end note of three", 3,
+                line -> deletion(line, ElementRange.single(third))),
+            new BeamCase("a deletion that leaves one note of three", 3,
+                line -> deletion(line, new ElementRange(second, third))),
+            new BeamCase("a click that replaces a middle note of four with a crotchet", 4,
+                line -> click(line, second, ElementType.CROTCHET)),
+            new BeamCase("a click that replaces the end note of three with a crotchet", 3,
+                line -> click(line, third, ElementType.CROTCHET)),
+            new BeamCase("a click that replaces a quaver with a quaver", 3,
+                line -> click(line, second, ElementType.QUAVER)),
+            new BeamCase("a change of all the notes to crotchets", 3, ProjectedEditTest::beamToCrotchets),
+            new BeamCase("a quaver inserted inside", 3, line -> insertion(line, second, quaver())),
+            new BeamCase("a rest inserted inside", 3, line -> insertion(line, second, crotchetRest())),
+            new BeamCase("a paste inside", 3, line -> pasteOfOneQuaver(line, second)));
+    }
+
+    private static BeamFixture deletion(Line line, ElementRange range) {
+        return new BeamFixture(
+            ProjectedEdit.replacing(line, range, List.of()), () -> line.deleteRange(line.effectiveRange(range)));
+    }
+
+    private static BeamFixture click(Line line, int index, ElementType type) {
+        var substitution = new ElementSubstitution(
+            line, index, StaffElement.convertedFrom(type, line.getElement(index)));
+
+        return new BeamFixture(substitution.projectedEdit(), substitution::make);
+    }
+
+    private static BeamFixture beamToCrotchets(Line line) {
+        var crotchets = new TreeMap<Integer, StaffElement>();
+
+        for (var index = FIRST_BEAMED; index < line.elementCount() - 1; index++) {
+            crotchets.put(index, StaffElement.convertedFrom(ElementType.CROTCHET, line.getElement(index)));
+        }
+
+        return new BeamFixture(
+            ProjectedEdit.substituting(line, crotchets),
+            () -> line.replace(new ElementChange.Replacement(line, crotchets)));
+    }
+
+    private static BeamFixture insertion(Line line, int index, StaffElement inserted) {
+        var run = List.of(inserted);
+
+        return new BeamFixture(ProjectedEdit.inserting(line, index, run), () -> line.insertRun(index, run));
+    }
+
+    private static BeamFixture pasteOfOneQuaver(Line line, int index) {
+        var fragment = FragmentPasteFactory.captured(lineOfQuavers(1), ElementRange.single(0));
+        var paste = FragmentPasteFactory.readyPaste(fragment, line, index);
+
+        return new BeamFixture(paste.projectedEdit(), paste::land);
     }
 
     private record TerminalSubstitutionCase(TerminalType current, TerminalType incoming) {}

@@ -20,13 +20,11 @@
 
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
-
 /**
  * One level of a beam stack, from the primary beam every member carries inward to the
  * shortest value a beam can join.
  *
- * <p>The constants are declared outermost first, which {@link #values()} and {@link #next()}
+ * <p>The constants are declared outermost first, which {@link #values()} and {@link #number()}
  * rely on.
  */
 public enum BeamLevel {
@@ -36,22 +34,11 @@ public enum BeamLevel {
 
     THIRTY_SECOND;
 
-    private static final BeamLevel[] LEVELS = values();
-
     public int number() {
         return ordinal() + 1;
     }
 
     public boolean isCarriedBy(ElementType type) {
         return type.beamCount() >= number();
-    }
-
-    /**
-     * @return {@code null} when this is the innermost level
-     */
-    public @Nullable BeamLevel next() {
-        var nextOrdinal = ordinal() + 1;
-
-        return nextOrdinal < LEVELS.length ? LEVELS[nextOrdinal] : null;
     }
 }

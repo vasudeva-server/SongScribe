@@ -42,25 +42,31 @@ public final class BeamMetrics {
      */
     public static final double BEAM_BLOT_DIAMETER_SS = 0.08;
 
-    public static final double BEAM_STUB_SS = 1.0;
+    /**
+     * From the center of the stem to the free end of a partial beam, from LilyPond's
+     * {@code beamlet-default-length}. LilyPond's limit on that length,
+     * {@code beamlet-max-length-proportion}, is not applied.
+     */
+    public static final double STUB_LENGTH_SS = 1.1;
 
     private BeamMetrics() {}
 
     /**
-     * The inner beams and the French-beam stems must step by this same distance, or the stem tip
-     * lands off its beam.
+     * @param levelsIn how many beams further in than the outermost beam; 0 is the outermost beam
+     * @return from the outer edge of the outermost beam to the outer edge of the beam {@code levelsIn}
+     *         further in
      */
-    public static double beamTranslationSs(double thickeningSs) {
-        return BEAM_TRANSLATION_SS + thickeningSs;
+    public static double levelDistanceSs(int levelsIn) {
+        return levelsIn * BEAM_TRANSLATION_SS;
     }
 
     /**
      * @param beamCount at least 1
-     * @return from the outer edge of the first beam to the inner edge of the last, for unthickened
-     *         beams; each further beam adds one {@link #BEAM_TRANSLATION_SS}
+     * @return from the outer edge of the first beam to the inner edge of the last; each further beam
+     *         adds one {@link #BEAM_TRANSLATION_SS}
      */
     public static double beamStackHeightSs(int beamCount) {
-        return BEAM_THICKNESS_SS + (beamCount - 1) * BEAM_TRANSLATION_SS;
+        return BEAM_THICKNESS_SS + levelDistanceSs(beamCount - 1);
     }
 
     /**

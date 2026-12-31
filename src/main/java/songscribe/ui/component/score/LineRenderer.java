@@ -26,6 +26,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.DocPx;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Ss;
@@ -99,7 +101,7 @@ class LineRenderer {
         var lintReport = score.getLintReport();
         var highlights = LineHighlights
             .builder(line, line.index(), lintReport, score.getSelectionCoordinator())
-            .setReplacementTarget(score.getPreviewManager().replacementTargetLocation())
+            .setPendingReplacement(pendingReplacement(score.getPreviewManager()))
             .setPlaying(lineComponent.getPlayingNote())
             .build();
 
@@ -111,6 +113,16 @@ class LineRenderer {
             score.getViewScale(),
             editedLyric
         );
+    }
+
+    /** Null when a click would replace no element. */
+    private static LineHighlights.@Nullable PendingReplacement pendingReplacement(PreviewElementManager previewManager) {
+        var target = previewManager.replacementTargetLocation();
+        var newElement = previewManager.getPreviewElement();
+
+        return target == null || newElement == null
+            ? null
+            : new LineHighlights.PendingReplacement(target, newElement);
     }
 
     private void drawStaffLines(Graphics2D g2, LineInvariants invariants) {

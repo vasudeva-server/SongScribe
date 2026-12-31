@@ -248,6 +248,13 @@ public final class SelectionCoordinator implements SelectionProvider {
         return range != null && range.line() == line && range.showsAsSelected(elementIndex);
     }
 
+    @Override
+    public @Nullable ElementRange selectedRange(Line line) {
+        var range = getRange();
+
+        return range != null && range.line() == line ? line.effectiveRange(range.range()).range() : null;
+    }
+
     public boolean isLineSelected() {
         return selection() instanceof Selection.WholeLine;
     }

@@ -23,6 +23,7 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -32,10 +33,13 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.Beam;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
+import songscribe.dom.Span;
+import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
 import songscribe.hit.HitTarget;
 import songscribe.layout.HitRegionBuilder;
@@ -71,6 +75,39 @@ final class HitRegionDriver {
             (HitTarget.Slide) HitTarget.ofSlide((NoteElement) score.song().elementAt(noteLocation)));
     }
 
+    /**
+     * The box in which the layout draws the beam of a note, without its stems, in the layout's
+     * line-local, midline-relative staff spaces.
+     */
+    Rectangle2D beamBoundsSs(ElementLocation noteLocation) {
+        return AppDriver.readOnEventThread(() -> score.lineComponentOf(noteLocation.lineIndex())
+            .requireLayoutResult()
+            .requireBeamLayout(beamOnEventThread(noteLocation))
+            .boundsSs());
+    }
+
+    /** It reads the live song, so call it on the event thread. */
+    private Beam beamOnEventThread(ElementLocation noteLocation) {
+        var line = score.song().getLine(noteLocation.lineIndex());
+
+        return assertNonNull(
+            line.spanRegistry().findBeamJoining(noteLocation.elementIndex()), "the note is in no beam");
+    }
+
+    /**
+     * How far inside an end of the box of {@link #beamBoundsInLine} a measurement of the beam stops, so that
+     * it holds no stem.
+     */
+    static final double STEM_CLEARANCE_SS = 0.5;
+
+    /** The box of {@link #beamBoundsSs}, in the pixels of the note's line component. */
+    Rectangle beamBoundsInLine(ElementLocation noteLocation) {
+        var boundsSs = beamBoundsSs(noteLocation);
+
+        return AppDriver.readOnEventThread(
+            () -> score.layoutRectInLine(score.lineComponentOf(noteLocation.lineIndex()), boundsSs));
+    }
+
     /** The box in which the layout draws the fall of a note, in the pixels of its line component. */
     Rectangle fallBoundsInLine(ElementLocation noteLocation) {
         return AppDriver.readOnEventThread(() -> {
@@ -98,12 +135,7 @@ final class HitRegionDriver {
 
     /** @param noteLocation a beamed note */
     HitTarget.Beam beamTarget(ElementLocation noteLocation) {
-        return AppDriver.readOnEventThread(() -> {
-            var line = score.song().getLine(noteLocation.lineIndex());
-            var beam = line.spanRegistry().findBeamAt(noteLocation.elementIndex());
-
-            return new HitTarget.Beam(assertNonNull(beam, "the note is not beamed"));
-        });
+        return AppDriver.readOnEventThread(() -> new HitTarget.Beam(beamOnEventThread(noteLocation)));
     }
 
     /** @param noteLocation a note of a tuplet */
@@ -119,45 +151,40 @@ final class HitRegionDriver {
     /** @param anchorLocation the first note of a trill */
     HitTarget.Trill trillTarget(ElementLocation anchorLocation) {
         return AppDriver.readOnEventThread(() -> {
-            var anchor = score.song().elementAt(anchorLocation);
-            var trill = score.song().getLine(anchorLocation.lineIndex()).spanRegistry().findSpans(Trill.class)
-                .stream()
-                .filter(candidate -> candidate.getAnchorElement() == anchor)
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no trill starts on the note"));
+            var song = score.song();
+            var trills = song.getLine(anchorLocation.lineIndex()).spanRegistry().findSpans(Trill.class);
 
-            return new HitTarget.Trill(trill);
+            return new HitTarget.Trill(
+                spanStartingOn(trills, song.elementAt(anchorLocation), "no trill starts on the note"));
         });
+    }
+
+    private static <T extends Span<?>> T spanStartingOn(List<T> spans, StaffElement anchor, String messageWhenNone) {
+        return spans.stream()
+            .filter(candidate -> candidate.getAnchorElement() == anchor)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError(messageWhenNone));
     }
 
     /** @param anchorLocation the element that an ending opens on */
     HitTarget.Ending endingTarget(ElementLocation anchorLocation) {
         return AppDriver.readOnEventThread(() -> {
-            var anchor = score.song().elementAt(anchorLocation);
-            var ending = score.song().getLine(anchorLocation.lineIndex()).spanRegistry().findEndings()
-                .stream()
-                .filter(candidate -> candidate.getAnchorElement() == anchor)
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no ending opens on the element"));
+            var song = score.song();
+            var endings = song.getLine(anchorLocation.lineIndex()).spanRegistry().findEndings();
 
-            return new HitTarget.Ending(ending);
+            return new HitTarget.Ending(
+                spanStartingOn(endings, song.elementAt(anchorLocation), "no ending opens on the element"));
         });
     }
 
     /** @param anchorLocation the element that a hairpin starts on */
     HitTarget.Hairpin hairpinTarget(ElementLocation anchorLocation) {
         return AppDriver.readOnEventThread(() -> {
-            var anchor = score.song().elementAt(anchorLocation);
-            var hairpin = score.song()
-                .getLine(anchorLocation.lineIndex())
-                .spanRegistry()
-                .findSpans(Hairpin.class)
-                .stream()
-                .filter(candidate -> candidate.getAnchorElement() == anchor)
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no hairpin starts on the element"));
+            var song = score.song();
+            var hairpins = song.getLine(anchorLocation.lineIndex()).spanRegistry().findSpans(Hairpin.class);
 
-            return new HitTarget.Hairpin(hairpin);
+            return new HitTarget.Hairpin(
+                spanStartingOn(hairpins, song.elementAt(anchorLocation), "no hairpin starts on the element"));
         });
     }
 

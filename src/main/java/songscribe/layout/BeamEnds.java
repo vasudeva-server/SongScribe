@@ -23,10 +23,9 @@ package songscribe.layout;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
-import songscribe.engraving.StemMetrics;
 
 /** The notes at the two ends of one drawn beam. */
-public record BeamEnds(NoteElement first, NoteElement last) {
+record BeamEnds(NoteElement first, NoteElement last) {
 
     /** The ends of the primary beam. */
     static BeamEnds of(Beam beam) {
@@ -38,20 +37,9 @@ public record BeamEnds(NoteElement first, NoteElement last) {
      *
      * @param direction the direction of the beam, which its stems are drawn in
      */
-    public Footprint inkFootprint(Direction direction, LayoutResult layoutResult) {
-        return inkFootprint(direction, layoutResult.lineColumns());
-    }
-
-    /**
-     * From the left edge of the first note's stem to the right edge of the last note's stem.
-     *
-     * @param direction the direction of the beam, which its stems are drawn in
-     */
     Footprint inkFootprint(Direction direction, LineColumns lineColumns) {
-        var halfStemSs = StemMetrics.halfWidthSs();
-
         return Footprint.spanning(
-            lineColumns.stemCenterXSs(first, direction) - halfStemSs,
-            lineColumns.stemCenterXSs(last, direction) + halfStemSs);
+            lineColumns.stemFootprint(first, direction).xSs(),
+            lineColumns.stemFootprint(last, direction).rightXSs());
     }
 }

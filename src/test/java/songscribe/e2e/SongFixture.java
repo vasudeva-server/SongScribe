@@ -57,6 +57,15 @@ enum SongFixture {
         Place.BARLINE, onFirstLine(1))),
 
     /**
+     * Two lines in the key of C, each a beamed pair of eighth notes with stems up, so that each beam
+     * is above the staff. On each line the higher note comes first, and the second line's notes are
+     * an octave apart, so that its beam is the steeper one.
+     */
+    BEAMS_ABOVE_THE_STAFF("beams-above-the-staff", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
+
+    /**
      * Four lines. Each of the first three holds three eighth notes on the middle line, a triplet
      * under one beam; the fourth holds no element. On the first line the first note's horizontal
      * offset carries it far past the other two, and on the second line a larger one does. On the

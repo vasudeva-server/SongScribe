@@ -33,3 +33,6 @@ Read `HorizontalSpacingCalculator` first.
 - Make a change of where `HorizontalPlacement` puts a column in `MeasuredLine` and `InsertionPlacement` too, because
   these two do not use it. Without that, an edit that the fit check accepts can overfill its line, and a preview can
   stand where its element does not land.
+- Keep two neighboring stems of a beam at least `BeamMetrics.STUB_LENGTH_SS` divided by LilyPond's
+  `beamlet-max-length-proportion` apart, because SongScribe draws a partial beam at a fixed length and does not apply
+  LilyPond's limit.

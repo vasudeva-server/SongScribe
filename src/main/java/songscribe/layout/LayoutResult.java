@@ -418,8 +418,8 @@ public final class LayoutResult {
      * @param drawnInsetSs how far short of the tip the drawn stem ends, toward the notehead; 0 when no
      *                     beam joins the note. The drawn stem of a member of a beamed group ends at the
      *                     center of the beam that lies {@link Beam.Member#frenchShortening()} levels in
-     *                     from the primary one, at any thickening, so it does not show past the outer
-     *                     edge of an angled beam.
+     *                     from the primary one, so it does not show past the outer edge of an angled
+     *                     beam.
      */
     public record StemLayout(double tipYSs, double drawnInsetSs) {
 

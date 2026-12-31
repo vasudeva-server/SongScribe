@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -39,9 +40,10 @@ import songscribe.engraving.StemMetrics;
  * any column exists.
  *
  * <p>Invariant: every element inside a beam's span is a note, both endpoints are beamable, and
- * every non-grace element strictly inside it is beamable; {@link #members} and the query for
- * the grace notes it passes over narrow without testing. A broken beam is always removed, never
- * shortened to the members that survive.
+ * every non-grace element strictly inside it is beamable. A beam whose end note is deleted, or
+ * replaced by an element that cannot be beamed, is shortened to the members that are left. It is
+ * removed when fewer than {@value #MIN_MEMBERS} are left, or when an element that cannot be beamed
+ * stands between two of them, because one beam cannot pass over it.
  *
  * <p>Invariant: a beam never holds both notes of a tie ({@link Tie}).
  *
@@ -180,17 +182,8 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * Returns the notes this beam joins, each with its place among them: every non-grace note
-     * from the anchor to the end, in line order.
-     *
-     * <p>The list is built afresh on each call and reflects the line as it is then; a
-     * {@link Member} answers from the members as they were when it was built.
-     *
-     * @return this beam's members, a new unmodifiable list of at least {@value #MIN_MEMBERS}
-     * @throws IllegalStateException if this beam's anchor or its end is in no line
-     * @invariant the first member's note is {@link #getAnchorElement()} and the last's is
-     *     {@link #getEndElement()}
-     * @invariant no member's note is a grace note
+     * The beam must be on a line. The list reflects the line as it is at the call. The first and
+     * last members are the end notes of the beam, and no member is a grace note.
      */
     public List<Member> members() {
         var notes = notesInSpan().filter(Beam::joinsWithinSpan).toList();
@@ -198,6 +191,72 @@ public final class Beam extends Span<NoteElement> {
         return IntStream.range(0, notes.size())
             .mapToObj(position -> new Member(notes, position))
             .toList();
+    }
+
+    /**
+     * Returns every run of this group, the outermost level first and from left to right within a
+     * level. The {@code <beam>} elements in a written file take their order from this order.
+     *
+     * <p>A member whose neighbor carries the same level is in a {@link MemberRun.Shared} run with it.
+     * Any other member that carries the level is a {@link MemberRun.Stub}. A grace note is not a
+     * member, so it does not separate two neighbors.
+     *
+     * <p>The side of a stub is:
+     * <ul>
+     *   <li>the first member of the group → right;</li>
+     *   <li>the last member → left;</li>
+     *   <li>any other member → toward the neighbor with more beams, and right when both have the
+     *       same number.</li>
+     * </ul>
+     *
+     * @return a new unmodifiable list, which reflects the line as it is at the call
+     * @throws IllegalStateException if this beam's anchor or its end is in no line
+     * @invariant at each level, every member that carries the level is in exactly one run, and no
+     *     other member is in any
+     * @invariant the first run is a {@link MemberRun.Shared} run of every member, at
+     *     {@link BeamLevel#EIGHTH}
+     * @invariant every stub of one member points the same way, at any level
+     */
+    public List<MemberRun> runs() {
+        var members = members();
+        var runs = new ArrayList<MemberRun>();
+
+        for (var level : BeamLevel.values()) {
+            var first = 0;
+
+            while (first < members.size()) {
+                var end = runEnd(members, first, level);
+
+                if (end == first) {
+                    first++;
+                } else {
+                    runs.add(runOf(level, members.subList(first, end)));
+                    first = end;
+                }
+            }
+        }
+
+        return List.copyOf(runs);
+    }
+
+    /**
+     * @return the position after the last of the adjacent members from {@code first} that carry
+     *     {@code level}; {@code first} itself when the member there does not carry it
+     */
+    private static int runEnd(List<Member> members, int first, BeamLevel level) {
+        var end = first;
+
+        while (end < members.size() && level.isCarriedBy(members.get(end).note().getType())) {
+            end++;
+        }
+
+        return end;
+    }
+
+    private static MemberRun runOf(BeamLevel level, List<Member> runMembers) {
+        return runMembers.size() == 1
+            ? new MemberRun.Stub(level, runMembers.getFirst())
+            : new MemberRun.Shared(level, runMembers);
     }
 
     private List<NoteElement> graceNotes() {
@@ -219,9 +278,6 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * A deletion that takes an endpoint removes this beam, a replacement or an insertion that would
-     * break the class invariant removes it, and an in-place modification keeps it.
-     * <p>
      * An insertion lands inside the beam when its index is after the anchor's and no later than
      * the end's: the inserted element then sits between two notes the beam joins. It breaks the
      * invariant unless it is beamable or a grace note, which the beam passes over without
@@ -229,32 +285,75 @@ public final class Beam extends Span<NoteElement> {
      * beam and keeps it.
      *
      * @param change the pending change, not yet applied to {@code change.line()}
-     * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link ChangeReason.General#ENDPOINT_DELETED} for a deletion,
+     * @return {@link SpanOutcome.Keep#INSTANCE} when the beam keeps both ends; a
+     *     {@link SpanOutcome.Reshape} to the first and the last member that are left when an end
+     *     goes and the rest can stay one beam; otherwise a {@link SpanOutcome.Remove} whose reason
+     *     is {@link ChangeReason.General#ENDPOINT_DELETED} for a deletion,
      *     {@link ChangeReason.General#BEAM_NOT_BEAMABLE} for a replacement, or
-     *     {@link ChangeReason.General#BEAM_INSERTION_NOT_BEAMABLE} for an insertion,
-     *     when {@code change} invalidates the beam; otherwise {@link SpanOutcome.Keep#INSTANCE}
+     *     {@link ChangeReason.General#BEAM_INSERTION_NOT_BEAMABLE} for an insertion. A replaced end
+     *     that can be beamed is an end that the beam keeps.
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {
         return switch (change) {
-            case ElementChange.Deletion deletion -> outcomeWhen(
-                isEndpointDeletedBy(deletion), ChangeReason.General.ENDPOINT_DELETED);
-            case ElementChange.Replacement replacement -> outcomeWhen(
-                replacementBreaksInvariant(replacement), ChangeReason.General.BEAM_NOT_BEAMABLE);
-            case ElementChange.Insertion insertion -> outcomeWhen(
-                insertionBreaksInvariant(insertion), ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
+            case ElementChange.Deletion _ -> outcomeFor(change, ChangeReason.General.ENDPOINT_DELETED);
+            case ElementChange.Replacement _ -> outcomeFor(change, ChangeReason.General.BEAM_NOT_BEAMABLE);
+            case ElementChange.Insertion _ ->
+                outcomeFor(change, ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
             case ElementChange.Modification _ -> SpanOutcome.Keep.INSTANCE;
         };
     }
 
-    private boolean insertionBreaksInvariant(ElementChange.Insertion insertion) {
-        var beamRange = range();
-        var index = insertion.index();
+    private SpanOutcome outcomeFor(ElementChange change, ChangeReason removalReason) {
+        var stood = change.projectedRangeOf(range());
+        var left = stood == null ? null : rangeLeft(change.projectedElements(), stood);
 
-        return beamRange.begin() < index
-            && index <= beamRange.end()
-            && !mayStandInside(insertion.inserted().getType());
+        if (left == null) {
+            return new SpanOutcome.Remove(removalReason);
+        }
+
+        var anchorIndex = change.projectedEndpointIndexOf(getAnchorElement());
+        var endIndex = change.projectedEndpointIndexOf(getEndElement());
+        var keepsBothEnds = anchorIndex != null && anchorIndex == left.begin()
+            && endIndex != null && endIndex == left.end();
+
+        return keepsBothEnds ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Reshape(this, left);
+    }
+
+    /**
+     * The one rule for what an edit leaves of a beam, shared by {@link #outcomeFor(ElementChange)}
+     * and {@link ProjectedLine#beamJoining} so they cannot disagree.
+     *
+     * @param elements the elements of a line after an edit
+     * @param stood    the range of {@code elements} that holds what is left of the elements the
+     *                 beam covered, and what the edit put between them
+     * @return the range of {@code elements} that the beam then covers, or null when no beam is left
+     */
+    static @Nullable ElementRange rangeLeft(List<? extends StaffElement> elements, ElementRange stood) {
+        var begin = stood.begin();
+        var end = stood.end();
+
+        while (begin < end && !elements.get(begin).getType().isBeamable()) {
+            begin++;
+        }
+
+        while (begin < end && !elements.get(end).getType().isBeamable()) {
+            end--;
+        }
+
+        var memberCount = 0;
+
+        for (var element : elements.subList(begin, end + 1)) {
+            if (!mayStandInside(element.getType())) {
+                return null;
+            }
+
+            if (joinsWithinSpan(element)) {
+                memberCount++;
+            }
+        }
+
+        return memberCount < MIN_MEMBERS ? null : new ElementRange(begin, end);
     }
 
     private static boolean mayStandInside(ElementType type) {
@@ -264,27 +363,6 @@ public final class Beam extends Span<NoteElement> {
     @Override
     protected ChangeHeading reportHeading() {
         return REPORT_HEADING;
-    }
-
-    /**
-     * A beam whose last note becomes a rest is removed, not trimmed back to the notes before it.
-     */
-    private boolean replacementBreaksInvariant(ElementChange.Replacement replacement) {
-        var beamRange = range();
-
-        return replacement.newElements().entrySet().stream()
-            .anyMatch(pair -> pairBreaksInvariant(beamRange, pair.getKey(), pair.getValue()));
-    }
-
-    private static boolean pairBreaksInvariant(ElementRange beamRange, int replacedIndex, StaffElement newElement) {
-        if (!beamRange.contains(replacedIndex)) {
-            return false;
-        }
-
-        var newType = newElement.getType();
-        var replacesEndpoint = replacedIndex == beamRange.begin() || replacedIndex == beamRange.end();
-
-        return replacesEndpoint ? !newType.isBeamable() : !mayStandInside(newType);
     }
 
     /**
@@ -361,7 +439,7 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /** @return the innermost level that any member carries */
-    public BeamLevel innermostLevel() {
+    private BeamLevel innermostLevel() {
         var members = members();
         var innermostLevel = BeamLevel.EIGHTH;
 
@@ -384,7 +462,7 @@ public final class Beam extends Span<NoteElement> {
     }
 
     /**
-     * A note a beam joins; only {@link Beam#members} creates one.
+     * A note a beam joins.
      *
      * <p>Neighbors are members, so a grace note is never a neighbor. A neighbor past either
      * end of the group counts as carrying no beams.
@@ -407,82 +485,16 @@ public final class Beam extends Span<NoteElement> {
             return note;
         }
 
-        public int position() {
-            return position;
-        }
-
-        /**
-         * Every member carries {@link BeamLevel#EIGHTH}.
-         */
-        public boolean carries(BeamLevel level) {
-            return level.isCarriedBy(note.getType());
-        }
-
-        /**
-         * @return {@code null} when this member does not carry {@code level}
-         */
-        public @Nullable MemberRun runAt(BeamLevel level) {
-            if (!carries(level)) {
-                return null;
-            }
-
-            var first = position;
-
-            while (memberCarries(first - 1, level)) {
-                first--;
-            }
-
-            var last = position;
-
-            while (memberCarries(last + 1, level)) {
-                last++;
-            }
-
-            return new MemberRun(first, last);
-        }
-
-        /**
-         * Returns the side this member's partial-beam stub is drawn on.
-         *
-         * <p>A member has a stub when its run at some level ({@link #runAt}) is this member
-         * alone. The side is:
-         * <ul>
-         *   <li>the first member of the group → right;</li>
-         *   <li>the last member → left;</li>
-         *   <li>any other member → toward the neighbor with more beams, and right when both
-         *       have the same number.</li>
-         * </ul>
-         * Every stub on one member points the same way, whatever level it is at.
-         *
-         * @return {@link Stub#NONE} when no run of this member's is a single member; otherwise
-         *     the side its stubs are drawn on
-         */
-        public Stub stub() {
-            if (!hasStub()) {
-                return Stub.NONE;
-            }
-
+        private StubSide stubSide() {
             if (position == 0) {
-                return Stub.RIGHT;
+                return StubSide.RIGHT;
             }
 
             if (position == notes.size() - 1) {
-                return Stub.LEFT;
+                return StubSide.LEFT;
             }
 
-            return beamCountAt(position + 1) >= beamCountAt(position - 1) ? Stub.RIGHT : Stub.LEFT;
-        }
-
-        private boolean hasStub() {
-            for (@Nullable BeamLevel level = BeamLevel.EIGHTH; level != null; level = level.next()) {
-                var run = runAt(level);
-
-                if (run != null && run.isSingle()) {
-                    return true;
-                }
-            }
-
-            return false;
+            return beamCountAt(position + 1) >= beamCountAt(position - 1) ? StubSide.RIGHT : StubSide.LEFT;
         }
 
         /**
@@ -507,28 +519,68 @@ public final class Beam extends Span<NoteElement> {
             return isMemberPosition(memberPosition) ? notes.get(memberPosition).getType().beamCount() : 0;
         }
 
-        private boolean memberCarries(int memberPosition, BeamLevel level) {
-            return isMemberPosition(memberPosition) && level.isCarriedBy(notes.get(memberPosition).getType());
-        }
-
         private boolean isMemberPosition(int memberPosition) {
             return memberPosition >= 0 && memberPosition < notes.size();
         }
     }
 
-    /**
-     * @param last the position of the run's last member, no less than {@code first}
-     */
-    public record MemberRun(int first, int last) {
+    /** One beam of the group at one level. */
+    public sealed interface MemberRun {
 
-        public boolean isSingle() {
-            return first == last;
+        BeamLevel level();
+
+        /** A beam that joins two or more adjacent members. */
+        final class Shared implements MemberRun {
+
+            private final BeamLevel level;
+
+            private final List<Member> members;
+
+            private Shared(BeamLevel level, List<Member> members) {
+                this.level = level;
+                this.members = List.copyOf(members);
+            }
+
+            @Override
+            public BeamLevel level() {
+                return level;
+            }
+
+            /** @return at least two adjacent members, in line order; unmodifiable */
+            public List<Member> members() {
+                return members;
+            }
+        }
+
+        /** The partial beam of a member that is alone at its level. */
+        final class Stub implements MemberRun {
+
+            private final BeamLevel level;
+
+            private final Member member;
+
+            private Stub(BeamLevel level, Member member) {
+                this.level = level;
+                this.member = member;
+            }
+
+            @Override
+            public BeamLevel level() {
+                return level;
+            }
+
+            public Member member() {
+                return member;
+            }
+
+            /** @return the side of the member's stem that the partial beam is on */
+            public StubSide side() {
+                return member.stubSide();
+            }
         }
     }
 
-    public enum Stub {
-        NONE,
-
+    public enum StubSide {
         LEFT,
 
         RIGHT

@@ -12,15 +12,6 @@ settles it. Add nothing speculative, and nothing that the current work can fix.
   (`:163-165`), but not at a rest or a bar line. The contract of `MidiSequenceBuilder.build` speaks only
   of a grace note with a glissando. No test states how one without a glissando sounds. The issue's text
   names `LineTrackBuilder.addNoteMessages`, which is now this code.
-- **→ Any work that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:442`) answers
-  `Stub.NONE` when no run of the member is single (`hasStub`, `:458`). A member that is alone in a run
-  always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
-  (`io/musicxml/NoteSpanBuilder.java:108`) needs a `NONE` arm, which throws
-  `IllegalStateException("a member alone in a run always has a stub")` (`:112`); `beamValues`
-  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:171-177` also
-  switches on `stub()`, and its `NONE` arm throws the same. A type that hands a caller a member known
-  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:527`) would remove
-  both arms.
 - **→ Any work that changes `Startup`, or the logging setup in `SongScribe`.** No test reaches `Startup.run`
   (`ui/component/Startup.java:81`), because the e2e process builds its own window in `AppDriver`, and the test processes have their own
   Logback configuration. A change needs three real launches to verify it: `./scripts/run.sh` logs `Application UI ready` to the log

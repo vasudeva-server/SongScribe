@@ -20,7 +20,10 @@
 
 package songscribe.ui.renderer;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Line;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.hit.HitTarget;
 
 /**
@@ -37,4 +40,11 @@ public interface SelectionProvider {
      * @param elementIndex may be past the end of the line, where nothing is selected
      */
     boolean isElementSelected(int elementIndex, Line line);
+
+    /**
+     * @return the range that a deletion of the selected elements covers
+     *     ({@link songscribe.dom.StaffElementRun#effectiveRange}); null when {@code line} has no
+     *     selected range of elements, also when the line itself is selected
+     */
+    @Nullable ElementRange selectedRange(Line line);
 }

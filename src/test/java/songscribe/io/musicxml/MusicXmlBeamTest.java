@@ -22,9 +22,8 @@ package songscribe.io.musicxml;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.BeamValue;
@@ -62,15 +61,21 @@ class MusicXmlBeamTest extends UnitTest {
     private static final int FIRST_LINE_INDEX = 0;
 
     /**
+     * One {@code <beam>} element of a note.
+     *
+     * @param number the attribute that names the level
+     */
+    private record Marker(int number, BeamValue value) {}
+
+    /**
      * One beam group over every note of a one-line song, and the markers each note writes.
      *
      * @param description the group, as the test's display name
      * @param notes       builds the line's notes, in order; the beam runs from the first to the last
-     * @param markers     each written note's {@code <beam>} values, keyed by the {@code number}
-     *                    attribute that names the level
+     * @param markers     each written note's {@code <beam>} elements, in document order
      */
     private record BeamCase(
-        String description, Supplier<List<NoteElement>> notes, List<Map<Integer, BeamValue>> markers
+        String description, Supplier<List<NoteElement>> notes, List<List<Marker>> markers
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -79,7 +84,7 @@ class MusicXmlBeamTest extends UnitTest {
         var notes = testCase.notes().get();
         var song = beamedSong(notes);
 
-        assertThat(beamValuesByNote(build(song))).isEqualTo(testCase.markers());
+        assertThat(beamMarkersByNote(build(song))).isEqualTo(testCase.markers());
     }
 
     static Stream<BeamCase> beamCases() {
@@ -144,37 +149,29 @@ class MusicXmlBeamTest extends UnitTest {
         );
     }
 
-    /** The {@code <beam>} values one note writes, {@code values[0]} on level 1, the next on level 2. */
-    private static Map<Integer, BeamValue> levels(BeamValue... values) {
-        var byLevel = new TreeMap<Integer, BeamValue>();
-
-        for (var i = 0; i < values.length; i++) {
-            byLevel.put(i + 1, values[i]);
-        }
-
-        return byLevel;
+    /** The {@code <beam>} elements one note writes, {@code values[0]} on level 1, the next on level 2. */
+    private static List<Marker> levels(BeamValue... values) {
+        return IntStream.range(0, values.length)
+            .mapToObj(i -> new Marker(i + 1, values[i]))
+            .toList();
     }
 
-    /** Every written note's {@code <beam>} values, in document order, each keyed by its {@code number}. */
-    private static List<Map<Integer, BeamValue>> beamValuesByNote(ScorePartwise score) {
-        var values = new ArrayList<Map<Integer, BeamValue>>();
+    /** Every written note's {@code <beam>} elements, notes and elements both in document order. */
+    private static List<List<Marker>> beamMarkersByNote(ScorePartwise score) {
+        var markers = new ArrayList<List<Marker>>();
 
         for (var part : score.getPart()) {
             for (var measure : part.getMeasure()) {
                 for (var child : measure.getNoteOrBackupOrForward()) {
                     if (child instanceof Note note) {
-                        var byNumber = new TreeMap<Integer, BeamValue>();
-
-                        for (var beam : note.getBeam()) {
-                            byNumber.put(beam.getNumber(), beam.getValue());
-                        }
-
-                        values.add(byNumber);
+                        markers.add(note.getBeam().stream()
+                            .map(beam -> new Marker(beam.getNumber(), beam.getValue()))
+                            .toList());
                     }
                 }
             }
         }
 
-        return values;
+        return markers;
     }
 }

@@ -27,11 +27,14 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Beam;
+import songscribe.dom.ElementChange;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
+import songscribe.dom.SpanOutcome;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LyricConnectorLayout;
@@ -151,10 +154,19 @@ public final class LineHighlights {
         static final ElementLint NONE = new ElementLint(false, false);
     }
 
+    /**
+     * What a click at the pointer would replace, and by what.
+     *
+     * @param target     on any line; may be past the end of its line, where nothing is hovered
+     * @param newElement the element that the pointer holds, in no line
+     */
+    public record PendingReplacement(ElementLocation target, StaffElement newElement) {
+    }
+
     private final Line line;
     private final int lineIndex;
     private final SelectionProvider selectionProvider;
-    private final @Nullable ElementLocation replacementTarget;
+    private final @Nullable PendingReplacement pendingReplacement;
     private final @Nullable Playing playing;
     private final LintReport lintReport;
 
@@ -168,7 +180,7 @@ public final class LineHighlights {
         line = builder.line;
         lineIndex = builder.lineIndex;
         selectionProvider = builder.selectionProvider;
-        replacementTarget = builder.replacementTarget;
+        pendingReplacement = builder.pendingReplacement;
         playing = builder.playing;
         lintReport = builder.lintReport;
 
@@ -347,6 +359,52 @@ public final class LineHighlights {
     }
 
     /**
+     * The beam has the selection color when it is selected, or when a deletion of the selected notes
+     * would remove it. It has the color of a hovered element when a click would remove it. A beam that
+     * the edit only shortens takes neither.
+     *
+     * @param beam a beam of this line
+     */
+    Color beamColor(Beam beam) {
+        var facts = decorationFacts(new HitTarget.Beam(beam));
+        var selectedRange = selectionProvider.selectedRange(line);
+
+        if (selectedRange != null && removes(new ElementChange.Deletion(line, selectedRange), beam)) {
+            facts.add(ColorPriority.SELECTED);
+        }
+
+        var replacement = replacementOnThisLine();
+
+        if (replacement != null && removes(replacement, beam)) {
+            facts.add(ColorPriority.HOVERED);
+        }
+
+        return colorFor(facts);
+    }
+
+    private static boolean removes(ElementChange change, Beam beam) {
+        return beam.outcomeFor(change) instanceof SpanOutcome.Remove;
+    }
+
+    /**
+     * @return {@code null} when a click would replace no element of this line
+     */
+    private ElementChange.@Nullable Replacement replacementOnThisLine() {
+        if (pendingReplacement == null) {
+            return null;
+        }
+
+        var target = pendingReplacement.target();
+        var elementIndex = target.elementIndex();
+
+        if (target.lineIndex() != lineIndex || !line.hasIndex(elementIndex)) {
+            return null;
+        }
+
+        return ElementChange.Replacement.single(line, elementIndex, pendingReplacement.newElement());
+    }
+
+    /**
      * The color of a decoration that belongs to no single note. One that belongs to a note takes
      * {@link #decorationColor(HitTarget, int)}.
      */
@@ -441,8 +499,9 @@ public final class LineHighlights {
         return selectionProvider.isElementSelected(elementIndex, line);
     }
 
-    public boolean isElementHovered(int elementIndex) {
-        return new ElementLocation(lineIndex, elementIndex).equals(replacementTarget);
+    private boolean isElementHovered(int elementIndex) {
+        return pendingReplacement != null
+            && new ElementLocation(lineIndex, elementIndex).equals(pendingReplacement.target());
     }
 
     private boolean isElementPlaying(int elementIndex) {
@@ -485,7 +544,7 @@ public final class LineHighlights {
         private final int lineIndex;
         private final LintReport lintReport;
         private final SelectionProvider selectionProvider;
-        private @Nullable ElementLocation replacementTarget;
+        private @Nullable PendingReplacement pendingReplacement;
         private @Nullable Playing playing;
 
         private Builder(Line line, int lineIndex, LintReport lintReport, SelectionProvider selectionProvider) {
@@ -495,12 +554,9 @@ public final class LineHighlights {
             this.selectionProvider = selectionProvider;
         }
 
-        /**
-         * @param replacementTarget the element that the next insertion replaces, on any line, or
-         *                          {@code null} when it replaces none
-         */
-        public Builder setReplacementTarget(@Nullable ElementLocation replacementTarget) {
-            this.replacementTarget = replacementTarget;
+        /** @param pendingReplacement {@code null} when a click would replace no element */
+        public Builder setPendingReplacement(@Nullable PendingReplacement pendingReplacement) {
+            this.pendingReplacement = pendingReplacement;
             return this;
         }
 

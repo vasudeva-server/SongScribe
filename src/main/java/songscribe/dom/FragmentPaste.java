@@ -216,6 +216,8 @@ public final class FragmentPaste {
      *     line, in order, and there are none when nothing is left to land
      * @invariant its predicted line has the elements and the starting key that the line has
      *     directly after {@link #land}, before the edit closes
+     * @invariant its predicted line holds no beam that {@link #land} removes; a beam that
+     *     {@link #land} adds is not known there
      */
     public ProjectedEdit projectedEdit() {
         var elements = content.elements();
@@ -226,7 +228,27 @@ public final class FragmentPaste {
         var movedKey = content.movedKey();
         var landed = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
 
-        return landed.withoutRestatedKeyChanges();
+        return landed.withoutBeams(beamsRemovedByLanding()).withoutRestatedKeyChanges();
+    }
+
+    /**
+     * The beams that {@link #land} removes because the paste lands inside them, not those that the
+     * change to the elements removes.
+     */
+    private List<Beam> beamsRemovedByLanding() {
+        // With no element to land, the paste is a deletion, which a beam can outlive.
+        if (content.elements().isEmpty()) {
+            return List.of();
+        }
+
+        return reconciliation().targetSpansToRemove().stream()
+            .filter(Beam.class::isInstance)
+            .map(Beam.class::cast)
+            .toList();
+    }
+
+    private PasteSpanReconciliation reconciliation() {
+        return PasteSpanReconciliation.reconcile(line, target, content.spans());
     }
 
     /**
@@ -286,7 +308,7 @@ public final class FragmentPaste {
 
         // The reconciliation and the destination removals read indices of the line as it stood
         // before the paste, so they precede the deletion and the insertion.
-        var reconciliation = PasteSpanReconciliation.reconcile(line, target, content.spans());
+        var reconciliation = reconciliation();
 
         for (var lost : reconciliation.targetSpansToRemove()) {
             lost.removeReported(ChangeReason.General.PASTE_STRADDLED);
