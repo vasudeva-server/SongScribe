@@ -1,6 +1,6 @@
 # Pagination support (vasudeva-server/SongScribe#184)
 
-The score shows as separate pages on screen, prints as separate pages, and carries page numbers and a copyright line.
+The score shows as separate pages on screen, prints as separate pages, and carries page numbers and a copyright line on every page.
 
 ## Status Dashboard
 
@@ -17,9 +17,18 @@ The score shows as separate pages on screen, prints as separate pages, and carri
 | 9 | [Tests](#-phase-9-tests) | ✅ Complete | — |
 | 10 | [Gate](#-phase-10-gate) | ✅ Complete | — |
 | 11 | [Guides and specs](#-phase-11-guides-and-specs) | ✅ Complete | — |
-| 12 | [Manual verification](#-phase-12-manual-verification) | ⏳ Pending | — |
+| 12 | [Page footer and printable margin](#-phase-12-page-footer-and-printable-margin) | ⏳ Pending | — |
+| 13 | [Footer tests](#-phase-13-footer-tests) | ⏳ Pending | — |
+| 14 | [Footer gate](#-phase-14-footer-gate) | ⏳ Pending | — |
+| 15 | [Manual verification](#-phase-15-manual-verification) | ⏳ Pending | — |
 
 All Java paths below are under `src/main/java/songscribe/` unless a path says otherwise. `songscribe.layout` must not import `songscribe.ui`; `PackageDependencyTest` checks this.
+
+These rules hold in every phase. Where the text of a completed phase differs from them or from the code, the rules and the code are right:
+
+- **The printable margin is a minimum that nothing violates.** No ink on paper is nearer to any edge than `PageModel.getPrintableMargin()` (0.25 inch). What cannot fit inside it is never cut without a word: it is drawn in the overflow color, and Print is refused.
+- **Every printed page has the copyright line**, also when the user prints only some of the pages, and also when `PrefsKey.SHOW_COPYRIGHT` hides it on the screen.
+- The page number, on a page that shows one, stands below the copyright line. The lowest ink of a page, which is that of the page number or of the copyright line, is inside the printable margin.
 
 ## ✅ Phase 1: Paginator
 
@@ -228,7 +237,59 @@ Two questions stay apart. `MainPanel.pages()` answers for the song as it is now:
 4. Delete `specs/184-pagination.md`.
 5. In `specs/184b-page-setup.md`, replace each reference to the deleted spec, to `MainFrame.print` and to `paintPage` with the built types (`ScorePages`, `PagePainter`, `ScorePrintable`), and describe mirrored margins as a change of the content origin that `ScorePrintable` gives to `PagePainter`.
 
-## ⏳ Phase 12: Manual verification
+## ⏳ Phase 12: Page footer and printable margin
+
+**Status:** Pending  <br>
+**Recommended model/effort:** Opus, medium — changes the `Paginator` contract and moves the copyright line out of the text blocks
+
+The copyright line belongs to the page and not to the song, so it is no text block and no Swing component. One component for the line on every page would cover the whole stack and take the clicks of the titles and the lyrics.
+
+### Tasks
+1. Add `layout/PageFooter`: an immutable value for one `PageModel.Size`, the same for every page of a song. It holds the copyright line as a `MeasuredText` (moved from `TextBlockKind.COPYRIGHT`) and answers, as `Ss`, the top of that line from the top of the page, and the content height: from the top margin to the space above the line. The space stays 2.0 staff spaces.
+   - The bottom of the copyright line is at the bottom margin, or higher when the page number needs the room. Its distance from the bottom of the page is the greater of the bottom margin and the sum of the printable margin, the ink height of the tallest digit in `PageFont.PAGE_NUMBER`, and a gap of 0.1 inch (a named constant). The two then never touch, whatever sizes `PageFont` has.
+   - Every page keeps this room, also a page that shows no number, so the copyright line is at one height on all pages.
+2. Delete `TextBlockKind.COPYRIGHT`, its component in `MainPanel`, and `MainPanel.setCopyrightVisible`. Delete `PageModel.Size.contentHeight` when `ide_find_references` shows no other caller than the ones that take the height of `PageFooter`.
+3. Put the `PageFooter` into `ScorePages.Input`, and give its content height to the `Paginator`. `MainPanel` holds the footer and builds a new one only when `PageModel.getSize()` differs from that of the held one, because `ScorePages.areOf` compares measured text by identity. `ScorePages` answers `footer()`. Every page has less room for content than the space between its vertical margins, whether the copyright line shows on the screen or not, so the pages on the screen are those on paper.
+4. In `layout/Paginator`, the footnotes are now the only pinned block. Replace `Input.pinnedBlocks` with one `@Nullable Block pinnedBlock`, and `Pagination.pinnedBlocks` with its parts. Remove `followingSs`, `stackPinned` for more than one block, and the contract clauses about blocks after a broken pinned block. Read `.claude/rules/contracts.md` first. The two passes stay.
+5. Add `ui/renderer/CopyrightRenderer` with `static void render(PageFooter footer, Rectangle2D page, Graphics2D g2, OutputScale scale)`. It centers the line on the page and draws it with `MeasuredTextRenderer`. `PageNumberRenderer` keeps its place: the bottom of its ink is at the printable margin.
+   - `PagePainter` calls it for every page and reads no preference.
+   - `ScoreView.paintComponent` calls it for each shown page while `PrefsKey.SHOW_COPYRIGHT` is true, and repaints on a change of that preference. `MainPanel` stores the footer of the shown pages together with the shown `PageStack`.
+   - State in the Javadoc of `PrefsKey.SHOW_COPYRIGHT` that a print has the line on every page, because the user can print any one of them alone.
+6. Close the cases that still pass the printable margin:
+   - A staff line, or a text row that is alone in its part, that passes the bottom of the content height gives `ContentFit.CUT`. Give `ScorePages.Content.StaffLine` a `ContentFit`, as `Content.Text` has, set for this case and for `LayoutResult.overflowsStaffWidth`. `LineContentRenderer` takes the overflow color from it, on the screen as on paper. `ScorePages.contentFit()` then reads only the placements. The alert that `LineComponent` shows on its own stays for a line wider than the staff only.
+   - `ScorePages.PrintableSpan` judges and moves a text by its ink, not by its advance width, because the ink of a letter can reach past either end. Add the left and the right of the ink to `MeasuredText`.
+   - `PagePainter` clips everything that it draws to the printable area of the page.
+7. Update `guides/subsystems/pagination.md`: replace the rule about hiding a text through its component with the two rules at the top of this plan, and add `PageFooter` and `CopyrightRenderer` to the membership list.
+
+## ⏳ Phase 13: Footer tests
+
+**Status:** Pending  <br>
+**Recommended model/effort:** Sonnet, medium — tests derived from a written contract and from promises to the user
+
+### Tasks
+1. Read `guides/conventions/testing-common.md` and `testing-unit.md`.
+2. In `src/test/java/songscribe/layout/PaginatorTest.java`, change the table to one pinned block, and remove the rows and the assertions about a block after the footnotes.
+3. Add `src/test/java/songscribe/layout/PageFooterTest.java`, over every `PageModel.Size`: the copyright line ends at or above the bottom margin; the space between it and the ink of the tallest digit is at least the gap; the content height ends above the line by the space.
+4. In `src/test/java/songscribe/ui/ScorePrintableTest.java`, over every `PageModel.Size`, for a song of one page, a song of two pages and the song with lyrics taller than a page:
+   - every page has the ink of the copyright line at the place that `PageFooter` gives, with `PrefsKey.SHOW_COPYRIGHT` true and false. Assert it for each page that is printed alone, as a print of a subset does;
+   - all the ink of every page is in the printable area, with `PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS` true and false;
+   - the ink of the page number is below that of the copyright line, and no content is below the content height.
+   Store and restore each preference that a test changes.
+5. In the same class, assert that a staff line that passes the bottom of the content height gives `ContentFit.CUT`.
+6. In `src/test/java/songscribe/e2e/PaginationTest.java`, make the copyright row of `showHideCases` load `SongFixture.TWO_PAGES` and look for the ink at the place of the line on both pages. Delete `ScoreDriver.copyrightLine`. Add: a double-click on the title of a song of two pages opens the song settings while the copyright line shows.
+
+## ⏳ Phase 14: Footer gate
+
+**Status:** Pending  <br>
+**Recommended model/effort:** Opus, medium — a failure can come from the changed `Paginator` contract or from the paint path
+
+### Tasks
+1. Run `./scripts/compile.sh --test` until it reports SUCCESS.
+2. Run `ide_optimize_imports` on each changed Java file.
+3. Run `./scripts/test.sh unit`. It must pass.
+4. Run `./scripts/compare-rendering.sh develop`, and explain each difference in a song of one page. The expected ones are footnotes that stand higher, above the room of the copyright line, and shifts of text by the rounding of each row. A song whose last line no longer fits on its page has one more page.
+
+## ⏳ Phase 15: Manual verification
 
 **Status:** Pending  <br>
 **Recommended model/effort:** Sonnet, medium — end-to-end runs with their failures, then a checklist for the user
@@ -237,6 +298,6 @@ The main session does this phase itself, because an end-to-end run cannot be don
 
 ### Tasks
 1. Run the methods of `PaginationTest` with `./scripts/test.sh e2e`, and `ZoomTest.testTheBoundsOfTwoLinesNeverOverlapAtAnyZoomStop`. Then choose and run the affected e2e methods by the rules in `.claude/rules/development.md`: drag selection, preview placement, the pending cancel and connect of a grace note, lyric editor, zoom, line overlays, score scrolling, the lyrics font below the staves and the title previews of the song settings reach the changed code. Run also `LyricEditorTest.testPrintJudgesTheSongWithTheEditThatIsStillInTheEditor` and the methods of `PreferencesDialogTest` that call `scoreLeftMarginViewPx`, because Phase 10 changed them.
-2. Ask the user to print a two-page song to PDF from the macOS print dialog, and to check one promise: the PDF has two pages of the chosen paper size, with the content at the same size and position on the paper as `ScorePrintableTest` checks in its image. The native print dialog and the macOS print system are outside the reach of unit, e2e and screen-capture tests.
-3. Ask the user to judge the size of the page number and of the copyright line on that PDF, and change the two constants in `font/PageFont` to the sizes that they name. The sizes are a matter of taste, which no test can judge.
+2. Ask the user to print a two-page song to PDF from the macOS print dialog, and to check two promises: the PDF has two pages of the chosen paper size, with the content at the same size and position on the paper as `ScorePrintableTest` checks in its image; and a second print, with only page 1 chosen in the dialog, has one page with the copyright line. The native print dialog and the macOS print system are outside the reach of unit, e2e and screen-capture tests.
+3. Ask the user to judge the size of the page number and of the copyright line on that PDF, and change the two constants in `font/PageFont` to the sizes that they name. The sizes are a matter of taste, which no test can judge. After a change, run `PageFooterTest` and `ScorePrintableTest`.
 4. Present each new string to the user for approval, as `guides/conventions/strings.md` requires: the copyright notice, the two print alerts, the text of the printing window, and the page indicator and its menu items.

@@ -116,7 +116,8 @@ public class MainPanel extends JPanel {
             subtitle,
             textBlocks,
             scoreView.getSong().getLineWidthSs(),
-            PageModel.getSize());
+            PageModel.getSize(),
+            PageModel.getPageNumbering());
         var held = heldPages;
 
         // Do not tie the held pages to invalidateLayout: a container that is already invalid gets no

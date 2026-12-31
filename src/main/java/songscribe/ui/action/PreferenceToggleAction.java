@@ -22,37 +22,37 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
+import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 
 /**
- * A toggle whose checked state is a boolean preference: it starts from the stored value, and each
- * change of the state stores the new one, by whatever route the state changes.
+ * A toggle whose checked state is a boolean preference: it is always that of the stored value, and
+ * each change of the state stores the new one, by whatever route the state changes.
  */
 public final class PreferenceToggleAction extends ToggleUIAction {
 
-    /**
-     * A preference toggle is a toolbar button, so it always has a name, an icon and a tooltip.
-     */
-    public record Definition(
-        String name,
-        ActionPresentation.Icon icon,
-        String actionCommand,
-        PrefsKey<Boolean> prefsKey,
-        String tooltip
-    ) {
+    // Never disposed: the action lives for the process.
+    private final Bindings bindings = new Bindings();
 
-        ActionPresentation presentation() {
-            return new ActionPresentation(name, icon, actionCommand, null, tooltip);
-        }
+    public static PreferenceToggleAction createAlwaysShowPageNumbersAction(ActionContext context) {
+        return new PreferenceToggleAction(
+            context,
+            ActionPresentation.named(Strings.ACTION_VIEW_PAGE_NUMBERS_ALWAYS.get())
+                .withCommand("always-show-page-numbers"),
+            PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS,
+            AvailabilityRules.VIEW_ONLY);
     }
 
     public PreferenceToggleAction(
-        ActionContext context, Definition definition, AvailabilityRules rules
+        ActionContext context,
+        ActionPresentation presentation,
+        PrefsKey<Boolean> prefsKey,
+        AvailabilityRules rules
     ) {
-        super(context, definition.presentation(), rules);
-        var prefsKey = definition.prefsKey();
-        setSelected(Prefs.get(prefsKey));
+        super(context, presentation, rules);
+        bindings.bind(this::setSelected, Prefs.property(prefsKey));
 
         // Do not move this into an override of setSelected: a click on the button changes the
         // state through putValue(SELECTED_KEY) (Swing's AbstractButton.Handler.itemStateChanged),

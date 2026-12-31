@@ -19,6 +19,7 @@
  */
 package songscribe.ui.menu;
 
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 
 import songscribe.Strings;
@@ -30,6 +31,9 @@ final class ViewMenu extends JMenu {
     ViewMenu(Actions actions) {
         super(Strings.MENU_VIEW.get());
 
-        add(actions.toggleCopyrightAction);
+        add(actions.showHideCopyrightAction);
+        add(actions.showHidePrintableAreaAction);
+        addSeparator();
+        add(new JCheckBoxMenuItem(actions.alwaysShowPageNumbersAction));
     }
 }

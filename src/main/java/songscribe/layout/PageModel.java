@@ -36,13 +36,13 @@ public final class PageModel {
 
     private static final double VERTICAL_MARGIN_INCHES = 0.5;
 
-    private static final double DEFAULT_HORIZONTAL_MARGIN_INCHES = 0.5;
+    private static final double PRINTABLE_MARGIN_INCHES = 0.25;
 
-    private static final double MIN_HORIZONTAL_MARGIN_INCHES = 0.25;
+    private static final double DEFAULT_HORIZONTAL_MARGIN_INCHES = 0.5;
 
     private static final double MAX_LINE_WIDTH_INCHES =
         Arrays.stream(Size.values()).mapToDouble(size -> size.widthInches).min().orElseThrow()
-            - 2 * MIN_HORIZONTAL_MARGIN_INCHES;
+            - 2 * PRINTABLE_MARGIN_INCHES;
 
     /** A paper size that the user can choose for the page. */
     public enum Size implements PrefsValue {
@@ -100,6 +100,20 @@ public final class PageModel {
 
     public static DocPx getVerticalMargin() {
         return DocumentScale.inchesToDocPx(VERTICAL_MARGIN_INCHES);
+    }
+
+    public static PageNumbering getPageNumbering() {
+        return Prefs.get(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS)
+            ? PageNumbering.EVERY_PAGE
+            : PageNumbering.FROM_SECOND_PAGE;
+    }
+
+    /**
+     * The least distance of any ink, that in the margins included, from each edge of the paper. A
+     * printer cannot reach the edge of the paper, and cuts what stands there with no warning.
+     */
+    public static DocPx getPrintableMargin() {
+        return DocumentScale.inchesToDocPx(PRINTABLE_MARGIN_INCHES);
     }
 
     /**

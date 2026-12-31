@@ -21,7 +21,9 @@ Read `ScorePages` first.
 - `PaperScale`
 - `ScorePrintable`
 - `PrintAction`
-- `ToggleCopyrightAction`
+- `ShowHideAction`
+- `PageNumbering`
+- `PrintableAreaRenderer`
 - `PrintingWindow`
 - `PageStatus`
 - `PageStatusTracker`
@@ -34,5 +36,6 @@ Read `ScorePages` first.
 - Take the placements and the blocks of both the screen and paper from a `ScorePages`.
 - Break a text below the staves or a footnote text between two rows only when it is taller than a page, and draw all of its parts with one component.
 - Draw no component for paper output.
+- Keep all ink at least `PageModel.getPrintableMargin()` from each edge of the paper, because a printer cuts what is nearer. Give a text that cannot fit there `ContentFit.CUT`.
 - Hide a text on the screen only through the visibility of its component, and keep its block in `ScorePages`, because a print has the text and its pages must be those on the screen.
 - Treat an X or a Y in `MainPanel` as one of `PageStack`, and give `ScoreView` no horizontal border, because `ScorePagesLayout` adds the horizontal margin to each X.

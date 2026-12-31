@@ -30,6 +30,7 @@ import javax.swing.JComponent;
 
 import songscribe.dom.Ss;
 import songscribe.layout.MeasuredText;
+import songscribe.layout.ScorePages;
 import songscribe.ui.ViewScale;
 import songscribe.ui.renderer.MeasuredTextRenderer;
 import songscribe.util.RenderingQuality;
@@ -86,7 +87,10 @@ public final class TitlePreview extends JComponent {
         var g2 = (Graphics2D) g;
         RenderingQuality.apply(g2);
         MeasuredTextRenderer.render(
-            measuredText, g2, paddedBounds().originInBoundsViewPx(), ViewScale.NATURAL);
+            new ScorePages.Content.Text(measuredText, measuredText.contentFit()),
+            g2,
+            paddedBounds().originInBoundsViewPx(),
+            ViewScale.NATURAL);
     }
 
     @Override

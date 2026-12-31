@@ -59,14 +59,18 @@ public final class PagePainter {
         try {
             RenderingQuality.apply(pageGraphics);
             pageGraphics.clip(page);
-            PageNumberRenderer.render(pageIndex, page, pageGraphics, SCALE);
+
+            if (pages.pageNumbering().isShownOn(pageIndex)) {
+                PageNumberRenderer.render(pageIndex, page, pageGraphics, SCALE);
+            }
+
             pageGraphics.translate(contentOrigin.x, contentOrigin.y);
 
             for (var placement : pages.placementsOn(pageIndex)) {
                 switch (placement.content()) {
                     case Content.StaffLine(var layout) ->
                         paintLine(pageGraphics, placement, layout, pages.lyricFontMetrics());
-                    case Content.Text(var text) -> {
+                    case Content.Text text -> {
                         var topLeft = new Point2D.Double(
                             toDocPx(placement.left()), toDocPx(placement.top()));
                         MeasuredTextRenderer.render(text, pageGraphics, topLeft, SCALE);

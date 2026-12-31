@@ -56,6 +56,7 @@ public final class PrefsKey<T> {
     // Stays above the constants, each of which adds itself to it.
     private static final List<PrefsKey<?>> ALL = new ArrayList<>();
 
+    public static final PrefsKey<Boolean> ALWAYS_SHOW_PAGE_NUMBERS = yesNo("alwaysShowPageNumbers", false);
     public static final PrefsKey<Appearance> APPEARANCE = choice("appearance", Appearance.SYSTEM);
     /** A stored entry without both coordinates is left out, and one without both sizes has no size. */
     public static final PrefsKey<Map<String, DialogGeometry>> DIALOG_GEOMETRY =
@@ -87,6 +88,8 @@ public final class PrefsKey<T> {
         register("recentFiles", new RecentDocumentsKind(), RecentDocuments.NONE);
     /** On the screen only: a print always has the copyright line. */
     public static final PrefsKey<Boolean> SHOW_COPYRIGHT = yesNo("showCopyright", false);
+    /** On the screen only: no print has it. */
+    public static final PrefsKey<Boolean> SHOW_PRINTABLE_AREA = yesNo("showPrintableArea", false);
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 

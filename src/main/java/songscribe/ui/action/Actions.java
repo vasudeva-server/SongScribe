@@ -121,7 +121,9 @@ public final class Actions {
     public final ZoomAction zoomOutAction;
     private final List<ZoomStopAction> zoomStopActions;
 
-    public final ToggleCopyrightAction toggleCopyrightAction;
+    public final ShowHideAction showHideCopyrightAction;
+    public final ShowHideAction showHidePrintableAreaAction;
+    public final PreferenceToggleAction alwaysShowPageNumbersAction;
 
     public final MinimizeWindowAction minimizeWindowAction;
     public final ZoomWindowAction zoomWindowAction;
@@ -265,7 +267,10 @@ public final class Actions {
             .map(stop -> register(ZoomStopAction.createAction(context, stop)))
             .toList();
 
-        toggleCopyrightAction = register(ToggleCopyrightAction.createAction(context));
+        showHideCopyrightAction = register(ShowHideAction.createCopyrightAction(context));
+        showHidePrintableAreaAction = register(ShowHideAction.createPrintableAreaAction(context));
+        alwaysShowPageNumbersAction =
+            register(PreferenceToggleAction.createAlwaysShowPageNumbersAction(context));
 
         minimizeWindowAction = register(MinimizeWindowAction.createAction(context));
         zoomWindowAction = register(ZoomWindowAction.createAction(context));

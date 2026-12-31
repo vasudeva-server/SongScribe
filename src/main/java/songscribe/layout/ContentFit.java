@@ -25,6 +25,9 @@ public enum ContentFit {
 
     FITS,
 
-    /** A staff line is wider than the staff, or the title or the subtitle has more lines than it can show. */
+    /**
+     * A staff line is wider than the staff, the title or the subtitle has more lines than it can show, or a
+     * text passes a side of the printable area.
+     */
     CUT
 }

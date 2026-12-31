@@ -18,7 +18,7 @@ Move horizontal layout authority from line width to margins. Add a per-document 
 
 - `ScoreView.openFile` rejects a file whose stored line width fails `PageModel.fitsEveryPageSize` (limit `PageModel.MAX_LINE_WIDTH_INCHES`).
 
-- `PageModel` is all-static, reads `PrefsKey.PAGE_SIZE` in `getSize()`, has fixed `VERTICAL_MARGIN_INCHES = 0.5`, and derives horizontal margins by centering the line width in `getHorizontalMargin(size, lineWidth)`. `PageModel.Size.contentHeight()` is the height between the vertical margins. `MainPanel.pages()` puts the line width and the page size into `ScorePages.Input`. `ScorePrintable` makes the whole page of its paper imageable and gives `PagePainter` the content origin of each page.
+- `PageModel` is all-static, reads `PrefsKey.PAGE_SIZE` in `getSize()`, has fixed `VERTICAL_MARGIN_INCHES = 0.5`, and derives horizontal margins by centering the line width in `getHorizontalMargin(size, lineWidth)`. `PageModel.getPrintableMargin()` is the least distance of any ink from each edge of the paper. `PageFooter` holds the copyright line, which stands on every page, and answers the height that a page has for content. `MainPanel.pages()` puts the line width, the page size and the `PageFooter` into `ScorePages.Input`. `ScorePrintable` makes the whole page of its paper imageable and gives `PagePainter` the content origin of each page.
 
 - `<defaults><page-layout><page-width>` is **overloaded** to carry the line width (`HeaderBuilder.buildDefaults`, which sets `pageLayout.setPageWidth(...)` from the model line width; read by `HeaderMapper`, which gives the width to `SongLoad.run` in the `StoredLayout`). `<page-height>` and `<scaling>` are fixed write-forward; `<page-margins>` is never written. SongScribe-specific scalars ride in `<miscellaneous-field>` entries.
 
@@ -59,7 +59,7 @@ lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
 
 - **Validation** (enforced in the Page Setup dialog, §4):
 
-  - every margin ≥ `MIN_MARGIN_INCHES = 0.25` (renames `MIN_HORIZONTAL_MARGIN_INCHES`, now applied to all four edges)
+  - every margin ≥ `PageModel.PRINTABLE_MARGIN_INCHES`. A margin equal to it is valid.
   - derived line width ≥ `MIN_LINE_WIDTH_INCHES = 5.0`
   - `MAX_LINE_WIDTH_INCHES` is deleted — the maximum is now implied by paper width minus the margin floors.
 
@@ -72,9 +72,16 @@ lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
 - `getPageWidthPx()` / `getPageHeightPx()` — from `paperSize`
 - `getTopMarginPx()` / `getBottomMarginPx()` — from the document margins
 - `getLeftMarginPx()` / `getRightMarginPx()` — from the document margins; when `mirroredMargins` is set these return the **centered equivalent** `(inner + outer) / 2` for screen layout; the true inner/outer values are exposed separately for print (§7)
-- `contentHeight()` — the height between the vertical margins, which `ScorePages` paginates into; sourced from document margins
+- `getPrintableMargin()` — stays as it is: a constant of the app, in no document and in no dialog
 
 `getHorizontalMargin(size, lineWidth)` (centering derivation) is removed.
+
+**The printable margin is a minimum that nothing violates, whatever margins the document has:**
+
+- **The page footer.** Every page has the copyright line, because the user can print any page alone. The page number, on a page that shows one, stands below it, with its lowest ink at the printable margin. `PageFooter` is built from the page setup in place of `PageModel.Size`. The bottom of the copyright line is at the bottom margin, or higher when the bottom margin is too small for the page number below the line. The content ends above the copyright line. A small bottom margin is therefore valid, and moves the copyright line and the content up on every page.
+- **Text that is wider than the lines** can extend into the left and the right margin as far as the printable margin, and no farther. The two margins can differ, so `ScorePages.PrintableSpan` takes each side from its own margin. With mirrored margins, both sides take the smaller of the inner and the outer margin, so the text fits on a page of either parity.
+- **What does not fit** gets `ContentFit.CUT`: it is drawn in the overflow color, and Print is refused. A page setup that causes this is valid.
+- The copyright line and the page number are centered on the content area, not on the paper, so they stay below the music when the left and the right margin differ.
 
 **Screen never zigzags.** Content is placed at the left margin; when `mirroredMargins` is on, the screen uses the centered-equivalent margins. The mirrored shift is print-only.
 
@@ -129,7 +136,7 @@ Follow `StandardDialog`'s lifecycle contract: OK runs `verifyFocusedField()` →
   - left = right = `(paperWidthInches − lineWidthInches) / 2`
   - top = bottom = 0.5″, mirrored/versoFirst off
 - Rendering is pixel-identical to today (the same centering math). The file upgrades to the new format on next save.
-- The line-width limit of `ScoreView.openFile` is kept, now checking the legacy line width against `paperWidthInches − 2 × MIN_MARGIN_INCHES`.
+- The line-width limit of `ScoreView.openFile` is kept, now checking the legacy line width against `paperWidthInches − 2 × PRINTABLE_MARGIN_INCHES`.
 
 ### 6. Undo / mutations
 
@@ -146,12 +153,12 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 ```
   versoFirst = false                 versoFirst = true
   ─────────────────                  ─────────────────
-  p1 recto  [ outer │ content │ inner ]   p1 verso  [ inner │ content │ outer ]
-  p2 verso  [ inner │ content │ outer ]   p2 recto  [ outer │ content │ inner ]
-  p3 recto  [ outer │ content │ inner ]   p3 verso  [ inner │ content │ outer ]
+  p1 recto  [ inner │ content │ outer ]   p1 verso  [ outer │ content │ inner ]
+  p2 verso  [ outer │ content │ inner ]   p2 recto  [ inner │ content │ outer ]
+  p3 recto  [ inner │ content │ outer ]   p3 verso  [ outer │ content │ inner ]
 ```
 
-Mirrored margins are a change of the content origin that `ScorePrintable` gives to `PagePainter`: its X follows the parity of the page. `ScorePages`, `PagePainter` and the paper of `ScorePrintable` do not change for them.
+Mirrored margins are a change of the content origin that `ScorePrintable` gives to `PagePainter`: its X follows the parity of the page. `PagePainter` centers the copyright line and the page number on the content area at that origin, so they move with the music. `ScorePages` and the paper of `ScorePrintable` do not change for mirrored margins.
 
 * * *
 ## What Is Removed
@@ -166,6 +173,10 @@ Mirrored margins are a change of the content origin that `ScorePrintable` gives 
 | `dom/PaperSize.java` | **New** — curated paper-size enum (in `dom`, not `layout` — see §1) |
 | `dom/Song.java` | **Modified** — page-setup fields, derived line width, mutation plumbing |
 | `layout/PageModel.java` | **Modified** — sourced from Song page setup; centered-equivalent margins |
+| `layout/PageFooter.java` | **Modified** — built from the page setup |
+| `layout/ScorePages.java` | **Modified** — page setup in `Input`; `PrintableSpan` with a margin for each side |
+| `ui/renderer/PagePainter.java`, `CopyrightRenderer.java`, `PageNumberRenderer.java` | **Modified** — footer centered on the content area |
+| `ui/component/score/ScorePagesLayout.java`, `PageStack.java` | **Modified** — left and top margin from the page setup |
 | `ui/dialog/PageSetupDialog.java` | **New** — macOS-style page setup (StandardDialog, EXCLUSIVE) |
 | `ui/action/Actions.java`, `ui/menu/FileMenu.java` | **Modified** — `PAGE_SETUP_ACTION` in File menu |
 | `ui/ScorePrintable.java` | **Modified** — content origin by page parity under mirrored margins |
@@ -187,9 +198,16 @@ Unit tests only. Extend `MusicXmlDefaultsRoundTripTest`, which already covers th
 - single-page centered rule
 
 ### Validation
-- margin floor (`MIN_MARGIN_INCHES`) on each of the four edges independently
+- margin floor (`PRINTABLE_MARGIN_INCHES`) on each of the four edges independently
 - minimum derived line width rejected below `MIN_LINE_WIDTH_INCHES`
 - per-unit (inch/cm) round-trips of the dialog values, both `PrefsKey.METRIC` states
+
+### Printable margin
+Extend `PageFooterTest` and `ScorePrintableTest` over every `PaperSize`, with each margin at the printable margin and at its default, with different left and right margins, and with mirrored margins on pages of both parities:
+
+- all the ink of every page is in the printable area, or the song has `ContentFit.CUT`
+- every page has the copyright line, and the page number is below it and does not touch it
+- the copyright line and the page number are centered on the content area
 
 ### MusicXML round-trip
 - `<page-layout>`/`<page-margins>` in both `type="both"` and `type="odd"`/`type="even"` forms
@@ -199,7 +217,7 @@ Unit tests only. Extend `MusicXmlDefaultsRoundTripTest`, which already covers th
 
 ### Legacy load
 - old `.musicxml` (no `<page-margins>`) and `.mssw`: center-derived margins reproduce the stored line width **exactly**
-- the line-width limit of `ScoreView.openFile` against the new bound (`paperWidthInches − 2 × MIN_MARGIN_INCHES`)
+- the line-width limit of `ScoreView.openFile` against the new bound (`paperWidthInches − 2 × PRINTABLE_MARGIN_INCHES`)
 - a legacy file re-saved emits the new format
 
 ### Mutations

@@ -99,6 +99,7 @@ import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
 import songscribe.ui.renderer.PageNumberRenderer;
+import songscribe.ui.renderer.PrintableAreaRenderer;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
@@ -235,6 +236,8 @@ public final class ScoreView extends JComponent {
         new ScoreViewRefresh(this, selectionCoordinator, messageCenter);
         bindings.onNotify(Prefs.property(PrefsKey.PAGE_SIZE), this::relayoutPage);
         bindings.bind(mainPanel::setCopyrightVisible, Prefs.property(PrefsKey.SHOW_COPYRIGHT));
+        bindings.onNotify(Prefs.property(PrefsKey.SHOW_PRINTABLE_AREA), this::repaint);
+        bindings.onNotify(Prefs.property(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS), this::repaint);
 
         messageCenter.addProcessListener(this);
 
@@ -436,7 +439,13 @@ public final class ScoreView extends JComponent {
                 graphics2d.fillRect(page.x, page.y, page.width, page.height);
             }
 
-            PageNumberRenderer.render(i, page, graphics2d, viewScale);
+            if (Prefs.get(PrefsKey.SHOW_PRINTABLE_AREA)) {
+                PrintableAreaRenderer.render(page, graphics2d, viewScale);
+            }
+
+            if (PageModel.getPageNumbering().isShownOn(i)) {
+                PageNumberRenderer.render(i, page, graphics2d, viewScale);
+            }
         }
     }
 

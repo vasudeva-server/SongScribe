@@ -255,8 +255,8 @@ public final class MeasuredText {
         return lines.isEmpty() ? new Ss(0) : lines.getLast().bottom();
     }
 
-    /** True when the text has more lines than its line budget, so the page shows less than the song holds. */
-    public boolean hasOmittedLines() {
-        return hasOmittedLines;
+    /** Whether the text has all its lines. A place on a page can still be too narrow for it. */
+    public ContentFit contentFit() {
+        return hasOmittedLines ? ContentFit.CUT : ContentFit.FITS;
     }
 }

@@ -31,6 +31,9 @@ import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javax.swing.Action;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -46,8 +49,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.Ss;
@@ -56,9 +61,11 @@ import songscribe.layout.ScorePages.Content;
 import songscribe.layout.ScorePages.Placement;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.ShowHideAction;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.score.PreviewElementOverlay;
 import songscribe.ui.dialog.PrintingWindow;
+import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -94,45 +101,146 @@ class PaginationTest extends E2ETest {
 
     private PageModel.Size storedPageSize = PageModel.Size.LETTER;
 
-    private boolean storedShowCopyright = false;
+    /** The preferences that the View menu changes. */
+    private static final List<PrefsKey<Boolean>> VIEW_KEYS = List.of(
+        PrefsKey.SHOW_COPYRIGHT, PrefsKey.SHOW_PRINTABLE_AREA, PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS);
+
+    private List<Boolean> storedViewValues = List.of();
 
     @BeforeEach
-    void useLetterSizeAndHideTheCopyright() {
+    void useLetterSizeAndTheDefaultView() {
         storedPageSize = AppDriver.readOnEventThread(PageModel::getSize);
-        storedShowCopyright = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.SHOW_COPYRIGHT));
+        storedViewValues = AppDriver.readOnEventThread(() -> VIEW_KEYS.stream().map(Prefs::get).toList());
         setPageSize(PageModel.Size.LETTER);
-        setShowCopyright(false);
+        setViewValues(List.of(false, false, false));
     }
 
     @AfterEach
     void restoreThePreferences() {
         setPageSize(storedPageSize);
-        setShowCopyright(storedShowCopyright);
+        setViewValues(storedViewValues);
     }
 
-    @Test
-    void testTheViewMenuShowsAndHidesTheCopyrightLineAndNamesWhatItDoesNext() {
+    private void setViewValues(List<Boolean> values) {
+        GuiActionRunner.execute(() -> {
+            for (var i = 0; i < values.size(); i++) {
+                Prefs.put(VIEW_KEYS.get(i), values.get(i));
+            }
+        });
+        app.pause();
+    }
+
+    private record ShowHideCase(
+        String description,
+        Supplier<ShowHideAction> action,
+        BooleanSupplier isDrawn,
+        Strings.PlainKey showName,
+        Strings.PlainKey hideName
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+
+        private void assertShown(boolean shown) {
+            assertThat(isDrawn.getAsBoolean()).as("it is drawn").isEqualTo(shown);
+
+            var name = AppDriver.readOnEventThread(() -> action.get().getValue(Action.NAME));
+            assertThat(name).as("the menu item").isEqualTo((shown ? hideName : showName).get());
+        }
+    }
+
+    static Stream<ShowHideCase> showHideCases() {
+        return Stream.of(
+            new ShowHideCase(
+                "the copyright line",
+                () -> AppDriver.actions().showHideCopyrightAction,
+                PaginationTest::isCopyrightDrawn,
+                Strings.ACTION_VIEW_COPYRIGHT_SHOW,
+                Strings.ACTION_VIEW_COPYRIGHT_HIDE),
+            new ShowHideCase(
+                "the printable area",
+                () -> AppDriver.actions().showHidePrintableAreaAction,
+                PaginationTest::isPrintableAreaOutlined,
+                Strings.ACTION_VIEW_PRINTABLE_AREA_SHOW,
+                Strings.ACTION_VIEW_PRINTABLE_AREA_HIDE));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("showHideCases")
+    void testTheViewMenuShowsAndHidesAndNamesWhatItDoesNext(ShowHideCase testCase) {
         score.newSong();
-        var toggle = AppDriver.actions().toggleCopyrightAction;
-        assertCopyright(false, Strings.ACTION_VIEW_COPYRIGHT_SHOW);
+        testCase.assertShown(false);
 
-        app.clickMenuItem(toggle);
-        assertCopyright(true, Strings.ACTION_VIEW_COPYRIGHT_HIDE);
+        app.clickMenuItem(testCase.action().get());
+        testCase.assertShown(true);
 
-        app.clickMenuItem(toggle);
-        assertCopyright(false, Strings.ACTION_VIEW_COPYRIGHT_SHOW);
+        app.clickMenuItem(testCase.action().get());
+        testCase.assertShown(false);
     }
 
-    private static void assertCopyright(boolean shown, Strings.PlainKey itemText) {
+    private static boolean isCopyrightDrawn() {
         var area = AppDriver.readOnEventThread(() -> ScoreDriver.copyrightLine().getBounds());
         assertThat(area.isEmpty()).as("the copyright line has a place on the page").isFalse();
 
-        var image = PixelCapture.capture(ScoreDriver.scoreView().getMainPanel());
-        assertThat(PixelCapture.inkAmount(image, area) > 0).as("the copyright line is drawn").isEqualTo(shown);
+        return PixelCapture.inkAmount(PixelCapture.capture(ScoreDriver.scoreView().getMainPanel()), area) > 0;
+    }
 
-        var name = AppDriver.readOnEventThread(
-            () -> AppDriver.actions().toggleCopyrightAction.getValue(Action.NAME));
-        assertThat(name).as("the menu item").isEqualTo(itemText.get());
+    private static int printableMarginViewPx() {
+        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView()
+            .getViewScale()
+            .toViewPx(DocumentScale.toSs(PageModel.getPrintableMargin()))
+            .positionPx());
+    }
+
+    /** @return whether each side of the first page has the outline just outside its printable margin */
+    private static boolean isPrintableAreaOutlined() {
+        var image = PixelCapture.capture(ScoreDriver.scoreView());
+        var page = AppDriver.readOnEventThread(
+            () -> ScoreDriver.scoreView().getMainPanel().shownPageStack().pageBounds(FIRST_PAGE));
+        var edge = printableMarginViewPx() - 1;
+        var centerX = (int) page.getCenterX();
+        var centerY = (int) page.getCenterY();
+        var sides = List.of(
+            new Point(page.x + edge, centerY),
+            new Point(page.x + page.width - 1 - edge, centerY),
+            new Point(centerX, page.y + edge),
+            new Point(centerX, page.y + page.height - 1 - edge));
+        var outlined = sides.stream()
+            .filter(side -> PixelCapture.containsColor(
+                image, new Rectangle(side.x, side.y, 1, 1), ScoreColors.PRINTABLE_AREA_COLOR))
+            .toList();
+        assertThat(outlined).as("the outline is on every side or on none").isIn(List.of(), sides);
+
+        return !outlined.isEmpty();
+    }
+
+    @Test
+    void testAlwaysShowPageNumbersNumbersASongOfOnePage() {
+        score.newSong();
+        var action = AppDriver.actions().alwaysShowPageNumbersAction;
+        assertThat(isFirstPageNumbered()).as("numbered by default").isFalse();
+
+        app.clickMenuItem(action);
+        assertThat(isFirstPageNumbered()).as("numbered when the item is checked").isTrue();
+        assertThat(AppDriver.readOnEventThread(action::isSelected)).as("checked").isTrue();
+
+        app.clickMenuItem(action);
+        assertThat(isFirstPageNumbered()).as("numbered when the item is not checked").isFalse();
+        assertThat(AppDriver.readOnEventThread(action::isSelected)).as("checked").isFalse();
+    }
+
+    private static boolean isFirstPageNumbered() {
+        var image = PixelCapture.capture(ScoreDriver.scoreView());
+        var page = AppDriver.readOnEventThread(
+            () -> ScoreDriver.scoreView().getMainPanel().shownPageStack().pageBounds(FIRST_PAGE));
+        var margin = printableMarginViewPx();
+
+        // The bottom margin of a page is twice the printable margin, and the number stands in its upper half.
+        var area = new Rectangle(page.x, page.y + page.height - 2 * margin, page.width, margin + ROUNDING_VIEW_PX);
+
+        return !PixelCapture.inkBounds(image, area).isEmpty();
     }
 
     @Test
@@ -261,6 +369,11 @@ class PaginationTest extends E2ETest {
     void testPrintOnASongThatDoesNotFitShowsTheRefusal(SongFixture fixture) {
         score.loadFixture(fixture);
 
+        // The app warns of a line that does not fit when it first shows it, and never of a title.
+        if (fixture == SongFixture.OVERFULL_LINE) {
+            dialogs.dismissOverflowWarning();
+        }
+
         var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
 
         assertThat(dialogs.messageOf(alert)).contains(Strings.ALERT_PRINT_CONTENT_DOES_NOT_FIT.get());
@@ -352,11 +465,6 @@ class PaginationTest extends E2ETest {
 
     private void setPageSize(PageModel.Size pageSize) {
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PAGE_SIZE, pageSize));
-        app.pause();
-    }
-
-    private void setShowCopyright(boolean shown) {
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.SHOW_COPYRIGHT, shown));
         app.pause();
     }
 

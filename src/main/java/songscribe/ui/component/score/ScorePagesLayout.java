@@ -154,7 +154,7 @@ final class ScorePagesLayout implements LayoutManager2 {
         for (var i = 0; i < placements.size(); i++) {
             var topLeft = topLefts.get(i);
             parts.add(new TextBlockComponent.PlacedPart(
-                placements.get(i).content().text(),
+                placements.get(i).content(),
                 new Point2D.Double(topLeft.x - componentBounds.x, topLeft.y - componentBounds.y)));
         }
 

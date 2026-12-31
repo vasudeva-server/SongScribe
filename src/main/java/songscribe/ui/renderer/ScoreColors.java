@@ -37,6 +37,8 @@ public final class ScoreColors {
 
     public static final Color STAFF_LINE_COLOR = Color.BLACK;
 
+    public static final Color PRINTABLE_AREA_COLOR = new Color(0x0AB1F6);
+
     /** A grace note that a release of the held button would remove. */
     static final Color PENDING_CANCEL_COLOR = Color.RED;
 

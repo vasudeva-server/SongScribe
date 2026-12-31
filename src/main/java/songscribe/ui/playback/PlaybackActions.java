@@ -54,24 +54,20 @@ public final class PlaybackActions {
         rewind = new RewindAction(context);
         playWithRepeats = new PreferenceToggleAction(
             context,
-            new PreferenceToggleAction.Definition(
-                Strings.ACTION_PLAY_REPEATS.get(),
-                new ActionPresentation.Icon.Glyph("\uF345", ICON_SIZE),
-                "play-with-repeats",
-                PrefsKey.PLAY_WITH_REPEATS,
-                Strings.ACTION_PLAY_REPEATS_TOOLTIP.get()
-            ),
+            ActionPresentation.named(Strings.ACTION_PLAY_REPEATS.get())
+                .withGlyphIcon("\uF345", ICON_SIZE)
+                .withCommand("play-with-repeats")
+                .withTooltip(Strings.ACTION_PLAY_REPEATS_TOOLTIP.get()),
+            PrefsKey.PLAY_WITH_REPEATS,
             TOGGLE_RULES
         );
         loopPlayback = new PreferenceToggleAction(
             context,
-            new PreferenceToggleAction.Definition(
-                Strings.ACTION_PLAY_LOOP.get(),
-                new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),
-                "loop-playback",
-                PrefsKey.LOOP_PLAYBACK,
-                Strings.ACTION_PLAY_LOOP_TOOLTIP.get()
-            ),
+            ActionPresentation.named(Strings.ACTION_PLAY_LOOP.get())
+                .withGlyphIcon("\uF358", ICON_SIZE)
+                .withCommand("loop-playback")
+                .withTooltip(Strings.ACTION_PLAY_LOOP_TOOLTIP.get()),
+            PrefsKey.LOOP_PLAYBACK,
             TOGGLE_RULES
         );
 

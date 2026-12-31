@@ -23,14 +23,14 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
-import songscribe.layout.MeasuredText;
+import songscribe.layout.ScorePages.Content;
 import songscribe.ui.OutputScale;
 import songscribe.util.GraphicsState;
 
 /**
  * Draws the text above and below the staves.
  * <p>
- * Text with omitted lines takes the overflow color, the same as that of a staff line holding more
+ * Text that does not fit takes the overflow color, the same as that of a staff line holding more
  * than the staff can show, because both mean the page shows less than the document holds.
  */
 public final class MeasuredTextRenderer {
@@ -42,13 +42,16 @@ public final class MeasuredTextRenderer {
      * @param g2 has no staff-space transform: its unit is an output pixel of {@code scale}
      * @param topLeft in output pixels
      */
-    public static void render(MeasuredText text, Graphics2D g2, Point2D.Double topLeft, OutputScale scale) {
+    public static void render(Content.Text content, Graphics2D g2, Point2D.Double topLeft, OutputScale scale) {
         var pxPerSs = scale.pxPerSs();
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(text.hasOmittedLines() ? ScoreColors.getOverflowColor() : ScoreColors.ELEMENT_COLOR);
+            g2.setColor(switch (content.fit()) {
+                case FITS -> ScoreColors.ELEMENT_COLOR;
+                case CUT -> ScoreColors.getOverflowColor();
+            });
 
-            for (var line : text.lines()) {
+            for (var line : content.text().lines()) {
                 g2.setFont(scale.toOutputFont(line.font()));
 
                 // From the measured baseline of each line, never from a sum of line heights in pixels:

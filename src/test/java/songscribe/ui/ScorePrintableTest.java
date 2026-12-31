@@ -22,10 +22,12 @@ package songscribe.ui;
 
 import java.awt.Color;
 import java.awt.Rectangle;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.print.Printable;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URISyntaxException;
+import java.util.EnumSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
@@ -35,10 +37,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.DocumentScale;
+import songscribe.layout.ContentFit;
 import songscribe.layout.PageModel;
 import songscribe.layout.ScorePages;
 import songscribe.layout.TextBlockKind;
@@ -56,7 +60,14 @@ class ScorePrintableTest extends UnitTest {
 
     private static final String TALL_LYRICS_SONG = "lyrics-taller-than-page";
 
+    private static final String ONE_PAGE_SONG = "footnotes-and-bangla";
+
     private static final int TWO_PAGES = 2;
+
+    /** Wider than every paper size. */
+    private static final int MOST_FOOTNOTE_WORDS = 50;
+
+    private static final double ROUNDING_SS = 1e-6;
 
     /** How far antialiasing can carry ink past the edge of what is drawn. */
     private static final int ANTIALIAS_PX = 1;
@@ -73,14 +84,20 @@ class ScorePrintableTest extends UnitTest {
 
     private PageModel.Size storedPageSize = PageModel.Size.LETTER;
 
+    private boolean storedAlwaysShowPageNumbers = false;
+
     @BeforeAll
-    void storeThePageSize() throws Exception {
+    void storeThePreferences() throws Exception {
         storedPageSize = onEventThread(PageModel::getSize);
+        storedAlwaysShowPageNumbers = onEventThread(() -> Prefs.get(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS));
     }
 
     @AfterAll
-    void restoreThePageSize() throws Exception {
-        SwingUtilities.invokeAndWait(() -> Prefs.put(PrefsKey.PAGE_SIZE, storedPageSize));
+    void restoreThePreferences() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Prefs.put(PrefsKey.PAGE_SIZE, storedPageSize);
+            Prefs.put(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS, storedAlwaysShowPageNumbers);
+        });
     }
 
     private static <T> T onEventThread(Supplier<T> supplier)
@@ -95,16 +112,75 @@ class ScorePrintableTest extends UnitTest {
     private ScorePages pagesOf(String fixtureName, PageModel.Size pageSize)
         throws InterruptedException, InvocationTargetException, URISyntaxException {
 
+        return onEventThread(viewOf(fixtureName, pageSize)::pages);
+    }
+
+    private ScoreView viewOf(String fixtureName, PageModel.Size pageSize)
+        throws InterruptedException, InvocationTargetException, URISyntaxException {
+
         var file = Fixtures.file(fixtureName);
-        var view = onEventThread(() -> {
+
+        return onEventThread(() -> {
             Prefs.put(PrefsKey.PAGE_SIZE, pageSize);
+            Prefs.put(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS, false);
             var scoreView = new ScoreView(SongDocument.blank(messageCenter), messageCenter);
             assertThat(scoreView.openFile(file)).isTrue();
 
             return scoreView;
         });
+    }
 
-        return onEventThread(view::pages);
+    @ParameterizedTest
+    @ValueSource(strings = {ONE_PAGE_SONG, TWO_PAGE_SONG})
+    void testTheFirstPageHasANumberOnlyWhenPageNumbersAlwaysShow(String fixtureName) throws Exception {
+        var view = viewOf(fixtureName, PageModel.Size.LETTER);
+
+        for (var alwaysShown : new boolean[] {false, true}) {
+            var pages = onEventThread(() -> {
+                Prefs.put(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS, alwaysShown);
+                return view.pages();
+            });
+            var image = print(new ScorePrintable(pages), pages, 0);
+
+            assertThat(bottomMarginInk(image, contentArea(pages)).isEmpty()).isEqualTo(!alwaysShown);
+            assertInkIsInThePrintableArea(image, pages);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PageModel.Size.class)
+    void testAFootnoteIsInThePrintableAreaUnlessItIsWiderThanTheArea(PageModel.Size pageSize) throws Exception {
+        var view = viewOf(ONE_PAGE_SONG, pageSize);
+        var printableMarginSs = DocumentScale.toSs(PageModel.getPrintableMargin()).value();
+        var printableRightSs = DocumentScale.toSs(pageSize.pageWidth()).value() - printableMarginSs;
+        var fits = EnumSet.noneOf(ContentFit.class);
+
+        for (var words = 1; words <= MOST_FOOTNOTE_WORDS; words++) {
+            var footnote = "word ".repeat(words).strip();
+            var pages = onEventThread(() -> {
+                var song = view.getSong();
+                song.withModification(() -> song.setFootnotes(footnote));
+
+                return view.pages();
+            });
+            var placement = pages.textBlock(TextBlockKind.FOOTNOTES).getFirst();
+            var contentLeft = PageModel.getHorizontalMargin(pageSize, pages.lineWidth());
+            var leftSs = DocumentScale.toSs(contentLeft).value() + placement.left().value();
+            var widthSs = placement.width().value();
+            var expectedFit = widthSs <= printableRightSs - printableMarginSs ? ContentFit.FITS : ContentFit.CUT;
+            fits.add(expectedFit);
+
+            assertThat(pages.contentFit()).as("%d words", words).isEqualTo(expectedFit);
+            assertThat(leftSs).as("the left of %d words", words)
+                .isGreaterThanOrEqualTo(printableMarginSs - ROUNDING_SS);
+
+            if (expectedFit == ContentFit.FITS) {
+                assertThat(leftSs + widthSs).as("the right of %d words", words)
+                    .isLessThanOrEqualTo(printableRightSs + ROUNDING_SS);
+            }
+        }
+
+        assertThat(fits).as("the footnotes reach both cases").containsExactlyInAnyOrder(ContentFit.values());
     }
 
     /** A printed page, one image pixel to a document pixel. */
@@ -181,6 +257,19 @@ class ScorePrintableTest extends UnitTest {
         return inkWhere(image, (x, y) -> !allowed.contains(x, y) && y < allowed.y + allowed.height);
     }
 
+    private static void assertInkIsInThePrintableArea(BufferedImage image, ScorePages pages) {
+        var ink = inkWhere(image, (_, _) -> true);
+        var pageSize = pages.pageSize();
+        var margin = PageModel.getPrintableMargin().value() - ANTIALIAS_PX;
+        var printable = new Rectangle2D.Double(
+            margin,
+            margin,
+            pageSize.pageWidth().value() - 2 * margin,
+            pageSize.pageHeight().value() - 2 * margin);
+
+        assertThat(printable.contains(ink)).as("the ink %s is in the printable area %s", ink, printable).isTrue();
+    }
+
     private static Rectangle contentInk(BufferedImage image, Rectangle content) {
         return inkWhere(image, content::contains);
     }
@@ -211,6 +300,7 @@ class ScorePrintableTest extends UnitTest {
         for (var page : new BufferedImage[] {first, last}) {
             assertThat(contentInk(page, content).isEmpty()).isFalse();
             assertThat(strayInk(page, content)).isEqualTo(new Rectangle());
+            assertInkIsInThePrintableArea(page, pages);
         }
 
         assertThat(bottomMarginInk(first, content)).isEqualTo(new Rectangle());
@@ -245,8 +335,9 @@ class ScorePrintableTest extends UnitTest {
 
             assertThat(contentInk(image, content).isEmpty()).isFalse();
             assertThat(strayInk(image, content)).isEqualTo(new Rectangle());
+            assertInkIsInThePrintableArea(image, pages);
 
-            // Only the page number stands in the bottom margin, in the middle of it.
+            // Only the page number stands in the bottom margin, centered from left to right.
             var pageNumber = bottomMarginInk(image, content);
 
             if (pageIndex == 0) {

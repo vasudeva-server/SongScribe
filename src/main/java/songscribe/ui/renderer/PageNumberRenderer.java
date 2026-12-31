@@ -31,7 +31,10 @@ import songscribe.layout.PageModel;
 import songscribe.ui.OutputScale;
 import songscribe.util.GraphicsState;
 
-/** Draws the number of a page in the middle of its bottom margin. The first page shows no number. */
+/**
+ * Draws the number of a page in its bottom margin, as low as a printer can reach. Ask
+ * {@link songscribe.layout.PageNumbering} first whether the page shows its number.
+ */
 public final class PageNumberRenderer {
 
     private PageNumberRenderer() {
@@ -43,19 +46,14 @@ public final class PageNumberRenderer {
      * @param g2 has no staff-space transform: its unit is an output pixel of {@code scale}
      */
     public static void render(int pageIndex, Rectangle2D page, Graphics2D g2, OutputScale scale) {
-        if (pageIndex == 0) {
-            return;
-        }
-
         var text = String.valueOf(PageModel.pageNumber(pageIndex));
         var documentFont = PageFont.PAGE_NUMBER.font();
         var inkDocPx = TextMeasurement.inkBounds(text, documentFont);
         var pxPerSs = scale.pxPerSs();
         var leftFromCenterSs = -DocumentScale.pxToSs(inkDocPx.width() / 2 + inkDocPx.leftBearing());
-        var baselineFromInkCenterSs =
-            DocumentScale.pxToSs((inkDocPx.aboveBaseline() - inkDocPx.belowBaseline()) / 2);
-        var marginCenterSs =
-            page.getHeight() / pxPerSs - DocumentScale.toSs(PageModel.getVerticalMargin()).value() / 2;
+        var baselineFromPageBottomSs = -DocumentScale.pxToSs(
+            PageModel.getPrintableMargin().value() + inkDocPx.belowBaseline());
+        var baselineSs = page.getHeight() / pxPerSs + baselineFromPageBottomSs;
 
         try (var _ = GraphicsState.save(g2)) {
             g2.setColor(ScoreColors.ELEMENT_COLOR);
@@ -63,7 +61,7 @@ public final class PageNumberRenderer {
             g2.drawString(
                 text,
                 (float) (page.getCenterX() + leftFromCenterSs * pxPerSs),
-                (float) (page.getY() + scale.textPosition(new Ss(marginCenterSs + baselineFromInkCenterSs))));
+                (float) (page.getY() + scale.textPosition(new Ss(baselineSs))));
         }
     }
 }

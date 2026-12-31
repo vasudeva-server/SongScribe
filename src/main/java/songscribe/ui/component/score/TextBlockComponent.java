@@ -24,7 +24,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.util.List;
 
-import songscribe.layout.MeasuredText;
+import songscribe.layout.ScorePages.Content;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.MeasuredTextRenderer;
 
@@ -35,7 +35,7 @@ import songscribe.ui.renderer.MeasuredTextRenderer;
 class TextBlockComponent extends ScoreComponent {
 
     /** @param topLeftViewPx in the coordinates of the component */
-    record PlacedPart(MeasuredText text, Point2D.Double topLeftViewPx) {}
+    record PlacedPart(Content.Text text, Point2D.Double topLeftViewPx) {}
 
     private List<PlacedPart> parts = List.of();
 

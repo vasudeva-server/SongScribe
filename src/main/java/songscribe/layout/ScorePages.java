@@ -28,6 +28,7 @@ import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 
 /**
@@ -48,6 +49,7 @@ public final class ScorePages {
      * @param title has no lines when the song has no title
      * @param subtitle has no lines when the song has no subtitle
      * @param textBlocks no entry for a kind that the song has no text for
+     * @param lineWidth must fit the page size
      */
     public record Input(
         List<LayoutResult> lines,
@@ -56,7 +58,8 @@ public final class ScorePages {
         ScoreTextBlock subtitle,
         Map<TextBlockKind, ScoreTextBlock> textBlocks,
         Ss lineWidth,
-        PageModel.Size pageSize
+        PageModel.Size pageSize,
+        PageNumbering pageNumbering
     ) {
 
         public Input {
@@ -86,12 +89,44 @@ public final class ScorePages {
         }
     }
 
+    /** The sides of the printable area, from the left edge of the content area. */
+    private record PrintableSpan(double leftSs, double rightSs) {
+
+        /** Absorbs the rounding of a sum. */
+        private static final double FIT_TOLERANCE_SS = 1e-6;
+
+        private static PrintableSpan of(Input input) {
+            var lineWidth = input.lineWidth();
+            var horizontalMargin = PageModel.getHorizontalMargin(input.pageSize(), lineWidth);
+            var outsideContentSs = DocumentScale.toSs(horizontalMargin).value()
+                - DocumentScale.toSs(PageModel.getPrintableMargin()).value();
+
+            return new PrintableSpan(-outsideContentSs, lineWidth.value() + outsideContentSs);
+        }
+
+        /**
+         * @return the place nearest to {@code left} where the whole width is in the span, or the left
+         *     side of the span when the width is greater than that of the span
+         */
+        private Ss movedInside(Ss left, Ss width) {
+            return new Ss(Math.max(leftSs, Math.min(left.value(), rightSs - width.value())));
+        }
+
+        private ContentFit fitOf(MeasuredText text, Ss left) {
+            var isInside = left.value() >= leftSs - FIT_TOLERANCE_SS
+                && left.value() + text.width().value() <= rightSs + FIT_TOLERANCE_SS;
+
+            return isInside ? text.contentFit() : ContentFit.CUT;
+        }
+    }
+
     /** What stands at a placement. */
     public sealed interface Content {
 
         record StaffLine(LayoutResult layout) implements Content {}
 
-        record Text(MeasuredText text) implements Content {}
+        /** @param fit of the whole text, also when this is one part of a text that breaks */
+        record Text(MeasuredText text, ContentFit fit) implements Content {}
     }
 
     /**
@@ -137,17 +172,24 @@ public final class ScorePages {
             toPaginatorBlocks(pinnedBlocks)));
 
         pageCount = pagination.pageCount();
-        title = placeTitle(titleBlock, new Ss(titleTopSs), input.lineWidth());
-        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), input.lineWidth());
+        title = placeTitle(titleBlock, new Ss(titleTopSs), input);
+        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), input);
         lines = placeLines(input, pagination.lines());
 
         // The blocks that flow share one left edge, also when they stand on different pages.
         var widestFlowSs = flowBlocks.stream().mapToDouble(block -> block.width().value()).max().orElse(0);
         var placements = new EnumMap<TextBlockKind, List<Placement<Content.Text>>>(TextBlockKind.class);
+        var span = PrintableSpan.of(input);
         placements.putAll(placeBlocks(
-            flowBlocks, pagination.flowBlocks(), block -> leftOf(block, new Ss(widestFlowSs), input)));
+            flowBlocks,
+            pagination.flowBlocks(),
+            block -> leftOf(block.block(), new Ss(widestFlowSs), input),
+            span));
         placements.putAll(placeBlocks(
-            pinnedBlocks, pagination.pinnedBlocks(), block -> leftOf(block, block.width(), input)));
+            pinnedBlocks,
+            pagination.pinnedBlocks(),
+            block -> leftOf(block.block(), block.width(), input),
+            span));
         textBlocks = Map.copyOf(placements);
     }
 
@@ -159,22 +201,29 @@ public final class ScorePages {
         return blocks.stream().map(block -> block.block().toPaginatorBlock()).toList();
     }
 
-    private static Ss leftOf(PresentBlock block, Ss centeredWidth, Input input) {
-        return block.block().centering().left(input.lineWidth(), centeredWidth);
+    private static Ss leftOf(ScoreTextBlock block, Ss centeredWidth, Input input) {
+        var left = block.centering().left(input.lineWidth(), centeredWidth);
+
+        return PrintableSpan.of(input).movedInside(left, centeredWidth);
     }
 
-    private static List<Placement<Content.Text>> placeTitle(ScoreTextBlock block, Ss top, Ss lineWidth) {
+    private static List<Placement<Content.Text>> placeTitle(ScoreTextBlock block, Ss top, Input input) {
         var text = block.text();
 
         if (text.lines().isEmpty()) {
             return List.of();
         }
 
-        return List.of(placeText(0, block.centering().left(lineWidth, text.width()), top, text));
+        var left = leftOf(block, text.width(), input);
+        var fit = PrintableSpan.of(input).fitOf(text, left);
+
+        return List.of(placeText(0, left, top, new Content.Text(text, fit)));
     }
 
-    private static Placement<Content.Text> placeText(int pageIndex, Ss left, Ss top, MeasuredText text) {
-        return new Placement<>(pageIndex, left, top, text.width(), text.height(), new Content.Text(text));
+    private static Placement<Content.Text> placeText(int pageIndex, Ss left, Ss top, Content.Text content) {
+        var text = content.text();
+
+        return new Placement<>(pageIndex, left, top, text.width(), text.height(), content);
     }
 
     private static List<Placement<Content.StaffLine>> placeLines(
@@ -199,20 +248,23 @@ public final class ScorePages {
     private static Map<TextBlockKind, List<Placement<Content.Text>>> placeBlocks(
         List<PresentBlock> blocks,
         List<List<Paginator.Part>> partsOfEachBlock,
-        Function<PresentBlock, Ss> leftOfBlock
+        Function<PresentBlock, Ss> leftOfBlock,
+        PrintableSpan span
     ) {
         var placements = new EnumMap<TextBlockKind, List<Placement<Content.Text>>>(TextBlockKind.class);
 
         for (var i = 0; i < blocks.size(); i++) {
             var block = blocks.get(i);
             var left = leftOfBlock.apply(block);
+            var wholeText = block.block().text();
+            var fit = span.fitOf(wholeText, left);
             var parts = partsOfEachBlock.get(i)
                 .stream()
                 .map(part -> {
                     var rows = part.rows();
-                    var text = block.block().text().part(rows.first(), rows.end());
+                    var text = wholeText.part(rows.first(), rows.end());
 
-                    return placeText(part.pageIndex(), left, part.top(), text);
+                    return placeText(part.pageIndex(), left, part.top(), new Content.Text(text, fit));
                 })
                 .toList();
             placements.put(block.kind(), parts);
@@ -232,6 +284,10 @@ public final class ScorePages {
 
     public PageModel.Size pageSize() {
         return input.pageSize();
+    }
+
+    public PageNumbering pageNumbering() {
+        return input.pageNumbering();
     }
 
     /** The width of the content area of every page. */
@@ -281,9 +337,10 @@ public final class ScorePages {
 
     public ContentFit contentFit() {
         var isAnyLineCut = input.lines().stream().anyMatch(LayoutResult::overflowsStaffWidth);
-        var isAnyTitleCut = Stream.of(input.title(), input.subtitle())
-            .anyMatch(block -> block.text().hasOmittedLines());
+        var isAnyTextCut = Stream.concat(Stream.of(title, subtitle), textBlocks.values().stream())
+            .flatMap(List::stream)
+            .anyMatch(placement -> placement.content().fit() == ContentFit.CUT);
 
-        return isAnyLineCut || isAnyTitleCut ? ContentFit.CUT : ContentFit.FITS;
+        return isAnyLineCut || isAnyTextCut ? ContentFit.CUT : ContentFit.FITS;
     }
 }

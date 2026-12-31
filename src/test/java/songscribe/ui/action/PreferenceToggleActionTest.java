@@ -40,14 +40,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PreferenceToggleActionTest extends UnitTest {
 
     private static final PrefsKey<Boolean> KEY = PrefsKey.LOOP_PLAYBACK;
-    private static final int ICON_SIZE = 20;
 
-    private static final PreferenceToggleAction.Definition DEFINITION = new PreferenceToggleAction.Definition(
-        "Toggle",
-        new ActionPresentation.Icon.Glyph("\uF358", ICON_SIZE),
-        "toggle",
-        KEY,
-        "A toggle");
+    private static final ActionPresentation PRESENTATION =
+        ActionPresentation.named("Toggle").withCommand("toggle");
 
     private MainFrame frame;
     private boolean storedBefore;
@@ -76,7 +71,18 @@ class PreferenceToggleActionTest extends UnitTest {
     private PreferenceToggleAction newAction() {
         var context = new ActionContext(frame, messageCenter);
 
-        return new PreferenceToggleAction(context, DEFINITION, AvailabilityRules.DEFAULT);
+        return new PreferenceToggleAction(context, PRESENTATION, KEY, AvailabilityRules.DEFAULT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testTheActionFollowsAChangeOfThePreference(boolean stored) {
+        Prefs.put(KEY, !stored);
+        var action = newAction();
+
+        Prefs.put(KEY, stored);
+
+        assertThat(action.isSelected()).isEqualTo(stored);
     }
 
     private record ChangeCase(String description, BiConsumer<PreferenceToggleAction, Boolean> change, boolean selected) {
