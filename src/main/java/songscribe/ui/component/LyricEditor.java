@@ -403,7 +403,7 @@ public final class LyricEditor extends BaseTextField {
 
         try {
             RenderingQuality.apply(g2);
-            g2.scale(viewScale.viewPxPerSs(), viewScale.viewPxPerSs());
+            g2.scale(viewScale.pxPerSs(), viewScale.pxPerSs());
             LyricTextRenderer.drawLineStartMark(g2, mark);
         } finally {
             g2.dispose();

@@ -332,7 +332,7 @@ public final class LayoutResult {
      *     ({@link songscribe.dom.StaffElementRun#isBarOfLineStartAt}).
      */
     public @Nullable Double lyricLineBarIconCenterXSs(int index) {
-        var line = lineColumns().line();
+        var line = line();
 
         if (!line.isBarOfLineStartAt(index)) {
             return null;
