@@ -37,9 +37,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A lint mark's tooltip, selected in the Messages panel or hovered, shows at the mark's item on the
- * screen. The placement rule's cases are unit-tested in {@code LintToolTipPlacementTest}.
+ * screen. A hover shows the same tooltip on every kind of mark: the heading and the description of
+ * the finding, in the look of the theme's tooltips. The placement rule's cases are unit-tested in
+ * {@code LintToolTipPlacementTest}.
  */
-class LintToolTipPositionTest extends E2ETest {
+class LintToolTipTest extends E2ETest {
 
     private static final int LINE = ScoreDriver.FIRST_LINE;
 
@@ -78,14 +80,19 @@ class LintToolTipPositionTest extends E2ETest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Kind.class)
-    void testAHoverShowsTheToolTipBelowTheItem(Kind kind) {
+    void testAHoverShowsTheStandardToolTipOfTheFindingBelowTheItem(Kind kind) {
         load();
-        var item = itemOnScreen(panel.lintRowOf(kind.matches));
+        var row = panel.lintRowOf(kind.matches);
+        var item = itemOnScreen(row);
 
         score.enterSelectMode();
         panel.hoverUntilAToolTipShows(centerOf(item));
 
         assertBelow(item);
+        assertThat(panel.showingToolTipText())
+            .as("the tooltip has the heading and the description of the finding")
+            .isEqualTo(MessagesPanelDriver.toolTipTextOf(panel.findingOfRow(row)));
+        panel.assertTheShowingToolTipLooksStandard();
     }
 
     @Test

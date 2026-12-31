@@ -66,6 +66,7 @@ import songscribe.util.SealedTypes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.SongFactory.EMPTY_LINE;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
@@ -83,7 +84,6 @@ import static songscribe.layout.LayoutEngine.displaced;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.layOut;
-import static songscribe.NullGuards.assertNonNull;
 
 class DisplacedLayoutTest extends UnitTest {
 
@@ -402,6 +402,34 @@ class DisplacedLayoutTest extends UnitTest {
             .as("the right edge")
             .isCloseTo(
                 committedLayout.xSs() + committedLayout.widthSs() + testCase.rightShiftSs(), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songscribe.layout.LineLayouts#linesClosedByABar")
+    void testAPinnedBarAndItsAnnotationKeepTheirPlaceWhileTheNoteBeforeThemMoves(LineLayouts.ClosedLine closedLine) {
+        var line = closedLine.fitting();
+        var annotation = new AnnotationAttachment(Annotation.of("dolce"));
+        line.getSong().withModification(
+            () -> line.write(
+                LineLayouts.lastElementOf(line),
+                new ElementWrite.PutAttachment(annotation)
+            ));
+        var note = line.getElement(0);
+        var bar = LineLayouts.lastElementOf(line);
+        var committed = layOut(line);
+
+        var displaced = displaced(committed, committed.displacementFrom(0, SHIFT_SS));
+
+        assertThat(displaced.getElementXSs(note))
+            .as("the note moves right")
+            .isCloseTo(committed.getElementXSs(note) + SHIFT_SS, within(TOLERANCE_SS));
+        assertThat(displaced.getElementXSs(bar)).as("the bar")
+            .isEqualTo(committed.getElementXSs(bar));
+        assertSamePlace(
+            "the annotation of the bar",
+            displaced.decorationLayouts().requireDecorationLayout(annotation),
+            committed.decorationLayouts().requireDecorationLayout(annotation)
+        );
     }
 
     @Test

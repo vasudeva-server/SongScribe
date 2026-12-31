@@ -20,8 +20,10 @@
 
 package songscribe.e2e;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -314,6 +316,26 @@ final class MessagesPanelDriver {
 
     String showingToolTipText() {
         return AppDriver.readOnEventThread(theShowingToolTip()::getTipText);
+    }
+
+    /** Fails unless one tooltip shows, in the font and the colors that the theme gives a tooltip. */
+    void assertTheShowingToolTipLooksStandard() {
+        var toolTip = theShowingToolTip();
+        var look = AppDriver.readOnEventThread(() -> ToolTipLook.of(toolTip));
+        var standardLook = AppDriver.readOnEventThread(() -> ToolTipLook.of(new JToolTip()));
+
+        assertThat(look).as("the look of the tooltip").isEqualTo(standardLook);
+    }
+
+    private record ToolTipLook(Font font, Color background, Color foreground) {
+
+        static ToolTipLook of(JToolTip toolTip) {
+            return new ToolTipLook(
+                toolTip.getFont(),
+                toolTip.getBackground(),
+                toolTip.getForeground()
+            );
+        }
     }
 
     void assertNoToolTipShows(String when) {

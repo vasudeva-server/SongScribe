@@ -56,10 +56,10 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.containsColor;
 import static songscribe.e2e.PixelCapture.samePixels;
-import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Messages panel, what it lists and what a lint finding does in the score and to the window.
@@ -322,22 +322,6 @@ class MessagesPanelTest extends E2ETest {
         panel.clickRow(changeRow);
         assertThat(panel.selectedRows()).as("the change row is selected").containsExactly(changeRow);
         panel.assertNoToolTipShows("after a change row is selected");
-    }
-
-    @Test
-    void testAHoverToolTipShowsTheTextOfTheRowsToolTip() {
-        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
-        panel.showMessagesPanel();
-
-        panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
-        var calloutText = panel.showingToolTipText();
-        panel.movePointerOutOfTheList();
-
-        score.enterSelectMode();
-        panel.hoverUntilAToolTipShows(score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT)));
-
-        assertThat(panel.showingToolTipText()).as("a hover on the repeat shows what its row's tooltip shows")
-            .isEqualTo(calloutText);
     }
 
     @Test
