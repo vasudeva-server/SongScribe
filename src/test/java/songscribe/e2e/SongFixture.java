@@ -252,7 +252,8 @@ enum SongFixture {
 
     /**
      * Two quarter notes on one line, the first with a syllable so wide that the line overflows, so
-     * no edit that adds ink to the line fits. A load shows the overflow warning.
+     * no edit that adds ink to the line fits. A load shows the overflow warning. Each note has a
+     * syllable, so the song has no lint finding.
      */
     OVERFULL_LINE("overfull-line", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
@@ -318,6 +319,12 @@ enum SongFixture {
         Place.FIRST_NOTE, onFirstLine(0),
         Place.MARKED_NOTE, onFirstLine(1))),
 
+    /**
+     * One note with a lyric, and every text below the staves: three lines of lyrics, Bangla lyrics, a
+     * translation and three footnotes. The lyrics font has size 18.
+     */
+    TEXT_BLOCKS("text-blocks", Map.of()),
+
     /** Three lines with no element, so nothing but the minimum distance keeps the staves apart. */
     THREE_EMPTY_LINES("three-empty-lines", Map.of()),
 
@@ -357,6 +364,18 @@ enum SongFixture {
         Place.TRILL_NOTE, onSecondLine(2),
         Place.ENDING_NOTE, onThirdLine(1))),
 
+    /**
+     * One line of two notes, the second with an annotation that the user moved so far up that the
+     * staff stands just above the bottom edge of the first page of Letter size.
+     */
+    STAFF_NEAR_PAGE_BOTTOM("staff-near-page-bottom", Map.of()),
+
+    /**
+     * One note with a syllable, so the song has no lint finding; the title is too long for the lines
+     * that a title can have.
+     */
+    TITLE_THAT_DOES_NOT_FIT("title-that-does-not-fit", Map.of(Place.FIRST_NOTE, onFirstLine(0))),
+
     /** Three notes; the title font is one that no system has. */
     TITLE_FONT_NOT_INSTALLED("title-font-not-installed", Map.of()),
 
@@ -374,6 +393,9 @@ enum SongFixture {
         Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
         Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0),
         Place.SECOND_NOTE_OF_SECOND_LINE, onSecondLine(1))),
+
+    /** Two notes on each line, with the lines on two pages at every page size. */
+    TWO_PAGES("two-pages", Map.of()),
 
     /** Two notes, tied. */
     TWO_TIED_NOTES("two-tied-notes", Map.of(

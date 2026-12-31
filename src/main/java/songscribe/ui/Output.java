@@ -21,16 +21,20 @@ package songscribe.ui;
 
 import java.awt.Component;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
+import songscribe.layout.ContentFit;
 import songscribe.lint.LintReport;
 
 /**
  * A way the song leaves the editor. While the song has a lint finding, a save needs the user's
- * consent, and every other output is refused.
+ * consent, and every other output is refused. While the pages of the song cut some of it, a print is
+ * refused and a save is not.
  */
 public enum Output {
 
-    SAVE(new AlertKeys(Strings.ALERT_TITLE_SAVE, Strings.ALERT_OUTPUT_PRINT_OR_EXPORT)) {
+    SAVE(new AlertKeys(Strings.ALERT_TITLE_SAVE, Strings.ALERT_OUTPUT_PRINT_OR_EXPORT, null)) {
         @Override
         boolean confirmWithFindings(Component parent) {
             var choice = OptionDialogs.Choice.actionOrCancel(new OptionDialogs.ActionOrCancel(
@@ -44,15 +48,19 @@ public enum Output {
         }
     },
 
-    PRINT(new AlertKeys(Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT));
+    PRINT(new AlertKeys(
+        Strings.ALERT_TITLE_PRINT, Strings.ALERT_OUTPUT_PRINT, Strings.ALERT_PRINT_CONTENT_DOES_NOT_FIT));
 
     /**
-     * The texts of the alert about a song with errors.
+     * The texts of the alerts that stand between the song and this output.
      *
      * @param blockedOutput what the user cannot do until the errors are fixed, as a verb that
      *                      completes the sentence of the alert
+     * @param cutContent    why the output is refused while the pages cut some of the song;
+     *                      {@code null} when cut content does not block it
      */
-    private record AlertKeys(Strings.PlainKey title, Strings.PlainKey blockedOutput) {
+    private record AlertKeys(
+        Strings.PlainKey title, Strings.PlainKey blockedOutput, Strings.@Nullable PlainKey cutContent) {
     }
 
     private final AlertKeys alertKeys;
@@ -62,13 +70,27 @@ public enum Output {
     }
 
     /**
-     * No lyric editor is open, because its text is not in the song that {@code lintReport} judges.
+     * No lyric editor is open, because its text is not in the song that {@code lintReport} and
+     * {@code contentFit} judge.
+     * <p>
+     * A song with lint findings shows only the alert about them, also when its content is cut.
      * <p>
      * When this returns {@code false}, the user was already told why, so the caller shows
      * nothing more.
      */
-    public boolean confirm(Component parent, LintReport lintReport) {
-        return lintReport.isEmpty() || confirmWithFindings(parent);
+    public boolean confirm(Component parent, LintReport lintReport, ContentFit contentFit) {
+        if (!lintReport.isEmpty()) {
+            return confirmWithFindings(parent);
+        }
+
+        var cutContent = alertKeys.cutContent();
+
+        if (contentFit == ContentFit.CUT && cutContent != null) {
+            OptionDialogs.showWarningMessage(parent, alertKeys.title(), LocalizedMessage.of(cutContent));
+            return false;
+        }
+
+        return true;
     }
 
     boolean confirmWithFindings(Component parent) {

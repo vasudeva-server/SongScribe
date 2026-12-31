@@ -20,109 +20,173 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
-import songscribe.dom.Ss;
+import songscribe.error.RuntimeError;
+import songscribe.layout.PageModel;
+import songscribe.layout.ScorePages;
+import songscribe.layout.ScoreTextBlock;
+import songscribe.layout.TextBlockKind;
 import songscribe.message.MessageCenter;
+import songscribe.ui.ViewScale;
+import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
-/** The content of a score, from the title to the footnotes. */
+/**
+ * The content of a score, from the title to the copyright line, on the pages of the song.
+ * <p>
+ * Ask {@link #pages} about the song as it is now, and {@link #shownPageStack} about what is on the
+ * screen. They differ between an edit and the next validation, when the components still have the bounds
+ * of the shown pages.
+ * <p>
+ * It measures the text above and below the staves only in {@link #songDidChange},
+ * {@link #fontsDidChange}, {@link #titlesDidChange}, {@link #lyricsDidChange} and
+ * {@link #footnotesDidChange}, so a change of that text shows only after one of these calls.
+ */
 public class MainPanel extends JPanel {
-
-    private static final Ss SCORE_MARGIN_TOP_SS = new Ss(1.5);
-
-    private final TitleComponent titleComponent;
-
-    private final TitleComponent subtitleComponent;
-
-    private final StaffPanel staffPanel;
-
-    private final LyricBlocksComponent lyricBlocksComponent;
-
-    private final FootnotesComponent footnotesComponent;
 
     private final ScoreView scoreView;
 
+    private final LineComponents lineComponents;
+
+    private final Map<TitleKind, TitleComponent> titleComponents = new EnumMap<>(TitleKind.class);
+
+    private final Map<TextBlockKind, TextBlockComponent> textBlockComponents =
+        new EnumMap<>(TextBlockKind.class);
+
+    private ScoreTextBlock title;
+
+    private ScoreTextBlock subtitle;
+
+    /** No entry for a kind that the song has no text for. */
+    private final Map<TextBlockKind, ScoreTextBlock> textBlocks = new EnumMap<>(TextBlockKind.class);
+
+    /** Null before the first ask. */
+    private @Nullable ScorePages heldPages = null;
+
+    private PageStack shownPageStack;
+
     public MainPanel(ScoreView scoreView, MessageCenter messageCenter) {
         this.scoreView = scoreView;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new ScorePagesLayout(this));
         setOpaque(false);
 
-        // The title and subtitle size to their text and must be centered on the page.
-        // BoxLayout aligns children relative to each other, so a single centered child
-        // among left-aligned siblings would be misaligned rather than centered — every
-        // child in this stack shares the same alignment.
-        titleComponent = new TitleComponent(scoreView, TitleKind.TITLE);
-        titleComponent.setAlignmentX(CENTER_ALIGNMENT);
+        lineComponents = new LineComponents(scoreView, this, messageCenter);
 
-        subtitleComponent = new TitleComponent(scoreView, TitleKind.SUBTITLE);
-        subtitleComponent.setAlignmentX(CENTER_ALIGNMENT);
-
-        staffPanel = new StaffPanel(scoreView, messageCenter);
-        staffPanel.setAlignmentX(CENTER_ALIGNMENT);
-
-        lyricBlocksComponent = new LyricBlocksComponent(scoreView);
-        lyricBlocksComponent.setAlignmentX(CENTER_ALIGNMENT);
-
-        footnotesComponent = new FootnotesComponent(scoreView);
-        footnotesComponent.setAlignmentX(CENTER_ALIGNMENT);
-
-        add(titleComponent);
-        add(subtitleComponent);
-        var scoreMarginTop = new ScoreMarginStrut();
-        scoreMarginTop.setAlignmentX(CENTER_ALIGNMENT);
-
-        add(scoreMarginTop);
-        add(staffPanel);
-        add(lyricBlocksComponent);
-        add(footnotesComponent);
-    }
-
-    private int scoreMarginTopViewPx() {
-        return scoreView.getViewScale().toViewPx(SCORE_MARGIN_TOP_SS).positionPx();
-    }
-
-    /**
-     * Reports its height on demand, not fixed at construction like {@link Box#createVerticalStrut}:
-     * the height is zoom-dependent, and a fixed strut shifted the score block vertically.
-     */
-    private final class ScoreMarginStrut extends JComponent {
-
-        @Override
-        public Dimension getPreferredSize() {
-            return new Dimension(0, scoreMarginTopViewPx());
+        for (var kind : TitleKind.values()) {
+            var component = new TitleComponent(scoreView, kind);
+            titleComponents.put(kind, component);
+            add(component);
         }
 
-        @Override
-        public Dimension getMinimumSize() {
-            return getPreferredSize();
+        for (var kind : TextBlockKind.values()) {
+            var component = new TextBlockComponent(scoreView, ComponentNames.textBlock(kind));
+            textBlockComponents.put(kind, component);
+            add(component);
         }
 
-        @Override
-        public Dimension getMaximumSize() {
-            return getPreferredSize();
+        measureTitles();
+        measureTextBlocks(TextBlockKind.values());
+        shownPageStack = new PageStack(1, PageModel.getSize(), scoreView.getViewScale());
+    }
+
+    /** The bounds of a text component can reach into those of a line. */
+    @Override
+    public boolean isOptimizedDrawingEnabled() {
+        return false;
+    }
+
+    /** The pages of the song as it is now, which can differ from the pages on the screen. */
+    public ScorePages pages() {
+        // The lines come first, because a line that is laid out here takes the current metrics.
+        var lines = lineComponents.layOutLines();
+        var input = new ScorePages.Input(
+            lines,
+            scoreView.getLyricFontMetrics(),
+            title,
+            subtitle,
+            textBlocks,
+            scoreView.getSong().getLineWidthSs(),
+            PageModel.getSize());
+        var held = heldPages;
+
+        // Do not tie the held pages to invalidateLayout: a container that is already invalid gets no
+        // further invalidateLayout call, so pages built between two edits would stay. A layout and a
+        // measured text are replaced and never mutated, and have no equality but identity, so equal
+        // inputs are the same inputs.
+        if (held != null && held.areOf(input)) {
+            return held;
+        }
+
+        var pages = ScorePages.of(input);
+        heldPages = pages;
+
+        return pages;
+    }
+
+    /** Where {@link #pages} go on the screen at the current zoom, which the next validation shows. */
+    public PageStack pageStack() {
+        var pages = pages();
+
+        return new PageStack(pages.pageCount(), pages.pageSize(), viewScale());
+    }
+
+    /** The pages that are on the screen. It is one page before the first layout. */
+    public PageStack shownPageStack() {
+        return shownPageStack;
+    }
+
+    void setShownPageStack(PageStack shownPageStack) {
+        this.shownPageStack = shownPageStack;
+        scoreView.requestPageStatusRead();
+    }
+
+    ViewScale viewScale() {
+        return scoreView.getViewScale();
+    }
+
+    Map<TitleKind, TitleComponent> titleComponents() {
+        return Collections.unmodifiableMap(titleComponents);
+    }
+
+    Map<TextBlockKind, TextBlockComponent> textBlockComponents() {
+        return Collections.unmodifiableMap(textBlockComponents);
+    }
+
+    private void measureTitles() {
+        var song = scoreView.getSong();
+        title = TitleKind.TITLE.block(song);
+        subtitle = TitleKind.SUBTITLE.block(song);
+    }
+
+    private void measureTextBlocks(TextBlockKind... kinds) {
+        var song = scoreView.getSong();
+
+        for (var kind : kinds) {
+            var block = kind.block(song);
+
+            if (block == null) {
+                textBlocks.remove(kind);
+            } else {
+                textBlocks.put(kind, block);
+            }
         }
     }
 
     /** Call after the score view installs a new song. */
     public void songDidChange() {
-        staffPanel.rebuildLineComponents();
-        titleComponent.invalidate();
-        subtitleComponent.invalidate();
-        lyricBlocksComponent.invalidate();
-        footnotesComponent.invalidate();
-        revalidate();
-        repaint();
+        measureTitles();
+        measureTextBlocks(TextBlockKind.values());
+        lineComponents.rebuildLineComponents();
     }
 
     /** The staff lines are not included: call {@link #invalidateLineLayouts()} for them. */
@@ -133,50 +197,67 @@ public class MainPanel extends JPanel {
     }
 
     public void titlesDidChange() {
-        titleComponent.contentDidChange();
-        subtitleComponent.contentDidChange();
+        measureTitles();
+        revalidate();
     }
 
     public void footnotesDidChange() {
-        footnotesComponent.contentDidChange();
+        measureTextBlocks(TextBlockKind.FOOTNOTES);
+        revalidate();
     }
 
+    /**
+     * On the screen only. The copyright line keeps its place in {@link #pages} while it is hidden, because
+     * a print always has it and its pages must be those on the screen.
+     */
+    public void setCopyrightVisible(boolean visible) {
+        var component = textBlockComponents.get(TextBlockKind.COPYRIGHT);
+
+        if (component == null) {
+            throw RuntimeError.exit("no component for the copyright line");
+        }
+
+        component.setVisible(visible);
+    }
+
+    /** The lyrics below the staves and their translation, with its header. */
     public void lyricsDidChange() {
-        lyricBlocksComponent.contentDidChange();
+        measureTextBlocks(TextBlockKind.UNDER_LYRICS, TextBlockKind.BANGLA, TextBlockKind.TRANSLATION);
+        revalidate();
     }
 
     /** Call after the song gains or loses a line. */
     public void rebuildLineComponents() {
-        staffPanel.rebuildLineComponents();
+        lineComponents.rebuildLineComponents();
     }
 
     public void invalidateLineLayouts() {
-        staffPanel.invalidateLineLayouts();
+        lineComponents.invalidateLineLayouts();
     }
 
     public void invalidateLineLayouts(Set<Line> lines) {
-        staffPanel.invalidateLineLayouts(lines);
+        lineComponents.invalidateLineLayouts(lines);
     }
 
     public void invalidateFirstLineLayout() {
-        staffPanel.invalidateFirstLineLayout();
+        lineComponents.invalidateFirstLineLayout();
     }
 
     /**
      * @param playing the note that plays, or null when no note plays
      */
     public void setPlayingNote(LineHighlights.@Nullable Playing playing) {
-        staffPanel.setPlayingNote(playing);
+        lineComponents.setPlayingNote(playing);
     }
 
     /**
      * @return null when no component was built for the line, as for a line that left the song
      */
     public @Nullable LineComponent findLineComponent(Line line) {
-        return staffPanel.findLineComponent(line);
+        return lineComponents.findLineComponent(line);
     }
 
     List<LineComponent> getLineComponents() {
-        return staffPanel.getLineComponents();
+        return lineComponents.getLineComponents();
     }
 }

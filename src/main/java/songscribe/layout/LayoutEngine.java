@@ -86,7 +86,7 @@ public class LayoutEngine {
      */
     public static LayoutResult displaced(LayoutResult committed, ColumnDisplacement displacement) {
         return holdingBeamDirections(
-            committed.lineColumns().line(),
+            committed.line(),
             () -> displacedHoldingBeamDirections(committed, displacement));
     }
 

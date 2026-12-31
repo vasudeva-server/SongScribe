@@ -56,6 +56,7 @@ import songscribe.layout.LyricConnectorLayout.AnchorSyllable;
 import songscribe.layout.LyricConnectorLayout.OnEarlierLine;
 import songscribe.layout.LyricConnectorLayout.OnThisLine;
 import songscribe.lint.LintReport;
+import songscribe.ui.renderer.LineHighlights.PendingGrace;
 import songscribe.ui.renderer.LineHighlights.PendingReplacement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -502,6 +503,28 @@ class LineHighlightsTest extends UnitTest {
         assertThat(mark.color().apply(highlights)).isEqualTo(ScoreColors.getSelectionColor());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("marksOfTheFirstNote")
+    void testAPendingCancelColorsTheNoteAndNoMarkOfItUnlessTheNoteIsSelected(MarkCase testCase) {
+        var song = testCase.song().get();
+        var line = song.getLine(FIRST_LINE);
+        var mark = testCase.mark().apply(line);
+        var pendingCancel = new PendingGrace.Cancel(line.noteAt(0));
+        var unselected = builderOf(song, FIRST_LINE, SelectionProvider.NONE).setPendingGrace(pendingCancel).build();
+
+        assertThat(unselected.elementHighlight(0)).isEqualTo(ScoreColors.PENDING_CANCEL_COLOR);
+        assertThat(unselected.elementHighlight(1)).as("the next note").isNull();
+        assertThat(mark.color().apply(unselected)).as("the mark").isEqualTo(ScoreColors.ELEMENT_COLOR);
+
+        var selection = mock(SelectionProvider.class);
+        when(selection.isElementSelected(0, line)).thenReturn(true);
+        var selected = builderOf(song, FIRST_LINE, selection).setPendingGrace(pendingCancel).build();
+
+        assertThat(selected.elementHighlight(0))
+            .as("the note while it is selected")
+            .isEqualTo(ScoreColors.getSelectionColor());
+    }
+
     /**
      * A beam of quavers that fills the first of two lines, under a selection or a pointer.
      *
@@ -644,7 +667,7 @@ class LineHighlightsTest extends UnitTest {
     }
 
     private static LineHighlights highlightsOf(Song song, int lineIndex, Place playingNote) {
-        return highlightsOf(song, lineIndex, playingNote, mock(SelectionProvider.class));
+        return highlightsOf(song, lineIndex, playingNote, SelectionProvider.NONE);
     }
 
     private static LineHighlights highlightsOf(
@@ -654,7 +677,7 @@ class LineHighlightsTest extends UnitTest {
     }
 
     private static LineHighlights.Builder builderOf(Song song, int lineIndex, SelectionProvider selection) {
-        return LineHighlights.builder(song.getLine(lineIndex), lineIndex, mock(LintReport.class), selection);
+        return LineHighlights.builder(song.getLine(lineIndex), lineIndex, LintReport.EMPTY, selection);
     }
 
     private static SelectionProvider selectionOf(Mark mark, Line line) {

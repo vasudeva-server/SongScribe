@@ -67,6 +67,19 @@ public final class PageModel {
             return DocumentScale.inchesToDocPx(heightInches);
         }
 
+        public double widthInches() {
+            return widthInches;
+        }
+
+        public double heightInches() {
+            return heightInches;
+        }
+
+        /** The height of the page between its vertical margins. */
+        public Ss contentHeight() {
+            return DocumentScale.inchesToSs(heightInches - 2 * VERTICAL_MARGIN_INCHES);
+        }
+
         /** The width of a new song's line. It fits every page size. */
         public LineWidth defaultLineWidth() {
             return new LineWidth(DocumentScale.inchesToSs(
@@ -90,11 +103,19 @@ public final class PageModel {
     }
 
     /**
-     * @param lineWidth must fit every page size ({@link #fitsEveryPageSize}); a wider line gives a
-     *     negative margin
+     * The number by which the user knows a page, on the screen and on paper.
+     *
+     * @param pageIndex counts from 0
      */
-    public static DocPx getHorizontalMargin(Ss lineWidth) {
-        return DocumentScale.inchesToDocPx((getSize().widthInches - DocumentScale.ssToInches(lineWidth)) / 2);
+    public static int pageNumber(int pageIndex) {
+        return pageIndex + 1;
+    }
+
+    /**
+     * @param lineWidth must fit the page size; a wider line gives a negative margin
+     */
+    public static DocPx getHorizontalMargin(Size size, Ss lineWidth) {
+        return DocumentScale.inchesToDocPx((size.widthInches - DocumentScale.ssToInches(lineWidth)) / 2);
     }
 
     /**

@@ -75,24 +75,23 @@ public final class LyricTextRenderer {
             return;
         }
 
-        var viewScale = invariants.viewScale();
-        var viewPxPerSs = viewScale.viewPxPerSs();
-        var yViewPx = viewScale.toViewPx(new Ss(layoutResult.lyricBaselineYSsInLine())).positionPx();
+        var scale = invariants.scale();
+        var pxPerSs = scale.pxPerSs();
+        var x = (float) scale.textPosition(new Ss(box.xSs()));
+        var y = (float) scale.textPosition(new Ss(layoutResult.lyricBaselineYSsInLine()));
 
         try (var _ = GraphicsState.save(g2)) {
-            // Strip the staff-space → pixel transform (which also carries the current
-            // zoom factor) so this renderer goes through the same rasterization path
-            // JTextField uses: a font drawn at integer logical-pixel coordinates rather
-            // than through an arbitrary affine scale. Drawing through the SS scale instead
-            // takes a different float-ascent rounding path that shifts the baseline by up to
-            // one device pixel relative to the editor.
-            // Since the transform's zoom is stripped along with it, re-derive the font at
-            // the current zoom so glyph size still tracks zoom like everything else drawn
-            // inside the transform.
-            g2.scale(1.0 / viewPxPerSs, 1.0 / viewPxPerSs);
-            g2.setFont(viewScale.toViewFont(font));
+            // Strip the staff-space → pixel transform so that on screen this renderer goes
+            // through the same rasterization path JTextField uses: a font drawn at integer
+            // logical-pixel coordinates rather than through an arbitrary affine scale. Drawing
+            // through the SS scale instead takes a different float-ascent rounding path that
+            // shifts the baseline by up to one device pixel relative to the editor.
+            // Stripping the transform strips its scale too, so the font is sized by the
+            // output scale to match everything drawn inside the transform.
+            g2.scale(1.0 / pxPerSs, 1.0 / pxPerSs);
+            g2.setFont(scale.toOutputFont(font));
             g2.setColor(color);
-            g2.drawString(box.text(), viewScale.toViewPx(new Ss(box.xSs())).positionPx(), yViewPx);
+            g2.drawString(box.text(), x, y);
         }
     }
 

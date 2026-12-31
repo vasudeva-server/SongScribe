@@ -37,8 +37,8 @@ public final class ScoreColors {
 
     public static final Color STAFF_LINE_COLOR = Color.BLACK;
 
-    /** A grace note that the next click cancels. */
-    public static final Color PENDING_CANCEL_COLOR = Color.RED;
+    /** A grace note that a release of the held button would remove. */
+    static final Color PENDING_CANCEL_COLOR = Color.RED;
 
     /** The element that the pending insertion replaces. */
     static final Color REPLACED_ELEMENT_COLOR = new Color(249, 161, 161);

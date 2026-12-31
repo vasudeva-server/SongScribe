@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -52,8 +51,8 @@ import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutHitTester;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
-import songscribe.message.MessageCenter;
 import songscribe.lint.LintMark;
+import songscribe.message.MessageCenter;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
@@ -138,11 +137,7 @@ public class LineComponent extends ScoreComponent
     }
 
     public MiddleLine getMiddleLine() {
-        // The painted extent: the staff must sit where StaffSpacing reserved room for it,
-        // and that reservation is floored. Using the measured content here would draw the staff
-        // above the component's own top on any line whose ink stops at the staff, clipping it and
-        // overlapping the line above.
-        return new MiddleLine(requireLayoutResult().paintAboveMidlineSs());
+        return MiddleLine.of(requireLayoutResult());
     }
 
     /** @param playing {@code null} when nothing on this line shows as playing */
@@ -221,7 +216,7 @@ public class LineComponent extends ScoreComponent
 
         // Paint pipeline: the zoom is applied EXACTLY ONCE, by the g2.scale below.
         //
-        //   LineRenderer and all element renderers draw in Ss; they NEVER re-multiply by
+        //   LineContentRenderer and all element renderers draw in Ss; they NEVER re-multiply by
         //   viewPxPerSs (a ssToDocPx inside a renderer is a bug). The one exception is
         //   LyricTextRenderer, which strips this transform and derives its own integer-pixel
         //   coords from viewPxPerSs.
@@ -231,7 +226,7 @@ public class LineComponent extends ScoreComponent
         //   legitimately establishes a second, parallel scale-and-translate of the same
         //   scale — see LineOverlayComponent.paintComponent. The rule still holds within each
         //   pass: no renderer applies the zoom a second time.
-        var scale = getViewScale().viewPxPerSs();
+        var scale = getViewScale().pxPerSs();
 
         try (var _ = GraphicsState.save(g2)) {
             g2.scale(scale, scale);
@@ -241,25 +236,6 @@ public class LineComponent extends ScoreComponent
         // Drag rectangle is a pixel-space UI overlay — render after restoring the transform
         // so it is not affected by the staff-space scale.
         lineRenderer.renderSelectionBand(g2);
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        // A line always spans the full document width, never just the extent of its last
-        // element: LineRenderer draws the staff lines out to song.getLineWidthSs(), and
-        // a narrower component would clip them, and an element-less line would collapse to zero
-        // width and vanish.
-        //
-        // The width is the staff width even for a line whose content overflows it: the overflow
-        // is meant to be clipped at the end of the staff, and these bounds are what clip it.
-        //
-        // The painted height, so the bounds hold everything this line draws — the measured
-        // extents are the spacing input and can be shorter than the staff surround.
-        var heightSs = requireCommittedLayout().result().paintLineHeightSs();
-
-        return new Dimension(
-            toViewPx(getSong().getLineWidthSs()).sizePx(),
-            toViewPx(heightSs).sizePx());
     }
 
     /**

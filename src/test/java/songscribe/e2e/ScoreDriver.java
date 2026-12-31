@@ -61,6 +61,7 @@ import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.TextBlockKind;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.ElementTypeAction;
@@ -216,9 +217,13 @@ final class ScoreDriver {
         return (TitleComponent) textBlock(ComponentNames.title(kind));
     }
 
-    /** The block below the staves that shows the lyrics and their translation. */
+    /** The block below the staves that shows the lyrics. Its size is zero when the song has none there. */
     static Component lyricBlocks() {
-        return textBlock(ComponentNames.LYRIC_BLOCKS);
+        return textBlock(ComponentNames.textBlock(TextBlockKind.UNDER_LYRICS));
+    }
+
+    static Component copyrightLine() {
+        return textBlock(ComponentNames.textBlock(TextBlockKind.COPYRIGHT));
     }
 
     private static Component textBlock(String name) {

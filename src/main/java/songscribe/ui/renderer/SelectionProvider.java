@@ -31,6 +31,25 @@ import songscribe.hit.HitTarget;
  */
 public interface SelectionProvider {
 
+    /** Nothing is selected on any line. */
+    SelectionProvider NONE = new SelectionProvider() {
+
+        @Override
+        public boolean isSelected(HitTarget target, Line line) {
+            return false;
+        }
+
+        @Override
+        public boolean isElementSelected(int elementIndex, Line line) {
+            return false;
+        }
+
+        @Override
+        public @Nullable ElementRange selectedRange(Line line) {
+            return null;
+        }
+    };
+
     boolean isSelected(HitTarget target, Line line);
 
     /**

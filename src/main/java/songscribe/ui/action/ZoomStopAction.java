@@ -61,7 +61,7 @@ public final class ZoomStopAction extends UIAction {
     private ZoomStopAction(
         ActionContext context, ActionPresentation presentation, ZoomStop zoomStop
     ) {
-        super(context, presentation, ZoomAction.ZOOM_RULES);
+        super(context, presentation, AvailabilityRules.VIEW_ONLY);
 
         this.zoomStop = zoomStop;
     }

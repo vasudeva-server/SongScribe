@@ -64,6 +64,7 @@ import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.LyricMeasurement;
 import songscribe.layout.OpeningNoteOffsetLimits;
 import songscribe.layout.PageModel;
+import songscribe.layout.ScorePages;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
@@ -97,12 +98,17 @@ import songscribe.ui.edit.EntryState;
 import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
+import songscribe.ui.renderer.PageNumberRenderer;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
+import songscribe.util.RenderingQuality;
 
 /**
  * Manages and draws the music score and its lyrics, and handles input for editing it.
+ * <p>
+ * It is as large as all the pages with the gaps between them. A gap is not part of it: nothing is
+ * painted there, and the pointer in a gap is on what is behind this view.
  *
  * <h2>Lifecycle</h2>
  * Process-lifetime; never disposed.
@@ -118,6 +124,8 @@ public final class ScoreView extends JComponent {
 
     private final ObservableView<ViewScale.ZoomPercent> zoomPercent =
         new ObservableView<>(() -> viewScale.getZoomPercent());
+
+    private final PageStatusTracker pageStatusTracker = new PageStatusTracker(this::readPageStatus);
 
     private final PinchZoom pinchZoom = new PinchZoom();
 
@@ -192,6 +200,7 @@ public final class ScoreView extends JComponent {
         // line above itself. An empty border, not null, keeps the theme's scroll pane border off.
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         updateScoreSurroundBackground();
+        scrollPane.getViewport().addChangeListener(_ -> requestPageStatusRead());
 
         mainPanel = new MainPanel(this, messageCenter);
         mainPanel.setVisible(true);
@@ -225,6 +234,7 @@ public final class ScoreView extends JComponent {
         // Not stored: the bus holds it strongly, and nothing else calls it.
         new ScoreViewRefresh(this, selectionCoordinator, messageCenter);
         bindings.onNotify(Prefs.property(PrefsKey.PAGE_SIZE), this::relayoutPage);
+        bindings.bind(mainPanel::setCopyrightVisible, Prefs.property(PrefsKey.SHOW_COPYRIGHT));
 
         messageCenter.addProcessListener(this);
 
@@ -249,6 +259,11 @@ public final class ScoreView extends JComponent {
 
     public MainPanel getMainPanel() {
         return mainPanel;
+    }
+
+    /** The pages of the song as it is now, which can differ from the pages on the screen. */
+    public ScorePages pages() {
+        return mainPanel.pages();
     }
 
     /** The line must be one the score draws. */
@@ -406,11 +421,28 @@ public final class ScoreView extends JComponent {
         super.paintComponent(g);
 
         var graphics2d = (Graphics2D) g;
+        var pageStack = mainPanel.shownPageStack();
+        RenderingQuality.apply(graphics2d);
 
-        try (var _ = GraphicsState.save(graphics2d)) {
-            graphics2d.setColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
-            graphics2d.fillRect(0, 0, getWidth(), getHeight());
+        for (var i = 0; i < pageStack.pageCount(); i++) {
+            var page = pageStack.pageBounds(i);
+
+            if (!graphics2d.hitClip(page.x, page.y, page.width, page.height)) {
+                continue;
+            }
+
+            try (var _ = GraphicsState.save(graphics2d)) {
+                graphics2d.setColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
+                graphics2d.fillRect(page.x, page.y, page.width, page.height);
+            }
+
+            PageNumberRenderer.render(i, page, graphics2d, viewScale);
         }
+    }
+
+    @Override
+    public boolean contains(int x, int y) {
+        return super.contains(x, y) && mainPanel.shownPageStack().pageAt(new Point(x, y)) != null;
     }
 
     /**
@@ -616,11 +648,12 @@ public final class ScoreView extends JComponent {
     /**
      * A lyric in an open editor is committed into the song.
      *
-     * @return false when the output must not be made: the user was already told why, so the caller
-     *     shows nothing more
+     * @return false when the output must not be made, because of the song's lint findings or
+     *     because the output cannot take a song whose pages cut some of it: the user was already
+     *     told why, so the caller shows nothing more
      */
     public boolean confirmOutput(Output output) {
-        return finishPendingEntry() && output.confirm(this, getLintReport());
+        return finishPendingEntry() && output.confirm(this, getLintReport(), pages().contentFit());
     }
 
     /**
@@ -707,21 +740,14 @@ public final class ScoreView extends JComponent {
     }
 
     /**
-     * Until it runs, the border and the page keep the state of the song, page size and zoom it last
+     * Until it runs, the pages on the screen keep the state of the song, page size and zoom it last
      * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
      * never records a document mutation or undo entry.
      */
     private void relayoutPage() {
-        var verticalMarginViewPx = verticalMarginViewPx();
-        var horizontalMarginViewPx = viewScale
-            .toViewPx(PageModel.getHorizontalMargin(getSong().getLineWidthSs()))
-            .positionPx();
-        setBorder(BorderFactory.createEmptyBorder(
-            verticalMarginViewPx,
-            horizontalMarginViewPx,
-            verticalMarginViewPx,
-            horizontalMarginViewPx
-        ));
+        // A new line width moves the lines and can leave the size of the main panel as it was, and
+        // Swing then lays out the panel only when it is invalid.
+        mainPanel.invalidate();
         invalidate();
         scorePanel.invalidate();
 
@@ -732,31 +758,22 @@ public final class ScoreView extends JComponent {
 
     /**
      * Derived on every ask, never stored through {@code setPreferredSize}: this view cannot be
-     * told about every mutation that changes the content's height.
+     * told about every mutation that changes the number of pages.
      */
     @Override
     public Dimension getPreferredSize() {
-        // Sizes round up via sizePx() so content is never clipped at high zoom; margins round
-        // to nearest via positionPx(), matching the border relayoutPage sets from the same values.
-        return new Dimension(
-            viewScale.toViewPx(PageModel.getSize().pageWidth()).sizePx(),
-            pageHeightViewPx(mainPanel.getPreferredSize().height)
-        );
+        return mainPanel.pageStack().size();
     }
 
-    private int pageHeightViewPx(int contentHeightViewPx) {
-        var pageHeightViewPx = viewScale.toViewPx(PageModel.getSize().pageHeight()).sizePx();
-        return Math.max(pageHeightViewPx, contentHeightViewPx + 2 * verticalMarginViewPx());
-    }
-
-    private int verticalMarginViewPx() {
-        return viewScale.toViewPx(PageModel.getVerticalMargin()).positionPx();
+    /** The size of one page, whatever the number of pages. */
+    public Dimension preferredPageSize() {
+        return mainPanel.pageStack().pageSize();
     }
 
     /**
      * A zoom change alters every pixel dimension without changing any component's state, so
-     * nothing below this view is marked invalid and {@code StaffPanel} keeps its cached
-     * preferred size; lines then paint at the new zoom inside bounds measured at the old one.
+     * nothing below this view is marked invalid, and {@link MainPanel} can keep the bounds of its
+     * children; lines then paint at the new zoom inside bounds measured at the old one.
      */
     private static void invalidateTree(Component component) {
         component.invalidate();
@@ -780,6 +797,45 @@ public final class ScoreView extends JComponent {
      */
     public ObservableValue<ViewScale.ZoomPercent> zoomPercent() {
         return zoomPercent;
+    }
+
+    /**
+     * The current page is the shown page nearest to the center of the viewport. Notifies some time
+     * after a layout or a scroll changes the status.
+     */
+    public ObservableValue<PageStatus> pageStatus() {
+        return pageStatusTracker.status();
+    }
+
+    /** Call after anything that can change {@link #pageStatus}. */
+    public void requestPageStatusRead() {
+        pageStatusTracker.requestRead();
+    }
+
+    private PageStatus readPageStatus() {
+        var pageStack = mainPanel.shownPageStack();
+        var visible = visibleArea(scrollPane.getViewport());
+
+        return new PageStatus(
+            pageStack.pageNearestTo(visible.y + visible.height / 2),
+            pageStack.pageCount()
+        );
+    }
+
+    /** The top of the page goes to the top of the viewport, as far as the end of the score permits. */
+    void scrollToPage(int pageIndex) {
+        var viewport = scrollPane.getViewport();
+        var pageTop = mainPanel.shownPageStack().pageBounds(pageIndex).y;
+        var y = SwingUtilities.convertPoint(this, 0, pageTop, viewport.getView()).y;
+
+        viewport.setViewPosition(
+            new Point(viewport.getViewPosition().x, Math.min(y, scrollRange(viewport).height))
+        );
+    }
+
+    /** The part of this view that {@code viewport} shows, which can reach past its edges. */
+    private Rectangle visibleArea(JViewport viewport) {
+        return SwingUtilities.convertRectangle(viewport, new Rectangle(viewport.getExtentSize()), this);
     }
 
     /**
@@ -810,7 +866,8 @@ public final class ScoreView extends JComponent {
     }
 
     /**
-     * The lyric editor is positioned absolutely, so on a zoom only this method moves it.
+     * The lyric editor follows its line to the new zoom, but only this method gives it the font of that
+     * zoom.
      */
     private void fitLyricEditorToZoom() {
         if (activeLyricEditor != null) {
@@ -856,11 +913,7 @@ public final class ScoreView extends JComponent {
         ViewScale.ZoomPercent newPercent,
         @Nullable Point pointer
     ) {
-        var viewportInScore = SwingUtilities.convertRectangle(
-            viewport,
-            new Rectangle(viewport.getExtentSize()),
-            this
-        );
+        var viewportInScore = visibleArea(viewport);
         var anchor = pointer == null
             ? ZoomAnchor.withoutPointer(viewportInScore)
             : ZoomAnchor.atPointer(pointer, viewportInScore);
@@ -973,6 +1026,10 @@ public final class ScoreView extends JComponent {
             if (getComponent(i) instanceof LineOverlayComponent overlay) {
                 overlay.followTargetLine();
             }
+        }
+
+        if (activeLyricEditor != null) {
+            activeLyricEditor.followLine();
         }
     }
 

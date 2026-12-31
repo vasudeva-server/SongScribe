@@ -20,7 +20,7 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.FontMetrics;
+import java.awt.Font;
 import java.util.function.Function;
 
 import songscribe.dom.LineBudget;
@@ -28,15 +28,16 @@ import songscribe.dom.Song;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.dom.TextRule;
 import songscribe.font.FontKey;
-import songscribe.font.InkBounds;
+import songscribe.layout.MeasuredText;
+import songscribe.layout.ScoreTextBlock;
 import songscribe.ui.FlatLafKey;
-import songscribe.ui.ViewScale;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 /**
- * The two title-style text blocks above the staves. Text that wraps past
- * {@link #maxRenderedLines()} is clipped, not shrunk.
+ * The two title-style text blocks above the staves. The lines of a text past the most that its
+ * kind draws are left out, and the text is not shrunk.
  */
 public enum TitleKind {
 
@@ -79,40 +80,34 @@ public enum TitleKind {
         this.editorSection = editorSection;
     }
 
-    FontKey fontKey() {
-        return fontKey;
-    }
-
-    int maxRenderedLines() {
-        return lineBudget.lines();
-    }
-
-    /**
-     * @return empty string for none
-     */
-    String songText(Song song) {
-        return songText.apply(song);
-    }
-
     SongSettingsDialog.Section editorSection() {
         return editorSection;
     }
 
+    /** @return a block of size zero when the song has no text of this kind */
+    ScoreTextBlock block(Song song) {
+        return block(songText.apply(song), song.getFonts().getFont(fontKey), song.getLineWidthSs());
+    }
+
     /**
-     * The ink of a title starts at the top of its component, because that is the top margin of the
-     * page: the space that a font has above its capitals would make the margin larger.
-     *
-     * @param firstLineInk in view pixels, as {@code metrics} is
-     * @return the distance from the top of the component to the baseline of the first line
+     * @param font sized in document pixels
+     * @return a block of size zero when {@code text} has no
+     *     {@linkplain TextRule#hasVisibleText visible text}
      */
-    int firstBaselineViewPx(ViewScale scale, FontMetrics metrics, InkBounds firstLineInk) {
+    ScoreTextBlock block(String text, Font font, Ss wrapWidth) {
+        var measured = MeasuredText.wrapped(
+            new MeasuredText.Wrapping(text, font, wrapWidth, lineBudget, firstBaseline()));
+
+        return new ScoreTextBlock(measured, new Ss(0), ScoreTextBlock.Centering.WHOLE_WIDTH);
+    }
+
+    private MeasuredText.FirstBaseline firstBaseline() {
         return switch (this) {
-            case TITLE -> (int) Math.ceil(firstLineInk.aboveBaseline());
-            case SUBTITLE -> {
-                var gapViewPx = scale.toViewPx(new Ss(FlatLafKey.SCORE_SUBTITLE_GAP.get())).positionPx();
-                var ascentViewPx = metrics.getAscent();
-                yield gapViewPx + ascentViewPx + firstLineInk.extraAbove(ascentViewPx);
-            }
+            // The top of the title is the top margin of the page, and the space that a font has
+            // above its capitals would make the margin larger.
+            case TITLE -> new MeasuredText.FirstBaseline.InkAtTop();
+            case SUBTITLE ->
+                new MeasuredText.FirstBaseline.BelowGap(new Ss(FlatLafKey.SCORE_SUBTITLE_GAP.get()));
         };
     }
 }

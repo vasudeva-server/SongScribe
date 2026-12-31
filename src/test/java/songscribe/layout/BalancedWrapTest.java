@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.component.score;
+package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,17 +31,20 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ViewPx;
+import songscribe.dom.Ss;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BalancedWrapTest extends UnitTest {
 
-    /** Not whole, so that the rounded widths of the parts of a line do not add up to its own. */
-    private static final double CHARACTER_WIDTH_VIEW_PX = 10.25;
+    /**
+     * Not whole, so that a wrap that rounds a width can choose another split. Every width is a whole
+     * number of sixteenths, which a double holds exactly, so equal costs compare as equal.
+     */
+    private static final double CHARACTER_WIDTH_SS = 1.25;
 
     /** How much narrower a letter and the space after it are together than apart. */
-    private static final double KERN_VIEW_PX = 0.5;
+    private static final double KERN_SS = 0.0625;
 
     private static final Pattern KERNED_PAIR_PATTERN = Pattern.compile("[a-z] ");
 
@@ -55,24 +58,24 @@ class BalancedWrapTest extends UnitTest {
      * expected split can be read off the text. A real font would make the same cases depend on
      * which faces the machine running the suite happens to have.
      */
-    private static int widthViewPx(String line) {
+    private static double widthSs(String line) {
         var kernedPairCount = KERNED_PAIR_PATTERN.matcher(line).results().count();
 
-        return (int) Math.ceil(line.length() * CHARACTER_WIDTH_VIEW_PX - kernedPairCount * KERN_VIEW_PX);
+        return line.length() * CHARACTER_WIDTH_SS - kernedPairCount * KERN_SS;
     }
 
-    private static int maxWidthViewPx(int columns) {
-        return (int) Math.ceil(columns * CHARACTER_WIDTH_VIEW_PX);
+    private static double maxWidthSs(int columns) {
+        return columns * CHARACTER_WIDTH_SS;
     }
 
     private static List<String> wrap(String text, int maxWidthColumns) {
         return BalancedWrap.wrap(
-            text, line -> new ViewPx(widthViewPx(line)), new ViewPx(maxWidthViewPx(maxWidthColumns)));
+            text, line -> new Ss(widthSs(line)), new Ss(maxWidthSs(maxWidthColumns)));
     }
 
     /**
      * @param maxWidthColumns the width to wrap at, in characters, so a row reads against
-     *                        its own text rather than against a pixel count
+     *                        its own text rather than against a width in staff spaces
      */
     private record WrapCase(
         String description,
@@ -95,26 +98,79 @@ class BalancedWrapTest extends UnitTest {
     @ParameterizedTest
     @ValueSource(ints = {3, 5, 8, 12})
     void testWrapKeepsTheWordsInOrderAndNoOtherSplitIsShorterOrBetterBalanced(int maxWidthColumns) {
-        var maxWidthViewPx = maxWidthViewPx(maxWidthColumns);
+        var maxWidthSs = maxWidthSs(maxWidthColumns);
 
         for (var words : searchedTexts()) {
             var best = splitsOf(words).stream()
-                .filter(split -> split.stream().allMatch(line -> fits(line, maxWidthViewPx)))
+                .filter(split -> split.stream().allMatch(line -> fits(line, maxWidthSs)))
                 .min(Comparator.<List<String>>comparingInt(List::size)
-                    .thenComparingInt(split -> unusedSquares(split, maxWidthViewPx))
-                    .thenComparingInt(split -> -widthViewPx(split.getFirst())))
+                    .thenComparingDouble(split -> unusedSquares(split, maxWidthSs))
+                    .thenComparingDouble(split -> -widthSs(split.getFirst())))
                 .orElseThrow();
             var text = String.join(" ", words);
             var wrapped = wrap(text, maxWidthColumns);
 
             assertThat(String.join(" ", wrapped)).isEqualTo(text);
-            assertThat(wrapped).allMatch(line -> fits(line, maxWidthViewPx), "fits or is a single word");
+            assertThat(wrapped).allMatch(line -> fits(line, maxWidthSs), "fits or is a single word");
             assertThat(wrapped.size()).as("lines of %s", wrapped).isEqualTo(best.size());
-            assertThat(unusedSquares(wrapped, maxWidthViewPx)).as("balance of %s", wrapped)
-                .isEqualTo(unusedSquares(best, maxWidthViewPx));
-            assertThat(widthViewPx(wrapped.getFirst())).as("first line of %s", wrapped)
-                .isEqualTo(widthViewPx(best.getFirst()));
+            assertThat(unusedSquares(wrapped, maxWidthSs)).as("balance of %s", wrapped)
+                .isEqualTo(unusedSquares(best, maxWidthSs));
+            assertThat(widthSs(wrapped.getFirst())).as("first line of %s", wrapped)
+                .isEqualTo(widthSs(best.getFirst()));
         }
+    }
+
+    /**
+     * @param costAboveLeast how much more the split with the longer first line costs than the other,
+     *                       as a multiple of the tolerance
+     */
+    private record NearlyEqualCase(String description, double costAboveLeast, List<String> expectedLines) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<NearlyEqualCase> nearlyEqualCases() {
+        return Stream.of(
+            new NearlyEqualCase(
+                "a cost within the tolerance is equal, so the longer first line wins",
+                0.5,
+                List.of("a b", "c")
+            ),
+            new NearlyEqualCase(
+                "a cost past the tolerance is not equal, so the least cost wins",
+                2,
+                List.of("a", "b c")
+            )
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nearlyEqualCases")
+    void testSplitsAreEquallyBalancedUpToTheTolerance(NearlyEqualCase testCase) {
+        var maxWidthSs = 3.0;
+        var singleWordWidthSs = 1.0;
+        var fullTextWidthSs = 4.0;
+
+        // The single word costs the same in both splits, and "b c" leaves 1 unused, which costs 1. So
+        // the splits differ by what "a b" costs above 1.
+        var pairWidthSs = 2.0;
+        var extraCost = testCase.costAboveLeast() * BalancedWrap.EQUAL_BALANCE_TOLERANCE;
+        var firstPairWidthSs = maxWidthSs - Math.sqrt(1 + extraCost);
+
+        var lines = BalancedWrap.wrap(
+            "a b c",
+            line -> new Ss(switch (line) {
+                case "a b" -> firstPairWidthSs;
+                case "b c" -> pairWidthSs;
+                case "a b c" -> fullTextWidthSs;
+                default -> singleWordWidthSs;
+            }),
+            new Ss(maxWidthSs));
+
+        assertThat(lines).isEqualTo(testCase.expectedLines());
     }
 
     private static List<List<String>> searchedTexts() {
@@ -157,13 +213,13 @@ class BalancedWrapTest extends UnitTest {
         return splits;
     }
 
-    private static boolean fits(String line, int maxWidthViewPx) {
-        return !line.contains(" ") || widthViewPx(line) <= maxWidthViewPx;
+    private static boolean fits(String line, double maxWidthSs) {
+        return !line.contains(" ") || widthSs(line) <= maxWidthSs;
     }
 
-    private static int unusedSquares(List<String> split, int maxWidthViewPx) {
+    private static double unusedSquares(List<String> split, double maxWidthSs) {
         return split.stream()
-            .mapToInt(line -> Math.max(0, maxWidthViewPx - widthViewPx(line)))
+            .mapToDouble(line -> Math.max(0, maxWidthSs - widthSs(line)))
             .map(unused -> unused * unused)
             .sum();
     }

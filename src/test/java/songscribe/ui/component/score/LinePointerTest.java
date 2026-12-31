@@ -30,8 +30,8 @@ import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.RefusedSongException;
 import songscribe.dom.Key;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.hit.HitTarget;
@@ -122,11 +122,13 @@ class LinePointerTest extends UnitTest {
     }
 
     private static List<Point> pointsOn(LineComponent lineComponent, StaffElement element) {
-        var size = lineComponent.getPreferredSize();
+        var viewScale = lineComponent.getViewScale();
+        var width = viewScale.toViewPx(lineComponent.getSong().getLineWidthSs()).sizePx();
+        var height = viewScale.toViewPx(lineComponent.requireLayoutResult().paintLineHeightSs()).sizePx();
         var points = new ArrayList<Point>();
 
-        for (var y = 0; y < size.height; y++) {
-            for (var x = 0; x < size.width; x++) {
+        for (var y = 0; y < height; y++) {
+            for (var x = 0; x < width; x++) {
                 var point = new Point(x, y);
 
                 if (lineComponent.hitTest(point) instanceof HitTarget.Element(var hit) && hit == element) {

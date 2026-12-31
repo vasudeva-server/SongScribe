@@ -51,6 +51,7 @@ import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PointerLookup;
 import songscribe.ui.component.score.Press;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.renderer.LineHighlights.PendingGrace;
 
 /**
  * The entry of a grace note and its host, from the press that places the grace note until the grace
@@ -219,25 +220,20 @@ public final class GraceEntry {
         return activeGrace != null;
     }
 
-    public boolean isPendingCancel(StaffElement element) {
-        return activeGrace instanceof ButtonHeld held
-            && held.outcome() instanceof DragOutcome.Cancel
-            && element == held.note();
-    }
-
     /**
-     * The pending glissando is not on the note: the note's slide stays as it was until the
-     * release.
-     *
-     * @return the grace note of {@code line} that a release would connect to its host, or null when
-     *     there is none
+     * @return null when no button is held on a grace note of {@code line}, or when its release would
+     *     neither remove nor connect that note
      */
-    public @Nullable NoteElement pendingConnectNoteOn(Line line) {
-        return activeGrace instanceof ButtonHeld held
-            && held.outcome() instanceof DragOutcome.Connect
-            && held.line() == line
-            ? held.note()
-            : null;
+    public @Nullable PendingGrace pendingGraceOn(Line line) {
+        if (!(activeGrace instanceof ButtonHeld held) || held.line() != line) {
+            return null;
+        }
+
+        return switch (held.outcome()) {
+            case DragOutcome.Undecided _ -> null;
+            case DragOutcome.Cancel _ -> new PendingGrace.Cancel(held.note());
+            case DragOutcome.Connect _ -> new PendingGrace.Connect(held.note());
+        };
     }
 
     /**
@@ -355,7 +351,7 @@ public final class GraceEntry {
     private void dragFromGraceNote(ButtonHeld grace, MouseEvent e) {
         var outcome = dragOutcome(grace, e);
 
-        // The pending glissando is drawn from this value by LineRenderer — the grace note's
+        // The pending glissando is drawn from this value (see pendingGraceOn) — the grace note's
         // slide state must not be touched here: an untracked mid-drag mutation would leak
         // into the before-state clone of the commit path's tracked SLIDE modification,
         // making undo of the connect step leave the glissando behind.

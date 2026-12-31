@@ -20,8 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
@@ -29,8 +27,6 @@ import java.awt.event.MouseEvent;
 import javax.swing.JComponent;
 
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
-import songscribe.dom.ViewPx;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
@@ -102,10 +98,6 @@ public abstract class ScoreComponent extends JComponent {
         return scoreView.getViewScale();
     }
 
-    protected ViewPx toViewPx(Ss ss) {
-        return getViewScale().toViewPx(ss);
-    }
-
     protected Song getSong() {
         return scoreView.getSong();
     }
@@ -120,26 +112,6 @@ public abstract class ScoreComponent extends JComponent {
     }
 
     protected abstract void render(Graphics2D g2);
-
-    /** Call after the part of the song that this component shows changes. */
-    final void contentDidChange() {
-        revalidate();
-        repaint();
-    }
-
-    /**
-     * Score text is drawn with no zoom transform on the {@code Graphics2D}, so the zoom must be
-     * baked into the font.
-     */
-    protected Font toViewFont(Font documentFont) {
-        return getViewScale().toViewFont(documentFont);
-    }
-
-    /** Prevents BoxLayout from expanding components beyond their natural size. */
-    @Override
-    public Dimension getMaximumSize() {
-        return getPreferredSize();
-    }
 
     /**
      * Called on a double-click. Its first click has already canceled a pending placement and

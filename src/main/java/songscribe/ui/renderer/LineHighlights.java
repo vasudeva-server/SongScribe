@@ -162,11 +162,27 @@ public final class LineHighlights {
     public record PendingReplacement(ElementLocation target, StaffElement newElement) {
     }
 
+    /**
+     * What a release of the held button that placed a grace note would do to that note. The grace note
+     * is an element of the highlighted line.
+     */
+    public sealed interface PendingGrace {
+
+        /** The release would remove the grace note. */
+        record Cancel(NoteElement graceNote) implements PendingGrace {
+        }
+
+        /** The release would connect the grace note to the next note. Its slide does not show that yet. */
+        record Connect(NoteElement graceNote) implements PendingGrace {
+        }
+    }
+
     private final Line line;
     private final int lineIndex;
     private final SelectionProvider selectionProvider;
     private final @Nullable PendingReplacement pendingReplacement;
     private final @Nullable Playing playing;
+    private final @Nullable PendingGrace pendingGrace;
     private final LintReport lintReport;
 
     /** {@link Playing#syllableHolders}, empty when nothing plays. */
@@ -181,6 +197,7 @@ public final class LineHighlights {
         selectionProvider = builder.selectionProvider;
         pendingReplacement = builder.pendingReplacement;
         playing = builder.playing;
+        pendingGrace = builder.pendingGrace;
         lintReport = builder.lintReport;
 
         playingSyllables = playing == null ? List.of() : playing.syllableHolders();
@@ -199,8 +216,18 @@ public final class LineHighlights {
         return new Builder(line, lineIndex, lintReport, selectionProvider);
     }
 
+    /** The highlights of a line on which nothing is highlighted. */
+    public static LineHighlights none(Line line) {
+        return builder(line, line.index(), LintReport.EMPTY, SelectionProvider.NONE).build();
+    }
+
     public Line line() {
         return line;
+    }
+
+    /** @return {@code null} when a release of the button would neither remove nor connect a grace note of this line */
+    @Nullable PendingGrace pendingGrace() {
+        return pendingGrace;
     }
 
     /**
@@ -230,18 +257,25 @@ public final class LineHighlights {
     }
 
     /**
-     * Does not include grace-cancel coloring.
-     * <p>
      * The element is playing when the {@link Playing} note is on this line and the element is that note
      * or the grace note directly before it. A note that is tied to the {@link Playing} note is not
      * playing for that reason.
+     * <p>
+     * {@link ColorPriority#PENDING_CANCEL} holds for the grace note alone, and for no mark that belongs
+     * to it.
      *
      * @return the color of the first {@link ColorPriority} fact that holds for the element, or
      *     {@code null} when none does
      * @invariant a {@link Playing} whose note index is past the end of its line makes nothing playing
      */
-    public @Nullable Color elementHighlight(int elementIndex) {
-        return highlightOf(elementFacts(elementIndex));
+    @Nullable Color elementHighlight(int elementIndex) {
+        var facts = elementFacts(elementIndex);
+
+        if (pendingGrace instanceof PendingGrace.Cancel(var graceNote) && line.getElement(elementIndex) == graceNote) {
+            facts.add(ColorPriority.PENDING_CANCEL);
+        }
+
+        return highlightOf(facts);
     }
 
     /**
@@ -421,7 +455,7 @@ public final class LineHighlights {
         return colorFor(decorationFacts(target, ownerIndex));
     }
 
-    public boolean isStaffLineSelected() {
+    boolean isStaffLineSelected() {
         return isSelected(new HitTarget.StaffLine());
     }
 
@@ -484,6 +518,7 @@ public final class LineHighlights {
             case SELECTED -> ScoreColors.getSelectionColor();
             case HOVERED -> ScoreColors.REPLACED_ELEMENT_COLOR;
             case LINT -> ScoreColors.getLintColor();
+            case PENDING_CANCEL -> ScoreColors.PENDING_CANCEL_COLOR;
         };
     }
 
@@ -545,6 +580,7 @@ public final class LineHighlights {
         private final SelectionProvider selectionProvider;
         private @Nullable PendingReplacement pendingReplacement;
         private @Nullable Playing playing;
+        private @Nullable PendingGrace pendingGrace;
 
         private Builder(Line line, int lineIndex, LintReport lintReport, SelectionProvider selectionProvider) {
             this.line = line;
@@ -562,6 +598,15 @@ public final class LineHighlights {
         /** @param playing {@code null} means that nothing plays */
         public Builder setPlaying(@Nullable Playing playing) {
             this.playing = playing;
+            return this;
+        }
+
+        /**
+         * @param pendingGrace {@code null} when a release of the button would neither remove nor connect a
+         *                     grace note of the line
+         */
+        public Builder setPendingGrace(@Nullable PendingGrace pendingGrace) {
+            this.pendingGrace = pendingGrace;
             return this;
         }
 

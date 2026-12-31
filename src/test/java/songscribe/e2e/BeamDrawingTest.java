@@ -69,7 +69,7 @@ class BeamDrawingTest extends E2ETest {
                 var boundsSs = hitRegions.beamBoundsSs(note);
                 var box = hitRegions.beamBoundsInLine(note);
                 double viewPxPerSs = AppDriver.readOnEventThread(
-                    () -> ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+                    () -> ScoreDriver.scoreView().getViewScale().pxPerSs());
                 var endInsetViewPx = (int) Math.ceil(HitRegionDriver.STEM_CLEARANCE_SS * viewPxPerSs);
                 var measured = new Rectangle(box);
                 measured.grow(-endInsetViewPx, EDGE_MARGIN_VIEW_PX);

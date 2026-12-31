@@ -92,7 +92,7 @@ public final class InstalledFonts {
      * @return a face at {@code size}, never null and never a face the system cannot draw
      * @invariant the returned face carries kerning unless the label font is the one that answered
      */
-    public static Font createFont(String psName, int size) {
+    public static Font createFont(String psName, float size) {
         var font = getPSFonts().get(psName);
 
         if (font == null) {
@@ -107,7 +107,7 @@ public final class InstalledFonts {
             font = labelFont();
         }
 
-        return font.deriveFont((float) size);
+        return font.deriveFont(size);
     }
 
     /**

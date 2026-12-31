@@ -64,7 +64,7 @@ public final class InsertionPlacement {
      *     is none. The elements farther right can move by another distance
      */
     public static InsertionPlacement of(LayoutResult layout, int index, StaffElement element) {
-        var line = layout.lineColumns().line();
+        var line = layout.line();
         return measure(ProjectedEdit.inserting(line, index, List.of(element)).settled(), layout);
     }
 

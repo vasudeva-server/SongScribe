@@ -36,6 +36,8 @@ Read `LayoutEngine` first.
 - `TieLayout`
 - `RoundPen`
 - `StaffSpacing`
+- `MeasuredText`
+- `ScoreTextBlock`
 
 ## Rules
 

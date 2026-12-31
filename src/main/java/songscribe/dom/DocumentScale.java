@@ -46,6 +46,9 @@ public final class DocumentScale {
     public static final double PIXELS_PER_INCH =
         PIXELS_PER_STAFF_SPACE * LengthUnit.MILLIMETERS_PER_INCH / STAFF_SPACE_MILLIMETERS;
 
+    /** A point is the unit in which type is sized on paper. */
+    public static final double POINTS_PER_INCH = 72;
+
     private DocumentScale() {}
 
     /**
@@ -81,10 +84,18 @@ public final class DocumentScale {
     }
 
     /**
+     * @param points a real size on paper, unlike the size of a document font, which is in document
+     *     pixels
+     */
+    public static DocPx pointsToDocPx(double points) {
+        return inchesToDocPx(points / POINTS_PER_INCH);
+    }
+
+    /**
      * @param font a font whose size is expressed in document pixels
      */
     public static SsFont fontSizedInSs(Font font) {
-        return new SsFont(font.deriveFont((float) pxToSs(font.getSize())));
+        return new SsFont(font.deriveFont((float) pxToSs(font.getSize2D())));
     }
 
     /**

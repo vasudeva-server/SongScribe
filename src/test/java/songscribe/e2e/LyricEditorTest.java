@@ -806,14 +806,19 @@ class LyricEditorTest extends E2ETest {
     }
 
     @Test
-    void testPrintJudgesTheSongWithTheSyllableThatIsStillInTheEditor() {
-        typeASyllableOnTheNoteWithoutOne();
+    void testPrintJudgesTheSongWithTheEditThatIsStillInTheEditor() {
+        // Print refuses this song in both cases, so no case opens the native print dialog.
+        score.loadFixture(SongFixture.TITLE_THAT_DOES_NOT_FIT);
+        lyrics.openLyricEditorOn(SongFixture.TITLE_THAT_DOES_NOT_FIT.at(Place.FIRST_NOTE));
+        GuiActionRunner.execute(() -> lyrics.activeEditor().selectAll());
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0));
+        assertThat(editorText()).as("the editor holds no syllable").isEmpty();
 
         var alert = dialogs.awaitAlertFromMenu(AppDriver.actions().printAction);
 
         assertThat(dialogs.messageOf(alert))
-            .as("the typed syllable leaves the song with no error, so Print is not refused")
-            .isEqualTo(Strings.ALERT_PRINT_NOT_IMPLEMENTED.get());
+            .as("the erased syllable leaves a note with no lyric, so the song has an error")
+            .isEqualTo(Strings.ALERT_OUTPUT_WITH_ERRORS.format(Strings.ALERT_OUTPUT_PRINT.get()));
         dialogs.dismissAlert(alert);
     }
 

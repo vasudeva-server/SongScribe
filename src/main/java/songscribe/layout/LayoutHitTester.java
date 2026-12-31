@@ -36,7 +36,7 @@ public final class LayoutHitTester {
 
     public LayoutHitTester(LayoutResult layoutResult) {
         this.layoutResult = layoutResult;
-        line = layoutResult.lineColumns().line();
+        line = layoutResult.line();
     }
 
     /**

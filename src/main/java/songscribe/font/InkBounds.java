@@ -68,26 +68,6 @@ public final class InkBounds {
         return extent.getMaxY();
     }
 
-    /**
-     * Script faces such as Sign Painter draw ink past their nominal ascent and descent. In a block
-     * of lines only the ink of the first line can be clipped above, and only that of the last below:
-     * excess on an interior line bleeds into the inter-line gap.
-     *
-     * @return how far the ink reaches above {@code ascent}, rounded up to a whole unit because a
-     *     fraction left unpadded is clipped, and 0 when it stays within
-     */
-    public int extraAbove(int ascent) {
-        return Math.max(0, (int) Math.ceil(aboveBaseline()) - ascent);
-    }
-
-    /**
-     * @return how far the ink reaches below {@code descent}, rounded up as for {@link #extraAbove},
-     *     and 0 when it stays within
-     */
-    public int extraBelow(int descent) {
-        return Math.max(0, (int) Math.ceil(belowBaseline()) - descent);
-    }
-
     /** @return a new rectangle relative to the drawing origin, with y growing downward */
     public Rectangle2D toRectangle() {
         return copyOf(extent);

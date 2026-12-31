@@ -20,6 +20,7 @@
 
 package songscribe.ui.component;
 
+import songscribe.layout.TextBlockKind;
 import songscribe.ui.component.score.TitleKind;
 
 /**
@@ -28,12 +29,17 @@ import songscribe.ui.component.score.TitleKind;
  */
 public final class ComponentNames {
     private static final String TITLE_PREFIX = "title-";
-    public static final String LYRIC_BLOCKS = "lyric-blocks";
+    private static final String TEXT_BLOCK_PREFIX = "text-block-";
     public static final String TITLE_BAR_LABEL = "title-bar-label";
     public static final String ZOOM_PERCENT_BUTTON = "btn-zoom-percent";
+    public static final String PAGE_INDICATOR_BUTTON = "btn-page-indicator";
 
     public static String title(TitleKind kind) {
         return TITLE_PREFIX + kind;
+    }
+
+    public static String textBlock(TextBlockKind kind) {
+        return TEXT_BLOCK_PREFIX + kind;
     }
 
     private ComponentNames() {}

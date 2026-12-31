@@ -70,7 +70,7 @@ public final class SweepRange {
      *         terminal)
      */
     public static @Nullable SweepRange from(LayoutResult layoutResult) {
-        var line = layoutResult.lineColumns().line();
+        var line = layoutResult.line();
         var sweepableCount = line.effectiveElementCount();
 
         if (sweepableCount == 0) {

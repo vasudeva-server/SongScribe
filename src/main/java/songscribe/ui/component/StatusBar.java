@@ -20,6 +20,7 @@
 
 package songscribe.ui.component;
 
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -69,7 +70,19 @@ public final class StatusBar extends ToolbarSurfacePanel {
             UIUtils.spacingBorder(FlatLafKey.STATUS_BAR_PADDING)
         ));
 
-        var notePanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        var zoomPanel = new ZoomStatusBarPanel(scoreView, actions);
+
+        // At least as wide as the zoom panel: equal side cells keep the page indicator in the
+        // middle of the bar, where a change of the note text does not move it.
+        var notePanel = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0)) {
+            @Override
+            public Dimension getPreferredSize() {
+                var size = super.getPreferredSize();
+                size.width = Math.max(size.width, zoomPanel.getPreferredSize().width);
+
+                return size;
+            }
+        };
         notePanel.setOpaque(false);
         notePanel.add(baseLabel);
         notePanel.add(octaveDurationLabel);
@@ -77,17 +90,22 @@ public final class StatusBar extends ToolbarSurfacePanel {
         // BorderLayout stretches CENTER/LINE_END children to the bar's full height, but
         // FlowLayout only centers a row within its own natural height, leaving the shorter
         // panel's content pinned at the top. GridBagLayout's LINE_START/LINE_END anchors
-        // center vertically while still packing each panel to its leading/trailing edge.
+        // center vertically while still packing each side panel to its leading/trailing edge.
         var noteConstraints = new GridBagConstraints();
         noteConstraints.gridx = 0;
         noteConstraints.weightx = 1.0;
         noteConstraints.anchor = GridBagConstraints.LINE_START;
         add(notePanel, noteConstraints);
 
+        var pageConstraints = new GridBagConstraints();
+        pageConstraints.gridx = 1;
+        add(new PageStatusBarPanel(scoreView), pageConstraints);
+
         var zoomConstraints = new GridBagConstraints();
-        zoomConstraints.gridx = 1;
+        zoomConstraints.gridx = 2;
+        zoomConstraints.weightx = 1.0;
         zoomConstraints.anchor = GridBagConstraints.LINE_END;
-        add(new ZoomStatusBarPanel(scoreView, actions), zoomConstraints);
+        add(zoomPanel, zoomConstraints);
 
         messageCenter.addProcessListener(this);
     }

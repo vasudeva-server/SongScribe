@@ -85,6 +85,8 @@ public final class PrefsKey<T> {
      */
     static final PrefsKey<RecentDocuments> RECENT_FILES =
         register("recentFiles", new RecentDocumentsKind(), RecentDocuments.NONE);
+    /** On the screen only: a print always has the copyright line. */
+    public static final PrefsKey<Boolean> SHOW_COPYRIGHT = yesNo("showCopyright", false);
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 

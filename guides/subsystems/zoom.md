@@ -29,8 +29,8 @@ Read `ViewScale` first.
   screen pixel.
 - Size anything drawn on the screen outside a live view from `ViewScale.NATURAL`, never by a
   division of a zoomed measurement, because that loses information at the layout clamp.
-- Use `DocumentScale`, and no `ViewScale`, for output that is not on the screen, because a
-  `ViewScale` depends on the main display.
+- Draw output that is not on the screen with a `PaperScale`, convert for it with `DocumentScale`, and
+  use no `ViewScale`, because a `ViewScale` depends on the main display.
 - Convert a view-scaled measurement back to document space before clamping, never after.
 - Follow a zoom by observing `ScoreView.zoomPercent()`, and handle `ZoomWillChangeNotification`
   only for what must happen before the zoom, because one message for both needs handler

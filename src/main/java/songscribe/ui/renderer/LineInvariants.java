@@ -31,14 +31,14 @@ import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricFontMetrics;
-import songscribe.ui.ViewScale;
+import songscribe.ui.OutputScale;
 
 /**
  * Immutable rendering state of one line.
  * <p>
  * An instance is valid only for the pass it was built for and must not be stored: its
- * {@link ViewScale} is captured at construction, so a kept instance would convert at the old zoom
- * after a zoom change.
+ * {@link OutputScale} is captured at construction, so a kept instance that draws on the screen
+ * would convert at the old zoom after a zoom change.
  *
  * @param layoutResult the layout to draw. It can be displaced for a preview, so it must not answer a hit
  *                     test or measure an insertion
@@ -50,7 +50,7 @@ public record LineInvariants(
     MiddleLine middleLine,
     LayoutResult layoutResult,
     LyricFontMetrics lyricFontMetrics,
-    ViewScale viewScale,
+    OutputScale scale,
     HitTarget.@Nullable Lyric editedLyric
 ) {
 

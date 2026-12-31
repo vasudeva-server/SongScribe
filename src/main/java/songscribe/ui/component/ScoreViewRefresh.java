@@ -158,9 +158,8 @@ final class ScoreViewRefresh {
         invalidateMetadataViews(message, mainPanel);
         invalidateLyricTextViews(message, mainPanel);
 
-        // Nothing re-fits the page here. Every branch above ends in a revalidate on the component
-        // whose size changed, and ScoreView.getPreferredSize derives the page height from its
-        // content, so the page follows on its own.
+        // Nothing paginates here. Every branch above ends in a revalidate, and the validation asks for
+        // the pages of the song as it is then.
 
         repaintDebounce.trigger();
     }

@@ -44,7 +44,7 @@ public final class PreviewPlacement {
     public PreviewPlacement(LayoutResult layoutResult, StaffElement element) {
         this.layoutResult = layoutResult;
         this.element = element;
-        line = layoutResult.lineColumns().line();
+        line = layoutResult.line();
     }
 
     /**

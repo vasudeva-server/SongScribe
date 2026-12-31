@@ -543,7 +543,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             // The renderer draws in staff spaces, as it does in the score. There is no ScoreView
             // here to establish that transform.
             try (var _ = GraphicsState.save(g2)) {
-                var viewPxPerSs = ViewScale.NATURAL.viewPxPerSs();
+                var viewPxPerSs = ViewScale.NATURAL.pxPerSs();
                 g2.scale(viewPxPerSs, viewPxPerSs);
                 AttributionRenderer.renderAtOrigin(content, g2);
             }

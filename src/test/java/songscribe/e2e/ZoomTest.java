@@ -42,7 +42,8 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.layout.StaffSpacing;
+import songscribe.layout.ScorePages.Content;
+import songscribe.layout.ScorePages.Placement;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
@@ -235,15 +236,15 @@ class ZoomTest extends E2ETest {
     @Test
     void testTheBoundsOfTwoLinesNeverOverlapAtAnyZoomStop() {
         score.loadFixture(SongFixture.THREE_EMPTY_LINES);
-        var lineCount = AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getSong().getLines().size());
-        var spacing = StaffSpacing.of(IntStream.range(0, lineCount).mapToObj(score::layoutResultOf).toList());
+        var lines = AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getMainPanel().pages().lines());
+        var lineCount = lines.size();
+        assertThat(lines).as("the lines are on one page").allMatch(line -> line.pageIndex() == 0);
 
         // With a gap between the paint extents of two lines, their bounds could not overlap anyway.
         for (var i = 1; i < lineCount; i++) {
-            assertThat(spacing.lineTop(i).value()).as("the top of line %d is the bottom of the line before it", i)
-                .isCloseTo(
-                    spacing.lineTop(i - 1).value() + spacing.lineHeight(i - 1).value(),
-                    within(TOLERANCE_SS));
+            var upper = lines.get(i - 1);
+            assertThat(lines.get(i).top().value()).as("the top of line %d is the bottom of the line before it", i)
+                .isCloseTo(upper.top().value() + upper.height().value(), within(TOLERANCE_SS));
         }
 
         var isCutNeededAtAnyStop = false;
@@ -259,7 +260,7 @@ class ZoomTest extends E2ETest {
                 assertThat(upper.y + upper.height)
                     .as("the bottom of line %d is not below the top of line %d at %s", i - 1, i, stop)
                     .isLessThanOrEqualTo(lower.y);
-                isCutNeededAtAnyStop |= isRoundedLineIntoTheNext(spacing, i - 1);
+                isCutNeededAtAnyStop |= isRoundedLineIntoTheNext(lines.get(i - 1), lines.get(i));
             }
         }
 
@@ -267,16 +268,19 @@ class ZoomTest extends E2ETest {
     }
 
     /**
-     * Whether, at the zoom of the score, the height of the line rounded up to a whole pixel is more
-     * than the distance from its top to the top of the next line.
+     * Whether, at the zoom of the score, the height of the upper line rounded up to a whole pixel is
+     * more than the distance from its top to the top of the lower line. Both are on the same page.
      */
-    private boolean isRoundedLineIntoTheNext(StaffSpacing spacing, int lineIndex) {
+    private static boolean isRoundedLineIntoTheNext(
+        Placement<Content.StaffLine> upper, Placement<Content.StaffLine> lower
+    ) {
         return AppDriver.readOnEventThread(() -> {
-            var viewScale = ScoreDriver.scoreView().getViewScale();
-            var distance = viewScale.toViewPx(spacing.lineTop(lineIndex + 1)).positionPx()
-                - viewScale.toViewPx(spacing.lineTop(lineIndex)).positionPx();
+            var scoreView = ScoreDriver.scoreView();
+            var pageStack = scoreView.getMainPanel().shownPageStack();
+            var distance = pageStack.contentY(lower.pageIndex(), lower.top())
+                - pageStack.contentY(upper.pageIndex(), upper.top());
 
-            return viewScale.toViewPx(spacing.lineHeight(lineIndex)).sizePx() > distance;
+            return scoreView.getViewScale().toViewPx(upper.height()).sizePx() > distance;
         });
     }
 

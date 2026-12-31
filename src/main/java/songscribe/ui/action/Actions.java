@@ -121,6 +121,8 @@ public final class Actions {
     public final ZoomAction zoomOutAction;
     private final List<ZoomStopAction> zoomStopActions;
 
+    public final ToggleCopyrightAction toggleCopyrightAction;
+
     public final MinimizeWindowAction minimizeWindowAction;
     public final ZoomWindowAction zoomWindowAction;
     public final FocusScoreAction focusScoreAction;
@@ -262,6 +264,8 @@ public final class Actions {
         zoomStopActions = Arrays.stream(ZoomStop.values())
             .map(stop -> register(ZoomStopAction.createAction(context, stop)))
             .toList();
+
+        toggleCopyrightAction = register(ToggleCopyrightAction.createAction(context));
 
         minimizeWindowAction = register(MinimizeWindowAction.createAction(context));
         zoomWindowAction = register(ZoomWindowAction.createAction(context));

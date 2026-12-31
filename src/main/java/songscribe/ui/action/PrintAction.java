@@ -21,18 +21,27 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.awt.print.PrinterException;
+import java.awt.print.PrinterJob;
 import javax.swing.KeyStroke;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
+import songscribe.ui.ScorePrintable;
 import songscribe.ui.UIUtils;
+import songscribe.ui.dialog.PrintingWindow;
 
 /**
- * The Print command. Printing is not implemented.
+ * The Print command.
  */
 public final class PrintAction extends UIAction {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PrintAction.class);
 
     public static PrintAction createAction(ActionContext context) {
         return new PrintAction(context);
@@ -50,10 +59,26 @@ public final class PrintAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        if (!getScoreView().confirmOutput(Output.PRINT)) {
+        var scoreView = getScoreView();
+
+        if (!scoreView.confirmOutput(Output.PRINT)) {
             return;
         }
 
-        OptionDialogs.showInfoMessage(getMainFrame(), Strings.ALERT_TITLE_PRINT, LocalizedMessage.of(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
+        var printerJob = PrinterJob.getPrinterJob();
+        printerJob.setJobName(scoreView.getSong().getMetadata().title().text());
+        printerJob.setPageable(new ScorePrintable(scoreView.pages()));
+
+        if (!printerJob.printDialog()) {
+            return;
+        }
+
+        try {
+            PrintingWindow.show(getMainFrame(), printerJob::print);
+        } catch (PrinterException exception) {
+            LOG.error("Could not print '{}'", printerJob.getJobName(), exception);
+            OptionDialogs.showErrorMessage(
+                getMainFrame(), Strings.ALERT_TITLE_PRINT, LocalizedMessage.of(Strings.ALERT_PRINT_FAILED));
+        }
     }
 }

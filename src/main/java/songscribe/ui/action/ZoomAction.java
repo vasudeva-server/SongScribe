@@ -40,10 +40,6 @@ import songscribe.ui.ZoomStop;
  */
 public final class ZoomAction extends UIAction {
 
-    // Changes the view only, so a host preview and a pending placement keep their place on the line.
-    static final AvailabilityRules ZOOM_RULES =
-        AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY, Flag.ENABLED_DURING_PLACEMENT);
-
     private static final int ZOOM_ICON_SIZE = 18;
 
     /** Null at a percent with no stop further in this action's direction. */
@@ -86,7 +82,7 @@ public final class ZoomAction extends UIAction {
         ActionPresentation presentation,
         Function<ZoomPercent, @Nullable ZoomStop> nextStop
     ) {
-        super(context, presentation, ZOOM_RULES);
+        super(context, presentation, AvailabilityRules.VIEW_ONLY);
 
         this.nextStop = nextStop;
         bindings.onNotify(getScoreView().zoomPercent(), this::updateEnabledState);

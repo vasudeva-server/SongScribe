@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
@@ -32,48 +31,47 @@ import songscribe.dom.Line;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.message.MessageCenter;
-import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
  * The staff lines of a song. It holds one line component for each line that the song had at
- * construction or at the last {@link #rebuildLineComponents}, in song order, and never none.
+ * construction or at the last {@link #rebuildLineComponents}, in song order, and never none. Each is a
+ * child of the main panel, in front of every other child.
  */
-final class StaffPanel extends JPanel {
+final class LineComponents {
 
     private final List<LineComponent> lineComponents = new ArrayList<>();
 
     private final ScoreView scoreView;
 
+    private final MainPanel mainPanel;
+
     private final MessageCenter messageCenter;
 
-    StaffPanel(ScoreView scoreView, MessageCenter messageCenter) {
+    LineComponents(ScoreView scoreView, MainPanel mainPanel, MessageCenter messageCenter) {
         this.scoreView = scoreView;
+        this.mainPanel = mainPanel;
         this.messageCenter = messageCenter;
-        setLayout(new StaffLinesLayout(this));
-        setOpaque(false);
         rebuildLineComponents();
-    }
-
-    ViewScale viewScale() {
-        return scoreView.getViewScale();
     }
 
     /** Call after the score view installs a new song, and after its song gains or loses a line. */
     void rebuildLineComponents() {
-        removeAll();
+        lineComponents.forEach(mainPanel::remove);
         lineComponents.clear();
 
         for (var line : scoreView.getSong().getLines()) {
             var lineComponent = new LineComponent(scoreView, line, messageCenter);
-            lineComponents.add(lineComponent);
 
-            add(lineComponent);
+            // The pad of a text component can reach a pixel or two into a line, and the line must take
+            // the mouse there, so the lines come first in the Z order.
+            mainPanel.add(lineComponent, lineComponents.size());
+            lineComponents.add(lineComponent);
         }
 
-        revalidate();
-        repaint();
+        mainPanel.revalidate();
+        mainPanel.repaint();
     }
 
     List<LineComponent> getLineComponents() {
@@ -128,6 +126,7 @@ final class StaffPanel extends JPanel {
         }
     }
 
+    /** The same instance for each line whose layout is still valid. */
     List<LayoutResult> layOutLines() {
         var results = new ArrayList<LayoutResult>(lineComponents.size());
         var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;

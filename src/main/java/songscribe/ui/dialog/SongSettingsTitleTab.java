@@ -43,7 +43,6 @@ import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
-import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.message.MessageCenter;
@@ -52,7 +51,6 @@ import songscribe.ui.UIUtils;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
-import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.BaseTextField;
 import songscribe.ui.component.Columns;
 import songscribe.ui.component.MaxLinesFilter;
@@ -90,18 +88,16 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         new SpinnerNumberModel(TAKE_FIRST_WORDS_DEFAULT, TAKE_FIRST_WORDS_MIN, TAKE_FIRST_WORDS_MAX, 1);
 
     private final JButton takeButton = new JButton(Strings.DIALOG_SONG_SETTINGS_TAKE.get());
-    private final TitlePreview titlePreview = new TitlePreview(TitleKind.TITLE);
 
     private final BaseTextField subtitleField;
     private final Property<String> subtitle;
     private final FontSettingRow subtitleFontRow;
-    private final TitlePreview subtitlePreview = new TitlePreview(TitleKind.SUBTITLE);
 
     // The page-colored rows the two previews sit in. Fields rather than locals in
     // initContents because their width is bound to the wrap width in the constructor,
     // which runs before the layout is built.
-    private final FixedWidthPreviewRow titlePreviewRow = new FixedWidthPreviewRow(titlePreview);
-    private final FixedWidthPreviewRow subtitlePreviewRow = new FixedWidthPreviewRow(subtitlePreview);
+    private final FixedWidthPreviewRow titlePreviewRow;
+    private final FixedWidthPreviewRow subtitlePreviewRow;
 
     // Whether the subtitle preview is currently collapsed (empty). A ValueProperty
     // notifies only on a real change, so the effect over it re-packs the dialog on
@@ -157,8 +153,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         titleField.setName(SongSettingsDialog.TITLE_FIELD);
         numberField.setName(SongSettingsDialog.NUMBER_FIELD);
         subtitleField.setName(SongSettingsDialog.SUBTITLE_FIELD);
-        titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
-        subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
         takeButton.setName(SongSettingsDialog.TAKE_BUTTON);
         takeButton.addActionListener(_ -> takeTitleFromLyrics());
 
@@ -181,14 +175,25 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         // the property answers: the property normalizes on focus loss, so a preview reading it raw
         // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
-        dialogBindings.bind(titlePreview::setContent, dialogBindings.computed(() -> new TitlePreview.Content(
+        var titleContent = dialogBindings.computed(() -> new TitlePreview.Content(
             getSongNumber().numberedTitle(cleanedTitle()),
+            titleFontRow.font().get().resolve(),
             wrapWidthSs.get()
-        )));
-        dialogBindings.bind(subtitlePreview::setContent, dialogBindings.computed(() -> new TitlePreview.Content(
+        ));
+        var titlePreview = new TitlePreview(TitleKind.TITLE, titleContent.get());
+        titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
+        titlePreviewRow = new FixedWidthPreviewRow(titlePreview);
+        dialogBindings.bind(titlePreview::setContent, titleContent);
+
+        var subtitleContent = dialogBindings.computed(() -> new TitlePreview.Content(
             getSongSubtitle().text(),
+            subtitleFontRow.font().get().resolve(),
             wrapWidthSs.get()
-        )));
+        ));
+        var subtitlePreview = new TitlePreview(TitleKind.SUBTITLE, subtitleContent.get());
+        subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
+        subtitlePreviewRow = new FixedWidthPreviewRow(subtitlePreview);
+        dialogBindings.bind(subtitlePreview::setContent, subtitleContent);
 
         // The subtitle preview collapses to zero height when empty and expands when
         // non-empty. The dialog is packed to a fixed height at show time, so re-pack
@@ -204,9 +209,6 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         WritableValue<ViewPx> subtitleRowWidth = subtitlePreviewRow::setLineWidth;
         dialogBindings.bind(titleRowWidth, wrapWidthSs, SongSettingsTitleTab::lineWidth);
         dialogBindings.bind(subtitleRowWidth, wrapWidthSs, SongSettingsTitleTab::lineWidth);
-
-        dialogBindings.bind(Widgets.font(titlePreview), titleFontRow.font(), DocumentFont::resolve);
-        dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFontRow.font(), DocumentFont::resolve);
     }
 
     @Override

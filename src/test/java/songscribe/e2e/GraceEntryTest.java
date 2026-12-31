@@ -805,7 +805,7 @@ class GraceEntryTest extends E2ETest {
 
         var shiftViewPx = previewTheHostAfter(firstNote);
         double viewPxPerSs = AppDriver.readOnEventThread(
-            () -> ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+            () -> ScoreDriver.scoreView().getViewScale().pxPerSs());
         var image = capture(score.lineComponentOf(lineIndex));
 
         assertThat(shiftViewPx).as("the preview of the host moves the second note")
@@ -851,7 +851,7 @@ class GraceEntryTest extends E2ETest {
         return AppDriver.readOnEventThread(() ->
             assertNonNull(ScoreDriver.scoreView().editMode().getGraceEntry()
                 .hostPreviewOn(score.lineComponentOf(element.lineIndex())))
-                .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+                .shiftForSubsequentElementsSs() * ScoreDriver.scoreView().getViewScale().pxPerSs());
     }
 
     /** The screen point in the slot between the grace note of the loaded pair and its host. */

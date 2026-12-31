@@ -472,7 +472,7 @@ class DisplacedLayoutTest extends UnitTest {
     }
 
     private static Map<OffsetMark, DecorationLayout> decorationsIn(LayoutResult layout) {
-        var line = layout.lineColumns().line();
+        var line = layout.line();
         var marks = new ArrayList<OffsetMark>(line.spanRegistry().findSpans(Span.class).stream()
             .filter(span -> !(span instanceof Beam))
             .toList());

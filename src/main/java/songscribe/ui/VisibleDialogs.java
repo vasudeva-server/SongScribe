@@ -23,11 +23,13 @@ import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification.Dialogs;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.dialog.PrintingWindow;
 
 /**
- * The count of the modal windows that are up: each {@link BaseDialog} and each alert of
- * {@link OptionDialogs}. The count is of the process, because a modal window blocks the whole
- * application and an alert can show before there is a main window. Use it on the event thread only.
+ * The count of the modal windows that are up: each {@link BaseDialog}, each alert of
+ * {@link OptionDialogs} and the {@link PrintingWindow}. The count is of the process, because a modal
+ * window blocks the whole application and an alert can show before there is a main window. Use it on
+ * the event thread only.
  */
 public final class VisibleDialogs {
 

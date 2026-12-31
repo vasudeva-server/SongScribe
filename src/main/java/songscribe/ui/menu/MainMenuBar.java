@@ -36,6 +36,7 @@ public final class MainMenuBar extends JMenuBar {
         add(new FileMenu(mainFrame, messageCenter, actions));
         add(new EditMenu(actions));
         add(new NotationMenu(actions));
+        add(new ViewMenu(actions));
         add(new WindowMenu(actions));
 
         if (!SystemInfo.isMacOS) {

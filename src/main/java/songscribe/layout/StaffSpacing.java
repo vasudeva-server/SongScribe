@@ -24,7 +24,7 @@ import java.util.List;
 
 import songscribe.dom.Ss;
 
-/** The vertical positions of a song's staff lines. */
+/** The distance between a song's staff lines, with the extents of the lines that decide it. */
 public final class StaffSpacing {
 
     public static final double INTER_LINE_GAP_SS = 3.0;
@@ -40,14 +40,9 @@ public final class StaffSpacing {
 
     /**
      * @param lineLayouts the layout of each line, top to bottom; at least one
-     * @invariant the staff midlines of every two adjacent lines are the same distance apart
+     * @invariant the staff midlines of every two adjacent lines are {@link #midlinePitch} apart
      * @invariant that distance is the smallest at which, for every two adjacent lines, the content is at
      *     least {@value #INTER_LINE_GAP_SS} staff spaces apart and the paint extents do not overlap
-     * @invariant a line's midline is its {@link LayoutResult#paintAboveMidlineSs} below its
-     *     {@link #lineTop}
-     * @invariant a line's {@link #lineHeight} is its {@link LayoutResult#paintLineHeightSs}
-     * @invariant the top of the first line is 0
-     * @invariant {@link #totalHeight} is the bottom of the last line
      */
     public static StaffSpacing of(List<LayoutResult> lineLayouts) {
         // With a single line there are no pairs, so the spacing stays 0.
@@ -64,22 +59,22 @@ public final class StaffSpacing {
         return new StaffSpacing(List.copyOf(lineLayouts), spacingSs);
     }
 
-    private double midlineYSs(int lineIndex) {
-        // Anchored on the painted extent so the first line's headroom cannot fall above
-        // y = 0, where the panel edge would clip it.
-        return lineLayouts.getFirst().paintAboveMidlineSs() + lineIndex * spacingSs;
+    /**
+     * @return the distance between the staff midlines of adjacent lines; 0 for a single line
+     */
+    public Ss midlinePitch() {
+        return new Ss(spacingSs);
     }
 
-    public Ss lineTop(int lineIndex) {
-        return new Ss(midlineYSs(lineIndex) - lineLayouts.get(lineIndex).paintAboveMidlineSs());
+    public int lineCount() {
+        return lineLayouts.size();
     }
 
-    public Ss lineHeight(int lineIndex) {
-        return lineLayouts.get(lineIndex).paintLineHeightSs();
+    public Ss paintAboveMidline(int lineIndex) {
+        return new Ss(lineLayouts.get(lineIndex).paintAboveMidlineSs());
     }
 
-    public Ss totalHeight() {
-        var last = lineLayouts.size() - 1;
-        return new Ss(midlineYSs(last) + lineLayouts.get(last).paintBelowMidlineSs());
+    public Ss paintBelowMidline(int lineIndex) {
+        return new Ss(lineLayouts.get(lineIndex).paintBelowMidlineSs());
     }
 }

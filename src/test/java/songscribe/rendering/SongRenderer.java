@@ -178,9 +178,8 @@ class SongRenderer extends UnitTest {
         var selection = view.getSelectionCoordinator();
         selection.clearSelection();
 
-        var page = view.getMainPanel();
-        writes.add(writer.write(name, paintOnWhite(page)));
-        recordStrayStrips(page, name);
+        writes.add(writer.write(name, paintOnWhite(view)));
+        recordStrayStrips(view, name);
 
         for (var line : view.getSong().getLines()) {
             var lineName = name + "-line" + line.index();
@@ -188,22 +187,22 @@ class SongRenderer extends UnitTest {
 
             if (selection.canSelectAll()) {
                 selection.selectAll();
-                writes.add(writer.write(lineName + "-selected", paintOnWhite(page)));
+                writes.add(writer.write(lineName + "-selected", paintOnWhite(view)));
             }
 
             if (line.elementCount() > 0) {
                 selection.selectSingleElement(line, line.elementCount() / 2);
-                writes.add(writer.write(lineName + "-one-selected", paintOnWhite(page)));
+                writes.add(writer.write(lineName + "-one-selected", paintOnWhite(view)));
             }
         }
     }
 
-    private void recordStrayStrips(Component page, String name) {
-        var width = page.getWidth();
+    private void recordStrayStrips(Component view, String name) {
+        var width = view.getWidth();
 
         for (var stripX = 0; stripX < width; stripX += STRIP_WIDTH) {
-            var strip = new Rectangle(stripX, 0, STRIP_WIDTH, page.getHeight());
-            var pixels = ((DataBufferInt) paintStrip(page, strip).getRaster().getDataBuffer()).getData();
+            var strip = new Rectangle(stripX, 0, STRIP_WIDTH, view.getHeight());
+            var pixels = ((DataBufferInt) paintStrip(view, strip).getRaster().getDataBuffer()).getData();
             var strayPixels = 0;
 
             for (var i = 0; i < pixels.length; i++) {
@@ -220,7 +219,7 @@ class SongRenderer extends UnitTest {
         }
     }
 
-    /** The page does not paint its own background, and black ink on a transparent one is hard to see. */
+    /** The view paints nothing in the gaps between its pages, and they would come out black. */
     private static BufferedImage paintOnWhite(Component component) {
         return paintToImage(component, BufferedImage.TYPE_INT_RGB, g2 -> {
             g2.setColor(Color.WHITE);

@@ -777,7 +777,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testALyricsFontReachesTheTextBelowTheStavesOnOkAndLeavesItOnOneUndo() {
-        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        score.loadFixture(SongFixture.TEXT_BLOCKS);
         var cleanTitle = undo.cleanTitle();
         var fixtureBlocks = PixelCapture.capture(ScoreDriver.lyricBlocks());
 

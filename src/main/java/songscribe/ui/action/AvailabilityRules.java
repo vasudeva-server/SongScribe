@@ -32,6 +32,11 @@ public record AvailabilityRules(SelectionRequirement selection, LineRule line, S
     public static final AvailabilityRules DEFAULT =
         new AvailabilityRules(SelectionRequirement.ANY_NUMBER, LineRule.JUDGED_BY_COUNT, Set.of());
 
+    /** For an action that changes only how the score shows, and neither the song nor the selection. */
+    // A host preview and a pending placement keep their place on the line.
+    static final AvailabilityRules VIEW_ONLY =
+        DEFAULT.and(UIAction.Flag.ENABLED_DURING_GRACE_ENTRY, UIAction.Flag.ENABLED_DURING_PLACEMENT);
+
     public AvailabilityRules {
         var copy = EnumSet.noneOf(UIAction.Flag.class);
         copy.addAll(flags);

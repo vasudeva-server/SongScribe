@@ -235,7 +235,7 @@ final class HitRegionDriver {
      */
     private List<Point> hitPixelsOnEventThread(LineComponent lineComponent, HitTarget target) {
         var registry = HitRegionBuilder.build(lineComponent.requireLayoutResult());
-        var pixelsPerSs = ScoreDriver.scoreView().getViewScale().viewPxPerSs();
+        var pixelsPerSs = ScoreDriver.scoreView().getViewScale().pxPerSs();
         var hits = new ArrayList<Point>();
 
         for (var y = 0; y < lineComponent.getHeight(); y++) {

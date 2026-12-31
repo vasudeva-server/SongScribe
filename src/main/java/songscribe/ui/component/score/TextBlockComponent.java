@@ -20,72 +20,42 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
+import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.ViewPx;
-import songscribe.font.FontKey;
+import songscribe.layout.MeasuredText;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.renderer.ScoreColors;
-import songscribe.util.GraphicsState;
+import songscribe.ui.renderer.MeasuredTextRenderer;
 
-/** A text block below the staves. */
-abstract class TextBlockComponent extends ScoreComponent {
+/**
+ * A text above or below the staves. One component draws all the parts of a text that breaks across
+ * pages. With no text, it has no hit area.
+ */
+class TextBlockComponent extends ScoreComponent {
 
-    TextBlockComponent(ScoreView scoreView) {
+    /** @param topLeftViewPx in the coordinates of the component */
+    record PlacedPart(MeasuredText text, Point2D.Double topLeftViewPx) {}
+
+    private List<PlacedPart> parts = List.of();
+
+    /** @param name one of the names that {@link songscribe.ui.component.ComponentNames} gives */
+    TextBlockComponent(ScoreView scoreView, String name) {
         super(scoreView);
+        setName(name);
     }
 
-    /** @return {@code null} when the song has no text for this block, which then takes no space */
-    abstract @Nullable TextBlockContent content();
-
-    abstract int marginTopViewPx();
-
-    /** @return the width that the block centers in the line, which positions its left edge */
-    double centeredWidthViewPx(double contentWidthViewPx) {
-        return contentWidthViewPx;
-    }
-
-    /** The song's font for {@code fontKey}, at the zoom of the view. */
-    final Font viewFont(FontKey fontKey) {
-        return toViewFont(getSong().getFonts().getFont(fontKey));
+    final void setParts(List<PlacedPart> newParts) {
+        if (!parts.equals(newParts)) {
+            parts = List.copyOf(newParts);
+            repaint();
+        }
     }
 
     @Override
     protected final void render(Graphics2D g2) {
-        var content = content();
-
-        if (content == null) {
-            return;
+        for (var part : parts) {
+            MeasuredTextRenderer.render(part.text(), g2, part.topLeftViewPx(), getViewScale());
         }
-
-        try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(ScoreColors.ELEMENT_COLOR);
-
-            // The content width is measured with zoom-scaled fonts, so center against the
-            // view-scaled (zoomed) line width.
-            // A centering bound, not a size: rounding it to a whole pixel would throw away
-            // half a pixel of centering, and drawString takes a float anyway.
-            var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
-            var leftViewPx = (float) ((lineWidthViewPx - centeredWidthViewPx(content.widthViewPx())) / 2);
-            content.draw(new Point2D.Float(leftViewPx, marginTopViewPx()), g2);
-        }
-    }
-
-    @Override
-    public final Dimension getPreferredSize() {
-        var content = content();
-
-        if (content == null) {
-            return new Dimension(0, 0);
-        }
-
-        return new Dimension(
-            toViewPx(getSong().getLineWidthSs()).sizePx(),
-            new ViewPx(marginTopViewPx() + content.heightViewPx()).sizePx());
     }
 }

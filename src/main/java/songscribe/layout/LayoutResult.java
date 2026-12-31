@@ -85,6 +85,11 @@ public final class LayoutResult {
             .reduce(Math.max(belowMidlineSs(), MIN_BELOW_MIDLINE_SS), Math::max);
     }
 
+    /** The line that this result lays out. The line can be edited after it was laid out. */
+    public Line line() {
+        return lineColumns().line();
+    }
+
     /**
      * @return null if the element was not laid out
      */
@@ -138,7 +143,7 @@ public final class LayoutResult {
      *     {@linkplain #isPinnedAtStaffEnd pinned} one, or to the end of the line when none is pinned
      */
     public ColumnDisplacement displacementFrom(int fromIndex, double shiftSs) {
-        var line = lineColumns().line();
+        var line = line();
         var untilIndex = fromIndex;
 
         while (untilIndex < line.elementCount() && !isPinnedAtStaffEnd(line.getElement(untilIndex))) {
@@ -211,7 +216,7 @@ public final class LayoutResult {
      * line-closing bar, or the element count when the line has none.
      */
     int lastInsertionIndex() {
-        var line = lineColumns().line();
+        var line = line();
 
         // Nothing is inserted behind the line-closing bar, on a line that overflows the staff
         // either, so this does not ask whether the layout pins the bar.

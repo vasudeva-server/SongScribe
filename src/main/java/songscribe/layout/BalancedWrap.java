@@ -18,7 +18,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.ui.component.score;
+package songscribe.layout;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,8 +26,8 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import songscribe.dom.Ss;
 import songscribe.dom.TextRule;
-import songscribe.dom.ViewPx;
 
 /**
  * The wrap of a text into balanced lines, which is the wrap that a centered title wants: a greedy
@@ -42,8 +42,13 @@ final class BalancedWrap {
 
     private static final Pattern ASCII_WHITE_SPACE_PATTERN = Pattern.compile("\\s+");
 
-    // Never added to, only compared against, so it needs no headroom.
-    private static final long UNREACHABLE = Long.MAX_VALUE;
+    private static final double UNREACHABLE = Double.POSITIVE_INFINITY;
+
+    /**
+     * In square staff spaces. It absorbs the rounding in measured widths, so that two splits that
+     * leave the same widths unused are equally balanced. It is far below any difference that shows.
+     */
+    static final double EQUAL_BALANCE_TOLERANCE = 1e-3;
 
     private BalancedWrap() {}
 
@@ -55,8 +60,7 @@ final class BalancedWrap {
      * words together. A gap is everything from the end of one word to the start of the next. What
      * stands in a segment before its first word or after its last belongs to that word.
      *
-     * @param widthOf the width of a whole line as it is painted, at the same zoom as
-     *                {@code maxWidth}, in whole pixels, rounded up
+     * @param widthOf the width of a whole line as it is painted, not rounded
      * @invariant the result is empty exactly when {@code text} has no visible text, as
      *     {@link TextRule#hasVisibleText} defines it
      * @invariant every line of the result has visible text
@@ -68,20 +72,22 @@ final class BalancedWrap {
      *     to fit, which is set on its own line rather than split
      * @invariant each segment uses the fewest lines {@code maxWidth} allows, so balancing
      *     never costs vertical space
-     * @invariant of the splits of a segment into that many lines, the result has the least sum,
-     *     over every line including the last, of the square of the width that the line leaves
-     *     unused, where a line wider than {@code maxWidth} leaves none
+     * @invariant the cost of a split is the sum, over every line including the last, of the square
+     *     of the width in staff spaces that the line leaves unused, where a line wider than
+     *     {@code maxWidth} leaves none. The splits of a segment into that many lines whose cost is
+     *     at most {@value #EQUAL_BALANCE_TOLERANCE} above the least cost are equally balanced, and
+     *     the result is one of them.
      * @invariant among equally balanced splits of a segment the one with the longest first
      *     line wins, so a centered title is top-heavy rather than bottom-heavy
      * @invariant no word is dropped, duplicated or reordered
      */
-    static List<String> wrap(String text, Function<String, ViewPx> widthOf, ViewPx maxWidth) {
-        var maxWidthViewPx = maxWidth.sizePx();
+    static List<String> wrap(String text, Function<String, Ss> widthOf, Ss maxWidth) {
+        var maxWidthSs = maxWidth.value();
         var lines = new ArrayList<String>();
 
         for (var segment : text.split(LINE_FEED)) {
-            var candidates = candidateLines(Segment.of(segment.strip()), widthOf, maxWidthViewPx);
-            lines.addAll(balancedLines(candidates, greedyLineCount(candidates), maxWidthViewPx));
+            var candidates = candidateLines(Segment.of(segment.strip()), widthOf, maxWidthSs);
+            lines.addAll(balancedLines(candidates, greedyLineCount(candidates), maxWidthSs));
         }
 
         return lines;
@@ -132,16 +138,17 @@ final class BalancedWrap {
         }
     }
 
-    private record CandidateLine(String text, int widthViewPx, boolean isSingleWord) {
+    private record CandidateLine(String text, double widthSs, boolean isSingleWord) {
 
         /** A single word too wide to fit still occupies one line. */
-        private boolean fits(int maxWidthViewPx) {
-            return isSingleWord || widthViewPx <= maxWidthViewPx;
+        private boolean fits(double maxWidthSs) {
+            return isSingleWord || widthSs <= maxWidthSs;
         }
 
-        /** Floored at zero so an over-wide single word counts as a full line. */
-        private long unusedViewPx(int maxWidthViewPx) {
-            return Math.max(0, maxWidthViewPx - widthViewPx);
+        /** An over-wide single word counts as a full line. */
+        private double cost(double maxWidthSs) {
+            var unusedSs = Math.max(0, maxWidthSs - widthSs);
+            return unusedSs * unusedSs;
         }
     }
 
@@ -150,7 +157,7 @@ final class BalancedWrap {
      *     further one a word longer
      */
     private static List<List<CandidateLine>> candidateLines(
-        Segment segment, Function<String, ViewPx> widthOf, int maxWidthViewPx
+        Segment segment, Function<String, Ss> widthOf, double maxWidthSs
     ) {
         var wordCount = segment.words().size();
         var candidates = new ArrayList<List<CandidateLine>>(wordCount);
@@ -160,9 +167,9 @@ final class BalancedWrap {
 
             for (var j = i; j < wordCount; j++) {
                 var text = segment.line(i, j);
-                var line = new CandidateLine(text, widthOf.apply(text).sizePx(), i == j);
+                var line = new CandidateLine(text, widthOf.apply(text).value(), i == j);
 
-                if (!line.fits(maxWidthViewPx)) {
+                if (!line.fits(maxWidthSs)) {
                     break;
                 }
 
@@ -186,56 +193,52 @@ final class BalancedWrap {
     }
 
     private static List<String> balancedLines(
-        List<List<CandidateLine>> candidates, int lineCount, int maxWidthViewPx
+        List<List<CandidateLine>> candidates, int lineCount, double maxWidthSs
     ) {
         var wordCount = candidates.size();
 
-        // cost[k][i]: the least total squared unused width for words[i..wordCount) set in exactly
-        // k lines, and lineLength[k][i] the number of words on the first line in that solution.
-        var cost = new long[lineCount + 1][wordCount + 1];
-        var lineLength = new int[lineCount + 1][wordCount + 1];
+        // leastCost[k][i]: the least cost of words[i..wordCount) set in exactly k lines.
+        var leastCost = new double[lineCount + 1][wordCount + 1];
 
-        for (var row : cost) {
+        for (var row : leastCost) {
             Arrays.fill(row, UNREACHABLE);
         }
 
         // No words left and no lines left is the one way to have set everything.
-        cost[0][wordCount] = 0;
+        leastCost[0][wordCount] = 0;
 
         for (var k = 1; k <= lineCount; k++) {
             for (var i = wordCount - 1; i >= 0; i--) {
-                var length = 0;
+                var restStart = i;
 
                 for (var line : candidates.get(i)) {
-                    length++;
-                    var rest = cost[k - 1][i + length];
-
-                    if (rest == UNREACHABLE) {
-                        continue;
-                    }
-
-                    var unusedViewPx = line.unusedViewPx(maxWidthViewPx);
-                    var totalCost = rest + unusedViewPx * unusedViewPx;
-
-                    // Not-worse rather than better, so a tie goes to the longest first
-                    // line: equally even splits are equally balanced, and a centered title
-                    // reads best with its longer line on top.
-                    if (totalCost <= cost[k][i]) {
-                        cost[k][i] = totalCost;
-                        lineLength[k][i] = length;
-                    }
+                    restStart++;
+                    leastCost[k][i] = Math.min(
+                        leastCost[k][i], line.cost(maxWidthSs) + leastCost[k - 1][restStart]);
                 }
             }
         }
 
         // Reachable because lineCount came from a wrap that achieved it.
+        var allowedCost = leastCost[lineCount][0] + EQUAL_BALANCE_TOLERANCE;
         var lines = new ArrayList<String>(lineCount);
-        var from = 0;
+        var start = 0;
 
         for (var k = lineCount; k > 0; k--) {
-            var length = lineLength[k][from];
-            lines.add(candidates.get(from).get(length - 1).text());
-            from += length;
+            var linesFromWord = candidates.get(start);
+            var leastRestCost = leastCost[k - 1];
+            var length = linesFromWord.size();
+
+            while (linesFromWord.get(length - 1).cost(maxWidthSs) + leastRestCost[start + length] > allowedCost) {
+                length--;
+            }
+
+            var line = linesFromWord.get(length - 1);
+            lines.add(line.text());
+            start += length;
+
+            // The subtraction can round to just below the least cost of the rest, which no line meets.
+            allowedCost = Math.max(allowedCost - line.cost(maxWidthSs), leastRestCost[start]);
         }
 
         return lines;

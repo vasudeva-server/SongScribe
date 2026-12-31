@@ -221,4 +221,13 @@ public final class TextMeasurement {
         return new Ss(DocumentScale.pxToSs(font.getLineMetrics("", SCREEN_FRC).getDescent()));
     }
 
+    /**
+     * @param font sized in document pixels
+     * @return the space that the font asks for between the descent of one line and the ascent of the
+     *     next
+     */
+    public static Ss fontLeadingSs(Font font) {
+        return new Ss(DocumentScale.pxToSs(font.getLineMetrics("", SCREEN_FRC).getLeading()));
+    }
+
 }

@@ -22,10 +22,8 @@ package songscribe.ui.component.score;
 
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Point;
-import java.awt.Rectangle;
+import java.awt.geom.Rectangle2D;
 import javax.swing.JComponent;
-import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,7 +36,8 @@ import songscribe.util.RenderingQuality;
  * Base class for the overlays that belong to a line but cannot be drawn by it, because their ink
  * spans a staff-position range wider than a {@link LineComponent}'s bounds.
  * <p>
- * Each overlay is a child of its {@link ScoreView} from its construction on.
+ * Each overlay is a child of its {@link ScoreView} from its construction on, and shows only on the page
+ * of its line.
  *
  * <h2>No mouse listeners</h2>
  * Add no mouse or mouse-motion listener to an overlay: a listener-free component is never an AWT
@@ -46,13 +45,6 @@ import songscribe.util.RenderingQuality;
  * as note placement and selection require.
  */
 public abstract class LineOverlayComponent extends JComponent {
-
-    /**
-     * Covers {@code STROKE_NORMALIZE} grid snapping and glyph hinting, which can nudge ink by up
-     * to half a device pixel. Stroke width is <b>geometry, not antialiasing</b>: it is folded
-     * into {@link PlacedInk#boundsSs}, and this pad must never be relied on to absorb it.
-     */
-    private static final int INK_PAD_VIEW_PX = 1;
 
     private final ScoreView scoreView;
 
@@ -66,11 +58,7 @@ public abstract class LineOverlayComponent extends JComponent {
     @Nullable
     private Shown shown;
 
-    private record LinePosition(LineComponent line, Point originViewPx, double viewPxPerSs) {}
-
-    private record Shown(LinePosition linePosition, PlacedInk ink, Point originInComponentViewPx) {}
-
-    private record Placement(Shown shown, Rectangle boundsViewPx) {}
+    private record Shown(LinePosition linePosition, PlacedInk ink, PaddedBounds paddedBounds) {}
 
     /** What an overlay shows on its target line: the size of the ink, and its drawing. */
     protected interface PlacedInk {
@@ -124,7 +112,7 @@ public abstract class LineOverlayComponent extends JComponent {
      */
     protected final void showOn(@Nullable LineComponent line) {
         // Before any change of state, so that an exception from placedInk leaves the overlay as it was.
-        var placement = placementAt(positionOf(line));
+        var placement = placementAt(LinePosition.of(line, scoreView));
 
         targetLine = line;
         changeTo(placement);
@@ -143,7 +131,7 @@ public abstract class LineOverlayComponent extends JComponent {
      * validation pass. It does not see any other change of the ink: call {@link #showOn} for that.
      */
     public final void followTargetLine() {
-        var linePosition = positionOf(targetLine);
+        var linePosition = LinePosition.of(targetLine, scoreView);
 
         if (shown != null && shown.linePosition().equals(linePosition)) {
             return;
@@ -152,20 +140,8 @@ public abstract class LineOverlayComponent extends JComponent {
         changeTo(placementAt(linePosition));
     }
 
-    /** Null when {@code line} is null or is not in the score view. */
-    private @Nullable LinePosition positionOf(@Nullable LineComponent line) {
-        // A line component from a previous layout rebuild is stale — it is no longer in the
-        // score view's hierarchy, so its origin there is meaningless.
-        if (line == null || !SwingUtilities.isDescendingFrom(line, scoreView)) {
-            return null;
-        }
-
-        return new LinePosition(
-            line, SwingUtilities.convertPoint(line, 0, 0, scoreView), line.getViewScale().viewPxPerSs());
-    }
-
     /** Null when there is nothing to show. */
-    private @Nullable Placement placementAt(@Nullable LinePosition linePosition) {
+    private @Nullable Shown placementAt(@Nullable LinePosition linePosition) {
         if (linePosition == null) {
             return null;
         }
@@ -179,35 +155,36 @@ public abstract class LineOverlayComponent extends JComponent {
         var lineOriginViewPx = linePosition.originViewPx();
         var viewPxPerSs = linePosition.viewPxPerSs();
         var inkSs = placedInk.boundsSs();
+        var inkViewPx = new Rectangle2D.Double(
+            lineOriginViewPx.x + inkSs.leftSs() * viewPxPerSs,
+            lineOriginViewPx.y + inkSs.topSs() * viewPxPerSs,
+            inkSs.widthSs() * viewPxPerSs,
+            inkSs.heightSs() * viewPxPerSs);
 
-        // Round outwards to whole device pixels before padding, so the pad is a true extra
-        // pixel rather than part of the rounding.
-        var leftViewPx = (int) Math.floor(lineOriginViewPx.x + inkSs.leftSs() * viewPxPerSs) - INK_PAD_VIEW_PX;
-        var topViewPx = (int) Math.floor(lineOriginViewPx.y + inkSs.topSs() * viewPxPerSs) - INK_PAD_VIEW_PX;
-        var rightViewPx = (int) Math.ceil(lineOriginViewPx.x + inkSs.rightSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
-        var bottomViewPx = (int) Math.ceil(lineOriginViewPx.y + inkSs.bottomSs() * viewPxPerSs) + INK_PAD_VIEW_PX;
+        // An overlay is a child of the score view, not of a page, so nothing else keeps its ink out of
+        // the gap and off the next page.
+        var paddedBounds = PaddedBounds.of(lineOriginViewPx, inkViewPx);
+        var pageStack = scoreView.getMainPanel().shownPageStack();
+        var cutBoundsViewPx =
+            pageStack.cutToPage(paddedBounds.boundsViewPx(), pageStack.pageNearestTo(lineOriginViewPx.y));
 
-        // Derived from the final bounds rather than from the ink origin, so the paint translate
-        // carries no rounding error relative to the bounds actually set.
-        var originInComponentViewPx = new Point(lineOriginViewPx.x - leftViewPx, lineOriginViewPx.y - topViewPx);
-
-        return new Placement(
-            new Shown(linePosition, placedInk, originInComponentViewPx),
-            new Rectangle(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx));
+        return cutBoundsViewPx.isEmpty()
+            ? null
+            : new Shown(linePosition, placedInk, paddedBounds.cutTo(cutBoundsViewPx));
     }
 
-    private void changeTo(@Nullable Placement placement) {
+    private void changeTo(@Nullable Shown placement) {
         if (placement == null) {
             becomeHidden();
         } else {
-            becomeShown(placement.shown(), placement.boundsViewPx());
+            becomeShown(placement);
         }
     }
 
-    private void becomeShown(Shown newShown, Rectangle boundsViewPx) {
+    private void becomeShown(Shown newShown) {
         var wasHidden = shown == null;
         shown = newShown;
-        setBounds(boundsViewPx);
+        setBounds(newShown.paddedBounds().boundsViewPx());
         setVisible(true);
 
         if (wasHidden) {
@@ -241,7 +218,7 @@ public abstract class LineOverlayComponent extends JComponent {
 
             // The ink is in the line's coordinate space; this component's graphics origin is its
             // own top-left, so shift back to where the line's origin falls.
-            var originViewPx = placement.originInComponentViewPx();
+            var originViewPx = placement.paddedBounds().originInBoundsViewPx();
             g2.translate(originViewPx.x, originViewPx.y);
 
             var scale = placement.linePosition().viewPxPerSs();

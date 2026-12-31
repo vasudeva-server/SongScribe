@@ -390,7 +390,7 @@ class KeySignatureClearanceTest extends UnitTest {
         var lowestSignYSs = lowestInkYSs(keys.signs());
 
         if (lowestSignYSs > Staff.STAFF_HALF_SS) {
-            var note = (NoteElement) layout.lineColumns().line().getElement(0);
+            var note = (NoteElement) layout.line().getElement(0);
             var headBottomYSs = note.getStaffPosition().toSs() + note.getType().getNoteheadBottomOffsetSs();
             var lowestNoteInkYSs = Math.max(headBottomYSs, layout.requireStemLayout(note).tipYSs());
 

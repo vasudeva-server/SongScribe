@@ -21,7 +21,7 @@ Read `LyricLayoutBuilder` first.
 - `LyricBoxMetrics`
 - `LyricTextRenderer`
 - `LyricConnectorRenderer`
-- `LyricBlocksComponent`
+- `TextBlockKind`
 
 ## Rules
 

@@ -54,7 +54,7 @@ public final class HitRegionBuilder {
      *     mark and what it stands clear of
      */
     public static HitRegistry build(LayoutResult layoutResult) {
-        var line = layoutResult.lineColumns().line();
+        var line = layoutResult.line();
         var builder = HitRegistry.builder();
 
         addElements(line, layoutResult, builder);

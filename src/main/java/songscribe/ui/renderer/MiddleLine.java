@@ -21,14 +21,24 @@
 package songscribe.ui.renderer;
 
 import songscribe.engraving.StaffPosition;
+import songscribe.layout.LayoutResult;
 
 /**
- * Where the middle staff line of a line component lies. It converts between layout Y, which is
- * measured from that line, and component Y, which is measured from the top of the component.
+ * Where the middle staff line of a drawn line lies. It converts between layout Y, which is
+ * measured from that staff line, and component Y, which is measured from the top of the drawn line:
+ * the top of its component on the screen.
  *
  * @param ySs the component Y of the middle staff line
  */
 public record MiddleLine(double ySs) {
+
+    public static MiddleLine of(LayoutResult layoutResult) {
+        // The painted extent: the staff must sit where StaffSpacing reserved room for it,
+        // and that reservation is floored. Using the measured content here would draw the staff
+        // above the top of the line on any line whose ink stops at the staff, clipping it and
+        // overlapping the line above.
+        return new MiddleLine(layoutResult.paintAboveMidlineSs());
+    }
 
     public double toComponentYSs(double layoutYSs) {
         return ySs + layoutYSs;

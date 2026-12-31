@@ -25,7 +25,6 @@ import java.awt.FlowLayout;
 import java.util.HashMap;
 import java.util.Map;
 import javax.swing.ButtonGroup;
-import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -44,10 +43,7 @@ public final class ZoomStatusBarPanel extends JPanel {
 
     private static final int CONTROL_GAP_VIEW_PX = 2;
 
-    private static final String DROP_DOWN_ARROW = " ▾";
-
-    private final JButton percentButton = new JButton();
-    private final AttachedPopup percentPopup = AttachedPopup.below(percentButton);
+    private final StatusBarMenuButton percentButton = new StatusBarMenuButton();
 
     private final Map<ZoomPercent, JCheckBoxMenuItem> stopItems = new HashMap<>();
 
@@ -82,8 +78,6 @@ public final class ZoomStatusBarPanel extends JPanel {
 
         buildPercentMenu(actions);
         percentButton.setName(ComponentNames.ZOOM_PERCENT_BUTTON);
-        Toolbar.showAsToolbarButton(percentButton);
-        percentButton.addActionListener(_ -> percentPopup.click());
         add(percentButton);
 
         bindings.bind(this::updateState, scoreView.zoomPercent());
@@ -102,12 +96,12 @@ public final class ZoomStatusBarPanel extends JPanel {
 
             stopItems.put(stopPercent, item);
             stopGroup.add(item);
-            percentPopup.menu().add(item);
+            percentButton.popupMenu().add(item);
         }
     }
 
     private void updateState(ZoomPercent currentPercent) {
-        percentButton.setText(percentLabel(currentPercent) + DROP_DOWN_ARROW);
+        percentButton.setMenuText(percentLabel(currentPercent));
         zoomSlider.setValue(currentPercent.value());
         var currentItem = stopItems.get(currentPercent);
 

@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.SongFactory.LineBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
@@ -59,16 +58,11 @@ class StaffSpacingTest extends UnitTest {
 
     private static Stream<SongCase> songs() {
         return Stream.of(
-            song("one line", HIGH),
             song("lines alike", MIDDLE, MIDDLE, MIDDLE),
             song("the far pair is the first", LOW, HIGH, MIDDLE),
             song("the far pair is the last", MIDDLE, LOW, HIGH),
             song("content above the first line", HIGH, MIDDLE, MIDDLE),
             song("content below the last line", MIDDLE, MIDDLE, LOW));
-    }
-
-    private static Stream<SongCase> songsWithPairs() {
-        return songs().filter(songCase -> songCase.staffPositionOfEachLine().size() > 1);
     }
 
     private static SongCase song(String description, Integer... staffPositions) {
@@ -85,10 +79,6 @@ class StaffSpacingTest extends UnitTest {
             .toList();
     }
 
-    private static double midlineYSs(StaffSpacing spacing, List<LayoutResult> layouts, int lineIndex) {
-        return spacing.lineTop(lineIndex).value() + layouts.get(lineIndex).paintAboveMidlineSs();
-    }
-
     /** How much farther apart than each limit requires two adjacent lines are; 0 where the limit is met exactly. */
     private record Slack(double contentGapSs, double paintExtentsSs) {
 
@@ -102,33 +92,26 @@ class StaffSpacingTest extends UnitTest {
     }
 
     private static List<Slack> slackOfEachPair(StaffSpacing spacing, List<LayoutResult> layouts) {
+        var pitchSs = spacing.midlinePitch().value();
+
         return IntStream.range(1, layouts.size())
             .mapToObj(i -> {
-                var upperContentBottom =
-                    midlineYSs(spacing, layouts, i - 1) + layouts.get(i - 1).belowMidlineSs();
-                var lowerContentTop = midlineYSs(spacing, layouts, i) - layouts.get(i).aboveMidlineSs();
-                var upperPaintBottom = spacing.lineTop(i - 1).value() + spacing.lineHeight(i - 1).value();
+                var contentSs = layouts.get(i - 1).belowMidlineSs() + layouts.get(i).aboveMidlineSs();
+                var paintExtentsSs =
+                    spacing.paintBelowMidline(i - 1).value() + spacing.paintAboveMidline(i).value();
 
                 return new Slack(
-                    lowerContentTop - upperContentBottom - StaffSpacing.INTER_LINE_GAP_SS,
-                    spacing.lineTop(i).value() - upperPaintBottom);
+                    pitchSs - contentSs - StaffSpacing.INTER_LINE_GAP_SS,
+                    pitchSs - paintExtentsSs);
             })
             .toList();
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("songsWithPairs")
-    void testMidlinesAreTheSmallestUniformDistanceThatKeepsEveryPairClear(SongCase songCase) {
+    @MethodSource("songs")
+    void testThePitchIsTheSmallestDistanceThatKeepsEveryPairClear(SongCase songCase) {
         var layouts = layOutLines(songCase);
-        var spacing = StaffSpacing.of(layouts);
-        var firstDistanceSs = midlineYSs(spacing, layouts, 1) - midlineYSs(spacing, layouts, 0);
-
-        for (var i = 1; i < layouts.size(); i++) {
-            assertThat(midlineYSs(spacing, layouts, i) - midlineYSs(spacing, layouts, i - 1))
-                .isCloseTo(firstDistanceSs, within(TOLERANCE_SS));
-        }
-
-        var slacks = slackOfEachPair(spacing, layouts);
+        var slacks = slackOfEachPair(StaffSpacing.of(layouts), layouts);
 
         assertThat(slacks).allSatisfy(slack -> {
             assertThat(slack.contentGapSs()).isGreaterThanOrEqualTo(-TOLERANCE_SS);
@@ -139,7 +122,7 @@ class StaffSpacingTest extends UnitTest {
 
     @Test
     void testSongsIncludeOneHeldByTheContentGapAndOneHeldByThePaintExtents() {
-        var slacksOfEachSong = songsWithPairs()
+        var slacksOfEachSong = songs()
             .map(songCase -> {
                 var layouts = layOutLines(songCase);
 
@@ -153,22 +136,5 @@ class StaffSpacingTest extends UnitTest {
         assertThat(slacksOfEachSong).anyMatch(slacks ->
             slacks.stream().anyMatch(Slack::meetsPaintExtents)
                 && slacks.stream().noneMatch(Slack::meetsContentGap));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("songs")
-    void testLinesSpanTheirPaintExtentsFromTheTopOfTheFirstToTheBottomOfTheLast(SongCase songCase) {
-        var layouts = layOutLines(songCase);
-        var spacing = StaffSpacing.of(layouts);
-        var last = layouts.size() - 1;
-
-        assertThat(spacing.lineTop(0).value()).isCloseTo(0, within(TOLERANCE_SS));
-
-        for (var i = 0; i <= last; i++) {
-            assertThat(spacing.lineHeight(i)).isEqualTo(layouts.get(i).paintLineHeightSs());
-        }
-
-        assertThat(spacing.totalHeight().value())
-            .isCloseTo(spacing.lineTop(last).value() + spacing.lineHeight(last).value(), within(TOLERANCE_SS));
     }
 }

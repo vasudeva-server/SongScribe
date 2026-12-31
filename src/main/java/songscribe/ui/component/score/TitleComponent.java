@@ -20,51 +20,27 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.ScoreView;
 
 /**
- * Draws the song's title or subtitle on the score. The component is exactly as wide as its text.
+ * The song's title or subtitle on the score.
  * <p>
  * An empty subtitle has no hit area, and a double-click where it would sit does nothing; that is
  * deliberate, because a placeholder target would put an invisible click-swallowing strip above
  * every score.
  */
-public final class TitleComponent extends ScoreComponent {
+public final class TitleComponent extends TextBlockComponent {
 
     private final TitleKind kind;
 
-    private final TitleText titleText;
-
-    public TitleComponent(ScoreView scoreView, TitleKind kind) {
-        super(scoreView);
+    TitleComponent(ScoreView scoreView, TitleKind kind) {
+        super(scoreView, ComponentNames.title(kind));
         this.kind = kind;
-        titleText = new TitleText(kind);
-        setName(ComponentNames.title(kind));
     }
 
     @Override
     protected boolean openEditor() {
         return openSongSettingsAt(kind.editorSection());
-    }
-
-    private TitleText.Block block() {
-        var song = getSong();
-        var font = song.getFonts().getFont(kind.fontKey());
-
-        return new TitleText.Block(kind.songText(song), song.getLineWidthSs(), font, getViewScale());
-    }
-
-    @Override
-    protected void render(Graphics2D g2) {
-        titleText.draw(g2, block(), getWidth());
-    }
-
-    @Override
-    public Dimension getPreferredSize() {
-        return titleText.preferredSizeViewPx(block());
     }
 }

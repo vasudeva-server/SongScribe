@@ -840,7 +840,7 @@ class HorizontalNudgesTest extends UnitTest {
         void assertEveryTieIsDrawn() {
             assertThat(result.tieLayouts())
                 .as("the ties that have room")
-                .hasSameSizeAs(result.lineColumns().line().ownedTies());
+                .hasSameSizeAs(result.line().ownedTies());
         }
 
         private ElementColumn column(int index) {

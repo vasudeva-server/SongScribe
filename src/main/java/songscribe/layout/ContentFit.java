@@ -18,18 +18,13 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.component.score;
+package songscribe.layout;
 
-import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
+/** Whether the pages of a song show all that the song holds. */
+public enum ContentFit {
 
-/** Text that gives its own size and draws itself within it. */
-interface TextBlockContent {
+    FITS,
 
-    double widthViewPx();
-
-    float heightViewPx();
-
-    /** Draws in the color of {@code g2}, and can leave another font set on it. */
-    void draw(Point2D.Float topLeftViewPx, Graphics2D g2);
+    /** A staff line is wider than the staff, or the title or the subtitle has more lines than it can show. */
+    CUT
 }

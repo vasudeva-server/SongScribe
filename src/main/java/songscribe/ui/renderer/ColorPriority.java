@@ -44,7 +44,10 @@ public enum ColorPriority {
     /** The item is the one an insertion preview would replace. */
     HOVERED,
 
-    LINT;
+    LINT,
+
+    /** The item is a grace note that a release of the held button would remove. */
+    PENDING_CANCEL;
 
     /**
      * @return {@code null} when no fact holds, so that nothing highlights the item

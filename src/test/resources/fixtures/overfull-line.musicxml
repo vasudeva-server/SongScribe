@@ -105,6 +105,10 @@
         </pitch>
         <duration>13440</duration>
         <type>quarter</type>
+        <lyric number="1">
+          <syllabic>single</syllabic>
+          <text>la</text>
+        </lyric>
       </note>
       <barline location="right">
         <bar-style>none</bar-style>

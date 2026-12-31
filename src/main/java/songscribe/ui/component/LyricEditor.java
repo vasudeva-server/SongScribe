@@ -92,6 +92,7 @@ import songscribe.ui.MusicEditOperations;
 import songscribe.ui.UIUtils;
 import songscribe.ui.action.LineStartAction;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.component.score.LinePosition;
 import songscribe.ui.renderer.LyricTextRenderer;
 import songscribe.undo.OpNames;
 import songscribe.util.LogUtils;
@@ -231,6 +232,9 @@ public final class LyricEditor extends BaseTextField {
     private final LyricPosition<Line> position;
     private final LineComponent lineComponent;
 
+    /** The position that the bounds were computed for; null before the first computation. */
+    private @Nullable LinePosition fittedLinePosition = null;
+
     /**
      * Captured at open: the active script changing under an open editor would split one edit
      * across two languages.
@@ -356,7 +360,7 @@ public final class LyricEditor extends BaseTextField {
      */
     void refreshForZoom() {
         var viewScale = score.getViewScale();
-        var viewFont = viewScale.toViewFont(score.getSong().getFonts().getFont(FontKey.LYRICS));
+        var viewFont = viewScale.toOutputFont(score.getSong().getFonts().getFont(FontKey.LYRICS));
         setFont(viewFont);
 
         var topViewPx = viewScale.toViewPx(EDITOR_VERTICAL_PADDING_SS).positionPx();
@@ -734,7 +738,21 @@ public final class LyricEditor extends BaseTextField {
         ComponentKeyBinding.running(ComponentKeyBinding.Scope.FOCUSED, keyStroke, actionKey, handler).bindTo(this);
     }
 
+    /**
+     * Call when the line can have moved or changed scale; it is cheap enough for every validation pass.
+     * It does nothing when the line is no longer in the score view.
+     */
+    void followLine() {
+        var linePosition = LinePosition.of(lineComponent, score);
+
+        if (linePosition != null && !linePosition.equals(fittedLinePosition)) {
+            recomputeBounds();
+        }
+    }
+
     void recomputeBounds() {
+        fittedLinePosition = LinePosition.of(lineComponent, score);
+
         var layoutResult = lineComponent.requireLayoutResult();
         var fontMetrics = getFontMetrics(getFont());
         var lyricFontMetrics = score.getLyricFontMetrics();

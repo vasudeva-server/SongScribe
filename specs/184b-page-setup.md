@@ -2,7 +2,7 @@
 
 Move horizontal layout authority from line width to margins. Add a per-document Page Setup (paper size, per-edge margins, mirrored/spread margins) persisted in MusicXML with true `<page-layout>` semantics, a macOS-style Page Setup dialog, and mirrored-margin printing. Line width becomes a derived value.
 
-**Depends on:** `specs/184-pagination.md` (issue #184) — pagination, page surfaces, and multi-page printing must be in place first. This spec changes what feeds `PageModel`; #184 changes what consumes it.
+**Builds on:** pagination (`ScorePages`), page drawing (`PagePainter`) and printing (`ScorePrintable`). This spec changes what feeds `PageModel` and `ScorePages.Input`.
 
 * * *
 ## Goals
@@ -13,12 +13,12 @@ Move horizontal layout authority from line width to margins. Add a per-document 
 3. **Mirrored-margin printing** — inner/outer margin placement by page parity
 
 * * *
-## Current State (after #184 lands)
+## Current State
 - The line width of the song (`StoredLayout.lineWidth`, which `Song.getLineWidthSs()` answers) is the canonical horizontal layout value. A song receives it as the constructor parameter `Song(Ss lineWidth)`, and a load receives it on the same route (`SongFileLoader.load`, the reader, `SongLoad.run`, `Song.newInLoad`), which a file that states a width replaces; the song holds the width in its `StoredLayout`, which no edit changes, and `ScoreView.relayoutPage` lays the page out. **There is no UI that writes it.** `SongSettingsDialog`'s Music tab carries only a tempo section; the Line Width section this spec used to describe there is already gone (`ui-dialog-interface.md` Phase 4). This spec is now the *only* route to the line width, not a replacement for an existing one.
 
-- `ScoreView.openFile` rejects files whose stored line width exceeds `PageModel.MAX_LINE_WIDTH_INCHES = 7.77`, validated against `PageModel.MIN_LINE_WIDTH_INCHES = 5.0`.
+- `ScoreView.openFile` rejects a file whose stored line width fails `PageModel.fitsEveryPageSize` (limit `PageModel.MAX_LINE_WIDTH_INCHES`).
 
-- `PageModel` is all-static, reads `PrefsKey.PAGE_SIZE` in `getSize()`, has fixed `VERTICAL_MARGIN_INCHES = 0.5`, and derives horizontal margins by centering the line width in `getHorizontalMarginPx(lineWidthPx)`.
+- `PageModel` is all-static, reads `PrefsKey.PAGE_SIZE` in `getSize()`, has fixed `VERTICAL_MARGIN_INCHES = 0.5`, and derives horizontal margins by centering the line width in `getHorizontalMargin(size, lineWidth)`. `PageModel.Size.contentHeight()` is the height between the vertical margins. `MainPanel.pages()` puts the line width and the page size into `ScorePages.Input`. `ScorePrintable` makes the whole page of its paper imageable and gives `PagePainter` the content origin of each page.
 
 - `<defaults><page-layout><page-width>` is **overloaded** to carry the line width (`HeaderBuilder.buildDefaults`, which sets `pageLayout.setPageWidth(...)` from the model line width; read by `HeaderMapper`, which gives the width to `SongLoad.run` in the `StoredLayout`). `<page-height>` and `<scaling>` are fixed write-forward; `<page-margins>` is never written. SongScribe-specific scalars ride in `<miscellaneous-field>` entries.
 
@@ -72,9 +72,9 @@ lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
 - `getPageWidthPx()` / `getPageHeightPx()` — from `paperSize`
 - `getTopMarginPx()` / `getBottomMarginPx()` — from the document margins
 - `getLeftMarginPx()` / `getRightMarginPx()` — from the document margins; when `mirroredMargins` is set these return the **centered equivalent** `(inner + outer) / 2` for screen layout; the true inner/outer values are exposed separately for print (§7)
-- `getContentHeightPx()` — unchanged from #184; now sourced from document margins
+- `contentHeight()` — the height between the vertical margins, which `ScorePages` paginates into; sourced from document margins
 
-`getHorizontalMarginPx(lineWidthPx)` (centering derivation) is removed.
+`getHorizontalMargin(size, lineWidth)` (centering derivation) is removed.
 
 **Screen never zigzags.** Content is placed at the left margin; when `mirroredMargins` is on, the screen uses the centered-equivalent margins. The mirrored shift is print-only.
 
@@ -137,7 +137,7 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 
 `FieldTypeValidator` rejects primitive expected types, so all seven must use boxed classes. Add the matching cases to `MutationReplayer.applyLayoutField` (`undo/MutationReplayer.java:199`).
 
-`PageSetupDialog.setData()` wraps all changed fields in **one** `Song.withModification(label, …)` bracket — one `SongDidChangeNotification`, one undo step reverting the whole Page Setup commit. Undo/redo of these mutations triggers repagination like any other layout change, through the #184 §8 path.
+`PageSetupDialog.setData()` wraps all changed fields in **one** `Song.withModification(label, …)` bracket — one `SongDidChangeNotification`, one undo step reverting the whole Page Setup commit. `ScorePages.Input` carries the page setup, so after a commit, an undo or a redo, `MainPanel.pages()` builds new `ScorePages`.
 
 ### 7. Mirrored-margin printing
 
@@ -151,12 +151,12 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
   p3 recto  [ outer │ content │ inner ]   p3 verso  [ inner │ content │ outer ]
 ```
 
-`MainFrame.print`'s `PageFormat`/`Paper` derivation (#184 §6) gains the parity branch.
+Mirrored margins are a change of the content origin that `ScorePrintable` gives to `PagePainter`: its X follows the parity of the page. `ScorePages`, `PagePainter` and the paper of `ScorePrintable` do not change for them.
 
 * * *
 ## What Is Removed
 - the stored width in `StoredLayout` (`Song.getLineWidthSs` stays, derived)
-- `PageModel.Size` (replaced by `PaperSize`), `MAX_LINE_WIDTH_INCHES`, `getHorizontalMarginPx`, pref-reading singleton behavior
+- `PageModel.Size` (replaced by `PaperSize`), `MAX_LINE_WIDTH_INCHES`, `getHorizontalMargin`, pref-reading singleton behavior
 - Legacy `<page-width> = line width` **write** semantics (read path kept for legacy files)
 
 * * *
@@ -168,7 +168,7 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 | `layout/PageModel.java` | **Modified** — sourced from Song page setup; centered-equivalent margins |
 | `ui/dialog/PageSetupDialog.java` | **New** — macOS-style page setup (StandardDialog, EXCLUSIVE) |
 | `ui/action/Actions.java`, `ui/menu/FileMenu.java` | **Modified** — `PAGE_SETUP_ACTION` in File menu |
-| `ui/component/MainFrame.java` | **Modified** — mirrored parity branch in `print` |
+| `ui/ScorePrintable.java` | **Modified** — content origin by page parity under mirrored margins |
 | `message/mutation/LayoutField.java` | **Modified** — seven new fields |
 | `dom/MutationReplayer.java` | **Modified** — `applyLayoutField` cases for the seven new fields |
 | `io/musicxml/HeaderBuilder.java` / `HeaderMapper.java` / `MusicXmlTags.java` | **Modified** — real page-layout write/read, legacy fallback, verso-first misc-field |

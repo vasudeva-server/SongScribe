@@ -93,7 +93,7 @@ class BeamColorTest extends E2ETest {
      */
     private boolean beamHasColor(Color color) {
         double viewPxPerSs = AppDriver.readOnEventThread(
-            () -> ScoreDriver.scoreView().getViewScale().viewPxPerSs());
+            () -> ScoreDriver.scoreView().getViewScale().pxPerSs());
         var betweenStems = hitRegions.beamBoundsInLine(FIRST_NOTE);
         betweenStems.grow(-(int) Math.ceil(HitRegionDriver.STEM_CLEARANCE_SS * viewPxPerSs), 0);
 

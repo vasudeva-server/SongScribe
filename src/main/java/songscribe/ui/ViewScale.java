@@ -39,7 +39,7 @@ import songscribe.ui.platform.MainDisplay;
  * Immutable: a stored reference keeps its zoom, so code that must follow a view's zoom fetches
  * the view's current instance at use.
  */
-public final class ViewScale {
+public final class ViewScale implements OutputScale {
 
     private static final double DISPLAY_FACTOR = displayFactor();
 
@@ -130,7 +130,8 @@ public final class ViewScale {
         return zoomPercent.ratioTo(ZoomPercent.NATURAL) * DISPLAY_FACTOR;
     }
 
-    public double viewPxPerSs() {
+    @Override
+    public double pxPerSs() {
         return DocumentScale.PIXELS_PER_STAFF_SPACE * viewPxPerDocPx();
     }
 
@@ -140,11 +141,11 @@ public final class ViewScale {
     }
 
     public ViewPx toViewPx(Ss ss) {
-        return new ViewPx(ss.value() * viewPxPerSs());
+        return new ViewPx(ss.value() * pxPerSs());
     }
 
     public Ss toSs(ViewPx viewPx) {
-        return new Ss(viewPx.value() / viewPxPerSs());
+        return new Ss(viewPx.value() / pxPerSs());
     }
 
     public ViewPx toViewPx(DocPx docPx) {
@@ -155,7 +156,17 @@ public final class ViewScale {
         return new DocPx(viewPx.value() / viewPxPerDocPx());
     }
 
-    public Font toViewFont(Font documentFont) {
+    @Override
+    public Font toOutputFont(Font documentFont) {
         return documentFont.deriveFont((float) (documentFont.getSize2D() * viewPxPerDocPx()));
+    }
+
+    /**
+     * @return a whole view pixel, the nearest one, because a Swing text field places its text on
+     *     whole pixels and text drawn where a field shows it must not move when the field closes
+     */
+    @Override
+    public double textPosition(Ss ss) {
+        return toViewPx(ss).positionPx();
     }
 }

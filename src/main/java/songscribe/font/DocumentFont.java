@@ -37,7 +37,7 @@ public record DocumentFont(String psName, FontSize size) {
 
     /**
      * @return the installed font that draws this one, at its size; a substitute when no installed
-     *     font has {@link #psName()}, as {@link InstalledFonts#createFont(String, int)} chooses it
+     *     font has {@link #psName()}, as {@link InstalledFonts#createFont(String, float)} chooses it
      */
     public Font resolve() {
         return InstalledFonts.createFont(psName, size.points());

@@ -63,9 +63,9 @@ import songscribe.ui.playback.ScalePlayer;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.samePixels;
-import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Preferences window's controls along the paths a user takes: a radio click on the General
@@ -669,7 +669,12 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private int scoreLeftMarginViewPx() {
-        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().getInsets().left);
+        return AppDriver.readOnEventThread(() -> {
+            var scoreView = ScoreDriver.scoreView();
+            var firstLine = scoreView.requireLineComponent(scoreView.getSong().getLine(ScoreDriver.FIRST_LINE));
+
+            return SwingUtilities.convertPoint(firstLine, 0, 0, scoreView).x;
+        });
     }
 
     private static int tempoPosition() {

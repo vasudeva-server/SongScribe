@@ -20,7 +20,6 @@
 
 package songscribe.ui.component.score;
 
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagLayout;
 import java.awt.Rectangle;
@@ -30,8 +29,9 @@ import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 
 import songscribe.ui.FlatLafKey;
+import songscribe.ui.component.ScoreView;
 
-/** The surround of the page in the score's scroll pane. */
+/** The surround of the pages in the score's scroll pane. */
 public class ScorePanel extends JPanel implements Scrollable {
 
     private static final int UNIT_INCREMENT_VIEW_PX = 30;
@@ -40,17 +40,17 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     private static final int HORIZONTAL_BLOCK_DECREMENT_VIEW_PX = 20;
 
-    private final Component content;
+    private final ScoreView scoreView;
 
     private int minHorizontalPaddingViewPx;
 
     private int minVerticalPaddingViewPx;
 
-    public ScorePanel(Component content) {
-        this.content = content;
+    public ScorePanel(ScoreView scoreView) {
+        this.scoreView = scoreView;
         setLayout(new GridBagLayout());
         setBorder(BorderFactory.createEmptyBorder());
-        add(content);
+        add(scoreView);
     }
 
     @Override
@@ -67,21 +67,21 @@ public class ScorePanel extends JPanel implements Scrollable {
     @Override
     public Dimension getPreferredSize() {
         // Not stretched to the viewport height, unlike the width, which
-        // getScrollableTracksViewportWidth stretches: the layout centers the content, and a page
-        // shorter than the viewport stays at its top.
-        var heightViewPx = content.getPreferredSize().height + 2 * minVerticalPaddingViewPx;
+        // getScrollableTracksViewportWidth stretches: the layout centers the score, and pages
+        // shorter than the viewport stay at its top.
+        var heightViewPx = scoreView.getPreferredSize().height + 2 * minVerticalPaddingViewPx;
         return new Dimension(paddedContentWidthViewPx(), heightViewPx);
     }
 
     private int paddedContentWidthViewPx() {
-        return content.getPreferredSize().width + 2 * minHorizontalPaddingViewPx;
+        return scoreView.getPreferredSize().width + 2 * minHorizontalPaddingViewPx;
     }
 
     @Override
     public Dimension getPreferredScrollableViewportSize() {
-        // Not getPreferredSize(): the main window takes its width from this size, and the padding
-        // would widen it.
-        return content.getPreferredSize();
+        // Not getPreferredSize(): the main window takes its size from this one, and the padding would
+        // widen it, and the pages after the first would lengthen it.
+        return scoreView.preferredPageSize();
     }
 
     @Override
