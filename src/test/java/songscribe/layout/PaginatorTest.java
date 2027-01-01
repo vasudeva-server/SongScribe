@@ -102,7 +102,7 @@ class PaginatorTest extends UnitTest {
         String description,
         int lineCount,
         PageHeight pageHeight,
-        int headerRows,
+        int firstLineTopRows,
         List<Text> flowBlocks,
         @Nullable Text pinnedBlock
     ) {
@@ -204,7 +204,7 @@ class PaginatorTest extends UnitTest {
                     List.of(Text.of(HALF_PAGE_ROWS)),
                     Text.of(PAGE_ROWS - 1)),
                 new SongCase(
-                    "a header that leaves no room for the first line",
+                    "a first line that starts at the bottom of the page",
                     LINES_OF_A_MULTI_LINE_SONG, PageHeight.ROWS, PAGE_ROWS, List.of(), null)),
             tallBlocks(),
             rowsTallerThanAPage()
@@ -233,7 +233,7 @@ class PaginatorTest extends UnitTest {
             var pinnedText = songCase.pinnedBlock();
             var input = new Paginator.Input(
                 new Ss(pageHeightSs),
-                new Ss(songCase.headerRows() * rowHeightSs),
+                new Ss(songCase.firstLineTopRows() * rowHeightSs),
                 spacing,
                 songCase.flowBlocks().stream().map(text -> text.toBlock(rowHeightSs)).toList(),
                 pinnedText == null ? null : pinnedText.toBlock(rowHeightSs));
@@ -324,7 +324,7 @@ class PaginatorTest extends UnitTest {
         var measured = Measured.of(songCase);
         var items = itemsOf(measured, Paginator.paginate(measured.input()));
 
-        assertThat(items.getFirst().topSs()).isCloseTo(measured.input().headerHeight().value(), within(TOLERANCE_SS));
+        assertThat(items.getFirst().topSs()).isCloseTo(measured.input().firstLineTop().value(), within(TOLERANCE_SS));
 
         for (var i = 1; i < items.size(); i++) {
             var previous = items.get(i - 1);

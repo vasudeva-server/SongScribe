@@ -235,7 +235,12 @@ public final class LayoutResult {
      * do not count, because they reserve room for marks and not for the line.
      */
     public double aboveMidlineSs() {
-        return Staff.STAFF_HALF_SS + heights.contentAboveStaffSs();
+        return Staff.STAFF_HALF_SS + heights.skyline().heightAboveStaffSs();
+    }
+
+    /** The content that {@link #aboveMidlineSs} reaches, at each X. */
+    ContentSkyline skyline() {
+        return heights.skyline();
     }
 
     /** Reaches the bottom of the lyric band, and past it the lowest mark under it. */
@@ -475,7 +480,7 @@ public final class LayoutResult {
             "LayoutResult{columns=%d, decorations=%d, contentAbove=%.1f, contentBelow=%.1f}",
             lineColumns().size(),
             decorationLayouts.size(),
-            heights.contentAboveStaffSs(),
+            heights.skyline().heightAboveStaffSs(),
             heights.contentBelowStaffSs()
         );
     }
@@ -517,13 +522,11 @@ public final class LayoutResult {
     /**
      * The heights that the content of a line takes.
      *
-     * @param contentAboveStaffSs    the true extent of the line's content above the staff top; not
-     *                               the staff top's Y position within the line
      * @param contentBelowStaffSs    must never be negative; 0 means nothing below the staff
      * @param markDepthBelowLyricsSs how far the lowest mark reaches below the lyric band
      */
     public record LineHeights(
-        double contentAboveStaffSs, double contentBelowStaffSs, double markDepthBelowLyricsSs) {}
+        ContentSkyline skyline, double contentBelowStaffSs, double markDepthBelowLyricsSs) {}
 
     /** Collects the parts of one {@link LayoutResult}. */
     public static final class Builder {

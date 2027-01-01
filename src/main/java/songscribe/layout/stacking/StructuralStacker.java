@@ -31,7 +31,6 @@ import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.NoteElement;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Tuplet;
-import songscribe.layout.Chord;
 import songscribe.layout.DecorationLayout;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
@@ -115,14 +114,12 @@ class StructuralStacker {
             // The box is placed against the clearance line verbatim: combining it with the flat note
             // skyline (the expanded extents query) would flatten an ascending bracket up to its peak.
             var layout = TupletGeometry.PlacedMark.clearing(extent, tuplet, obstacles);
-            var reserved = layout.reservedFootprint();
-            var leftXSs = reserved.xSs();
-            var rightXSs = reserved.rightXSs();
 
             // The reservation keeps the slope, so that a later mark above the low end of the bracket
             // is not pushed up to the height of the high end.
-            structuralLayer.extents().reserveSloped(Direction.UP, new Chord(
-                leftXSs, rightXSs, layout.boxTopYAtSs(leftXSs), layout.boxTopYAtSs(rightXSs)));
+            for (var chord : layout.topEdge()) {
+                structuralLayer.extents().reserveSloped(Direction.UP, chord);
+            }
 
             builder.decorationLayouts().putTuplet(tuplet, layout);
         }

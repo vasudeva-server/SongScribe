@@ -6,6 +6,7 @@ Read `VerticalStackingCalculator` first.
 
 - `songscribe.layout.stacking`
 - `StaffExtents`
+- `ContentSkyline`
 - `ShapeProfile`
 - `SupportPadding`
 - `Chord`

@@ -375,10 +375,12 @@ public final class TupletGeometry {
 
         /** Over the whole of {@link #reservedFootprint}. */
         @Override
-        public double highestYSs() {
+        public List<Chord> topEdge() {
             var reserved = reservedFootprint();
+            var leftXSs = reserved.xSs();
+            var rightXSs = reserved.rightXSs();
 
-            return Math.min(boxTopYAtSs(reserved.xSs()), boxTopYAtSs(reserved.rightXSs()));
+            return List.of(new Chord(leftXSs, rightXSs, boxTopYAtSs(leftXSs), boxTopYAtSs(rightXSs)));
         }
 
         /** Over the whole of {@link #reservedFootprint}. */

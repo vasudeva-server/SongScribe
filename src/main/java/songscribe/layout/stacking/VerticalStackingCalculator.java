@@ -25,6 +25,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.Staff;
 import songscribe.layout.AccidentalGeometry;
+import songscribe.layout.ContentSkyline;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.StaffExtents;
@@ -71,11 +72,11 @@ public final class VerticalStackingCalculator {
         var noteAttachedStacker = new NoteAttachedStacker(builder, noteAttachedExtents, keySignExtents);
         noteAttachedStacker.seedNotesAndTies();
 
-        // The content that no user offset of a mark moves, for the height of the line. The other
-        // layers also hold each mark where it stands before the user's offset moves it.
-        var fixedContentExtents = new StaffExtents();
-        fixedContentExtents.copyAboveFrom(noteAttachedExtents);
-        seedNoteAccidentals(builder, fixedContentExtents);
+        // No mark goes in before the user's offset is applied to it, and the other layers hold each
+        // mark where it stands without that offset.
+        var drawnExtents = new StaffExtents();
+        drawnExtents.copyAboveFrom(noteAttachedExtents);
+        seedNoteAccidentals(builder, drawnExtents);
 
         reserveOpeningKeySigns(builder, keySignExtents);
         reserveKeyChangeSigns(builder, keySignExtents);
@@ -130,18 +131,17 @@ public final class VerticalStackingCalculator {
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();
 
-        var highestYSs = fixedContentExtents.outermostYSs(Direction.UP, 0.0);
         var lowestYSs = lyricBandBottomYSs;
 
         for (var placed : decorationLayouts.placedLayouts()) {
-            highestYSs = Math.min(highestYSs, placed.highestYSs());
+            placed.topEdge().forEach(chord -> drawnExtents.reserveSloped(Direction.UP, chord));
             lowestYSs = Math.max(lowestYSs, placed.lowestYSs());
         }
 
-        var contentAboveStaffSs = Math.max(0.0, -highestYSs - Staff.STAFF_HALF_SS);
         var markDepthBelowLyricsSs = lowestYSs - lyricBandBottomYSs;
 
-        return new LayoutResult.LineHeights(contentAboveStaffSs, contentBelowStaffSs, markDepthBelowLyricsSs);
+        return new LayoutResult.LineHeights(
+            new ContentSkyline(drawnExtents), contentBelowStaffSs, markDepthBelowLyricsSs);
     }
 
     private static void reserveOpeningKeySigns(LayoutResult.Builder builder, KeySignExtents keySignExtents) {

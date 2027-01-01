@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
+import java.util.List;
 
 import songscribe.dom.Direction;
 import songscribe.dom.UserOffset;
@@ -49,8 +50,9 @@ public sealed interface DecorationLayout
         return new Rectangle2D.Double(xSs(), ySs(), widthSs(), heightSs());
     }
 
-    default double highestYSs() {
-        return ySs();
+    /** The top edge of the room that the decoration takes, in pieces. */
+    default List<Chord> topEdge() {
+        return List.of(Chord.flat(new Footprint(xSs(), widthSs()), ySs()));
     }
 
     default double lowestYSs() {
@@ -137,6 +139,13 @@ public sealed interface DecorationLayout
         @Override
         public double heightSs() {
             return content.regions().heightSs();
+        }
+
+        @Override
+        public List<Chord> topEdge() {
+            return content.regions().all().stream()
+                .map(region -> Chord.flat(region.footprintAt(xSs), ySs + region.yOffsetSs()))
+                .toList();
         }
 
         @Override

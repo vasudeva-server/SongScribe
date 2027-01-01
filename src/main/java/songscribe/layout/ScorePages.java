@@ -37,7 +37,11 @@ import songscribe.dom.Ss;
  */
 public final class ScorePages {
 
-    private static final Ss SPACE_ABOVE_STAFF = new Ss(1.5);
+    /** The least space between the title and the subtitle and the top of the paint extent of the first staff line. */
+    public static final double SPACE_BELOW_HEADER_SS = 1.5;
+
+    /** The least space around the title and the subtitle to what stands under them. */
+    public static final double TITLE_CLEARANCE_SS = 2.5;
 
     /**
      * What a song's pages are made of.
@@ -160,22 +164,27 @@ public final class ScorePages {
         var titleTopSs = titleBlock.spaceAbove().value();
         var subtitleTopSs =
             titleTopSs + titleBlock.text().height().value() + subtitleBlock.spaceAbove().value();
-        var headerHeightSs =
-            subtitleTopSs + subtitleBlock.text().height().value() + SPACE_ABOVE_STAFF.value();
+        var headerBottomSs = subtitleTopSs + subtitleBlock.text().height().value();
 
         var geometry = input.geometry();
+        title = placeTitle(titleBlock, new Ss(titleTopSs), geometry);
+        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), geometry);
+
+        var firstLine = input.lines().getFirst();
+        var firstLineTopSs = Stream.concat(title.stream(), subtitle.stream())
+            .mapToDouble(placement -> leastLineTopSs(placement, firstLine))
+            .reduce(headerBottomSs + SPACE_BELOW_HEADER_SS, Math::max);
+
         var flowBlocks = input.flowBlocks();
         var pinnedBlock = input.textBlocks().get(TextBlockKind.PINNED_TO_LAST_PAGE);
         var pagination = Paginator.paginate(new Paginator.Input(
             geometry.contentHeight(),
-            new Ss(headerHeightSs),
+            new Ss(firstLineTopSs),
             StaffSpacing.of(input.lines()),
             flowBlocks.stream().map(block -> block.block().toPaginatorBlock()).toList(),
             pinnedBlock == null ? null : pinnedBlock.toPaginatorBlock()));
 
         footerRows = geometry.footerRows(input.pageNumbering(), pagination.pageCount());
-        title = placeTitle(titleBlock, new Ss(titleTopSs), geometry);
-        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), geometry);
         lines = placeLines(input, pagination.lines());
 
         var placements = new EnumMap<TextBlockKind, List<Placement<Content.Text>>>(TextBlockKind.class);
@@ -190,8 +199,42 @@ public final class ScorePages {
         textBlocks = Map.copyOf(placements);
     }
 
+    /**
+     * @invariant the paint extent of the first staff line starts at least {@value #SPACE_BELOW_HEADER_SS}
+     *     staff spaces below the title and the subtitle
+     * @invariant the content of the first staff line starts at least {@value #TITLE_CLEARANCE_SS} staff
+     *     spaces below each line of the title and the subtitle that it stands under. Content less than
+     *     that distance to the side of the ink of a line counts as under it.
+     * @invariant the first staff line is as high as these two distances let it be
+     * @invariant the ink of each text stays within {@link PageGeometry#reachPastContent}, because a printer
+     *     cuts what is past the printable area. Ink that is too wide for that starts at the left end of the
+     *     reach.
+     * @invariant the blocks that follow the staves share one left edge, and count as one text for the clause
+     *     above
+     */
     public static ScorePages of(Input input) {
         return new ScorePages(input);
+    }
+
+    /** @return the highest top of the paint extent of {@code line} that keeps its content clear of the text */
+    private static double leastLineTopSs(Placement<Content.Text> placement, LayoutResult line) {
+        var leftSs = placement.left().value();
+        var leastMidlineSs = Double.NEGATIVE_INFINITY;
+
+        for (var row : placement.content().text().lines()) {
+            var ink = row.ink();
+
+            if (ink == null) {
+                continue;
+            }
+
+            var inkFootprint = Footprint.spanning(leftSs + ink.left().value(), leftSs + ink.right().value());
+            var contentYSs = line.skyline().highestYSsOver(inkFootprint.expandedBy(TITLE_CLEARANCE_SS));
+            var rowBottomSs = placement.top().value() + row.bottom().value();
+            leastMidlineSs = Math.max(leastMidlineSs, rowBottomSs + TITLE_CLEARANCE_SS - contentYSs);
+        }
+
+        return leastMidlineSs - line.paintAboveMidlineSs();
     }
 
     /** The left edge of a text that shares it with no other text. */

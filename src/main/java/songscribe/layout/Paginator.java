@@ -42,14 +42,13 @@ public final class Paginator {
      * What there is to divide.
      *
      * @param pageContentHeight the height of a page between its vertical margins
-     * @param headerHeight what stands above the first staff line on the first page, with the gap
-     *     below it; 0 for none
+     * @param firstLineTop the top of the paint extent of the first staff line, on the first page
      * @param flowBlocks the blocks that follow the last staff line, from the top
      * @param pinnedBlock the block that stands at the bottom of the last page, or {@code null} for none
      */
     public record Input(
         Ss pageContentHeight,
-        Ss headerHeight,
+        Ss firstLineTop,
         StaffSpacing staffSpacing,
         List<Block> flowBlocks,
         @Nullable Block pinnedBlock
@@ -134,7 +133,7 @@ public final class Paginator {
      * @invariant the staff lines, then the flow blocks, then the pinned block are in order down the
      *     pages, and no two items on a page overlap
      * @invariant every page holds an item, and the first page holds a staff line
-     * @invariant the first staff line is directly below the header
+     * @invariant the top of the first staff line is at {@link Input#firstLineTop}
      * @invariant the midlines of adjacent staff lines on one page are
      *     {@link StaffSpacing#midlinePitch} apart
      * @invariant the first item on a page after the first is at the top of the page, unless it is the
@@ -194,7 +193,7 @@ public final class Paginator {
 
     private static Content fillContent(Input input, IntToDoubleFunction capacityOfPageSs) {
         var filler = new PageFiller(
-            input.pageContentHeight().value(), capacityOfPageSs, 0, input.headerHeight().value());
+            input.pageContentHeight().value(), capacityOfPageSs, 0, input.firstLineTop().value());
         var lines = filler.placeLines(input.staffSpacing());
         var flowBlocks = input.flowBlocks().stream().map(filler::placeBlock).toList();
         return new Content(filler.pageIndex + 1, filler.bottomSs, lines, flowBlocks);

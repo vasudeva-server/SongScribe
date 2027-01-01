@@ -145,7 +145,7 @@ public class StaffExtents {
      *     {@code ySs}
      */
     public void reserve(Direction direction, Footprint footprint, double ySs) {
-        reserveSloped(direction, new Chord(footprint.xSs(), footprint.rightXSs(), ySs, ySs));
+        reserveSloped(direction, Chord.flat(footprint, ySs));
     }
 
     public void reserveBothSides(Footprint footprint, VerticalBand band) {

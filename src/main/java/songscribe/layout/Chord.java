@@ -28,6 +28,10 @@ package songscribe.layout;
  */
 public record Chord(double xStartSs, double xEndSs, double yStartSs, double yEndSs) {
 
+    static Chord flat(Footprint footprint, double ySs) {
+        return new Chord(footprint.xSs(), footprint.rightXSs(), ySs, ySs);
+    }
+
     boolean isFlat() {
         return run().isFlat();
     }

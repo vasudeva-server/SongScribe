@@ -144,8 +144,8 @@ class HitRegionBuilderTest extends UnitTest {
 
         // The articulation stands on the side opposite the stem, so the note is where the stem points.
         var isNoteAbove = stem.isUp();
-        var nearEdgeYSs = isNoteAbove ? placed.highestYSs() : placed.lowestYSs();
-        var farEdgeYSs = isNoteAbove ? placed.lowestYSs() : placed.highestYSs();
+        var nearEdgeYSs = isNoteAbove ? placed.ySs() : placed.lowestYSs();
+        var farEdgeYSs = isNoteAbove ? placed.lowestYSs() : placed.ySs();
 
         // Past the margin, so that a region that ends at the edge of the mark does not hold the point.
         var pastEdgeSs = REGION_MARGIN_SS + BESIDE_EDGE_SS;
