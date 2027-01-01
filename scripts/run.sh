@@ -11,6 +11,8 @@
 # Any other arguments are passed through to the application.
 # To enable UI debug features (FlatLaf inspector, debug drawing): DEBUG=1 ./scripts/run.sh
 
+set -euo pipefail
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
@@ -30,7 +32,7 @@ while [[ $# -gt 0 ]]; do
       file_arg="$1"
       ;;
     --profile)
-      profiler_lib="$(brew --prefix async-profiler 2>/dev/null)/lib/libasyncProfiler.dylib"
+      profiler_lib="$(brew --prefix async-profiler 2>/dev/null || true)/lib/libasyncProfiler.dylib"
 
       if [[ ! -f "$profiler_lib" ]]; then
         echo "error: async-profiler not found. Install it with: brew install async-profiler" >&2
@@ -51,12 +53,33 @@ done
 if [[ -n "$file_arg" ]]; then
   # SongScribe.main opens every positional argument as a file, so this one goes
   # ahead of the pass-through args.
-  java_args=("$file_arg" "${java_args[@]}")
+  java_args=("$file_arg" ${java_args[@]+"${java_args[@]}"})
 fi
+
+classpath="$("$SCRIPT_DIR/../gradlew" -q printClasspath --project-dir "$PROJECT_DIR")"
+
+# The JVM loads a class when it first uses it. A compile during the session would
+# mix new classes with loaded old ones (NoSuchMethodError), so the app runs from
+# a private copy of each build directory.
+snapshot="$(mktemp -d)"
+trap 'rm -rf "$snapshot"' EXIT
+
+IFS=':' read -ra entries <<<"$classpath"
+
+for i in "${!entries[@]}"; do
+
+  if [[ -d "${entries[i]}" ]]; then
+    cp -R "${entries[i]}" "$snapshot/$i"
+    entries[i]="$snapshot/$i"
+  fi
+
+done
+
+classpath="$(IFS=':'; echo "${entries[*]}")"
 
 java --enable-native-access=ALL-UNNAMED \
   --add-opens java.desktop/com.apple.eawt.event=ALL-UNNAMED \
   -XX:+UseZGC \
-  "${jvm_args[@]}" \
-  -cp "$("$SCRIPT_DIR/../gradlew" -q printClasspath --project-dir "$PROJECT_DIR")" \
-  songscribe.SongScribe "${java_args[@]}"
+  ${jvm_args[@]+"${jvm_args[@]}"} \
+  -cp "$classpath" \
+  songscribe.SongScribe ${java_args[@]+"${java_args[@]}"}
