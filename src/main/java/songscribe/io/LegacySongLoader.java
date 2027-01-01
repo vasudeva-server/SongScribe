@@ -28,7 +28,8 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.NoteOffsetLimits;
-import songscribe.dom.LineWidth;
+import songscribe.dom.PageSetup;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.StoredLayout;
@@ -36,22 +37,23 @@ import songscribe.dom.StoredLayout;
 /**
  * Reads an {@code .mssw} document into a song.
  *
+ * <p>The document states no page setup, so the song gets that of a new song on the given paper.
+ *
  * <p>The document can state that the user moved a mark. The distance is ignored, so
  * each mark stands where layout puts it.
  */
 public final class LegacySongLoader {
 
-
     private LegacySongLoader() {}
 
-    public static SongLoad.LoadedSong read(File file, LineWidth lineWidth, NoteOffsetLimits offsetLimits)
+    public static SongLoad.LoadedSong read(File file, PaperSize paper, NoteOffsetLimits offsetLimits)
         throws IOException, SAXException, RefusedSongException {
         try (var source = new FileInputSource(file)) {
-            return read(source, lineWidth, offsetLimits);
+            return read(source, paper, offsetLimits);
         }
     }
 
-    public static SongLoad.LoadedSong read(InputSource source, LineWidth lineWidth, NoteOffsetLimits offsetLimits)
+    public static SongLoad.LoadedSong read(InputSource source, PaperSize paper, NoteOffsetLimits offsetLimits)
         throws IOException, SAXException, RefusedSongException {
         SAXParser parser;
 
@@ -61,11 +63,12 @@ public final class LegacySongLoader {
             throw new SAXException("Failed to create SAX parser", e);
         }
 
-        return SongLoad.<SAXException, IOException>run(StoredLayout.ofNewSong(lineWidth), offsetLimits, song -> {
-            var reader = new SongIO.DocumentReader(song);
-            parser.parse(source, reader);
+        return SongLoad.<SAXException, IOException>run(
+            PageSetup.ofNewSong(paper), StoredLayout.ofNewSong(), offsetLimits, song -> {
+                var reader = new SongIO.DocumentReader(song);
+                parser.parse(source, reader);
 
-            return reader.finishBuild();
-        });
+                return reader.finishBuild();
+            });
     }
 }

@@ -46,7 +46,13 @@ enum MiscellaneousField implements XmlToken {
     FOOTNOTE_FONT("footnote-font"),
     FOOTNOTE_FONT_SIZE("footnote-font-size"),
     ROW_HEIGHT_ADJUSTMENT("row-height-adjustment"),
-    DEFAULT_REST_LENGTH("default-rest-length");
+    DEFAULT_REST_LENGTH("default-rest-length"),
+
+    /** Whether the first page is a left-hand page. Only a file with mirrored margins states it. */
+    VERSO_FIRST("verso-first");
+
+    /** The text of a field that states a flag. A flag that is off has no field. */
+    static final String TRUE = "true";
 
     private final String token;
 

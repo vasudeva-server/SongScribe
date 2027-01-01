@@ -27,9 +27,9 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.layout.OpeningNoteOffsetLimits;
@@ -207,6 +207,6 @@ public final class XmlFixtures {
     public static SongLoad.LoadedSong readLegacy(String document)
         throws IOException, SAXException, RefusedSongException {
         return LegacySongLoader.read(
-            new InputSource(new StringReader(document)), SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
+            new InputSource(new StringReader(document)), PaperSize.LETTER, new OpeningNoteOffsetLimits());
     }
 }

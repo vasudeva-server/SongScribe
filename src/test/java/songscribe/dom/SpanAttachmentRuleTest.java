@@ -128,7 +128,7 @@ class SpanAttachmentRuleTest extends UnitTest {
         List<? extends StaffElement> elements, Supplier<? extends Attachment> mark, Function<Line, PendingMarks> spansOn
     ) throws RefusedSongException {
         return SongLoad.<RuntimeException, RuntimeException>run(
-            SongFactory.testLayout(), new OpeningNoteOffsetLimits(), song -> {
+            SongFactory.testPageSetup(), SongFactory.testLayout(), new OpeningNoteOffsetLimits(), song -> {
                 SongFactory.addLines(song, line -> {
                     for (var element : elements) {
                         element.putAttachment(mark.get());

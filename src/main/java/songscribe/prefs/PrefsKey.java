@@ -34,7 +34,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.layout.PageModel;
+import songscribe.dom.PaperSize;
 import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
@@ -56,6 +56,7 @@ public final class PrefsKey<T> {
     // Stays above the constants, each of which adds itself to it.
     private static final List<PrefsKey<?>> ALL = new ArrayList<>();
 
+    /** Concerns only a song of one page: each page of a longer song has its number. */
     public static final PrefsKey<Boolean> ALWAYS_SHOW_PAGE_NUMBERS = yesNo("alwaysShowPageNumbers", false);
     public static final PrefsKey<Appearance> APPEARANCE = choice("appearance", Appearance.SYSTEM);
     /** A stored entry without both coordinates is left out, and one without both sizes has no size. */
@@ -70,7 +71,11 @@ public final class PrefsKey<T> {
     /** In pixels of the window, not of the score: zoom does not change it. */
     public static final PrefsKey<Integer> MESSAGES_PANEL_WIDTH =
         register("messagesPanelWidth", new WholeNumberKind(), DEFAULT_MESSAGES_PANEL_WIDTH);
-    public static final PrefsKey<PageModel.Size> PAGE_SIZE = choice("pageSize", PageModel.Size.LETTER);
+    /**
+     * The paper of a new song, and of a file that states no page setup. An open song has a paper of its
+     * own, which this does not change.
+     */
+    public static final PrefsKey<PaperSize> PAGE_SIZE = choice("pageSize", PaperSize.LETTER);
     public static final PrefsKey<Boolean> PLAY_INSERTED_NOTE = yesNo("playInsertedNote", true);
     public static final PrefsKey<Boolean> PLAY_SELECTED_NOTE = yesNo("playSelectedNote", true);
     public static final PrefsKey<Boolean> PLAY_WITH_REPEATS = yesNo("playWithRepeats", false);
@@ -86,10 +91,13 @@ public final class PrefsKey<T> {
      */
     static final PrefsKey<RecentDocuments> RECENT_FILES =
         register("recentFiles", new RecentDocumentsKind(), RecentDocuments.NONE);
-    /** On the screen only: a print always has the copyright line. */
+    /**
+     * On the screen only: a print has the copyright line on every page, because the user can print any
+     * one of them alone.
+     */
     public static final PrefsKey<Boolean> SHOW_COPYRIGHT = yesNo("showCopyright", false);
-    /** On the screen only: no print has it. */
-    public static final PrefsKey<Boolean> SHOW_PRINTABLE_AREA = yesNo("showPrintableArea", false);
+    /** The outlines of the printable area and of the page margins. On the screen only: no print has them. */
+    public static final PrefsKey<Boolean> SHOW_MARGINS = yesNo("showMargins", false);
     public static final PrefsKey<StartupAction> STARTUP_ACTION = choice("startupAction", StartupAction.DO_NOTHING);
     public static final PrefsKey<LengthUnit> UNITS = choice("units", LengthUnit.INCHES);
 

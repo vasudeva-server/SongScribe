@@ -51,6 +51,7 @@ import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -176,6 +177,8 @@ class DeliveredEditTest extends UnitTest {
                 song -> () -> song.setFootnotes(FOOTNOTES)),
             caseOf("the song's fonts changed", FontChange.class,
                 song -> () -> song.setFonts(largerTitleFont(song))),
+            caseOf("the song's page setup changed", PageSetupChange.class,
+                song -> () -> song.setPageSetup(PageSetup.ofNewSong(PaperSize.A4))),
             caseOf("the song's row height changed", RowHeightAdjustmentChange.class,
                 song -> () -> song.setRowHeightAdjustmentSs(new Ss(song.getRowHeightAdjustmentSs().value() + SHIFT_SS))),
             caseOf("the song's under lyrics changed", LyricsChange.class, LyricsField.UNDER,

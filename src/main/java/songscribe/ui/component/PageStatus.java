@@ -20,7 +20,7 @@
 
 package songscribe.ui.component;
 
-import songscribe.layout.PageModel;
+import songscribe.layout.PageNumbering;
 
 /**
  * Which page of the score is in view, of how many. Page indexes count from 0.
@@ -32,6 +32,6 @@ public record PageStatus(int pageIndex, int pageCount) {
 
     /** The number by which the user knows the page at {@code index}. */
     static int pageNumber(int index) {
-        return PageModel.pageNumber(index);
+        return PageNumbering.numberOf(index);
     }
 }

@@ -73,7 +73,7 @@ public class NumericSpinner extends JSpinner {
         var range = new NumericRange(bounds, NumericRange.Blank.REJECTED);
         var textField = ((DefaultEditor) getEditor()).getTextField();
         textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
-        acceptOnEnter(textField, NumericRangeVerifier.install(textField, () -> range));
+        acceptOnEnter(textField, EntryVerifier.install(textField, () -> range));
     }
 
     /** Notifies when a value commits, not while the user types one. */
@@ -84,7 +84,7 @@ public class NumericSpinner extends JSpinner {
     // JFormattedTextField binds Enter to a commit that is enabled while the text is edited and
     // consumes the key, so neither the field's verifier nor the default button would run: the user
     // would hear only a beep outside the range, and have to press Enter twice inside it.
-    private static void acceptOnEnter(JFormattedTextField textField, NumericRangeVerifier verifier) {
+    private static void acceptOnEnter(JFormattedTextField textField, EntryVerifier verifier) {
         var actionKey = textField.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
         var actions = textField.getActionMap();
         var commit = actions.get(actionKey);

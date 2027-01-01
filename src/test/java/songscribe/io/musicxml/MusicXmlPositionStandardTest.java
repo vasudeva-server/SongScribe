@@ -35,7 +35,6 @@ import songscribe.dom.StoredLayout;
 import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.TEST_LINE_WIDTH;
 import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -110,7 +109,7 @@ class MusicXmlPositionStandardTest extends UnitTest {
 
     @Test
     void testTheAttributionMovedDownIsWrittenSo() throws Exception {
-        var layout = new StoredLayout(TEST_LINE_WIDTH, LineRest.DEFAULT, new Ss(OFFSET_SS));
+        var layout = new StoredLayout(LineRest.DEFAULT, new Ss(OFFSET_SS));
 
         var xml = writeToString(atLayout(layout, () -> songOfLines(List.of(crotchet()))));
 

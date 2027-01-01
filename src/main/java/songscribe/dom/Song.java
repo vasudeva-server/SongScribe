@@ -36,6 +36,7 @@ import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.TempoChange;
@@ -43,7 +44,7 @@ import songscribe.message.mutation.TempoChange;
 /**
  * The document of SongScribe: the header values and the lines of one song.
  *
- * <p>A song is in a load or open for editing. {@code new Song(LineWidth, EditListener)} gives a song
+ * <p>A song is in a load or open for editing. {@code new Song(PageSetup, EditListener)} gives a song
  * open for editing, with one line. {@link #newInLoad} gives a song with no line, which is in a load
  * until {@link #openForEditing}. In a load, and under {@link #withoutMutationTracking}, a change
  * records nothing for undo and reaches no {@link EditListener}, and the song repairs nothing that an
@@ -79,6 +80,8 @@ public final class Song {
 
     private Ss rowHeightAdjustmentSs = new Ss(0);
 
+    private PageSetup pageSetup;
+
     private final StoredLayout storedLayout;
 
     private final IndexedList<Line> lineList = new IndexedList<>();
@@ -98,8 +101,9 @@ public final class Song {
 
     private @Nullable ProvisionalInsertion provisionalInsertion = null;
 
-    public Song(LineWidth lineWidth, EditListener listener) {
-        storedLayout = StoredLayout.ofNewSong(lineWidth);
+    public Song(PageSetup pageSetup, EditListener listener) {
+        this.pageSetup = pageSetup;
+        storedLayout = StoredLayout.ofNewSong();
         modifications = new EditSession(this, listener);
 
         // Tracking is suspended so that setup changes reach no listener before this Song is
@@ -117,11 +121,12 @@ public final class Song {
      * for undo and reaches no {@link EditListener}, and a reported change goes into the load's
      * report.
      */
-    static LoadSession newInLoad(StoredLayout storedLayout) {
-        return new LoadSession(load -> new Song(load, storedLayout));
+    static LoadSession newInLoad(PageSetup pageSetup, StoredLayout storedLayout) {
+        return new LoadSession(load -> new Song(load, pageSetup, storedLayout));
     }
 
-    private Song(LoadSession load, StoredLayout storedLayout) {
+    private Song(LoadSession load, PageSetup pageSetup, StoredLayout storedLayout) {
+        this.pageSetup = pageSetup;
         this.storedLayout = storedLayout;
         modifications = load;
     }
@@ -296,12 +301,12 @@ public final class Song {
         return storedLayout.lineRest();
     }
 
-    LineWidth getLineWidth() {
-        return storedLayout.lineWidth();
+    public PageSetup getPageSetup() {
+        return pageSetup;
     }
 
     public Ss getLineWidthSs() {
-        return storedLayout.lineWidth().width();
+        return pageSetup.lineWidth();
     }
 
     public void setTempo(Tempo tempo) {
@@ -351,6 +356,10 @@ public final class Song {
 
     public void setFonts(DocumentFonts newFonts) {
         change(new FontChange(fonts, newFonts), () -> fonts = newFonts);
+    }
+
+    public void setPageSetup(PageSetup newPageSetup) {
+        change(new PageSetupChange(pageSetup, newPageSetup), () -> pageSetup = newPageSetup);
     }
 
     public void setRowHeightAdjustmentSs(Ss rowHeightAdjustment) {

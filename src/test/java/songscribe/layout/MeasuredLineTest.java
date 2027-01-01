@@ -45,6 +45,7 @@ import static songscribe.layout.LineLayouts.EditOutcome;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fillers;
 import static songscribe.layout.LineLayouts.fineLineWidths;
 import static songscribe.layout.LineLayouts.measuredAsItStands;
 import static songscribe.layout.LineLayouts.restOnSecondNote;
@@ -127,9 +128,9 @@ class MeasuredLineTest extends UnitTest {
 
     @Test
     void testARestOnTheSecondNoteOfAGlissandoIsAcceptedExactlyWhereTheLineItLeavesFits() {
-        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), () -> {
-            var lineBefore = songWithGlissando().getLine(0);
-            var songLeft = songWithGlissando();
+        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), fillerCount -> {
+            var lineBefore = songWithGlissando(fillerCount).getLine(0);
+            var songLeft = songWithGlissando(fillerCount);
             var lineLeft = songLeft.getLine(0);
             songLeft.withModification(restOnSecondNote(lineLeft)::make);
 
@@ -145,12 +146,13 @@ class MeasuredLineTest extends UnitTest {
         }
     }
 
-    /** One line of three notes, with a glissando from the first to the second. */
-    private static Song songWithGlissando() {
+    /** One line of three notes and the fillers, with a glissando from the first note to the second. */
+    private static Song songWithGlissando(int fillerCount) {
         return buildSong(line -> {
             line.append(crotchetWithGlissando());
             line.append(note(STAFF_POSITION));
             line.append(crotchet());
+            fillers(fillerCount).forEach(line::append);
         });
     }
 }

@@ -23,6 +23,7 @@ package songscribe.ui.dialog;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -51,6 +52,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.fillerNotes;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
@@ -234,13 +236,13 @@ class KeyChangeDialogControllerTest extends UnitTest {
     /**
      * A change to {@link #WIDEST_KEY} on the first line of a song.
      *
-     * @param song          builds the song
+     * @param song          builds the song, with a number of fillers at the end of the full line
      * @param site          builds the site on the first line
      * @param fullLineIndex the line that has no room to spare before the edit
      * @param verdict       why the edit does not fit
      */
     private record RefusalCase(
-        String description, Supplier<Song> song, Function<Line, KeyChangeSite> site, int fullLineIndex,
+        String description, IntFunction<Song> song, Function<Line, KeyChangeSite> site, int fullLineIndex,
         Verdict verdict, LocalizedMessage expected) {
 
         KeyChangeSite siteIn(Song builtSong) {
@@ -267,31 +269,40 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
         return Stream.of(
             new RefusalCase("a line key change on a full line",
-                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), KeyChangeSite.LineKey::new, FIRST_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, TWO_NOTES + fillerNotes(fillerCount)),
+                KeyChangeSite.LineKey::new, FIRST_LINE,
                 Verdict.EDITED_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a swapped key change on a full line",
-                () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY), existingKeyChange, FIRST_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY + fillerNotes(fillerCount)),
+                existingKeyChange, FIRST_LINE,
                 Verdict.EDITED_LINE_FULL, noRoomOnThisLine),
             new RefusalCase("an inserted key change on a full line",
-                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), newPosition, FIRST_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, TWO_NOTES + fillerNotes(fillerCount)),
+                newPosition, FIRST_LINE,
                 Verdict.EDITED_LINE_FULL, noRoomOnThisLine),
             new RefusalCase("a line key change before a full line that inherits the key",
-                () -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES + fillerNotes(fillerCount)),
+                KeyChangeSite.LineKey::new, SECOND_LINE,
                 Verdict.OTHER_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a swapped key change before a full line that inherits the key",
-                () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY, MANY_NOTES), existingKeyChange, SECOND_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY, MANY_NOTES + fillerNotes(fillerCount)),
+                existingKeyChange, SECOND_LINE,
                 Verdict.OTHER_LINE_FULL, keyChangeOverflows),
             new RefusalCase("an inserted key change before a full line that inherits the key",
-                () -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES), newPosition, SECOND_LINE,
+                fillerCount -> compactSong(DOCUMENT_KEY, TWO_NOTES, MANY_NOTES + fillerNotes(fillerCount)),
+                newPosition, SECOND_LINE,
                 Verdict.OTHER_LINE_FULL, keyChangeOverflows),
             new RefusalCase("a line key change before a full line that only gains an accidental",
-                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
+                fillerCount -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES, fillerCount),
+                KeyChangeSite.LineKey::new, SECOND_LINE,
                 Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals),
             new RefusalCase("a swapped key change before a full line that only gains an accidental",
-                () -> songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY), existingKeyChange,
+                fillerCount -> songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY, fillerCount),
+                existingKeyChange,
                 SECOND_LINE, Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals),
             new RefusalCase("an inserted key change before a full line that only gains an accidental",
-                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), newPosition, SECOND_LINE,
+                fillerCount -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES, fillerCount),
+                newPosition, SECOND_LINE,
                 Verdict.LINE_IN_SAME_KEY_FULL, noRoomForAccidentals));
     }
 
@@ -300,8 +311,8 @@ class KeyChangeDialogControllerTest extends UnitTest {
      * inherits that key, so the natural that the first line then shows stays in force across the line
      * break, and the first note of the second line has to cancel it.
      */
-    private static Song songWhoseSecondLineOnlyGainsAnAccidental(String firstLine) {
-        return songWithKeyedSecondLine(WIDEST_KEY, firstLine, MANY_NOTES);
+    private static Song songWhoseSecondLineOnlyGainsAnAccidental(String firstLine, int fillerCount) {
+        return songWithKeyedSecondLine(WIDEST_KEY, firstLine, MANY_NOTES + fillerNotes(fillerCount));
     }
 
     @Test
@@ -312,7 +323,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
                               .toList();
 
         assertThat(refusalCases().map(
-            testCase -> new SiteVerdict(testCase.siteIn(testCase.song().get()).getClass(), testCase.verdict())))
+            testCase -> new SiteVerdict(testCase.siteIn(testCase.song().apply(0)).getClass(), testCase.verdict())))
             .containsAll(everyPair);
     }
 

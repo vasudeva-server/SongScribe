@@ -35,6 +35,7 @@ import songscribe.UnitTest;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.LineRest;
 import songscribe.dom.NoteValue;
+import songscribe.dom.PaperSize;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.font.DocumentFonts;
@@ -43,10 +44,12 @@ import songscribe.font.FontSize;
 import songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.movedSideways;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.closeTag;
+import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_ENCODING;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_IDENTIFICATION;
@@ -57,6 +60,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.barline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creditType;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.creditWords;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.defaults;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.defaultsWithPageLayout;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontNameField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontSizeField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
@@ -79,6 +83,16 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  */
 class MusicXmlDamagedDocumentReadTest extends UnitTest {
 
+    /** A {@code <page-margins>} that states each margin, in tenths. */
+    private static final String USABLE_MARGINS =
+        "<page-margins type=\"both\"><left-margin>100</left-margin><right-margin>100</right-margin>"
+            + "<top-margin>100</top-margin><bottom-margin>100</bottom-margin></page-margins>";
+
+    private static final String LETTER_WIDTH_TENTHS =
+        Double.toString(PaperSize.LETTER.width().value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE);
+
+    private static final double READ_TOLERANCE_SS = 1e-6;
+
     /**
      * A file that leaves out a part of the head that SongScribe always writes, or states one of the
      * two font fields of a role without the other, is refused. The corpus is the damaged files below,
@@ -94,6 +108,11 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                 new DocumentCase("no <page-layout>", () -> scoreWithMeasureBody(middleCEighth()).replaceAll(
                     "<" + MusicXmlTags.PAGE_LAYOUT + ">.*?</" + MusicXmlTags.PAGE_LAYOUT + ">", "")),
                 new DocumentCase("no <page-width>", () -> withoutPart(MusicXmlTags.PAGE_WIDTH)),
+                new DocumentCase("<page-margins> with no <page-height>",
+                    () -> scoreWithMeasureBody(middleCEighth()).replace(
+                        TEST_DEFAULTS,
+                        defaultsWithPageLayout(
+                            element(MusicXmlTags.PAGE_WIDTH, LETTER_WIDTH_TENTHS) + USABLE_MARGINS))),
                 new DocumentCase("a credit with no <credit-type>", () -> scoreWithCredit(creditWords("text"))),
                 new DocumentCase("a credit with no <credit-words>",
                     () -> scoreWithCredit(creditType(CreditType.TITLE.token()))),
@@ -150,8 +169,11 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
      * files below, each one with one number that is out of its range: a page width that is not
      * positive, a line rest below {@link LineRest#MIN_SS}, a row height adjustment that is no number,
      * a font size that is no number or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, and a
-     * position of a note that is outside the range of a {@code double}. A decimal font size is not
+     * page width, a page height, a margin or a position of a note that is outside the range of a
+     * {@code double}. A margin is refused also in a {@code <page-margins>} that comes after an
+     * unusable one. A decimal font size is not
      * damaged: it is read as the nearest whole size, a half rounded up, wherever the file states it.
+     * A file with {@code <page-margins>} must also state a paper of a known size.
      */
     @Nested
     class ANumberTheSongCannotHold {
@@ -177,6 +199,15 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         private static final String NEGATIVE = "-1";
 
         private static final String BELOW_MINIMUM_LINE_REST = Double.toString(LineRest.MIN_SS / 2);
+
+        private static final String LETTER_HEIGHT_TENTHS =
+            Double.toString(PaperSize.LETTER.height().value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE);
+
+        private static final String MARGINS_WITH_ONE_OUT_OF_RANGE = USABLE_MARGINS.replaceFirst(
+            "<" + MusicXmlTags.LEFT_MARGIN + ">[^<]*", "<" + MusicXmlTags.LEFT_MARGIN + ">" + OUT_OF_RANGE);
+
+        private static final String MARGINS_WITH_ONE_MISSING = USABLE_MARGINS.replaceFirst(
+            "<" + MusicXmlTags.LEFT_MARGIN + ">[^<]*</" + MusicXmlTags.LEFT_MARGIN + ">", "");
 
         /**
          * @param document the file's text, with a valid number where the damaged files have a bad one
@@ -262,7 +293,21 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                     () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
                 new DocumentCase("a font size that is no number", () -> withTitleFontSize(NOT_A_NUMBER)),
                 new DocumentCase("a position of a note outside the range of a double",
-                    () -> withNoteOffset(OUT_OF_RANGE))
+                    () -> withNoteOffset(OUT_OF_RANGE)),
+                new DocumentCase("<page-margins> on a paper of no known size",
+                    () -> scoreWithMeasureBody(middleCEighth()).replace(
+                        TEST_DEFAULTS,
+                        defaultsWithPageLayout(
+                            element(MusicXmlTags.PAGE_HEIGHT, Double.toString(VALID_PAGE_WIDTH_TENTHS))
+                                + element(MusicXmlTags.PAGE_WIDTH, Double.toString(VALID_PAGE_WIDTH_TENTHS))
+                                + USABLE_MARGINS))),
+                new DocumentCase("a margin outside the range of a double",
+                    () -> withLetterPage(LETTER_HEIGHT_TENTHS, MARGINS_WITH_ONE_OUT_OF_RANGE)),
+                new DocumentCase("a margin outside the range of a double after an unusable <page-margins>",
+                    () -> withLetterPage(
+                        LETTER_HEIGHT_TENTHS, MARGINS_WITH_ONE_MISSING + MARGINS_WITH_ONE_OUT_OF_RANGE)),
+                new DocumentCase("a page height outside the range of a double",
+                    () -> withLetterPage(OUT_OF_RANGE, USABLE_MARGINS))
             );
         }
 
@@ -307,7 +352,9 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         void testAFileThatStatesAValidNumberIsReadWithThatNumber(ValidFileCase testCase) throws Exception {
             var song = parse(testCase.document().call());
 
-            assertThat(testCase.numberRead().applyAsDouble(song)).isEqualTo(testCase.expected());
+            // The line width of a file with no margins comes back as the paper less two margins.
+            assertThat(testCase.numberRead().applyAsDouble(song))
+                .isCloseTo(testCase.expected(), within(READ_TOLERANCE_SS));
         }
 
         static Stream<DecimalFontSizeCase> decimalFontSizeCases() {
@@ -327,6 +374,16 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
 
         private static String withPageWidth(String pageWidth) {
             return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS, defaults(pageWidth));
+        }
+
+        /** A file on Letter paper that states {@code pageHeight} and {@code pageMargins}. */
+        private static String withLetterPage(String pageHeight, String pageMargins) {
+            return scoreWithMeasureBody(middleCEighth()).replace(
+                TEST_DEFAULTS,
+                defaultsWithPageLayout(
+                    element(MusicXmlTags.PAGE_HEIGHT, pageHeight)
+                        + element(MusicXmlTags.PAGE_WIDTH, LETTER_WIDTH_TENTHS)
+                        + pageMargins));
         }
 
         private static String withField(MiscellaneousField field, String text) {

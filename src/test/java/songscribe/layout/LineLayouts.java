@@ -22,8 +22,11 @@ package songscribe.layout;
 
 import java.awt.Font;
 import java.util.List;
+import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import songscribe.dom.ElementSubstitution;
@@ -31,9 +34,14 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LinePlace;
+import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
+import songscribe.dom.MarginLimits;
+import songscribe.dom.PageMargins;
+import songscribe.dom.PaperSize;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.TerminalType;
@@ -48,7 +56,6 @@ import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.barTypesBeforeTheSongsEnd;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.elementOf;
@@ -60,8 +67,9 @@ import static songscribe.dom.StaffElementFactory.elementOf;
  */
 public final class LineLayouts {
 
-    /** Wide enough that a line of a few notes fits at natural spacing. */
-    static final double STAFF_RIGHT_MARGIN_SS = 60.0;
+    /** The widest line that a Letter page can have. */
+    static final double WIDEST_LINE_WIDTH_SS =
+        PaperSize.LETTER.width().value() - 2 * PageMargins.PRINTABLE_MARGIN.value();
 
     /** Wide enough to reach past the note that is beside it. */
     static final String LONG_SYLLABLE = "supercalifragilistic";
@@ -83,8 +91,14 @@ public final class LineLayouts {
     /** Far narrower than half a word space, which a check with a wrong syllable gap is off by. */
     private static final double FINE_STEP_SS = 0.02;
 
-    private static final double NARROWEST_LINE_WIDTH_SS = 1.0;
-    private static final double WIDEST_LINE_WIDTH_SS = 100.0;
+    /**
+     * Far narrower than the range of the line widths that a page can have, so that a line which one more
+     * filler makes too full at the least width fits at a wider one.
+     */
+    private static final String FILLER_SYLLABLE = "many";
+
+    /** More than any line can hold at the widest line width. */
+    private static final int MOST_FILLERS = 100;
 
     /** Far narrower than any accidental, so the narrowest fitting width leaves no room for one. */
     private static final double LINE_WIDTH_STEP_SS = 0.1;
@@ -141,49 +155,148 @@ public final class LineLayouts {
     }
 
     /**
-     * The song that {@code build} answers at the narrowest line width at which its line
-     * {@code lineIndex}, as it stands, fits, so that an accidental or a wider key signature makes it
-     * too full. {@code build} runs once for each width tried.
+     * Every line width that a Letter page can have, in ascending order, {@code stepSs} staff spaces apart,
+     * from the least one on.
      */
-    public static Song narrowestSongToFit(Supplier<Song> build, int lineIndex) {
-        return narrowestSongToFit(build, lineIndex, LYRIC_MEASUREMENT);
+    static DoubleStream legalLineWidths(double stepSs) {
+        return DoubleStream.iterate(
+            MarginLimits.LEAST_LINE_WIDTH.value(),
+            lineWidthSs -> lineWidthSs <= WIDEST_LINE_WIDTH_SS,
+            lineWidthSs -> lineWidthSs + stepSs);
     }
 
-    /** As {@link #narrowestSongToFit(Supplier, int)}, with the lyrics measured by {@code lyricMeasurement}. */
-    public static Song narrowestSongToFit(Supplier<Song> build, int lineIndex, LyricMeasurement lyricMeasurement) {
-        var lineWidths = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS, LINE_WIDTH_STEP_SS).iterator();
+    /** What {@code build} answers at the least line width that a page can have. */
+    static <T> T atLeastLineWidth(Supplier<T> build) {
+        return atLineWidth(MarginLimits.LEAST_LINE_WIDTH.value(), build);
+    }
 
-        while (lineWidths.hasNext()) {
-            var song = atLineWidth(lineWidths.nextDouble(), build);
+    /**
+     * New notes that make a line longer, each with a word of its own, so that no lyric of the line runs
+     * into or over them.
+     */
+    static List<StaffElement> fillers(int count) {
+        return Stream.generate(() -> (StaffElement) syllable(FILLER_SYLLABLE, SyllableEnd.WORD_END))
+            .limit(count)
+            .toList();
+    }
 
-            if (LyricFitCalculator.lineFits(song.getLine(lineIndex), lyricMeasurement)) {
-                return song;
-            }
-        }
+    static List<StaffElement> withFillersInFront(List<? extends StaffElement> elements, int count) {
+        return Stream.concat(fillers(count).stream(), elements.stream()).toList();
+    }
 
-        throw new AssertionError("the line fits at no width in the sweep");
+    static List<StaffElement> withFillersBehind(List<? extends StaffElement> elements, int count) {
+        return Stream.concat(elements.stream(), fillers(count).stream()).toList();
+    }
+
+    /** What to write behind a line in the notation of {@link LineStartNotation} for {@link #fillers}. */
+    public static String fillerNotation(int count) {
+        return (" N=" + FILLER_SYLLABLE).repeat(count);
+    }
+
+    /**
+     * What to write behind a line in the notation of {@link SongFactory#compactSong}, which has no lyrics,
+     * for {@code count} notes that make the line longer.
+     */
+    public static String fillerNotes(int count) {
+        return " N".repeat(count);
+    }
+
+    /**
+     * @param isTooFull judges songs that it builds with as many fillers as it gets. They have the least
+     *                  line width that a page can have.
+     * @return the fewest fillers for which {@code isTooFull} is true
+     */
+    static int fewestFillers(IntPredicate isTooFull) {
+        return atLeastLineWidth(() -> IntStream.range(0, MOST_FILLERS)
+            .filter(isTooFull)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no number of fillers makes the line too full")));
+    }
+
+    /**
+     * Gives a song the fewest fillers with which its line {@code lineIndex} is too full at the least line
+     * width, so that the line fits only at wider ones.
+     *
+     * @param songWithFillers builds the song with a number of fillers on that line
+     */
+    private static Supplier<Song> filled(
+        IntFunction<Song> songWithFillers, int lineIndex, LyricMeasurement lyricMeasurement) {
+
+        var fillerCount = fewestFillers(count ->
+            !LyricFitCalculator.lineFits(songWithFillers.apply(count).getLine(lineIndex), lyricMeasurement));
+
+        return () -> songWithFillers.apply(fillerCount);
+    }
+
+    /**
+     * A song at the narrowest line width at which its line {@code lineIndex}, as it stands, fits, so that
+     * an accidental or a wider key signature makes it too full.
+     *
+     * @param songWithFillers builds the song with a number of fillers on that line
+     */
+    public static Song narrowestSongToFit(IntFunction<Song> songWithFillers, int lineIndex) {
+        return narrowestSongToFit(songWithFillers, lineIndex, LYRIC_MEASUREMENT);
+    }
+
+    /** As {@link #narrowestSongToFit(IntFunction, int)}, with the lyrics measured by {@code lyricMeasurement}. */
+    static Song narrowestSongToFit(
+        IntFunction<Song> songWithFillers, int lineIndex, LyricMeasurement lyricMeasurement) {
+
+        var build = filled(songWithFillers, lineIndex, lyricMeasurement);
+
+        return legalLineWidths(LINE_WIDTH_STEP_SS)
+            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, build))
+            .filter(song -> LyricFitCalculator.lineFits(song.getLine(lineIndex), lyricMeasurement))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("the line fits at no width that a page can have"));
+    }
+
+    /**
+     * A song whose line {@code lineIndex} is so full that its last element starts past the end of the staff
+     * even with every gap at its narrowest and with no note moved by hand.
+     *
+     * @param songWithFillers builds the song with a number of fillers on that line
+     */
+    static Song overfullSong(IntFunction<Song> songWithFillers, int lineIndex) {
+        return overfullSong(songWithFillers, lineIndex, LYRIC_MEASUREMENT);
+    }
+
+    /** As {@link #overfullSong(IntFunction, int)}, with the lyrics measured by {@code lyricMeasurement}. */
+    static Song overfullSong(
+        IntFunction<Song> songWithFillers, int lineIndex, LyricMeasurement lyricMeasurement) {
+
+        var fillerCount = fewestFillers(count ->
+            lastElementStartsPastTheStaff(songWithFillers.apply(count).getLine(lineIndex), lyricMeasurement));
+
+        return atLeastLineWidth(() -> songWithFillers.apply(fillerCount));
+    }
+
+    private static boolean lastElementStartsPastTheStaff(Line line, LyricMeasurement lyricMeasurement) {
+        var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line).columns();
+        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
+        var lastXSs = solution.firstXSs() + SpringSpacer.sumSs(solution.springs(), Spring::strutSs);
+
+        return lastXSs > line.getSong().getLineWidthSs().value();
     }
 
     /** One line, whose only note sings a long syllable. */
     public static Song songWithLongSyllable() {
-        return buildSong(line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
+        return songWithLongSyllable(0);
+    }
+
+    /** As {@link #songWithLongSyllable()}, with fillers behind the note. */
+    static Song songWithLongSyllable(int fillerCount) {
+        return buildSong(line -> withFillersBehind(
+            List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), fillerCount).forEach(line::append));
     }
 
     /**
-     * {@link #songWithLongSyllable} at the narrowest line width at which its line fits with Latin lyrics
+     * {@link #songWithLongSyllable(int)} at the narrowest line width at which its line fits with Latin lyrics
      * in {@code lyricsFont}. The song itself has the default document fonts.
      */
     public static Song songThatJustFits(DocumentFont lyricsFont) {
         return narrowestSongToFit(
             LineLayouts::songWithLongSyllable, 0, LyricMeasurement.of(lyricsFont.resolve(), Script.LATIN));
-    }
-
-    /**
-     * What {@code build} answers at a line width so narrow that a line of a note and anything after
-     * it does not fit even with every gap at its narrowest.
-     */
-    static <T> T atOverfullWidth(Supplier<T> build) {
-        return atLineWidth(NARROWEST_LINE_WIDTH_SS, build);
     }
 
     /** The keys that give a staff header no key signature and one with accidentals. */
@@ -232,15 +345,20 @@ public final class LineLayouts {
      * {@code lineWidthsSs} holds a width of each kind. The fit is that of
      * {@link EditOutcome#leftLineFits}: of one line, or of every line that the edit leaves.
      *
-     * @param outcomeAtWidth builds its songs and judges the edit, at the line width in force
+     * @param lineWidthsSs       from the least line width that a page can have
+     * @param outcomeWithFillers builds its songs with a number of fillers and judges the edit, at the line
+     *                           width in force. It gets the fewest fillers with which what the edit leaves
+     *                           does not fit at the least line width.
      */
     static void assertAcceptedExactlyWhereTheLineLeftFits(
-        DoubleStream lineWidthsSs, Supplier<EditOutcome> outcomeAtWidth) {
+        DoubleStream lineWidthsSs, IntFunction<EditOutcome> outcomeWithFillers) {
 
         record OutcomeAt(double lineWidthSs, EditOutcome outcome) {}
 
+        var fillerCount = fewestFillers(count -> !outcomeWithFillers.apply(count).leftLineFits());
         var outcomes = lineWidthsSs
-            .mapToObj(lineWidthSs -> new OutcomeAt(lineWidthSs, atLineWidth(lineWidthSs, outcomeAtWidth)))
+            .mapToObj(lineWidthSs -> new OutcomeAt(
+                lineWidthSs, atLineWidth(lineWidthSs, () -> outcomeWithFillers.apply(fillerCount))))
             .toList();
 
         assertThat(outcomes).allSatisfy(measured ->
@@ -253,14 +371,14 @@ public final class LineLayouts {
             .anySatisfy(measured -> assertThat(measured.outcome().leftLineFits()).isTrue());
     }
 
-    /** Line widths up to {@link #STAFF_RIGHT_MARGIN_SS}, fine enough to find a wrong syllable gap. */
+    /** {@link #legalLineWidths} in steps fine enough to find a wrong syllable gap. */
     static DoubleStream fineLineWidths() {
-        return lineWidths(FINE_STEP_SS, STAFF_RIGHT_MARGIN_SS, FINE_STEP_SS);
+        return legalLineWidths(FINE_STEP_SS);
     }
 
-    /** Line widths from one that a line of two notes overflows to {@link #STAFF_RIGHT_MARGIN_SS}. */
+    /** {@link #legalLineWidths} in steps fine enough to find a line that barely fits. */
     static DoubleStream sweptLineWidths() {
-        return lineWidths(NARROWEST_LINE_WIDTH_SS, STAFF_RIGHT_MARGIN_SS, SWEEP_STEP_SS);
+        return legalLineWidths(SWEEP_STEP_SS);
     }
 
     /** A line that fits, laid out in a song that is {@code lineWidthSs} wide. */
@@ -272,13 +390,15 @@ public final class LineLayouts {
     }
 
     /**
-     * The first line of the song that {@code build} answers, at each of the {@link #sweptLineWidths} at
-     * which it fits. Fails unless the sweep holds widths that fit and widths that do not.
+     * The first line of a song, at each of the {@link #sweptLineWidths} at which it fits. Fails unless the
+     * sweep holds widths that fit and widths that do not.
      *
-     * @param build builds the song at the line width in force
+     * @param songWithFillers builds the song with a number of fillers on its first line. The line gets the
+     *                        fewest with which it does not fit at the least line width.
      * @return the fitted lines at ascending line widths
      */
-    static List<FittedLine> fittedLines(Supplier<Song> build, LyricMeasurement lyricMeasurement) {
+    static List<FittedLine> fittedLines(IntFunction<Song> songWithFillers, LyricMeasurement lyricMeasurement) {
+        var build = filled(songWithFillers, 0, lyricMeasurement);
         var lineWidthsSs = sweptLineWidths().toArray();
         var fittedLines = DoubleStream.of(lineWidthsSs)
             .mapToObj(lineWidthSs -> new FittedLine(
@@ -296,32 +416,57 @@ public final class LineLayouts {
 
     /** One line: a sung note tied to a note with no lyric, then a syllable that reaches back to that note. */
     static Song songWithTiedNotes() {
+        return songWithTiedNotes(0);
+    }
+
+    /** As {@link #songWithTiedNotes()}, with fillers at the end of the line. */
+    static Song songWithTiedNotes(int fillerCount) {
         return buildSong(line -> {
             var anchor = syllable(LONG_SYLLABLE, SyllableEnd.WORD_END);
             line.append(anchor);
             line.append(crotchet());
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             line.line().addTie(anchor);
+            fillers(fillerCount).forEach(line::append);
         });
     }
 
     /** One line: a melisma of three notes, then a long syllable. */
     static Song songWithMelisma() {
+        return songWithMelisma(0);
+    }
+
+    /** As {@link #songWithMelisma()}, with fillers at the end of the line. */
+    static Song songWithMelisma(int fillerCount) {
         return buildSong(line -> {
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
             line.append(carrier(Lyric.Carrier.Kind.MELISMA));
             line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
     }
 
-    /** A melisma that runs onto the first note of the second line, then a long syllable. */
-    static Song songWithMelismaOntoNextLine() {
+    /** Builds a song of two lines, the first with fillers at its start and the second with fillers at its end. */
+    @FunctionalInterface
+    interface TwoFilledLines {
+        Song song(int firstLineFillers, int secondLineFillers);
+    }
+
+    /**
+     * A melisma that runs onto the first note of the second line, then a long syllable, with fillers as
+     * {@link TwoFilledLines} puts them.
+     */
+    static Song songWithMelismaOntoNextLine(int firstLineFillers, int secondLineFillers) {
         return buildSong(
-            line -> line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA)),
+            line -> {
+                fillers(firstLineFillers).forEach(line::append);
+                line.append(syllable(SHORT_SYLLABLE, SyllableEnd.MELISMA));
+            },
             line -> {
                 line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                fillers(secondLineFillers).forEach(line::append);
             });
     }
 
@@ -333,17 +478,21 @@ public final class LineLayouts {
         return new ElementSubstitution(line, index, StaffElement.convertedFrom(type, line.getElement(index)));
     }
 
-    /** A line of a note and a bar that closes the line. The bar is the last element. */
-    record ClosedLine(String description, Supplier<Song> song) {
+    /**
+     * A line of a note and a bar that closes the line. The bar is the last element.
+     *
+     * @param songWithFillers builds the song of the line with a number of fillers in front of the note
+     */
+    record ClosedLine(String description, IntFunction<Song> songWithFillers) {
 
-        /** A new line that fits the staff. */
+        /** A new line that fits the staff, with no fillers. */
         Line fitting() {
-            return song.get().getLine(0);
+            return songWithFillers.apply(0).getLine(0);
         }
 
         /** A new line that does not fit even with every gap at its narrowest. */
         Line overfull() {
-            return atOverfullWidth(this::fitting);
+            return overfullSong(songWithFillers, 0).getLine(0);
         }
 
         @Override
@@ -360,15 +509,17 @@ public final class LineLayouts {
     static Stream<ClosedLine> linesClosedByABar() {
         var beforeCautionary = barTypesBeforeTheSongsEnd().map(barType -> new ClosedLine(
             barType + " in front of a cautionary",
-            () -> buildSong(
+            fillerCount -> buildSong(
                 draft -> {
+                    fillers(fillerCount).forEach(draft::append);
                     draft.append(crotchet());
                     draft.append(elementOf(barType));
                 },
                 draft -> draft.line().setKey(Key.TWO_SHARPS))));
         var endingTheSong = Stream.of(TerminalType.values()).map(terminalType -> new ClosedLine(
             terminalType + " at the end of the song",
-            () -> buildSong(draft -> {
+            fillerCount -> buildSong(draft -> {
+                fillers(fillerCount).forEach(draft::append);
                 draft.append(crotchet());
                 draft.append(elementOf(terminalType.elementType()));
             })));

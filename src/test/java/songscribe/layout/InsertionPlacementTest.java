@@ -68,6 +68,7 @@ import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fillers;
 import static songscribe.layout.LineLayouts.fineLineWidths;
 import static songscribe.layout.LineLayouts.layOut;
 import static songscribe.layout.LineLayouts.songWithTiedNotes;
@@ -87,7 +88,7 @@ class InsertionPlacementTest extends UnitTest {
     private static final int STAFF_POSITION = 3;
 
     /** Leftward, and longer than the line. */
-    private static final double OFFSET_PAST_THE_FIRST_NOTE_SS = -LineLayouts.STAFF_RIGHT_MARGIN_SS;
+    private static final double OFFSET_PAST_THE_FIRST_NOTE_SS = -LineLayouts.WIDEST_LINE_WIDTH_SS;
 
     @Test
     void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
@@ -132,7 +133,7 @@ class InsertionPlacementTest extends UnitTest {
 
     @Test
     void testARestInsertedBetweenTwoWideSyllablesLandsWhereTheCommittedLayoutPutsIt() {
-        var line = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE)).getLine(0);
+        var line = songWithTwoWideSyllables(0).getLine(0);
 
         assertInsertedLandsWhereCommitted(line, INSERTION_INDEX, crotchetRest());
     }
@@ -262,9 +263,9 @@ class InsertionPlacementTest extends UnitTest {
 
     @Test
     void testANoteIsAcceptedOnALineWithLyricsExactlyWhereTheLineItLeavesFits() {
-        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), () -> {
-            var songBefore = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
-            var songLeft = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
+        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), fillerCount -> {
+            var songBefore = songWithTwoWideSyllables(fillerCount);
+            var songLeft = songWithTwoWideSyllables(fillerCount);
             var lineBefore = songBefore.getLine(0);
             var lineLeft = songLeft.getLine(0);
             songLeft.withModification(() -> lineLeft.insertRun(INSERTION_INDEX, List.of(crotchet())));
@@ -275,12 +276,12 @@ class InsertionPlacementTest extends UnitTest {
         });
     }
 
-    /** One line of notes, each with one word of {@code words}. */
-    private static Song songWithLyrics(List<String> words) {
+    /** One line: two notes with a long word each, then the fillers. */
+    private static Song songWithTwoWideSyllables(int fillerCount) {
         return buildSong(line -> {
-            for (var word : words) {
-                line.append(syllable(word, SyllableEnd.WORD_END));
-            }
+            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
     }
 }

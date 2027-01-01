@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.UnitTest;
 import songscribe.dom.EditRelay;
 import songscribe.dom.NoteValue;
+import songscribe.dom.PaperSize;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -152,11 +153,16 @@ final class MusicXmlRoundTripSupport {
      * @param pageWidth the text of {@code <page-width>}, in tenths
      */
     static String defaults(String pageWidth) {
+        return defaultsWithPageLayout(element(MusicXmlTags.PAGE_WIDTH, pageWidth));
+    }
+
+    /** As {@link #defaults}, with {@code pageLayout} as the children of {@code <page-layout>}. */
+    static String defaultsWithPageLayout(String pageLayout) {
         var fonts = DocumentFonts.defaultFonts();
 
         return "  " + openTag(MusicXmlTags.DEFAULTS) +
             openTag(MusicXmlTags.PAGE_LAYOUT) +
-            element(MusicXmlTags.PAGE_WIDTH, pageWidth) +
+            pageLayout +
             closeTag(MusicXmlTags.PAGE_LAYOUT) +
             fontElement(MusicXmlTags.WORD_FONT, fonts.get(FontKey.ANNOTATION)) +
             fontElement(MusicXmlTags.LYRIC_FONT, fonts.get(FontKey.LYRICS)) +
@@ -534,7 +540,13 @@ final class MusicXmlRoundTripSupport {
     }
 
     static SongLoad.LoadedSong parseResult(String xml) throws Exception {
-        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8), new OpeningNoteOffsetLimits());
+        return parseResult(xml, PaperSize.LETTER);
+    }
+
+    /** As {@link #parseResult(String)}, with {@code unstatedPaper} for a file that states no margins. */
+    static SongLoad.LoadedSong parseResult(String xml, PaperSize unstatedPaper) throws Exception {
+        return MusicXmlReader.read(
+            xml.getBytes(StandardCharsets.UTF_8), unstatedPaper, new OpeningNoteOffsetLimits());
     }
 
     static Song roundTrip(Song song) throws Exception {

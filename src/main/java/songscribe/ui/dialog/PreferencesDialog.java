@@ -59,9 +59,9 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.binding.Transform;
 import songscribe.checks.TestName;
+import songscribe.dom.PaperSize;
 import songscribe.error.RuntimeError;
 import songscribe.font.MusescoreIconFont;
-import songscribe.layout.PageModel;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
@@ -188,7 +188,7 @@ public class PreferencesDialog extends BaseDialog {
 
             bindings().bindBidirectional(
                 Prefs.property(PrefsKey.PAGE_SIZE),
-                Controls.radioGroup(PageModel.Size.class, size -> switch (size) {
+                Controls.radioGroup(PaperSize.class, size -> switch (size) {
                     case LETTER -> letterRadio;
                     case A4 -> a4Radio;
                 })

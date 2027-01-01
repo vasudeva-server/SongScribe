@@ -367,28 +367,41 @@ class MusicEditOperationsTest extends UnitTest {
             .allSatisfy(index -> assertThat(line.noteAt(index).hasFall()).isEqualTo(testCase.fallsOnEvery()));
     }
 
+    private enum LineRoom {
+        WIDE,
+        FULL
+    }
+
     /**
      * A toggle of the line start at one element of a song of one line, in the notation of
      * {@link LineStartNotation}.
      *
-     * @param song builds the song before the toggle
+     * @param room   whether the line has room for another element
+     * @param before the line before the toggle, without the fillers that stand behind it on a full line
+     * @param after  the line after the toggle, without those fillers
      */
     private record LineStartToggleCase(
-        String description, Supplier<Song> song, int index, EditResult expected, String after) {
+        String description, LineRoom room, String before, int index, EditResult expected, String after) {
 
         static LineStartToggleCase onAWideLine(
-            String description, String line, int index, EditResult expected, String after) {
+            String description, String before, int index, EditResult expected, String after) {
 
-            return new LineStartToggleCase(description, () -> LineStartNotation.song(line), index, expected, after);
+            return new LineStartToggleCase(description, LineRoom.WIDE, before, index, expected, after);
         }
 
-        /** The line has no room for another element. */
         static LineStartToggleCase onAFullLine(
-            String description, String line, int index, EditResult expected, String after) {
+            String description, String before, int index, EditResult expected, String after) {
 
-            return new LineStartToggleCase(
-                description, () -> LineLayouts.narrowestSongToFit(() -> LineStartNotation.song(line), 0),
-                index, expected, after);
+            return new LineStartToggleCase(description, LineRoom.FULL, before, index, expected, after);
+        }
+
+        Song newSong() {
+            return switch (room) {
+                case WIDE -> LineStartNotation.song(before);
+                case FULL -> LineLayouts.narrowestSongToFit(
+                    fillerCount -> LineStartNotation.song(before + LineLayouts.fillerNotation(fillerCount)),
+                    FIRST_LINE);
+            };
         }
 
         @Override
@@ -423,13 +436,19 @@ class MusicEditOperationsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineStartToggleCases")
     void testALineStartIsToggledOnlyWhereItsBarlineFits(LineStartToggleCase testCase) {
-        var song = testCase.song().get();
-        var position = LyricPosition.at(song.getLine(FIRST_LINE), testCase.index());
+        var song = testCase.newSong();
+        var line = song.getLine(FIRST_LINE);
+        var position = LyricPosition.at(line, testCase.index());
+        var notationBefore = LineStartNotation.notation(line);
+
+        assertThat(notationBefore).startsWith(testCase.before());
+
+        var fillers = notationBefore.substring(testCase.before().length());
 
         var result = MusicEditOperations.toggleLineStart(position, LineLayouts.LYRIC_MEASUREMENT);
 
         assertThat(result).isEqualTo(testCase.expected());
-        assertThat(LineStartNotation.notation(song)).containsExactly(testCase.after());
+        assertThat(LineStartNotation.notation(song)).containsExactly(testCase.after() + fillers);
     }
 
     private static void putOnEveryElement(Line line, Supplier<? extends Attachment> mark) {

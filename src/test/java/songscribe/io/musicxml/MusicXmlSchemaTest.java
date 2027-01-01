@@ -32,6 +32,8 @@ import javax.xml.transform.sax.SAXSource;
 import javax.xml.validation.SchemaFactory;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXParseException;
@@ -59,10 +61,14 @@ import songscribe.dom.Line;
 import songscribe.dom.LineRest;
 import songscribe.dom.LineStartNotation;
 import songscribe.dom.Lyric;
+import songscribe.dom.MarginMirroring;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.OffsetMark;
+import songscribe.dom.PageMargins;
+import songscribe.dom.PageSetup;
+import songscribe.dom.PaperSize;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
@@ -192,6 +198,17 @@ class MusicXmlSchemaTest extends UnitTest {
         assertThat(document.violations).isEmpty();
     }
 
+    @ParameterizedTest
+    @EnumSource(MarginMirroring.class)
+    void testASongWithAnyMirroringIsWrittenAsAValidDocument(MarginMirroring mirroring) throws Exception {
+        var song = EditRelay.blankSong(TEST_LINE_WIDTH);
+        song.setPageSetup(new PageSetup(PaperSize.A4, PageMargins.DEFAULT, mirroring));
+
+        var document = validated(writeToString(song));
+
+        assertThat(document.violations).isEmpty();
+    }
+
     /** What the schema says about a document, and the names that the document holds. */
     private static final class ValidatedDocument extends DefaultHandler {
 
@@ -282,8 +299,7 @@ class MusicXmlSchemaTest extends UnitTest {
             LineStartNotation.elements("*N=a N=b | *N=c N=d_ N=| | *N=e N=f | *R N=g N=h"), List.of(),
             compact("N F")));
 
-        var layout = new StoredLayout(
-            TEST_LINE_WIDTH, new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), new Ss(OFFSET_SS));
+        var layout = new StoredLayout(new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), new Ss(OFFSET_SS));
         var song = atLayout(layout, () -> songOfLines(lines));
 
         song.withModification(() -> {

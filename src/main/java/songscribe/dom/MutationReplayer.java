@@ -35,6 +35,7 @@ import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -100,6 +101,7 @@ final class MutationReplayer {
             case RowHeightAdjustmentChange(var _, var newValue) -> song.setRowHeightAdjustmentSs(newValue);
             case LyricsChange(var field, var _, var newValue) -> applyLyricsField(field, newValue);
             case FontChange(var _, var newValue) -> song.setFonts(newValue);
+            case PageSetupChange(var _, var newValue) -> song.setPageSetup(newValue);
         }
     }
 

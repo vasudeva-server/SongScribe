@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.function.IntToDoubleFunction;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Ss;
 
 /**
@@ -36,9 +38,6 @@ import songscribe.dom.Ss;
  */
 public final class Paginator {
 
-    /** Absorbs the rounding in a bottom that is a sum of doubles, nothing more. */
-    private static final double FIT_TOLERANCE_SS = 1e-6;
-
     /**
      * What there is to divide.
      *
@@ -46,21 +45,18 @@ public final class Paginator {
      * @param headerHeight what stands above the first staff line on the first page, with the gap
      *     below it; 0 for none
      * @param flowBlocks the blocks that follow the last staff line, from the top
-     * @param pinnedBlocks the blocks that stand at the bottom of the last page, from the top. The
-     *     blocks after one that is taller than a page must fit on one page together, with the space
-     *     above each of them and one row of the taller block above them.
+     * @param pinnedBlock the block that stands at the bottom of the last page, or {@code null} for none
      */
     public record Input(
         Ss pageContentHeight,
         Ss headerHeight,
         StaffSpacing staffSpacing,
         List<Block> flowBlocks,
-        List<Block> pinnedBlocks
+        @Nullable Block pinnedBlock
     ) {
 
         public Input {
             flowBlocks = List.copyOf(flowBlocks);
-            pinnedBlocks = List.copyOf(pinnedBlocks);
         }
     }
 
@@ -95,31 +91,35 @@ public final class Paginator {
     /**
      * @param lines one for each staff line, in order
      * @param flowBlocks the parts of each flow block, in the order of {@link Input#flowBlocks}
-     * @param pinnedBlocks the parts of each pinned block, in the order of {@link Input#pinnedBlocks}
+     * @param pinnedParts the parts of the pinned block; empty when there is none
      */
     public record Pagination(
         int pageCount,
         List<LinePlacement> lines,
         List<List<Part>> flowBlocks,
-        List<List<Part>> pinnedBlocks
+        List<Part> pinnedParts
     ) {
 
         public Pagination {
             lines = List.copyOf(lines);
             flowBlocks = List.copyOf(flowBlocks);
-            pinnedBlocks = List.copyOf(pinnedBlocks);
+            pinnedParts = List.copyOf(pinnedParts);
         }
     }
 
-    /** @param top the top of the line's paint extent */
-    public record LinePlacement(int pageIndex, Ss top) {}
+    /**
+     * @param top the top of the line's paint extent
+     * @param fit whether the line stays above the bottom of the content area
+     */
+    public record LinePlacement(int pageIndex, Ss top, ContentFit fit) {}
 
     /**
      * The rows of a block that stand on one page.
      *
      * @param top the top of the first of these rows
+     * @param fit whether the rows stay above the bottom of the content area
      */
-    public record Part(int pageIndex, Ss top, RowRange rows) {}
+    public record Part(int pageIndex, Ss top, RowRange rows, ContentFit fit) {}
 
     /** @param end the index after the last row */
     public record RowRange(int first, int end) {}
@@ -131,118 +131,95 @@ public final class Paginator {
      * fit counts. A block is broken when it is taller than the content area of a page, and only then.
      *
      * @return the place of every staff line and block
-     * @invariant the staff lines, then the flow blocks, then the pinned blocks are in order down the
+     * @invariant the staff lines, then the flow blocks, then the pinned block are in order down the
      *     pages, and no two items on a page overlap
      * @invariant every page holds an item, and the first page holds a staff line
      * @invariant the first staff line is directly below the header
      * @invariant the midlines of adjacent staff lines on one page are
      *     {@link StaffSpacing#midlinePitch} apart
-     * @invariant the first item on a page after the first is at the top of the page, unless it is a
+     * @invariant the first item on a page after the first is at the top of the page, unless it is the
      *     pinned block on the last page; the space above a block that is first on its page is dropped
      * @invariant a block that is not first on its page has at least its space above it
      * @invariant only a staff line that is first on its page, or a row that is alone in its part and
-     *     taller than a page, passes the bottom of the content area
+     *     taller than a page, passes the bottom of the content area. The fit of an item is
+     *     {@link ContentFit#CUT} exactly when the item passes that bottom.
      * @invariant a block that is not broken has one part, with all of its rows
      * @invariant the parts of a broken block are on consecutive pages, the first of them at the top of
      *     a page unless it is on the last page. Together they hold every row that is not blank, once
      *     and in order, and no part starts or ends with a blank row.
-     * @invariant when there are pinned blocks, the bottom of the last one is at the bottom of the
-     *     content area of the last page
-     * @invariant the pinned blocks either all stand on one page, below the last staff line or flow
-     *     block, or have pages of their own. To make room for them on a shared page, items or rows
-     *     from the end of the last page can move to a further page. When they have pages of their own,
-     *     every other item is where it is without pinned blocks.
-     * @invariant when a broken pinned block has other pinned blocks after it, the last page holds at
-     *     least one row of the broken block above them
+     * @invariant the bottom of the pinned block is at the bottom of the content area of the last page,
+     *     unless its last row is alone in its part and taller than a page
+     * @invariant the pinned block either stands whole on one page, below the last staff line or flow
+     *     block, or has pages of its own. To make room for it on a shared page, items or rows from the
+     *     end of the last page can move to a further page. When it has pages of its own, every other
+     *     item is where it is without a pinned block.
      */
     public static Pagination paginate(Input input) {
         var contentHeightSs = input.pageContentHeight().value();
-        var pinnedBlocks = input.pinnedBlocks();
+        var pinnedBlock = input.pinnedBlock();
         var unreserved = fillContent(input, page -> contentHeightSs);
 
-        if (pinnedBlocks.isEmpty()) {
+        if (pinnedBlock == null) {
             return unreserved.withPinned(unreserved.pageCount(), List.of());
         }
 
         /*
-            The pinned blocks reduce the capacity of the last page, but which page is last depends
+            The pinned block reduces the capacity of the last page, but which page is last depends
             on the capacity. Exactly two passes settle it; a third would never end:
 
               pass 1   full capacity              page N   [ A B C ]   exactly full, N is last
-              pass 2   N less the pinned blocks   page N   [ A B ]
+              pass 2   N less the pinned block    page N   [ A B ]
                                                   page N+1 [ C ... pinned ]
               pass 3   N is not last, so full     page N   [ A B C ]   C is back, as in pass 1
 
             Page N keeps the capacity that pushed C out, although it is not the last page now.
          */
         var lastPage = unreserved.pageCount() - 1;
-        var unpinnedHeightSs = contentHeightSs - totalHeightSs(pinnedBlocks);
+        var unpinnedHeightSs = contentHeightSs - pinnedBlock.heightWithSpaceSs();
         var reserved = fillContent(input, page -> page == lastPage ? unpinnedHeightSs : contentHeightSs);
 
         if (fits(reserved.bottomSs(), unpinnedHeightSs)) {
             var pageCount = reserved.pageCount();
-            return reserved.withPinned(pageCount, stackPinned(pinnedBlocks, pageCount - 1, unpinnedHeightSs));
+            var pinnedTopSs = unpinnedHeightSs + pinnedBlock.spaceAbove().value();
+            return reserved.withPinned(
+                pageCount, List.of(wholeBlock(pinnedBlock, pageCount - 1, pinnedTopSs)));
         }
 
-        return withPinnedOnOwnPages(unreserved, pinnedBlocks, contentHeightSs);
+        return withPinnedOnOwnPages(unreserved, pinnedBlock, contentHeightSs);
     }
 
     private static boolean fits(double bottomSs, double capacitySs) {
-        return bottomSs <= capacitySs + FIT_TOLERANCE_SS;
-    }
-
-    private static double totalHeightSs(List<Block> blocks) {
-        return blocks.stream().mapToDouble(Block::heightWithSpaceSs).sum();
+        return new Ss(capacitySs).isAtLeast(new Ss(bottomSs));
     }
 
     private static Content fillContent(Input input, IntToDoubleFunction capacityOfPageSs) {
         var filler = new PageFiller(
             input.pageContentHeight().value(), capacityOfPageSs, 0, input.headerHeight().value());
         var lines = filler.placeLines(input.staffSpacing());
-        var flowBlocks = input.flowBlocks().stream().map(block -> filler.placeBlock(block, 0)).toList();
+        var flowBlocks = input.flowBlocks().stream().map(filler::placeBlock).toList();
         return new Content(filler.pageIndex + 1, filler.bottomSs, lines, flowBlocks);
     }
 
-    private static List<List<Part>> stackPinned(List<Block> blocks, int pageIndex, double topSs) {
-        var placed = new ArrayList<List<Part>>();
-        var bottomSs = topSs;
-
-        for (var block : blocks) {
-            placed.add(List.of(wholeBlock(block, pageIndex, bottomSs + block.spaceAbove().value())));
-            bottomSs += block.heightWithSpaceSs();
-        }
-
-        return placed;
-    }
-
-    private static Pagination withPinnedOnOwnPages(
-        Content content, List<Block> pinnedBlocks, double contentHeightSs
-    ) {
+    private static Pagination withPinnedOnOwnPages(Content content, Block pinnedBlock, double contentHeightSs) {
         var filler = new PageFiller(contentHeightSs, page -> contentHeightSs, content.pageCount(), 0);
-        var filled = new ArrayList<List<Part>>();
-
-        for (var i = 0; i < pinnedBlocks.size(); i++) {
-            var following = pinnedBlocks.subList(i + 1, pinnedBlocks.size());
-            filled.add(filler.placeBlock(pinnedBlocks.get(i), totalHeightSs(following)));
-        }
-
+        var parts = filler.placeBlock(pinnedBlock);
         var lastPage = filler.pageIndex;
         var dropSs = Math.max(0, contentHeightSs - filler.bottomSs);
-        var dropped = filled.stream()
-            .map(parts -> parts.stream()
-                .map(part -> part.pageIndex() == lastPage ? movedDown(part, dropSs) : part)
-                .toList())
+        var dropped = parts.stream()
+            .map(part -> part.pageIndex() == lastPage ? movedDown(part, dropSs) : part)
             .toList();
 
         return content.withPinned(lastPage + 1, dropped);
     }
 
+    /** @param distanceSs at most the free height below the part, so that its fit stays the same */
     private static Part movedDown(Part part, double distanceSs) {
-        return new Part(part.pageIndex(), new Ss(part.top().value() + distanceSs), part.rows());
+        return new Part(part.pageIndex(), new Ss(part.top().value() + distanceSs), part.rows(), part.fit());
     }
 
+    /** Requires a place where the whole block is above the bottom of the content area. */
     private static Part wholeBlock(Block block, int pageIndex, double topSs) {
-        return new Part(pageIndex, new Ss(topSs), new RowRange(0, block.rows().size()));
+        return new Part(pageIndex, new Ss(topSs), new RowRange(0, block.rows().size()), ContentFit.FITS);
     }
 
     /**
@@ -254,8 +231,8 @@ public final class Paginator {
         int pageCount, double bottomSs, List<LinePlacement> lines, List<List<Part>> flowBlocks
     ) {
 
-        private Pagination withPinned(int totalPageCount, List<List<Part>> pinnedBlocks) {
-            return new Pagination(totalPageCount, lines, flowBlocks, pinnedBlocks);
+        private Pagination withPinned(int totalPageCount, List<Part> pinnedParts) {
+            return new Pagination(totalPageCount, lines, flowBlocks, pinnedParts);
         }
     }
 
@@ -280,6 +257,11 @@ public final class Paginator {
 
         private double capacitySs() {
             return capacityOfPageSs.applyAsDouble(pageIndex);
+        }
+
+        /** The fit is judged by the whole content area, also on a page whose capacity is less. */
+        private ContentFit fitOf(double itemBottomSs) {
+            return fits(itemBottomSs, contentHeightSs) ? ContentFit.FITS : ContentFit.CUT;
         }
 
         private void startPage() {
@@ -307,23 +289,22 @@ public final class Paginator {
                 }
 
                 midlineSs = pageHasItem ? midlineSs + pitchSs : bottomSs + aboveSs;
-                placements.add(new LinePlacement(pageIndex, new Ss(midlineSs - aboveSs)));
-                endItemAt(midlineSs + belowSs);
+                var lineBottomSs = midlineSs + belowSs;
+                placements.add(
+                    new LinePlacement(pageIndex, new Ss(midlineSs - aboveSs), fitOf(lineBottomSs)));
+                endItemAt(lineBottomSs);
             }
 
             return placements;
         }
 
-        /**
-         * @param followingSs the height to keep free below the last part of a block that breaks
-         */
-        private List<Part> placeBlock(Block block, double followingSs) {
+        private List<Part> placeBlock(Block block) {
             if (pageHasItem && !fits(bottomSs + block.heightWithSpaceSs(), capacitySs())) {
                 startPage();
             }
 
             if (!fits(block.heightSs(), contentHeightSs)) {
-                return placeBrokenBlock(block.rows(), followingSs);
+                return placeBrokenBlock(block.rows());
             }
 
             var topSs = pageHasItem ? bottomSs + block.spaceAbove().value() : bottomSs;
@@ -331,10 +312,9 @@ public final class Paginator {
             return List.of(wholeBlock(block, pageIndex, topSs));
         }
 
-        private List<Part> placeBrokenBlock(List<Row> rows, double followingSs) {
+        private List<Part> placeBrokenBlock(List<Row> rows) {
             var parts = new ArrayList<Part>();
             var filledRows = IntStream.range(0, rows.size()).filter(i -> !rows.get(i).isBlank()).toArray();
-            var blockBottomSs = rows.get(filledRows[filledRows.length - 1]).bottom().value();
             var placedCount = 0;
 
             while (placedCount < filledRows.length) {
@@ -344,16 +324,13 @@ public final class Paginator {
 
                 var first = filledRows[placedCount];
                 var firstTopSs = rows.get(first).top().value();
-                var restHeightSs = blockBottomSs - firstTopSs;
-                var restFits = fits(restHeightSs, capacitySs());
-                var partCapacitySs = restFits ? capacitySs() - followingSs : capacitySs();
                 var last = first;
                 placedCount++;
 
                 while (placedCount < filledRows.length) {
                     var next = filledRows[placedCount];
 
-                    if (!fits(rows.get(next).bottom().value() - firstTopSs, partCapacitySs)) {
+                    if (!fits(rows.get(next).bottom().value() - firstTopSs, capacitySs())) {
                         break;
                     }
 
@@ -361,8 +338,10 @@ public final class Paginator {
                     placedCount++;
                 }
 
-                parts.add(new Part(pageIndex, new Ss(0), new RowRange(first, last + 1)));
-                endItemAt(rows.get(last).bottom().value() - firstTopSs);
+                var partBottomSs = rows.get(last).bottom().value() - firstTopSs;
+                parts.add(new Part(
+                    pageIndex, new Ss(0), new RowRange(first, last + 1), fitOf(partBottomSs)));
+                endItemAt(partBottomSs);
             }
 
             return parts;

@@ -47,6 +47,13 @@ import songscribe.util.Copyable;
  * <p>What OK gathers includes the value of the focused field as its {@link InputVerifier} leaves it.
  * An OK that changes nothing closes the dialog.
  *
+ * <p><strong>OK commits nothing while the {@link InputVerifier} of a field refuses to yield the
+ * focus</strong>, whether the field has the focus or not, and on every tab. The dialog stays up and
+ * shows that field, with the focus in it. The focused field is asked first, then the others in the
+ * order of the components. A field that is disabled, or hidden within its tab, is not asked. A
+ * verifier tells the user of its own refusal, and its {@code verify} shows nothing and changes
+ * nothing, because OK asks it of a field that the user did not leave.
+ *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its
  * controls as the user left them.
  *
@@ -93,10 +100,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
 
         okButton = new JButton(Strings.DIALOG_BUTTON_OK.get());
         okButton.addActionListener(_ -> {
-            // Pressing Enter fires the default button directly, without the focus
-            // traversal that a mouse click performs, so the focused field's
-            // InputVerifier is never consulted. Run it explicitly first.
-            if (verifyFocusedField() && commitOnOk()) {
+            if (verifyFields() && commitOnOk()) {
                 close();
             }
         });
@@ -151,18 +155,41 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O> extends
         return okButton;
     }
 
-    private boolean verifyFocusedField() {
+    private boolean verifyFields() {
         var focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 
-        if (focusOwner instanceof JComponent component) {
-            var verifier = component.getInputVerifier();
+        // Pressing Enter fires the default button directly, without the focus traversal that a
+        // mouse click performs, so Swing has not asked the verifier of the focused field.
+        if (focusOwner instanceof JComponent focusedControl) {
+            var verifier = focusedControl.getInputVerifier();
 
-            if (verifier != null) {
-                return verifier.shouldYieldFocus(component, okButton);
+            if (verifier != null && !verifier.shouldYieldFocus(focusedControl, okButton)) {
+                return false;
             }
         }
 
-        return true;
+        // A press on Cancel or Remove takes the focus out of a field whose text is refused, and a
+        // release beside the button leaves the dialog open.
+        return usableControls().stream()
+            .filter(control -> control != focusOwner)
+            .allMatch(this::verifyUnfocused);
+    }
+
+    private boolean verifyUnfocused(JComponent control) {
+        var verifier = control.getInputVerifier();
+
+        if (verifier == null || verifier.verify(control)) {
+            return true;
+        }
+
+        selectTabOf(control);
+
+        if (verifier.shouldYieldFocus(control, okButton)) {
+            return true;
+        }
+
+        requestFocusLater(control);
+        return false;
     }
 
     @Override

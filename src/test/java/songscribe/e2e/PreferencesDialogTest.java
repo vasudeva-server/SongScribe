@@ -47,7 +47,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.checks.TestNames;
-import songscribe.layout.PageModel;
+import songscribe.dom.PaperSize;
 import songscribe.lookandfeel.Shade;
 import songscribe.midi.MidiProgram;
 import songscribe.prefs.Prefs;
@@ -110,7 +110,7 @@ class PreferencesDialogTest extends E2ETest {
 
     static Stream<RadioGroup<?>> radioGroups() {
         return Stream.of(
-            new RadioGroup<>("page size", pageSizeRadios(), PrefsKey.PAGE_SIZE, PageModel.Size.class),
+            new RadioGroup<>("page size", pageSizeRadios(), PrefsKey.PAGE_SIZE, PaperSize.class),
             new RadioGroup<>("length unit", unitRadios(), PrefsKey.UNITS, LengthUnit.class),
             new RadioGroup<>("startup action", startupActionRadios(), PrefsKey.STARTUP_ACTION, StartupAction.class));
     }
@@ -176,24 +176,6 @@ class PreferencesDialogTest extends E2ETest {
 
             clickAppearance(dialog, radios, Appearance.SYSTEM);
         });
-    }
-
-    @Test
-    void testAPageSizeChangeLaysOutTheOpenScoreAgain() {
-        score.newSong();
-
-        var dialog = dialogs.openPreferences();
-
-        dialog.radioButton(PreferencesDialog.LETTER_RADIO).click();
-        app.robot().waitForIdle();
-        var letterMarginViewPx = scoreLeftMarginViewPx();
-
-        dialog.radioButton(PreferencesDialog.A4_RADIO).click();
-        app.robot().waitForIdle();
-
-        assertThat(scoreLeftMarginViewPx())
-            .as("the narrower A4 page centers the line with a smaller margin, with the window still open")
-            .isLessThan(letterMarginViewPx);
     }
 
     @Test
@@ -646,10 +628,10 @@ class PreferencesDialogTest extends E2ETest {
         return AppDriver.readOnEventThread(selected::get);
     }
 
-    private static Map<PageModel.Size, String> pageSizeRadios() {
-        var radios = new EnumMap<PageModel.Size, String>(PageModel.Size.class);
-        radios.put(PageModel.Size.LETTER, PreferencesDialog.LETTER_RADIO);
-        radios.put(PageModel.Size.A4, PreferencesDialog.A4_RADIO);
+    private static Map<PaperSize, String> pageSizeRadios() {
+        var radios = new EnumMap<PaperSize, String>(PaperSize.class);
+        radios.put(PaperSize.LETTER, PreferencesDialog.LETTER_RADIO);
+        radios.put(PaperSize.A4, PreferencesDialog.A4_RADIO);
         return radios;
     }
 
@@ -666,15 +648,6 @@ class PreferencesDialogTest extends E2ETest {
         radios.put(StartupAction.SHOW_FILE_CHOOSER, PreferencesDialog.SHOW_FILE_CHOOSER_RADIO);
         radios.put(StartupAction.OPEN_MOST_RECENT, PreferencesDialog.OPEN_MOST_RECENT_RADIO);
         return radios;
-    }
-
-    private int scoreLeftMarginViewPx() {
-        return AppDriver.readOnEventThread(() -> {
-            var scoreView = ScoreDriver.scoreView();
-            var firstLine = scoreView.requireLineComponent(scoreView.getSong().getLine(ScoreDriver.FIRST_LINE));
-
-            return SwingUtilities.convertPoint(firstLine, 0, 0, scoreView).x;
-        });
     }
 
     private static int tempoPosition() {

@@ -41,6 +41,8 @@ final class MusicXmlUnits {
     // disagree.
     static final int TENTHS_PER_STAFF_SPACE = 10;
 
+    static final BigDecimal EXACT_TENTHS_PER_STAFF_SPACE = BigDecimal.valueOf(TENTHS_PER_STAFF_SPACE);
+
     // MusicXML tenths are decimal. Two places is enough precision for every position
     // value that SongScribe writes.
     static final int POSITION_DECIMAL_PLACES = 2;
@@ -53,6 +55,17 @@ final class MusicXmlUnits {
     static BigDecimal ssAsTenths(Ss ss) {
         return BigDecimal.valueOf(ss.value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
             .setScale(POSITION_DECIMAL_PLACES, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * For a distance that must not move on a save and a reopen.
+     *
+     * @param ss finite, and not negative zero
+     * @invariant {@link #statedSs} reads the result as a distance equal to {@code ss}
+     */
+    static BigDecimal ssAsExactTenths(Ss ss) {
+        // A product of doubles would change the last bit of some distances.
+        return BigDecimal.valueOf(ss.value()).multiply(EXACT_TENTHS_PER_STAFF_SPACE);
     }
 
     /**
@@ -72,19 +85,22 @@ final class MusicXmlUnits {
     }
 
     /**
-     * Never rounds, because a rounded line width would move on every open and save. Refuses a
-     * position that is out of the range of a {@code double}.
+     * Refuses a position that is out of the range of a {@code double}.
      *
      * @param tenths {@code null} when the document does not state the position
      * @return {@code null} exactly when {@code tenths} is {@code null}
+     * @invariant a distance that {@link #ssAsExactTenths} wrote is read as a distance equal to it, so a
+     *     margin does not move on a save and a reopen
      */
     static @Nullable Ss statedSs(TagName tag, @Nullable BigDecimal tenths) throws DamagedDocumentException {
         if (tenths == null) {
             return null;
         }
 
+        // The division comes before the conversion, because a quotient of doubles would change the last
+        // bit of some distances.
         return new Ss(
-            DocumentValidation.requireFinite(tag, tenths.doubleValue()) / MusicXmlUnits.TENTHS_PER_STAFF_SPACE);
+            DocumentValidation.requireFinite(tag, tenths.divide(EXACT_TENTHS_PER_STAFF_SPACE).doubleValue()));
     }
 
     /**

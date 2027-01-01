@@ -22,6 +22,7 @@ package songscribe.ui.component;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import javax.swing.JTextField;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,7 +57,7 @@ class NumericTextFieldTest extends UnitTest {
         recordedBeep.close();
     }
 
-    private record WriteCase(String description, Consumer<NumericTextField> write, String expected, Signal signal) {
+    private record WriteCase(String description, Consumer<JTextField> write, String expected, Signal signal) {
 
         @Override
         public String toString() {
@@ -71,7 +72,12 @@ class NumericTextFieldTest extends UnitTest {
             new WriteCase("the program writes a letter", field -> field.setText("5a"), BEFORE, Signal.BEEP),
             new WriteCase("the program writes a sign", field -> field.setText("-5"), BEFORE, Signal.BEEP),
             new WriteCase("the program writes past the limit", field -> field.setText("56789"), BEFORE, Signal.BEEP),
-            new WriteCase("typing past the limit is refused", field -> field.replaceSelection("5"), BEFORE, Signal.BEEP),
+            new WriteCase(
+                "typing past the limit is refused",
+                field -> field.replaceSelection("5"),
+                BEFORE,
+                Signal.BEEP
+            ),
             new WriteCase(
                 "typing over a selection stays within the limit",
                 field -> {

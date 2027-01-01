@@ -45,6 +45,6 @@ public class NumericTextField extends BaseTextField {
     ) {
         super(messageCenter, columns);
         new DigitsFilter(maxChars).installOn(this);
-        NumericRangeVerifier.install(this, range);
+        EntryVerifier.install(this, range);
     }
 }

@@ -52,7 +52,7 @@ public final class LyricTextRenderer {
         var layoutResult = invariants.layoutResult();
         var lineStartMark = layoutResult.getLineStartMark(element);
 
-        if (lineStartMark != null) {
+        if (lineStartMark != null && invariants.editingMarks() == LineInvariants.EditingMarks.SHOWN) {
             drawLineStartMark(g2, lineStartMark);
         }
 

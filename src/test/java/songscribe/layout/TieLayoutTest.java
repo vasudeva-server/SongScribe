@@ -44,7 +44,6 @@ import songscribe.shape.BezierBow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
@@ -84,11 +83,6 @@ class TieLayoutTest extends UnitTest {
 
     /** Halves up to this many times the least width: the widest is close to its height limit. */
     private static final int WIDTH_STEPS = 50;
-
-    /** A staff too narrow to hold one note past its header. */
-    private static final double OVERFULL_LINE_WIDTH_SS = 1.0;
-
-    private static final double FITTING_LINE_WIDTH_SS = 40.0;
 
     private static final double ENTRY_XSS = 5.0;
     private static final double EXIT_XSS = 30.0;
@@ -343,8 +337,10 @@ class TieLayoutTest extends UnitTest {
 
     @Test
     void testAHalfWithNoRoomOnAnOverfullLineIsNotDrawn() {
-        var fitting = atLineWidth(FITTING_LINE_WIDTH_SS, TieLayoutTest::songTiedAcrossALineBreak);
-        var overfull = atLineWidth(OVERFULL_LINE_WIDTH_SS, TieLayoutTest::songTiedAcrossALineBreak);
+        var pair = new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP);
+        var fitting = songTiedAcrossALineBreak(pair);
+        var overfull = LineLayouts.overfullSong(
+            fillerCount -> songTiedAcrossALineBreak(pair, Dots.NONE, fillerCount), 0);
         var overfullLayout = LineLayouts.layOut(overfull.getLine(0));
 
         assertThat(LineLayouts.layOut(fitting.getLine(0)).tieLayouts()).as("on a line that fits").hasSize(1);
@@ -489,19 +485,20 @@ class TieLayoutTest extends UnitTest {
         return placements.getFirst();
     }
 
-    private static Song songTiedAcrossALineBreak() {
-        return songTiedAcrossALineBreak(new TiedPair(FAR_BELOW_STAFF, StemPair.BOTH_UP));
-    }
-
     private static Song songTiedAcrossALineBreak(TiedPair pair) {
         return songTiedAcrossALineBreak(pair, Dots.NONE);
     }
 
     private static Song songTiedAcrossALineBreak(TiedPair pair, Dots firstNoteDots) {
+        return songTiedAcrossALineBreak(pair, firstNoteDots, 0);
+    }
+
+    /** The fillers stand in front of the first note of {@code pair}. */
+    private static Song songTiedAcrossALineBreak(TiedPair pair, Dots firstNoteDots, int fillerCount) {
         var position = pair.position().value();
         var anchor = noteOfType(ElementType.CROTCHET, position, pair.stems().first, firstNoteDots);
         var song = buildSong(
-            line -> line.append(anchor),
+            line -> LineLayouts.withFillersInFront(List.of(anchor), fillerCount).forEach(line::append),
             line -> line.append(note(position, pair.stems().second)));
         song.withModification(() -> song.getLine(0).addTie(anchor));
 

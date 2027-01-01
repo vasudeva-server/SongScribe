@@ -24,30 +24,27 @@ import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
 
-import songscribe.Strings;
-import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 /**
- * Keeps focus in a text field while its text is outside a {@link NumericRange}, and warns the
- * user why.
+ * Keeps focus in a text field while its {@link EntryRule} refuses the text, and warns the user why.
  *
- * <p>A button that takes focus — OK, say — does not fire while the text is outside the range.
+ * <p>A button that takes focus — OK, say — does not fire while the text is refused.
  * {@link songscribe.ui.dialog.StandardDialog} exempts Cancel and Remove; a dismissing button
  * outside that family must exempt itself.
  */
-final class NumericRangeVerifier extends InputVerifier {
+final class EntryVerifier extends InputVerifier {
 
     private final JTextComponent field;
-    private final Supplier<NumericRange> range;
+    private final Supplier<? extends EntryRule> rule;
 
-    private NumericRangeVerifier(JTextComponent field, Supplier<NumericRange> range) {
+    private EntryVerifier(JTextComponent field, Supplier<? extends EntryRule> rule) {
         this.field = field;
-        this.range = range;
+        this.rule = rule;
     }
 
-    static NumericRangeVerifier install(JTextComponent field, Supplier<NumericRange> range) {
-        var verifier = new NumericRangeVerifier(field, range);
+    static EntryVerifier install(JTextComponent field, Supplier<? extends EntryRule> rule) {
+        var verifier = new EntryVerifier(field, rule);
         field.setInputVerifier(verifier);
 
         return verifier;
@@ -55,7 +52,7 @@ final class NumericRangeVerifier extends InputVerifier {
 
     @Override
     public boolean verify(JComponent input) {
-        return range.get().acceptsInput(field.getText());
+        return rule.get().acceptsInput(field.getText());
     }
 
     @Override
@@ -64,16 +61,14 @@ final class NumericRangeVerifier extends InputVerifier {
     }
 
     boolean acceptsOrWarns() {
-        if (verify(field)) {
+        var current = rule.get();
+        var text = field.getText();
+
+        if (current.acceptsInput(text)) {
             return true;
         }
 
-        var bounds = range.get().bounds();
-        OptionDialogs.showWarningMessage(
-            field,
-            Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE,
-            LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, bounds.min(), bounds.max())
-        );
+        OptionDialogs.showWarningMessage(field, current.alertTitleKey(), current.alertMessage(text));
         return false;
     }
 }

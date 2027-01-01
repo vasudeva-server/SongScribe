@@ -92,8 +92,8 @@ import static songscribe.NullGuards.assertNonNull;
  * in the dialog; the search and size preview of the font dialog; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
- * click on Cancel when leaving a field resizes the dialog; a
- * title font in the score through OK, Undo and File &gt; New; a title font that is not installed,
+ * click on Cancel when leaving a field resizes the dialog, and an OK that returns to a refused number
+ * which lost the focus on another tab; a title font in the score through OK, Undo and File &gt; New; a title font that is not installed,
  * which keeps its stated name when the font dialog changes nothing; an OK that changes nothing and makes
  * no undo step; the guard on a blank title; what a reopening shows and where, and the size at which
  * the font dialog reopens; the command that an open dialog disables; the double-click on a title
@@ -109,6 +109,8 @@ class SongSettingsDialogTest extends E2ETest {
     private static final String TYPED_TITLE = "  Rock \"n\" roll  ";
 
     private static final String TYPED_NUMBER = "7";
+
+    private static final String NUMBER_OUT_OF_RANGE = String.valueOf(SongNumber.MAX + 1);
 
     /** Padded, with straight quotes that the subtitle's normalization turns curly. */
     private static final String TYPED_SUBTITLE = "  a \"song\" of hope  ";
@@ -606,6 +608,39 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.pressOk(dialog);
 
         dialog.requireNotVisible();
+    }
+
+    @Test
+    void testOkShowsTheAlertOfARefusedNumberThatLostTheFocusOnAnotherTab() {
+        score.newSong();
+        var before = metadata();
+        var dialog = dialogs.openSongSettings();
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.NUMBER_FIELD), NUMBER_OUT_OF_RANGE);
+
+        pressCancelAndReleaseBesideIt(dialog);
+        assertThat(dialogs.showingAlerts()).as("the press on Cancel takes the focus with no alert").isEmpty();
+        assertThat(focusOwnerName()).as("the number field lost the focus").isNotEqualTo(SongSettingsDialog.NUMBER_FIELD);
+        assertThat(dialogs.isShowing(dialog)).as("a release beside Cancel leaves the dialog open").isTrue();
+
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).click();
+        dialogs.dismissAlert(dialogs.awaitAlert().requireTitle(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE.get()));
+        app.pause();
+
+        assertThat(dialogs.isShowing(dialog)).as("the alert leaves the dialog open").isTrue();
+        dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE.get());
+        awaitFocusOn(SongSettingsDialog.NUMBER_FIELD);
+        assertThat(metadata()).as("the refused OK changes nothing").isEqualTo(before);
+
+        dialogs.pressCancel(dialog);
+    }
+
+    private void pressCancelAndReleaseBesideIt(DialogFixture dialog) {
+        var cancel = dialogs.cancelButton(dialog).target();
+        var bounds = AppDriver.readOnEventThread(() -> new Rectangle(cancel.getLocationOnScreen(), cancel.getSize()));
+        var center = new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
+
+        app.drag(center, new Point(center.x - bounds.width, center.y));
     }
 
     @Test

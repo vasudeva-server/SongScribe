@@ -60,12 +60,23 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O> {
      *
      * <p>Must change nothing.
      *
-     * @implSpec Answers {@code true}: every commit is performed. Override where {@code I} and
-     *           {@code O} describe the same thing, so that the two can be compared. Where they do
-     *           not, a no-op guard belongs in {@link #commit}, per write.
+     * @implSpec Answers {@code true}: every commit is performed. Override with
+     *           {@link #differFromRead} where {@code I} and {@code O} describe the same thing, so that
+     *           the two can be compared. Where they do not, a no-op guard belongs in {@link #commit},
+     *           per write.
      */
     protected boolean wouldChange(O values) {
         return true;
+    }
+
+    /**
+     * The {@code equals} of {@code O} must compare by value, because otherwise an unchanged OK adds an
+     * undo step and marks the document as modified.
+     *
+     * @return true also when {@link #read} answers {@code null}, because there is no value yet
+     */
+    protected final boolean differFromRead(O values) {
+        return !values.equals(read());
     }
 
     /**

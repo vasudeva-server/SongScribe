@@ -50,6 +50,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementRangeInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
+import songscribe.dom.PageMargins;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -61,6 +62,8 @@ import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.CautionaryKeySignature;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.ScorePages.Content;
+import songscribe.layout.ScorePages.Placement;
 import songscribe.layout.TextBlockKind;
 import songscribe.ui.Mode;
 import songscribe.ui.ZoomStop;
@@ -94,6 +97,9 @@ import static songscribe.NullGuards.assertNonNull;
  * {@link #barlineAction} and {@link #repeatAction}.
  */
 final class ScoreDriver {
+
+    /** How far the area of a footer row reaches past its ink, so that its corner is background. */
+    private static final int FOOTER_BACKGROUND_VIEW_PX = 2;
 
     static final int FIRST_LINE = 0;
 
@@ -222,8 +228,54 @@ final class ScoreDriver {
         return textBlock(ComponentNames.textBlock(TextBlockKind.UNDER_LYRICS));
     }
 
-    static Component copyrightLine() {
-        return textBlock(ComponentNames.textBlock(TextBlockKind.COPYRIGHT));
+    /** @return the place of a page of the screen, in the score view */
+    static Rectangle pageBounds(int pageIndex) {
+        return AppDriver.readOnEventThread(() -> scoreView().getMainPanel().shownPageStack().pageBounds(pageIndex));
+    }
+
+    /** @return the place of each line of the song on the pages, in the order of the lines */
+    static List<Placement<Content.StaffLine>> linePlacements() {
+        return AppDriver.readOnEventThread(() -> scoreView().pages().lines());
+    }
+
+    static int firstLineOn(int pageIndex) {
+        var placements = linePlacements();
+
+        for (var i = 0; i < placements.size(); i++) {
+            if (placements.get(i).pageIndex() == pageIndex) {
+                return i;
+            }
+        }
+
+        throw new AssertionError("no line is on page " + pageIndex);
+    }
+
+    /**
+     * @return the strip of a page, in the score view, between the least bottom margin and the printable
+     *     margin. It holds the footer row, with background around it.
+     */
+    static Rectangle footerRow(int pageIndex) {
+        return AppDriver.readOnEventThread(() -> {
+            var view = scoreView();
+            var viewScale = view.getViewScale();
+            var page = view.getMainPanel().shownPageStack().pageBounds(pageIndex);
+            var margin = viewScale.toViewPx(PageMargins.PRINTABLE_MARGIN).positionPx();
+            var leastBottom = viewScale.toViewPx(PageMargins.LEAST_BOTTOM_MARGIN).positionPx();
+
+            return new Rectangle(
+                page.x + margin - FOOTER_BACKGROUND_VIEW_PX,
+                page.y + page.height - leastBottom,
+                page.width - 2 * margin + 2 * FOOTER_BACKGROUND_VIEW_PX,
+                leastBottom - margin + FOOTER_BACKGROUND_VIEW_PX);
+        });
+    }
+
+    /**
+     * @return the bounds, in the score view, of what is drawn in {@code area} of the footer row;
+     *     empty when nothing is
+     */
+    static Rectangle footerInk(Rectangle area) {
+        return PixelCapture.inkBounds(PixelCapture.capture(scoreView()), area);
     }
 
     private static Component textBlock(String name) {

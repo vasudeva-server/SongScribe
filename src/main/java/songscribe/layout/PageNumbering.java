@@ -20,15 +20,30 @@
 
 package songscribe.layout;
 
-/** Which pages of a song show their number. */
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
+
+/** Which songs show the number of each of their pages. */
 public enum PageNumbering {
 
-    FROM_SECOND_PAGE,
+    SONGS_OF_SEVERAL_PAGES,
 
-    EVERY_PAGE;
+    EVERY_SONG;
 
-    /** @param pageIndex counts from 0 */
-    public boolean isShownOn(int pageIndex) {
-        return this == EVERY_PAGE || pageIndex > 0;
+    public static PageNumbering fromPreference() {
+        return Prefs.get(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS) ? EVERY_SONG : SONGS_OF_SEVERAL_PAGES;
+    }
+
+    /**
+     * The number by which the user knows a page, on the screen and on paper.
+     *
+     * @param pageIndex counts from 0
+     */
+    public static int numberOf(int pageIndex) {
+        return pageIndex + 1;
+    }
+
+    public boolean isShownInSongOf(int pageCount) {
+        return this == EVERY_SONG || pageCount > 1;
     }
 }

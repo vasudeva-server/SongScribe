@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -74,10 +75,12 @@ import static songscribe.dom.TempoSongs.marked;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.SANS_SERIF_MEASUREMENT;
 import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
-import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.SYLLABLE_WIDER_THAN_A_PAIR;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.layout.LineLayouts.fillers;
 import static songscribe.layout.LineLayouts.fittedLines;
+import static songscribe.layout.LineLayouts.withFillersBehind;
+import static songscribe.layout.LineLayouts.withFillersInFront;
 
 /**
  * A line whose last syllable opens a hyphen or a melisma into the next line is solved at every staff
@@ -180,8 +183,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("openConnectorCases")
     void testAFittingLineLeavesRoomForTheConnectorAfterItsLastSyllable(OpenConnectorCase testCase) {
         var fittedLines = fittedLines(
-            () -> buildSong(
-                line -> testCase.elements().get().forEach(line::append),
+            fillerCount -> buildSong(
+                line -> withFillersInFront(testCase.elements().get(), fillerCount).forEach(line::append),
                 line -> line.append(crotchet())),
             SANS_SERIF_MEASUREMENT);
 
@@ -205,12 +208,13 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     /**
-     * @param description       the case, which doubles as the parameterized display name
-     * @param elements          makes the elements that the line holds
-     * @param lastSyllableIndex the element that holds the line's last syllable
+     * @param description         the case, which doubles as the parameterized display name
+     * @param elements            makes the elements that the line ends in
+     * @param lastSyllableFromEnd how many elements from the end of the line the one that holds the line's
+     *                            last syllable stands, 1 for the last element
      */
     private record LastSyllableCase(
-        String description, Supplier<List<NoteElement>> elements, int lastSyllableIndex) {
+        String description, Supplier<List<NoteElement>> elements, int lastSyllableFromEnd) {
 
         @Override
         public String toString() {
@@ -221,25 +225,26 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     static Stream<LastSyllableCase> lastSyllableCases() {
         return Stream.of(
             new LastSyllableCase("an ordinary note",
-                () -> List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), 0),
+                () -> List.of(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), 1),
             new LastSyllableCase("a grace note with no glissando and a note",
                 () -> List.of(unpairedGrace(SHORT_SYLLABLE), syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)), 1),
             new LastSyllableCase("a paired grace note and its host",
                 () -> List.of(
-                    pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.WORD_END)), crotchet()), 0));
+                    pairedGrace(new Lyric.Syllable(text(LONG_SYLLABLE), SyllableEnd.WORD_END)), crotchet()), 2));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("lastSyllableCases")
     void testTheLastSyllableOfALineThatFitsEndsInsideTheStaff(LastSyllableCase testCase) {
         var fittedLines = fittedLines(
-            () -> buildSong(
-                line -> testCase.elements().get().forEach(line::append),
+            fillerCount -> buildSong(
+                line -> withFillersInFront(testCase.elements().get(), fillerCount).forEach(line::append),
                 line -> line.append(crotchet())),
             SANS_SERIF_MEASUREMENT);
 
         for (var fitted : fittedLines) {
-            var box = textBox(fitted.layout(), fitted.columns().get(testCase.lastSyllableIndex()));
+            var columns = fitted.columns();
+            var box = textBox(fitted.layout(), columns.get(columns.size() - testCase.lastSyllableFromEnd()));
 
             assertThat(box.xSs() + box.widthSs())
                 .as("the end of the syllable at a line width of %s", fitted.lineWidthSs())
@@ -253,13 +258,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      */
     @Test
     void testTheMelismaOfAPairIsNeverShorterThanItsMinimumBeforeTheNextSyllable() {
-        Supplier<Song> build = () -> buildSong(
+        IntFunction<Song> build = fillerCount -> buildSong(
             line -> {
                 line.append(pairedGrace(
                     new Lyric.Syllable(text(SYLLABLE_WIDER_THAN_A_PAIR), SyllableEnd.MELISMA)));
                 line.append(withLyric(
                     note(STEM_DOWN_STAFF_POSITION), Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)));
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                fillers(fillerCount).forEach(line::append);
             },
             line -> line.append(crotchet()));
         var pairWidths = PairWidths.of(fittedLines(build, SANS_SERIF_MEASUREMENT));
@@ -319,9 +325,10 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         return extenders.size();
     }
 
-    /** The first line of what {@code build} answers, on a line far too narrow for it. */
-    private static LayoutResult layOutOverfull(Supplier<Song> build, LyricMeasurement lyricMeasurement) {
-        var layout = LineLayouts.layOut(LineLayouts.atOverfullWidth(build).getLine(0), lyricMeasurement);
+    /** The first line of what {@code build} answers, with so many fillers that it is far too full. */
+    private static LayoutResult layOutOverfull(IntFunction<Song> build, LyricMeasurement lyricMeasurement) {
+        var layout = LineLayouts.layOut(
+            LineLayouts.overfullSong(build, 0, lyricMeasurement).getLine(0), lyricMeasurement);
 
         assertThat(layout.overflowsStaffWidth()).as("the line overflows").isTrue();
 
@@ -403,11 +410,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("neighborLyricsCases")
     void testNeighboringLyricsKeepTheUsualGap(NeighborLyricsCase testCase) {
         // The rests give a compressed line gaps that close up.
-        Supplier<Song> build = () -> buildSong(
+        IntFunction<Song> build = fillerCount -> buildSong(
             line -> {
                 testCase.notes().get().forEach(line::append);
                 line.append(crotchetRest());
                 line.append(crotchetRest());
+                fillers(fillerCount).forEach(line::append);
             },
             line -> line.append(crotchet()));
         var fittedLines = fittedLines(build, SANS_SERIF_MEASUREMENT);
@@ -448,13 +456,13 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     @Test
     void testANoteThatATieReachesAsksForNoRoomBeforeASyllable() {
-        var line = atLineWidth(STAFF_RIGHT_MARGIN_SS, () -> buildSong(draft -> {
+        var line = buildSong(draft -> {
             var anchor = crotchet();
             draft.append(anchor);
             draft.append(crotchet());
             draft.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             draft.line().addTie(anchor);
-        })).getLine(0);
+        }).getLine(0);
         var layout = LineLayouts.layOut(line, SANS_SERIF_MEASUREMENT);
         var columns = layout.lineColumns().columns();
         var tiedColumn = columns.get(1);
@@ -526,8 +534,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("restBesideLyricCases")
     void testLyricTextKeepsTheWordGapFromTheNoteColumnOfARest(RestBesideLyricCase testCase) {
-        Supplier<Song> build = () -> buildSong(
-            line -> testCase.elements().get().forEach(line::append),
+        IntFunction<Song> build = fillerCount -> buildSong(
+            line -> withFillersBehind(testCase.elements().get(), fillerCount).forEach(line::append),
             line -> line.append(crotchet()));
 
         for (var fitted : fittedLines(build, SANS_SERIF_MEASUREMENT)) {
@@ -577,7 +585,10 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     /** @param notation a line in the notation of {@link LineStartNotation} */
     private static List<Double> columnXSsOfOverfull(String notation) {
-        return layOutOverfull(() -> LineStartNotation.song(notation), SANS_SERIF_MEASUREMENT)
+        IntFunction<Song> build =
+            fillerCount -> LineStartNotation.song(notation + LineLayouts.fillerNotation(fillerCount));
+
+        return layOutOverfull(build, SANS_SERIF_MEASUREMENT)
             .lineColumns().columns().stream()
             .map(ElementColumn::getXSs)
             .toList();
@@ -607,6 +618,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         static final int FIRST_INDEX = 2;
         static final int SECOND_INDEX = 3;
         static final int THIRD_INDEX = 4;
+
+        /** Without the fillers behind these notes. */
         static final int LENGTH = 7;
     }
 
@@ -614,7 +627,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     private record HairpinSpec(Hairpin.Kind kind, ElementRange range) {}
 
     /**
-     * A line of {@link HairpinLine#LENGTH} crotchets with one hairpin, or two that meet.
+     * A line of {@link HairpinLine#LENGTH} crotchets, and any fillers behind them, with one hairpin, or two
+     * that meet.
      *
      * @param description the case, which doubles as the parameterized display name
      * @param dynamics    the text dynamic on each note that has one, by the index of the note
@@ -627,24 +641,45 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             return new HairpinCase(description, dynamics, List.of());
         }
 
-        WedgedLine laidOutAt(double lineWidthSs) {
-            return atLineWidth(lineWidthSs, this::laidOut);
+        /** The fewest fillers with which the line does not fit at the least line width. */
+        int fewestFillersToOverflow() {
+            return LineLayouts.fewestFillers(fillerCount -> !laidOut(fillerCount).fits());
+        }
+
+        WedgedLine laidOutAt(double lineWidthSs, int fillerCount) {
+            return atLineWidth(lineWidthSs, () -> laidOut(fillerCount));
+        }
+
+        WedgedLine laidOutWithRoomToSpare() {
+            return laidOut(0);
         }
 
         WedgedLine laidOutOverfull() {
-            return LineLayouts.atOverfullWidth(this::laidOut);
+            return laidOut(LineLayouts.overfullSong(this::newSong, 0));
         }
 
-        private WedgedLine laidOut() {
-            var song = buildSong(
-                draft -> IntStream.range(0, HairpinLine.LENGTH).forEach(index -> draft.append(noteAt(index))),
-                draft -> draft.append(crotchet()));
+        private WedgedLine laidOut(int fillerCount) {
+            return laidOut(newSong(fillerCount));
+        }
+
+        /** Adds the hairpins to {@code song}. */
+        private WedgedLine laidOut(Song song) {
             var line = song.getLine(0);
             var added = hairpins.stream()
                 .map(spec -> addInEdit(song, () -> hairpinOver(line, spec.kind(), spec.range())))
                 .toList();
 
             return new WedgedLine(line, added, LineLayouts.layOut(line));
+        }
+
+        /** The song without its hairpins, which never make a line too long. */
+        private Song newSong(int fillerCount) {
+            return buildSong(
+                draft -> {
+                    IntStream.range(0, HairpinLine.LENGTH).forEach(index -> draft.append(noteAt(index)));
+                    fillers(fillerCount).forEach(draft::append);
+                },
+                draft -> draft.append(crotchet()));
         }
 
         private StaffElement noteAt(int index) {
@@ -685,6 +720,11 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         boolean hasShortWedge() {
             return wedges().stream()
                 .anyMatch(wedge -> wedge.widthSs() < HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS);
+        }
+
+        /** The fillers included. */
+        int noteCount() {
+            return line.elementCount();
         }
 
         double noteXSs(int index) {
@@ -742,7 +782,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("hairpinCases")
     void testEveryWedgeHasItsMinimumLengthOnALineWithRoomToSpare(HairpinCase testCase) {
-        var wedges = testCase.laidOutAt(STAFF_RIGHT_MARGIN_SS).wedges();
+        var wedges = testCase.laidOutWithRoomToSpare().wedges();
 
         assertThat(wedges).allSatisfy(wedge ->
             assertThat(wedge.widthSs()).isGreaterThanOrEqualTo(HairpinMetrics.MINIMUM_LENGTH_SS - TOLERANCE_SS));
@@ -753,11 +793,11 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var testCase = twoNotesWithNoDynamic();
 
         assertSameNotePlaces(
-            testCase.laidOutAt(STAFF_RIGHT_MARGIN_SS), testCase.withoutHairpins().laidOutAt(STAFF_RIGHT_MARGIN_SS));
+            testCase.laidOutWithRoomToSpare(), testCase.withoutHairpins().laidOutWithRoomToSpare());
     }
 
     private static void assertSameNotePlaces(WedgedLine wedged, WedgedLine bare) {
-        for (var i = 0; i < HairpinLine.LENGTH; i++) {
+        for (var i = 0; i < wedged.noteCount(); i++) {
             assertThat(wedged.noteXSs(i)).as("note %d", i).isCloseTo(bare.noteXSs(i), within(TOLERANCE_SS));
         }
     }
@@ -765,12 +805,13 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("hairpinCasesWithADynamic")
     void testAWedgeGetsShorterOnlyWhenEveryOtherGapIsAtItsNarrowest(HairpinCase testCase) {
+        var fillerCount = testCase.fewestFillersToOverflow();
         var overfull = testCase.laidOutOverfull();
         var lengthsBeforeSs = testCase.hairpins().stream().map(_ -> 0.0).toList();
         var linesWithAShortWedge = 0;
 
         for (var lineWidthSs : LineLayouts.sweptLineWidths().toArray()) {
-            var wedged = testCase.laidOutAt(lineWidthSs);
+            var wedged = testCase.laidOutAt(lineWidthSs, fillerCount);
 
             if (!wedged.fits()) {
                 continue;
@@ -792,7 +833,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
             linesWithAShortWedge++;
 
-            for (var i = 0; i < HairpinLine.LENGTH - 1; i++) {
+            for (var i = 0; i < wedged.noteCount() - 1; i++) {
                 if (!testCase.reachesGapAfter(i)) {
                     assertThat(wedged.gapAfterSs(i))
                         .as("the gap after note %d at a line width of %s", i, lineWidthSs)
@@ -808,13 +849,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("hairpinCases")
     void testALineFitsWithItsHairpinsExactlyWhenItFitsWithoutThem(HairpinCase testCase) {
         var bare = testCase.withoutHairpins();
+        var fillerCount = bare.fewestFillersToOverflow();
         var fittingLines = 0;
         var lineWidthsSs = LineLayouts.sweptLineWidths().toArray();
 
         for (var lineWidthSs : lineWidthsSs) {
-            var fitsWithout = bare.laidOutAt(lineWidthSs).fits();
+            var fitsWithout = bare.laidOutAt(lineWidthSs, fillerCount).fits();
 
-            assertThat(testCase.laidOutAt(lineWidthSs).fits())
+            assertThat(testCase.laidOutAt(lineWidthSs, fillerCount).fits())
                 .as("whether the line fits at a line width of %s", lineWidthSs)
                 .isEqualTo(fitsWithout);
 

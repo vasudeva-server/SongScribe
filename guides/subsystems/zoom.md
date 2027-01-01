@@ -32,6 +32,8 @@ Read `ViewScale` first.
 - Draw output that is not on the screen with a `PaperScale`, convert for it with `DocumentScale`, and
   use no `ViewScale`, because a `ViewScale` depends on the main display.
 - Convert a view-scaled measurement back to document space before clamping, never after.
+- Find where a point of the score view is after a zoom only with `PageStack.placeIn`, because the gaps
+  between the pages and the gutter around them do not grow with the zoom.
 - Follow a zoom by observing `ScoreView.zoomPercent()`, and handle `ZoomWillChangeNotification`
   only for what must happen before the zoom, because one message for both needs handler
   priorities.

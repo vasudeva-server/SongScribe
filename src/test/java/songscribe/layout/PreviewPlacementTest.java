@@ -24,7 +24,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -68,21 +67,21 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.noteOfType;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
-import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.TOLERANCE_SS;
+import static songscribe.layout.LineLayouts.WIDEST_LINE_WIDTH_SS;
 import static songscribe.layout.LineLayouts.committedLineFits;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 class PreviewPlacementTest extends UnitTest {
 
     /** Over no element of a line that ends inside the margin. */
-    private static final double MOUSE_PAST_THE_LINE_SS = 2 * STAFF_RIGHT_MARGIN_SS;
+    private static final double MOUSE_PAST_THE_LINE_SS = 2 * WIDEST_LINE_WIDTH_SS;
 
     private static final int APPENDED_POSITION = 3;
 
     private static final double STORED_OFFSET_SS = 1.5;
 
-    private static final int FULL_LINE_NOTE_COUNT = 4;
+    private static final int NOTE_COUNT = 4;
 
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
@@ -208,9 +207,9 @@ class PreviewPlacementTest extends UnitTest {
     private enum LineEnd {
         FINAL_BARLINE {
             @Override
-            Song song() {
+            Song song(int fillerCount) {
                 return buildSong(draft -> {
-                    appendFullLineNotes(draft);
+                    appendNotes(draft, fillerCount);
                     draft.append(elementOf(ElementType.FINAL_DOUBLE_BARLINE));
                 });
             }
@@ -222,8 +221,8 @@ class PreviewPlacementTest extends UnitTest {
         },
         STAFF_END {
             @Override
-            Song song() {
-                return buildSong(PreviewPlacementTest::appendFullLineNotes, draft -> {});
+            Song song(int fillerCount) {
+                return buildSong(draft -> appendNotes(draft, fillerCount), draft -> {});
             }
 
             @Override
@@ -233,8 +232,8 @@ class PreviewPlacementTest extends UnitTest {
         },
         BARLINE_OF_A_CAUTIONARY {
             @Override
-            Song song() {
-                return buildSong(PreviewPlacementTest::appendFullLineNotes, PreviewPlacementTest::changeKey);
+            Song song(int fillerCount) {
+                return buildSong(draft -> appendNotes(draft, fillerCount), PreviewPlacementTest::changeKey);
             }
 
             @Override
@@ -244,10 +243,10 @@ class PreviewPlacementTest extends UnitTest {
         },
         BARLINE_BEFORE_A_CAUTIONARY {
             @Override
-            Song song() {
+            Song song(int fillerCount) {
                 return buildSong(
                     draft -> {
-                        appendFullLineNotes(draft);
+                        appendNotes(draft, fillerCount);
                         draft.append(elementOf(ElementType.DOUBLE_BARLINE));
                     },
                     PreviewPlacementTest::changeKey);
@@ -259,8 +258,12 @@ class PreviewPlacementTest extends UnitTest {
             }
         };
 
-        /** A song whose first line ends this way. */
-        abstract Song song();
+        /** A song whose first line ends this way, with the fillers at the start of that line. */
+        abstract Song song(int fillerCount);
+
+        Song song() {
+            return song(0);
+        }
 
         abstract double boundarySs(Line line, LayoutResult layout);
     }
@@ -269,8 +272,10 @@ class PreviewPlacementTest extends UnitTest {
         draft.line().setKey(Key.TWO_SHARPS);
     }
 
-    private static void appendFullLineNotes(LineDraft draft) {
-        for (var i = 0; i < FULL_LINE_NOTE_COUNT; i++) {
+    private static void appendNotes(LineDraft draft, int fillerCount) {
+        LineLayouts.fillers(fillerCount).forEach(draft::append);
+
+        for (var i = 0; i < NOTE_COUNT; i++) {
             draft.append(crotchet());
         }
     }
@@ -324,19 +329,19 @@ class PreviewPlacementTest extends UnitTest {
      * after its last note ends past the end of the staff even with every gap at its narrowest.
      */
     private static Line lineTooFullForABarBeforeACautionary(ElementType barType) {
-        var narrowestFitSs =
-            narrowestSongToFit(LineEnd.BARLINE_OF_A_CAUTIONARY::song, 0).getLineWidthSs().value();
-        var lineWidthSs = DoubleStream
-            .iterate(narrowestFitSs, widthSs -> widthSs > 0, widthSs -> widthSs - LINE_WIDTH_STEP_SS)
-            .filter(widthSs -> barEndsPastTheStaff(lineBeforeACautionaryAt(widthSs), barType))
-            .findFirst()
+        var fillerCount = LineLayouts.fewestFillers(
+            count -> barEndsPastTheStaff(lineBeforeACautionary(count), barType));
+        var lineWidthSs = LineLayouts.legalLineWidths(LINE_WIDTH_STEP_SS)
+            .filter(widthSs -> barEndsPastTheStaff(
+                atLineWidth(widthSs, () -> lineBeforeACautionary(fillerCount)), barType))
+            .max()
             .orElseThrow(() -> new AssertionError("the bar ends inside the staff at every width in the sweep"));
 
-        return lineBeforeACautionaryAt(lineWidthSs);
+        return atLineWidth(lineWidthSs, () -> lineBeforeACautionary(fillerCount));
     }
 
-    private static Line lineBeforeACautionaryAt(double lineWidthSs) {
-        return atLineWidth(lineWidthSs, LineEnd.BARLINE_OF_A_CAUTIONARY::song).getLine(0);
+    private static Line lineBeforeACautionary(int fillerCount) {
+        return LineEnd.BARLINE_OF_A_CAUTIONARY.song(fillerCount).getLine(0);
     }
 
     /** Puts the bar on {@code line}. */

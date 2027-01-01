@@ -176,9 +176,12 @@ class ElementColumnTest extends UnitTest {
 
     @Test
     void testADragOntoThePitchOfTheOtherNoteOfAGlissandoDoesNotMoveTheNotes() {
-        var first = gliding(note(GLISSANDO_SOURCE_POSITION));
-        var second = note(GLISSANDO_TARGET_POSITION);
-        var line = LineLayouts.atOverfullWidth(() -> songOfLines(List.of(List.of(first, second)))).getLine(0);
+        var line = LineLayouts.overfullSong(
+            fillerCount -> songOfLines(LineLayouts.withFillersBehind(
+                List.of(gliding(note(GLISSANDO_SOURCE_POSITION)), note(GLISSANDO_TARGET_POSITION)),
+                fillerCount)), 0).getLine(0);
+        var first = line.noteAt(0);
+        var second = line.noteAt(1);
         var distanceBeforeSs = overfullDistanceSs(line, first, second);
 
         ProvisionalPitchShift.of(List.of(second)).moveBy(GLISSANDO_SOURCE_POSITION - GLISSANDO_TARGET_POSITION);

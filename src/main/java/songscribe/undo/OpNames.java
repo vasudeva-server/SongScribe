@@ -62,6 +62,7 @@ import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.MutationBatch;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -372,6 +373,7 @@ public final class OpNames {
             case TempoChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TEMPO);
             case FootnotesChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES);
             case FontChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FONTS);
+            case PageSetupChange _ -> OpName.of(Strings.ACTION_EDIT_OP_PAGE_SETUP);
             case LyricsChange _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
         };
     }

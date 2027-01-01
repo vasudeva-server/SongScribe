@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.function.IntFunction;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,6 @@ import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
@@ -64,11 +63,14 @@ import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.SECOND_NOTE_INDEX;
 import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
-import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.TwoFilledLines;
 import static songscribe.layout.LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fillers;
 import static songscribe.layout.LineLayouts.fineLineWidths;
+import static songscribe.layout.LineLayouts.legalLineWidths;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
+import static songscribe.layout.LineLayouts.overfullSong;
 import static songscribe.layout.LineLayouts.restOnSecondNote;
 import static songscribe.layout.LineLayouts.substitutionAt;
 
@@ -85,15 +87,11 @@ class EditFitGateTest extends UnitTest {
     private static final int F = 3;
     private static final int A = 1;
 
-    /** Too narrow for any note. */
-    private static final double TOO_NARROW_LINE_WIDTH_SS = 1.0;
-
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     private static final int EDITED_LINE = 0;
 
     private static final int OTHER_LINE = 1;
-
 
     /**
      * A line of two decided notes, a detached note projected between them carrying a sharp that
@@ -105,8 +103,13 @@ class EditFitGateTest extends UnitTest {
                             EditFitGate.Edit edit) {
     }
 
-    private static Fixture buildFixture() {
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
+    /** One line: the two notes of a {@link Fixture}, then the fillers. */
+    private static Song fixtureSong(int fillerCount) {
+        return SongFactory.compactSong(Key.NO_ACCIDENTALS, F + "f " + F + LineLayouts.fillerNotes(fillerCount));
+    }
+
+    /** @param song of {@link #fixtureSong} */
+    private static Fixture fixtureIn(Song song) {
         var line = song.getLine(0);
         var live = (NoteElement) line.getElement(1);
         var detached = StaffElementFactory.note(F, Accidental.SHARP);
@@ -121,7 +124,7 @@ class EditFitGateTest extends UnitTest {
 
     @Test
     void testARefusalLeavesEveryLiveAndDetachedNoteAsItWas() {
-        var fixture = atLineWidth(TOO_NARROW_LINE_WIDTH_SS, EditFitGateTest::buildFixture);
+        var fixture = fixtureIn(overfullSong(EditFitGateTest::fixtureSong, EDITED_LINE));
 
         var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT);
 
@@ -136,7 +139,7 @@ class EditFitGateTest extends UnitTest {
 
     @Test
     void testAnAcceptanceLeavesLiveNotesAsTheyWereAndStampsOnlyTheDetachedNote() {
-        var fixture = buildFixture();
+        var fixture = fixtureIn(fixtureSong(0));
 
         var verdict = EditFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT);
 
@@ -154,7 +157,9 @@ class EditFitGateTest extends UnitTest {
     @Test
     void testARestampThatWidensAnotherFullLineIsRefusedAndLeavesEveryNoteAsItWas() {
         var song = narrowestSongToFit(
-            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + A + " " + F), OTHER_LINE);
+            fillerCount -> SongFactory.compactSong(
+                Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + A + " " + F + LineLayouts.fillerNotes(fillerCount)),
+            OTHER_LINE);
         var other = (NoteElement) song.getLine(OTHER_LINE).getElement(2);
         var detached = StaffElementFactory.note(F, Accidental.FLAT);
 
@@ -177,8 +182,11 @@ class EditFitGateTest extends UnitTest {
 
     @Test
     void testAnotherFullLineWhoseDrawnAccidentalsStayTheSameDoesNotRefuseTheEdit() {
-        var song = withOtherLineJustTooFull(
-            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + A + " " + F + "s"));
+        var song = overfullSong(
+            fillerCount -> SongFactory.compactSong(
+                Key.NO_ACCIDENTALS, String.valueOf(F),
+                A + " " + A + " " + F + "s" + LineLayouts.fillerNotes(fillerCount)),
+            OTHER_LINE);
         var otherLine = song.getLine(OTHER_LINE);
         var other = (NoteElement) otherLine.getElement(2);
         var drawnBefore = other.accidentalState().drawn();
@@ -199,9 +207,10 @@ class EditFitGateTest extends UnitTest {
      * What runs from the end of the edited line onto the first note of the other line, so that this
      * note misses no syllable before the edit.
      *
-     * @param newSong builds a song whose other line has a long syllable behind that note
+     * @param newSong builds a song whose other line has a long syllable behind that note, which makes it
+     *                the longer one of two lines with the same number of fillers
      */
-    private record LineBreakCase(String description, Supplier<Song> newSong) {
+    private record LineBreakCase(String description, TwoFilledLines newSong) {
 
         @Override
         public String toString() {
@@ -211,8 +220,9 @@ class EditFitGateTest extends UnitTest {
 
     static Stream<LineBreakCase> lineBreakCases() {
         return Stream.of(
-            new LineBreakCase("a tie", () -> buildSong(
+            new LineBreakCase("a tie", (editedLineFillers, otherLineFillers) -> buildSong(
                 line -> {
+                    fillers(editedLineFillers).forEach(line::append);
                     var anchor = syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END);
                     line.append(anchor);
                     line.line().addTie(anchor);
@@ -220,6 +230,7 @@ class EditFitGateTest extends UnitTest {
                 line -> {
                     line.append(crotchet());
                     line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                    fillers(otherLineFillers).forEach(line::append);
                 })),
             new LineBreakCase("a melisma", LineLayouts::songWithMelismaOntoNextLine));
     }
@@ -229,15 +240,24 @@ class EditFitGateTest extends UnitTest {
     void testARefusalNamesTheLineThatHasNoRoom(LineBreakCase testCase) {
         record VerdictAt(double lineWidthSs, EditFitGate.Verdict verdict, EditFitGate.Verdict expected) {}
 
-        var verdicts = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS)
+        IntFunction<Song> songLeftByEdit = fillerCount -> {
+            var song = testCase.newSong().song(fillerCount, fillerCount);
+            var line = song.getLine(EDITED_LINE);
+            song.withModification(
+                () -> line.insertRun(line.elementCount(), List.of(StaffElementFactory.note(F))));
+
+            return song;
+        };
+        var fillerCount = LineLayouts.fewestFillers(
+            count -> !committedLineFits(songLeftByEdit.apply(count).getLine(EDITED_LINE)));
+
+        var verdicts = legalLineWidths(LINE_WIDTH_STEP_SS)
             .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
-                var songBefore = testCase.newSong().get();
-                var songLeft = testCase.newSong().get();
+                var songBefore = testCase.newSong().song(fillerCount, fillerCount);
+                var songLeft = songLeftByEdit.apply(fillerCount);
                 var lineBefore = songBefore.getLine(EDITED_LINE);
                 var editedLine = songLeft.getLine(EDITED_LINE);
                 var edit = appending(lineBefore, StaffElementFactory.note(F));
-                songLeft.withModification(
-                    () -> editedLine.insertRun(editedLine.elementCount(), List.of(StaffElementFactory.note(F))));
 
                 EditFitGate.Verdict expected;
 
@@ -258,7 +278,10 @@ class EditFitGateTest extends UnitTest {
                 .as("at a line width of %s ss", measured.lineWidthSs())
                 .isEqualTo(measured.expected()));
         assertThat(verdicts)
-            .as("the widths measured include one where only the next line is too full and one where both lines fit")
+            .as("the widths measured include one where the edited line is too full, one where only the next line "
+                + "is, and one where both lines fit")
+            .anySatisfy(measured ->
+                assertThat(measured.expected()).isInstanceOf(EditFitGate.Verdict.EditedLineFull.class))
             .anySatisfy(measured ->
                 assertThat(measured.expected()).isInstanceOf(EditFitGate.Verdict.OtherLineFull.class))
             .anySatisfy(measured ->
@@ -269,12 +292,12 @@ class EditFitGateTest extends UnitTest {
      * An edit that can change which notes of its line miss a syllable.
      *
      * @param description the case, which doubles as the parameterized display name
-     * @param newSong     builds the song before the edit
+     * @param newSong     builds the song before the edit, with a number of fillers at the end of its line
      * @param projected   the edit of the line it is given, not made
      * @param make        makes the same edit on the line it is given
      */
     private record MissingSyllableCase(
-        String description, Supplier<Song> newSong, Function<Line, ProjectedEdit> projected, Consumer<Line> make) {
+        String description, IntFunction<Song> newSong, Function<Line, ProjectedEdit> projected, Consumer<Line> make) {
 
         @Override
         public String toString() {
@@ -334,9 +357,10 @@ class EditFitGateTest extends UnitTest {
     /** The two syllables have room beside each other at widths that leave no room for the rest. */
     @Test
     void testARestBetweenTwoSyllablesIsAcceptedExactlyWhereItsLineHasRoomForItsGaps() {
-        Supplier<Song> newSong = () -> buildSong(line -> {
+        IntFunction<Song> newSong = fillerCount -> buildSong(line -> {
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
 
         Function<Line, ProjectedEdit> insertingRest =
@@ -353,16 +377,16 @@ class EditFitGateTest extends UnitTest {
     }
 
     /**
-     * @param newSong   builds the song before the edit
+     * @param newSong   builds the song before the edit, with a number of fillers at the end of its line
      * @param projected the edit of the line it is given, not made
      * @param make      makes the same edit on the line it is given
      */
     private static void assertAcceptedExactlyWhereItsLineFits(
-        Supplier<Song> newSong, Function<Line, ProjectedEdit> projected, Consumer<Line> make) {
+        IntFunction<Song> newSong, Function<Line, ProjectedEdit> projected, Consumer<Line> make) {
 
-        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), () -> {
-            var edit = projected.apply(newSong.get().getLine(EDITED_LINE));
-            var songLeft = newSong.get();
+        assertAcceptedExactlyWhereTheLineLeftFits(fineLineWidths(), fillerCount -> {
+            var edit = projected.apply(newSong.apply(fillerCount).getLine(EDITED_LINE));
+            var songLeft = newSong.apply(fillerCount);
             var lineLeft = songLeft.getLine(EDITED_LINE);
             songLeft.withModification(() -> make.accept(lineLeft));
 
@@ -377,12 +401,13 @@ class EditFitGateTest extends UnitTest {
         line.insertRun(index, List.of(crotchet()));
     }
 
-    /** One line: a word of two syllables with a note between them, the second syllable long. */
-    private static Song songWithWord() {
+    /** One line: a word of two syllables with a note between them, the second syllable long, then the fillers. */
+    private static Song songWithWord(int fillerCount) {
         return buildSong(line -> {
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.CONTINUES));
             line.append(carrier(Lyric.Carrier.Kind.HYPHEN));
             line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
     }
 
@@ -397,7 +422,7 @@ class EditFitGateTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineBreakCases")
     void testABarlineThatKeepsWhatRunsOntoAFullNextLineIsAccepted(LineBreakCase testCase) {
-        var song = withOtherLineJustTooFull(testCase.newSong());
+        var song = overfullSong(fillerCount -> testCase.newSong().song(0, fillerCount), OTHER_LINE);
 
         assertThat(committedLineFits(song.getLine(OTHER_LINE)))
             .as("the other line must be too full as it stands")
@@ -405,13 +430,6 @@ class EditFitGateTest extends UnitTest {
         assertThat(EditFitGate.judge(
             appending(song.getLine(EDITED_LINE), singleBarline()), LYRIC_MEASUREMENT))
             .isEqualTo(new EditFitGate.Verdict.Fits());
-    }
-
-    /** The song that {@code newSong} builds, a step narrower than its other line needs as it stands. */
-    private static Song withOtherLineJustTooFull(Supplier<Song> newSong) {
-        var narrowestFitSs = narrowestSongToFit(newSong, OTHER_LINE).getLineWidthSs().value();
-
-        return atLineWidth(narrowestFitSs - LINE_WIDTH_STEP_SS, newSong);
     }
 
     private static EditFitGate.Edit appending(Line line, StaffElement element) {

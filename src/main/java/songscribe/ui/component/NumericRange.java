@@ -19,11 +19,14 @@
  */
 package songscribe.ui.component;
 
+import songscribe.Strings;
+import songscribe.ui.LocalizedMessage;
+
 /**
  * The set of integers a numeric input accepts, and whether it also accepts nothing
  * at all.
  */
-public record NumericRange(Bounds bounds, Blank blank) {
+public record NumericRange(Bounds bounds, Blank blank) implements EntryRule {
 
     /**
      * The least and the greatest integer a range holds. {@code min} is not above {@code max}.
@@ -41,6 +44,7 @@ public record NumericRange(Bounds bounds, Blank blank) {
      * Surrounding whitespace is ignored. Blank text is accepted exactly when {@link #blank} is
      * {@link Blank#ACCEPTED}, and other text when it is an integer within {@link #bounds}.
      */
+    @Override
     public boolean acceptsInput(String text) {
         if (text.isBlank()) {
             return blank == Blank.ACCEPTED;
@@ -53,5 +57,15 @@ public record NumericRange(Bounds bounds, Blank blank) {
         } catch (NumberFormatException e) {
             return false;
         }
+    }
+
+    @Override
+    public Strings.PlainKey alertTitleKey() {
+        return Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE;
+    }
+
+    @Override
+    public LocalizedMessage alertMessage(String refused) {
+        return LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, bounds.min(), bounds.max());
     }
 }

@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -45,18 +46,18 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 import static songscribe.layout.LineLayouts.NARROWER_LYRICS_FONT;
 import static songscribe.layout.LineLayouts.SHORT_SYLLABLE;
-import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
 import static songscribe.layout.LineLayouts.WIDER_LYRICS_FONT;
-import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.committedLineFits;
+import static songscribe.layout.LineLayouts.fillers;
 import static songscribe.layout.LineLayouts.fontsWithLyrics;
+import static songscribe.layout.LineLayouts.legalLineWidths;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
+import static songscribe.layout.LineLayouts.overfullSong;
 import static songscribe.layout.LineLayouts.songThatJustFits;
 
 /**
@@ -72,7 +73,8 @@ class LyricFitCalculatorTest extends UnitTest {
     /**
      * A lyric edit made on a note of the first line.
      *
-     * @param newSong           builds the song before the edit
+     * @param newSong           builds the song before the edit, with a number of fillers at the end of the
+     *                          line whose fit the edit can change
      * @param index             the note on the first line that the edit is made on
      * @param edit              the edit
      * @param measuredLineIndex the line whose fit the edit can change
@@ -80,7 +82,7 @@ class LyricFitCalculatorTest extends UnitTest {
      *                          never refused
      */
     private record LyricEditCase(
-        String description, Supplier<Song> newSong, int index, LyricEdit edit, int measuredLineIndex,
+        String description, IntFunction<Song> newSong, int index, LyricEdit edit, int measuredLineIndex,
         @Nullable Function<Song, EditFitGate.Verdict> refusal) {
 
         @Override
@@ -98,10 +100,10 @@ class LyricFitCalculatorTest extends UnitTest {
                 LineLayouts::songWithMelisma,
                 1, wordEdit(SHORT_SYLLABLE), 0, editedLineFull),
             new LyricEditCase("a syllable in the place of the start of a melisma that runs onto the next line",
-                LineLayouts::songWithMelismaOntoNextLine,
+                fillerCount -> LineLayouts.songWithMelismaOntoNextLine(0, fillerCount),
                 0, wordEdit(SHORT_SYLLABLE), 1, song -> new EditFitGate.Verdict.OtherLineFull()),
             new LyricEditCase("a longer syllable in the place of a short one",
-                () -> songWithTwoWords(SHORT_SYLLABLE),
+                fillerCount -> songWithTwoWords(SHORT_SYLLABLE, fillerCount),
                 0, wordEdit(LONG_SYLLABLE), 0, editedLineFull),
             new LyricEditCase("a longer syllable in front of a rest",
                 LyricFitCalculatorTest::songWithWordsAroundARest,
@@ -110,10 +112,11 @@ class LyricFitCalculatorTest extends UnitTest {
                 LyricFitCalculatorTest::songWithWordsAroundARest,
                 2, wordEdit(LONG_SYLLABLE), 0, editedLineFull),
             new LyricEditCase("a shorter syllable in the place of a long one",
-                () -> songWithTwoWords(LONG_SYLLABLE),
+                fillerCount -> songWithTwoWords(LONG_SYLLABLE, fillerCount),
                 0, wordEdit(SHORT_SYLLABLE), 0, null),
             new LyricEditCase("the end of a melisma in the place of a syllable that starts a line, whose barline then goes",
-                () -> LineStartNotation.song("*N=a N=b | *N=c N=d"),
+                fillerCount -> LineStartNotation.song(
+                    "*N=a N=b | *N=c N=d" + LineLayouts.fillerNotation(fillerCount)),
                 3, new LyricEdit.ExtendMelismaBack(), 0, null));
     }
 
@@ -121,20 +124,22 @@ class LyricFitCalculatorTest extends UnitTest {
         return new LyricEdit.Write(new LyricWrite.Store(new Lyric.Syllable(text(word), SyllableEnd.WORD_END)));
     }
 
-    /** One line of two notes, each with a word. */
-    private static Song songWithTwoWords(String firstWord) {
+    /** One line: two notes, each with a word, then the fillers. */
+    private static Song songWithTwoWords(String firstWord, int fillerCount) {
         return buildSong(line -> {
             line.append(syllable(firstWord, SyllableEnd.WORD_END));
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
     }
 
-    /** One line: a note with a short word, a rest, and another such note. */
-    private static Song songWithWordsAroundARest() {
+    /** One line: a note with a short word, a rest, another such note, then the fillers. */
+    private static Song songWithWordsAroundARest(int fillerCount) {
         return buildSong(line -> {
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
             line.append(crotchetRest());
             line.append(syllable(SHORT_SYLLABLE, SyllableEnd.WORD_END));
+            fillers(fillerCount).forEach(line::append);
         });
     }
 
@@ -147,28 +152,36 @@ class LyricFitCalculatorTest extends UnitTest {
         double lineWidthSs, EditFitGate.Verdict verdict, EditFitGate.@Nullable Verdict refusal, boolean fitsBefore,
         boolean fitsAfter) {}
 
+    /** At the line width in force. */
+    private static VerdictAt verdictOn(LyricEditCase testCase, int fillerCount) {
+        var edit = testCase.edit();
+        var refusal = testCase.refusal();
+        var song = testCase.newSong().apply(fillerCount);
+        var editedLine = song.getLine(0);
+        var measuredLine = song.getLine(testCase.measuredLineIndex());
+        var index = testCase.index();
+
+        var verdict = LyricFitCalculator.judge(LyricPosition.at(editedLine, index), edit, LYRIC_MEASUREMENT);
+        var fitsBefore = committedLineFits(measuredLine);
+        song.withModification(() -> editedLine.lyricChain(Script.LATIN).commit(index, edit));
+
+        return new VerdictAt(
+            song.getLineWidthSs().value(), verdict, refusal == null ? null : refusal.apply(song), fitsBefore,
+            committedLineFits(measuredLine));
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("lyricEditCases")
     void testALyricEditIsRefusedExactlyWhereItFillsALineThatFit(LyricEditCase testCase) {
-        var edit = testCase.edit();
         var refusal = testCase.refusal();
+        var fillerCount = LineLayouts.fewestFillers(count -> {
+            var verdict = verdictOn(testCase, count);
 
-        var verdicts = lineWidths(LINE_WIDTH_STEP_SS, STAFF_RIGHT_MARGIN_SS, LINE_WIDTH_STEP_SS)
-            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
-                var song = testCase.newSong().get();
-                var editedLine = song.getLine(0);
-                var measuredLine = song.getLine(testCase.measuredLineIndex());
-                var index = testCase.index();
+            return !verdict.fitsBefore() && !verdict.fitsAfter();
+        });
 
-                var verdict = LyricFitCalculator.judge(
-                    LyricPosition.at(editedLine, index), edit, LYRIC_MEASUREMENT);
-                var fitsBefore = committedLineFits(measuredLine);
-                song.withModification(() -> editedLine.lyricChain(Script.LATIN).commit(index, edit));
-
-                return new VerdictAt(
-                    lineWidthSs, verdict, refusal == null ? null : refusal.apply(song), fitsBefore,
-                    committedLineFits(measuredLine));
-            }))
+        var verdicts = legalLineWidths(LINE_WIDTH_STEP_SS)
+            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> verdictOn(testCase, fillerCount)))
             .toList();
 
         assertThat(verdicts).allSatisfy(verdict -> {
@@ -221,6 +234,8 @@ class LyricFitCalculatorTest extends UnitTest {
     }
 
     static Stream<LyricsFontCase> lyricsFontCases() {
+        var narrowerMeasurement = LyricMeasurement.of(NARROWER_LYRICS_FONT.resolve(), Script.LATIN);
+
         return Stream.of(
             new LyricsFontCase("a wider font on a line that just fits the current one",
                 () -> songThatJustFits(NARROWER_LYRICS_FONT),
@@ -231,13 +246,12 @@ class LyricFitCalculatorTest extends UnitTest {
                 NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.BENGALI,
                 List.of(FITS_WITH_BOTH), false),
             new LyricsFontCase("a wider font on a line that already overflows",
-                () -> atOverfullWidth(LineLayouts::songWithLongSyllable),
+                () -> overfullSong(LineLayouts::songWithLongSyllable, 0, narrowerMeasurement),
                 NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
                 List.of(OVERFLOWS_WITH_BOTH), false),
             new LyricsFontCase("a wider font on a line that already overflows, then a line that just fits the current one",
                 () -> narrowestSongToFit(
-                    LyricFitCalculatorTest::songWithALongerFirstLine, 1,
-                    LyricMeasurement.of(NARROWER_LYRICS_FONT.resolve(), Script.LATIN)),
+                    LyricFitCalculatorTest::songWithALongerFirstLine, 1, narrowerMeasurement),
                 NARROWER_LYRICS_FONT, WIDER_LYRICS_FONT, Script.LATIN,
                 List.of(OVERFLOWS_WITH_BOTH, FITS_WITH_THE_CURRENT_FONT_ONLY), true),
             new LyricsFontCase("a wider font that the line just fits",
@@ -250,14 +264,21 @@ class LyricFitCalculatorTest extends UnitTest {
                 List.of(FITS_WITH_THE_NEW_FONT_ONLY), false));
     }
 
-    /** Two lines: the first has two notes that each sing a long syllable, and the second has one. */
-    private static Song songWithALongerFirstLine() {
+    /**
+     * Two lines: the first has two notes that each sing a long syllable, and the second has one. The fillers
+     * stand behind them on each line.
+     */
+    private static Song songWithALongerFirstLine(int fillerCount) {
         return buildSong(
             line -> {
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                fillers(fillerCount).forEach(line::append);
             },
-            line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
+            line -> {
+                line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                fillers(fillerCount).forEach(line::append);
+            });
     }
 
     @ParameterizedTest(name = "{0}")

@@ -32,8 +32,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.layout.PageModel;
-import songscribe.layout.ScorePages;
 import songscribe.layout.ScorePages.Content;
 import songscribe.layout.ScorePages.Placement;
 import songscribe.ui.ViewScale;
@@ -54,15 +52,13 @@ final class ScorePagesLayout implements LayoutManager2 {
     /**
      * The conversion from a placement to the coordinates of the main panel, which are those of the page
      * stack.
-     *
-     * @param contentX the left edge of the content area of every page
      */
-    private record PanelSpace(PageStack pageStack, ViewScale viewScale, int contentX) {
+    private record PanelSpace(PageStack pageStack, ViewScale viewScale) {
 
-        private static PanelSpace of(ScorePages pages, PageStack pageStack, ViewScale viewScale) {
-            var horizontalMargin = PageModel.getHorizontalMargin(pages.pageSize(), pages.lineWidth());
+        private int contentXOf(Placement<?> placement) {
+            var content = pageStack.geometry().contentArea(placement.pageIndex());
 
-            return new PanelSpace(pageStack, viewScale, viewScale.toViewPx(horizontalMargin).positionPx());
+            return viewScale.toViewPx(content.left()).positionPx();
         }
 
         private int yOf(Placement<?> placement) {
@@ -80,7 +76,7 @@ final class ScorePagesLayout implements LayoutManager2 {
         synchronized (parent.getTreeLock()) {
             var pages = mainPanel.pages();
             var pageStack = mainPanel.pageStack();
-            var space = PanelSpace.of(pages, pageStack, mainPanel.viewScale());
+            var space = new PanelSpace(pageStack, mainPanel.viewScale());
 
             layOutLines(pages.lines(), space);
 
@@ -120,9 +116,11 @@ final class ScorePagesLayout implements LayoutManager2 {
                 }
             }
 
-            var x = space.contentX() + viewScale.toViewPx(placement.left()).positionPx();
+            var x = space.contentXOf(placement) + viewScale.toViewPx(placement.left()).positionPx();
             var width = viewScale.toViewPx(placement.width()).sizePx();
-            lineComponents.get(i).setBounds(space.cutToPage(new Rectangle(x, y, width, height), pageIndex));
+            var lineComponent = lineComponents.get(i);
+            lineComponent.setBounds(space.cutToPage(new Rectangle(x, y, width, height), pageIndex));
+            lineComponent.setStaffLineFit(placement.content().fit());
         }
     }
 
@@ -135,7 +133,7 @@ final class ScorePagesLayout implements LayoutManager2 {
 
         for (var placement : placements) {
             var topLeft = new Point2D.Double(
-                space.contentX() + viewScale.toViewPx(placement.left()).value(), space.yOf(placement));
+                space.contentXOf(placement) + viewScale.toViewPx(placement.left()).value(), space.yOf(placement));
             var ink = new Rectangle2D.Double(
                 topLeft.x,
                 topLeft.y,

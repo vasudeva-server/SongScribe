@@ -25,7 +25,7 @@ package songscribe.message.mutation;
  */
 public sealed interface DocumentMutation extends Mutation
     permits SongMetadataChange, TempoChange, FootnotesChange, RowHeightAdjustmentChange, LyricsChange,
-            FontChange {
+            FontChange, PageSetupChange {
     Object oldValue();
 
     Object newValue();

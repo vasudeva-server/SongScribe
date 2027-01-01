@@ -542,7 +542,7 @@ class LineTest extends UnitTest {
 
     @Test
     void testAWriteInALoadLandsWithNoEditOpen() {
-        var song = Song.newInLoad(testLayout()).song();
+        var song = Song.newInLoad(SongFactory.testPageSetup(), testLayout()).song();
         var note = crotchet();
         addLines(song, draft -> draft.append(note));
         var fermata = new FermataAttachment();

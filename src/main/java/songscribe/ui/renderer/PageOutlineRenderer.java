@@ -20,34 +20,39 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
-import songscribe.dom.DocumentScale;
-import songscribe.layout.PageModel;
+import songscribe.dom.Ss;
+import songscribe.layout.PageGeometry;
 import songscribe.ui.ViewScale;
 import songscribe.util.GraphicsState;
 
-/** Outlines the area of a page that a printer can reach. The outline is around the area, not in it. */
-public final class PrintableAreaRenderer {
+/** Outlines an area of a page, one pixel wide. The outline is around the area, not in it. */
+public final class PageOutlineRenderer {
 
-    private PrintableAreaRenderer() {
+    public record Outline(PageGeometry.Area area, Color color) {}
+
+    private PageOutlineRenderer() {
     }
 
     /**
      * @param page the whole page with its margins, in view pixels
      * @param g2 has no staff-space transform: its unit is a view pixel
      */
-    public static void render(Rectangle page, Graphics2D g2, ViewScale viewScale) {
-        var marginViewPx = viewScale.toViewPx(DocumentScale.toSs(PageModel.getPrintableMargin())).positionPx();
-        var area = new Rectangle(page);
-        area.grow(-marginViewPx, -marginViewPx);
+    public static void render(Outline outline, Rectangle page, Graphics2D g2, ViewScale viewScale) {
+        var area = outline.area();
+        var left = viewScale.toViewPx(area.left()).positionPx();
+        var top = viewScale.toViewPx(area.top()).positionPx();
+        var right = viewScale.toViewPx(new Ss(area.left().value() + area.width().value())).positionPx();
+        var bottom = viewScale.toViewPx(new Ss(area.top().value() + area.height().value())).positionPx();
 
         try (var _ = GraphicsState.save(g2)) {
-            g2.setColor(ScoreColors.PRINTABLE_AREA_COLOR);
+            g2.setColor(outline.color());
 
             // drawRect paints one pixel past the width and the height that it is given.
-            g2.drawRect(area.x - 1, area.y - 1, area.width + 1, area.height + 1);
+            g2.drawRect(page.x + left - 1, page.y + top - 1, right - left + 1, bottom - top + 1);
         }
     }
 }

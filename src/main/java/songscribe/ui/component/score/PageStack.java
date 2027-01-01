@@ -23,13 +23,16 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.DocPx;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
-import songscribe.layout.PageModel;
+import songscribe.layout.PageFooter;
+import songscribe.layout.PageGeometry;
+import songscribe.ui.FlatLafKey;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
 
@@ -43,9 +46,9 @@ import songscribe.ui.component.ScoreView;
  */
 public final class PageStack {
 
-    private static final DocPx PAGE_GAP = new DocPx(16);
+    private final List<PageFooter.Row> footerRows;
 
-    private final int pageCount;
+    private final PageGeometry geometry;
 
     private final ViewScale viewScale;
 
@@ -55,17 +58,32 @@ public final class PageStack {
 
     private final int gapViewPx;
 
-    /** @param pageCount at least 1 */
-    public PageStack(int pageCount, PageModel.Size pageSize, ViewScale viewScale) {
-        this.pageCount = pageCount;
+    /** @param footerRows one for each page, in page order; at least one */
+    public PageStack(List<PageFooter.Row> footerRows, PageGeometry geometry, ViewScale viewScale) {
+        this.footerRows = List.copyOf(footerRows);
+        this.geometry = geometry;
         this.viewScale = viewScale;
-        pageWidthViewPx = viewScale.toViewPx(pageSize.pageWidth()).sizePx();
-        pageHeightViewPx = viewScale.toViewPx(pageSize.pageHeight()).sizePx();
-        gapViewPx = viewScale.toViewPx(PAGE_GAP).positionPx();
+        var paper = geometry.paper();
+        pageWidthViewPx = viewScale.toViewPx(paper.width()).sizePx();
+        pageHeightViewPx = viewScale.toViewPx(paper.height()).sizePx();
+        gapViewPx = FlatLafKey.SCORE_PAGE_GAP.get();
+    }
+
+    /** The height of the gap between two pages. It is the same at every zoom. */
+    public int gap() {
+        return gapViewPx;
     }
 
     public int pageCount() {
-        return pageCount;
+        return footerRows.size();
+    }
+
+    public PageFooter.Row footerRowOn(int pageIndex) {
+        return footerRows.get(pageIndex);
+    }
+
+    public PageGeometry geometry() {
+        return geometry;
     }
 
     public Dimension pageSize() {
@@ -74,7 +92,7 @@ public final class PageStack {
 
     /** The size of all the pages with the gaps between them. */
     public Dimension size() {
-        return new Dimension(pageWidthViewPx, pageTop(pageCount - 1) + pageHeightViewPx);
+        return new Dimension(pageWidthViewPx, pageTop(pageCount() - 1) + pageHeightViewPx);
     }
 
     private int pagePitch() {
@@ -91,7 +109,7 @@ public final class PageStack {
 
     /** @param top measured down from the top of the content area of the page */
     public int contentY(int pageIndex, Ss top) {
-        var topInPageViewPx = viewScale.toViewPx(PageModel.getVerticalMargin()).value()
+        var topInPageViewPx = viewScale.toViewPx(geometry.contentTop()).value()
             + viewScale.toViewPx(top).value();
 
         return pageTop(pageIndex) + new ViewPx(topInPageViewPx).positionPx();
@@ -109,7 +127,25 @@ public final class PageStack {
      *     page; below the stack, the last page
      */
     public int pageNearestTo(int y) {
-        return Math.clamp(Math.floorDiv(y, pagePitch()), 0, pageCount - 1);
+        return Math.clamp(Math.floorDiv(y, pagePitch()), 0, pageCount() - 1);
+    }
+
+    /**
+     * @param zoomed the same pages at another zoom
+     * @return where {@code zoomed} has what is at {@code point} in this stack
+     * @invariant a point on a page keeps its place on the paper
+     * @invariant a point in a gap, or above or below the stack, keeps its distance in pixels from the
+     *     page that {@link #pageNearestTo} gives
+     */
+    public Point2D placeIn(PageStack zoomed, Point point) {
+        var zoomRatio = zoomed.viewScale.getZoomPercent().ratioTo(viewScale.getZoomPercent());
+        var pageIndex = pageNearestTo(point.y);
+        var yFromPageTop = point.y - pageTop(pageIndex);
+        var yOnPaper = Math.clamp(yFromPageTop, 0, pageHeightViewPx);
+        var yPastPaper = yFromPageTop - yOnPaper;
+
+        return new Point2D.Double(
+            point.x * zoomRatio, zoomed.pageTop(pageIndex) + yOnPaper * zoomRatio + yPastPaper);
     }
 
     /** @return the part of {@code bounds} on the page; empty when there is none */

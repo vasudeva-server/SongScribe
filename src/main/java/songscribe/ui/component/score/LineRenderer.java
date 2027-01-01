@@ -74,9 +74,11 @@ class LineRenderer {
             highlights,
             lineComponent.getMiddleLine(),
             lineComponent.drawnLayoutResult(),
+            lineComponent.staffLineFit(),
             score.getLyricFontMetrics(),
             score.getViewScale(),
-            editedLyric
+            editedLyric,
+            LineInvariants.EditingMarks.SHOWN
         );
     }
 

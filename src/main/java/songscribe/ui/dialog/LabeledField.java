@@ -29,6 +29,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.border.Border;
 
 import songscribe.ui.FlatLafKey;
 
@@ -136,9 +137,14 @@ public final class LabeledField extends JPanel {
         // Carry the leading gap on the row rather than the label so the label's width
         // stays exactly the shared column width, matching the leading inset that the
         // FlowLayout of a neighboring row gives.
-        setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
+        setBorder(leadingGap());
 
         add(label, BorderLayout.WEST);
         add(filler, BorderLayout.CENTER);
+    }
+
+    /** For a row that is not a labeled field, so that its text lines up with the labels of those that are. */
+    static Border leadingGap() {
+        return BorderFactory.createEmptyBorder(0, FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get(), 0, 0);
     }
 }

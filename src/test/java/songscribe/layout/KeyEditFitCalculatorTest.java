@@ -22,8 +22,7 @@ package songscribe.layout;
 
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
+import java.util.function.IntFunction;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,6 @@ import songscribe.dom.SyllableEnd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
-import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
@@ -49,6 +47,7 @@ import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.layout.LineLayouts.LONG_SYLLABLE;
+import static songscribe.layout.LineLayouts.atLeastLineWidth;
 
 /**
  * A key edit is judged on the lines that it changes, and only on those.
@@ -69,12 +68,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** Between a line's first two notes, where an inserted key change needs a barline in front of it. */
     private static final int INSERTION_INDEX = 1;
 
-    private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
-    private static final double WIDEST_LINE_WIDTH_SS = 200.0;
     private static final double LINE_WIDTH_STEP_SS = 1.0;
-
-    /** Too narrow for {@link #FULL_LINE}, and wide enough for a line of a few notes and key changes. */
-    private static final double FULL_LINE_WIDTH_SS = 40.0;
 
     private static final int FIRST_LINE = 0;
 
@@ -87,7 +81,10 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** Enough notes that this line, rather than the other line of its song, is the one that overflows. */
     private static final String DENSE_LINE = "N N N N N N N N N N N N";
 
-    private static final String FULL_LINE = DENSE_LINE + " " + DENSE_LINE;
+    private static final int FULL_LINE_NOTE_COUNT = 60;
+
+    /** Too full at the least line width, where a line of a few notes and key changes fits. */
+    private static final String FULL_LINE = LineLayouts.fillerNotes(FULL_LINE_NOTE_COUNT);
 
     /** Its second note, at the position of the note of {@link #ONE_NOTE_LINE}, has a note in front of it. */
     private static final String E_THEN_DENSE_LINE = "4 " + DENSE_LINE;
@@ -102,21 +99,31 @@ class KeyEditFitCalculatorTest extends UnitTest {
     private static final String TWO_KEY_CHANGES_LINE = KEY_CHANGE_LINE + " | K:ONE_SHARP N";
 
     /**
-     * @param newSong builds the song before the edit
+     * @param newSong builds the song before the edit, with a number of fillers on the line that the edit can
+     *                make too full
      * @param site    where the key is written
      * @param key     the key written there
      */
     private record KeyEditCase(
-        String description, Supplier<Song> newSong, Function<Song, KeyChangeSite> site, Key key) {
+        String description, IntFunction<Song> newSong, Function<Song, KeyChangeSite> site, Key key) {
 
         /**
+         * The fillers stand at the end of the last line.
+         *
          * @param startingKey the key the first line establishes before the edit
          * @param lines       the lines before the edit, as {@link SongFactory#compactSong} reads them
          */
         KeyEditCase(
             String description, Key startingKey, List<String> lines, Function<Song, KeyChangeSite> site, Key key) {
 
-            this(description, () -> compactSong(startingKey, lines.toArray(String[]::new)), site, key);
+            this(description, fillerCount -> songWithFillersAtItsEnd(startingKey, lines, fillerCount), site, key);
+        }
+
+        private static Song songWithFillersAtItsEnd(Key startingKey, List<String> lines, int fillerCount) {
+            var notations = lines.toArray(String[]::new);
+            notations[notations.length - 1] += LineLayouts.fillerNotes(fillerCount);
+
+            return compactSong(startingKey, notations);
         }
 
         KeyEdit editOf(Song song) {
@@ -138,10 +145,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
         public String toString() {
             return keyEditCase.description();
         }
-    }
-
-    private static DoubleStream lineWidths() {
-        return SongFactory.lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS, LINE_WIDTH_STEP_SS);
     }
 
     private static KeyEditFitCalculator.Verdict judge(KeyEdit edit) {
@@ -177,10 +180,12 @@ class KeyEditFitCalculatorTest extends UnitTest {
                 Key.TWO_SHARPS, List.of(ONE_NOTE_LINE, KEY_CHANGE_LINE),
                 song -> lineKeyOf(song, FIRST_LINE), Key.FOUR_SHARPS),
             new KeyEditCase("a line key change that widens the cautionary on the line before",
-                DOCUMENT_KEY, List.of(DENSE_LINE, ONE_NOTE_LINE),
+                fillerCount -> compactSong(
+                    DOCUMENT_KEY, DENSE_LINE + LineLayouts.fillerNotes(fillerCount), ONE_NOTE_LINE),
                 song -> lineKeyOf(song, SECOND_LINE), EDITED_KEY),
             new KeyEditCase("a line key change that makes the own key of the next line redundant",
-                () -> songWithKeyedSecondLine(EDITED_KEY, ONE_NOTE_LINE, E_THEN_DENSE_LINE),
+                fillerCount -> songWithKeyedSecondLine(
+                    EDITED_KEY, ONE_NOTE_LINE, E_THEN_DENSE_LINE + LineLayouts.fillerNotes(fillerCount)),
                 song -> lineKeyOf(song, FIRST_LINE), EDITED_KEY),
             new KeyEditCase("a key change inserted between two notes, behind the barline it needs",
                 DOCUMENT_KEY, List.of(TWO_NOTE_LINE, DENSE_LINE),
@@ -206,9 +211,9 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     /**
      * The first line ends in a note tied to the first note of the second line, which stands behind a
-     * barline, holds no lyric, and has a long syllable behind it.
+     * barline, holds no lyric, and has a long syllable and the fillers behind it.
      */
-    private static Song songWithTieOntoSecondLine() {
+    private static Song songWithTieOntoSecondLine(int fillerCount) {
         return buildSong(
             line -> {
                 line.line().setKey(DOCUMENT_KEY);
@@ -220,6 +225,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
                 line.append(singleBarline());
                 line.append(crotchet());
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
+                LineLayouts.fillers(fillerCount).forEach(line::append);
             });
     }
 
@@ -227,7 +233,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
         return Stream.of(
             new FullLineCase(
                 new KeyEditCase("a line key change before a full line with a key of its own",
-                    () -> songWithKeyedSecondLine(Key.ONE_FLAT, ONE_NOTE_LINE, FULL_LINE),
+                    _ -> songWithKeyedSecondLine(Key.ONE_FLAT, ONE_NOTE_LINE, FULL_LINE),
                     song -> lineKeyOf(song, FIRST_LINE), EDITED_KEY),
                 SECOND_LINE),
             new FullLineCase(
@@ -246,7 +252,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     @MethodSource("fullLineCases")
     void testAFullLineThatTheEditDoesNotChangeDoesNotRefuseTheEdit(FullLineCase testCase) {
         var keyEditCase = testCase.keyEditCase();
-        var song = atLineWidth(FULL_LINE_WIDTH_SS, keyEditCase.newSong());
+        var song = atLeastLineWidth(() -> keyEditCase.newSong().apply(0));
 
         assertThat(LineLayouts.committedLineFits(song.getLine(testCase.fullLineIndex())))
             .as("the line that the edit does not change fits")
@@ -256,7 +262,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     @Test
     void testAFullLineThatGainsACautionaryBeforeTheFullEditedLineDecidesTheRefusal() {
-        var song = atLineWidth(FULL_LINE_WIDTH_SS, () -> compactSong(DOCUMENT_KEY, FULL_LINE, FULL_LINE));
+        var song = atLeastLineWidth(() -> compactSong(DOCUMENT_KEY, FULL_LINE, FULL_LINE));
 
         assertThat(song.getLines()).as("both lines are full").noneMatch(LineLayouts::committedLineFits);
         assertThat(judge(KeyEdit.of(lineKeyOf(song, SECOND_LINE), EDITED_KEY)))
@@ -265,10 +271,9 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     @Test
     void testTheFullEditedLineDecidesTheRefusalOverALaterFullLineThatOnlyGainsAnAccidental() {
-        var song = atLineWidth(
-            FULL_LINE_WIDTH_SS, () -> songWithKeyedSecondLine(EDITED_KEY, FULL_LINE, FULL_LINE));
-        var songWithRoomOnTheEditedLine = atLineWidth(
-            FULL_LINE_WIDTH_SS, () -> songWithKeyedSecondLine(EDITED_KEY, ONE_NOTE_LINE, FULL_LINE));
+        var song = atLeastLineWidth(() -> songWithKeyedSecondLine(EDITED_KEY, FULL_LINE, FULL_LINE));
+        var songWithRoomOnTheEditedLine = atLeastLineWidth(
+            () -> songWithKeyedSecondLine(EDITED_KEY, ONE_NOTE_LINE, FULL_LINE));
 
         assertThat(song.getLines()).as("both lines are full").noneMatch(LineLayouts::committedLineFits);
         assertThat(judge(KeyEdit.of(lineKeyOf(songWithRoomOnTheEditedLine, FIRST_LINE), EDITED_KEY)))
@@ -280,16 +285,18 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     @Test
     void testCasesCoverEveryKindOfSite() {
-        assertThat(keyEditCases().<Class<?>>map(testCase -> testCase.site().apply(testCase.newSong().get()).getClass()))
+        assertThat(keyEditCases().<Class<?>>map(testCase -> testCase.site().apply(testCase.newSong().apply(0)).getClass()))
             .containsAll(List.of(KeyChangeSite.class.getPermittedSubclasses()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyEditCases")
     void testAKeyEditIsAcceptedExactlyWhereEveryLineItChangesFits(KeyEditCase testCase) {
-        LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits(lineWidths(), () -> {
-            var songBefore = testCase.newSong().get();
-            var songLeft = testCase.newSong().get();
+        var lineWidthsSs = LineLayouts.legalLineWidths(LINE_WIDTH_STEP_SS);
+
+        LineLayouts.assertAcceptedExactlyWhereTheLineLeftFits(lineWidthsSs, fillerCount -> {
+            var songBefore = testCase.newSong().apply(fillerCount);
+            var songLeft = testCase.newSong().apply(fillerCount);
             songLeft.withModification(testCase.editOf(songLeft)::apply);
 
             return new LineLayouts.EditOutcome(

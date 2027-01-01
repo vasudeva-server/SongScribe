@@ -22,14 +22,12 @@ package songscribe.ui;
 
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
 import java.awt.print.PageFormat;
 import java.awt.print.Pageable;
 import java.awt.print.Paper;
 import java.awt.print.Printable;
 
 import songscribe.dom.DocumentScale;
-import songscribe.layout.PageModel;
 import songscribe.layout.ScorePages;
 import songscribe.ui.renderer.PagePainter;
 import songscribe.util.GraphicsState;
@@ -59,14 +57,14 @@ public final class ScorePrintable implements Pageable, Printable {
 
     @Override
     public PageFormat getPageFormat(int pageIndex) {
-        var pageSize = pages.pageSize();
-        var widthPoints = pageSize.widthInches() * DocumentScale.POINTS_PER_INCH;
-        var heightPoints = pageSize.heightInches() * DocumentScale.POINTS_PER_INCH;
+        var size = pages.geometry().paper();
+        var widthPoints = size.widthInches() * DocumentScale.POINTS_PER_INCH;
+        var heightPoints = size.heightInches() * DocumentScale.POINTS_PER_INCH;
 
         var paper = new Paper();
         paper.setSize(widthPoints, heightPoints);
 
-        // The pages have margins of their own, and the page number stands in one of them.
+        // The pages have margins of their own, and the footer stands in one of them.
         paper.setImageableArea(0, 0, widthPoints, heightPoints);
 
         var pageFormat = new PageFormat();
@@ -90,15 +88,9 @@ public final class ScorePrintable implements Pageable, Printable {
 
         try (var _ = GraphicsState.save(g2)) {
             g2.scale(POINTS_PER_DOC_PX, POINTS_PER_DOC_PX);
-            PagePainter.paint(g2, pages, pageIndex, contentOrigin());
+            PagePainter.paint(g2, pages, pageIndex);
         }
 
         return PAGE_EXISTS;
-    }
-
-    private Point2D.Double contentOrigin() {
-        return new Point2D.Double(
-            PageModel.getHorizontalMargin(pages.pageSize(), pages.lineWidth()).value(),
-            PageModel.getVerticalMargin().value());
     }
 }

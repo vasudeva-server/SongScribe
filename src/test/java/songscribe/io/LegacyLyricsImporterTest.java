@@ -36,9 +36,9 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRange;
 import songscribe.dom.LyricNotes;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
-import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.layout.OpeningNoteOffsetLimits;
 
@@ -69,7 +69,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     @Test
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws Exception {
         var loaded = LegacySongLoader.read(
-            Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
+            Fixtures.legacyFile(JATRA_PATHE), PaperSize.LETTER, new OpeningNoteOffsetLimits());
         var song = EditRelay.open(loaded);
 
         var expected = List.of(

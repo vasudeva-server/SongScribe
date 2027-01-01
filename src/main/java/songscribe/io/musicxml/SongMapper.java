@@ -22,6 +22,7 @@ package songscribe.io.musicxml;
 import org.audiveris.proxymusic.ScorePartwise;
 
 import songscribe.dom.NoteOffsetLimits;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.io.DamagedDocumentException;
@@ -34,11 +35,14 @@ final class SongMapper {
     private SongMapper() {
     }
 
-    static SongLoad.LoadedSong map(ScorePartwise score, NoteOffsetLimits offsetLimits)
+    /**
+     * @param unstatedPaper the paper of a file without {@code <page-margins>}
+     */
+    static SongLoad.LoadedSong map(ScorePartwise score, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits)
         throws DamagedDocumentException, RefusedSongException {
-        var header = HeaderMapper.read(score);
+        var header = HeaderMapper.read(score, unstatedPaper);
 
-        return SongLoad.run(header.storedLayout(), offsetLimits, song -> {
+        return SongLoad.run(header.pageSetup(), header.storedLayout(), offsetLimits, song -> {
             header.applyTo(song);
 
             return MeasureMapper.map(score, song, SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)));

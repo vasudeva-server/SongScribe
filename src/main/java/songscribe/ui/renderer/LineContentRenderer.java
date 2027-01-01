@@ -27,6 +27,7 @@ import java.awt.geom.Line2D;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
+import songscribe.layout.ContentFit;
 import songscribe.util.GraphicsState;
 
 /** Draws everything that one line of a song holds, on the screen or on paper. */
@@ -77,12 +78,12 @@ public final class LineContentRenderer {
     }
 
     private static Color staffLineColor(LineInvariants invariants) {
-        // The overflow color says this line holds more than the staff can show, so the tail of its
-        // content is clipped. Selection still wins: it is the transient state the user is acting on,
+        // The overflow color says this line holds more than the staff or the page can show, so a part
+        // of it is clipped. Selection still wins: it is the transient state the user is acting on,
         // and the overflow color returns the moment the line is deselected.
         if (invariants.highlights().isStaffLineSelected()) {
             return ScoreColors.getSelectionColor();
-        } else if (invariants.layoutResult().overflowsStaffWidth()) {
+        } else if (invariants.staffLineFit() == ContentFit.CUT) {
             return ScoreColors.getOverflowColor();
         } else {
             return ScoreColors.STAFF_LINE_COLOR;

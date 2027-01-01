@@ -30,8 +30,10 @@ import javax.swing.JPanel;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
-import songscribe.error.RuntimeError;
-import songscribe.layout.PageModel;
+import songscribe.font.FontKey;
+import songscribe.layout.PageFooter;
+import songscribe.layout.PageGeometry;
+import songscribe.layout.PageNumbering;
 import songscribe.layout.ScorePages;
 import songscribe.layout.ScoreTextBlock;
 import songscribe.layout.TextBlockKind;
@@ -42,19 +44,21 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.LineHighlights;
 
 /**
- * The content of a score, from the title to the copyright line, on the pages of the song.
+ * The content of a score, from the title to the footnotes, on the pages of the song.
  * <p>
  * Ask {@link #pages} about the song as it is now, and {@link #shownPageStack} about what is on the
  * screen. They differ between an edit and the next validation, when the components still have the bounds
  * of the shown pages.
  * <p>
- * It measures the text above and below the staves only in {@link #songDidChange},
- * {@link #fontsDidChange}, {@link #titlesDidChange}, {@link #lyricsDidChange} and
+ * It measures the text above and below the staves, and the footer, only in {@link #songDidChange},
+ * {@link #allTextsDidChange}, {@link #titlesDidChange}, {@link #lyricsDidChange} and
  * {@link #footnotesDidChange}, so a change of that text shows only after one of these calls.
  */
 public class MainPanel extends JPanel {
 
     private final ScoreView scoreView;
+
+    private PageFooter pageFooter;
 
     private final LineComponents lineComponents;
 
@@ -96,7 +100,14 @@ public class MainPanel extends JPanel {
 
         measureTitles();
         measureTextBlocks(TextBlockKind.values());
-        shownPageStack = new PageStack(1, PageModel.getSize(), scoreView.getViewScale());
+        measureFooter();
+        var geometry = pageGeometry();
+        shownPageStack = new PageStack(
+            geometry.footerRows(PageNumbering.fromPreference(), 1), geometry, scoreView.getViewScale());
+    }
+
+    private PageGeometry pageGeometry() {
+        return new PageGeometry(scoreView.getSong().getPageSetup(), pageFooter);
     }
 
     /** The bounds of a text component can reach into those of a line. */
@@ -115,9 +126,8 @@ public class MainPanel extends JPanel {
             title,
             subtitle,
             textBlocks,
-            scoreView.getSong().getLineWidthSs(),
-            PageModel.getSize(),
-            PageModel.getPageNumbering());
+            pageGeometry(),
+            PageNumbering.fromPreference());
         var held = heldPages;
 
         // Do not tie the held pages to invalidateLayout: a container that is already invalid gets no
@@ -138,7 +148,7 @@ public class MainPanel extends JPanel {
     public PageStack pageStack() {
         var pages = pages();
 
-        return new PageStack(pages.pageCount(), pages.pageSize(), viewScale());
+        return new PageStack(pages.footerRows(), pages.geometry(), viewScale());
     }
 
     /** The pages that are on the screen. It is one page before the first layout. */
@@ -169,6 +179,11 @@ public class MainPanel extends JPanel {
         subtitle = TitleKind.SUBTITLE.block(song);
     }
 
+    /** The page number has the lyrics font, because the song states no font for it. */
+    private void measureFooter() {
+        pageFooter = PageFooter.withNumbersIn(scoreView.getSong().getFonts().getFont(FontKey.LYRICS));
+    }
+
     private void measureTextBlocks(TextBlockKind... kinds) {
         var song = scoreView.getSong();
 
@@ -187,14 +202,16 @@ public class MainPanel extends JPanel {
     public void songDidChange() {
         measureTitles();
         measureTextBlocks(TextBlockKind.values());
+        measureFooter();
         lineComponents.rebuildLineComponents();
     }
 
     /** The staff lines are not included: call {@link #invalidateLineLayouts()} for them. */
-    public void fontsDidChange() {
+    public void allTextsDidChange() {
         titlesDidChange();
         lyricsDidChange();
         footnotesDidChange();
+        measureFooter();
     }
 
     public void titlesDidChange() {
@@ -205,20 +222,6 @@ public class MainPanel extends JPanel {
     public void footnotesDidChange() {
         measureTextBlocks(TextBlockKind.FOOTNOTES);
         revalidate();
-    }
-
-    /**
-     * On the screen only. The copyright line keeps its place in {@link #pages} while it is hidden, because
-     * a print always has it and its pages must be those on the screen.
-     */
-    public void setCopyrightVisible(boolean visible) {
-        var component = textBlockComponents.get(TextBlockKind.COPYRIGHT);
-
-        if (component == null) {
-            throw RuntimeError.exit("no component for the copyright line");
-        }
-
-        component.setVisible(visible);
     }
 
     /** The lyrics below the staves and their translation, with its header. */

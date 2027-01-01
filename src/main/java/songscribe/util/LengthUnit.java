@@ -26,9 +26,6 @@ import songscribe.prefs.PrefsValue;
  * {@code PrefsKey.UNITS}.
  *
  * <p>Inches are the pivot of every conversion. This is a display unit, not a layout unit.
- *
- * <p>Nothing reads the user's choice yet: the Preferences control and the conversions are kept
- * for page setup. Do not remove either as dead code.
  */
 public enum LengthUnit implements PrefsValue {
 

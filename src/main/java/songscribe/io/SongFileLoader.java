@@ -27,8 +27,8 @@ import java.util.function.Function;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.ConflictingHostSyllableException;
-import songscribe.dom.LineWidth;
 import songscribe.dom.NoteOffsetLimits;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SamePitchGracePairException;
 import songscribe.dom.SpeedOutOfRangeException;
@@ -49,8 +49,8 @@ public final class SongFileLoader {
     private SongFileLoader() {}
 
     /**
-     * @param lineWidth the line width of a {@code .mssw} song, whose document states none; ignored
-     *     for a MusicXML document
+     * @param unstatedPaper the paper of a song whose file states no page margins, as no {@code .mssw}
+     *     document does; ignored for any other file
      * @return a result for every file: nothing the file holds makes this throw. The format is
      *     chosen by the file's extension, matched case-insensitively; any other extension, or
      *     none, gives {@link SongLoadResult.UnsupportedExtension} before the file is looked for.
@@ -70,7 +70,7 @@ public final class SongFileLoader {
      *     A reader that fails on a defect in this program, not in the file, gives the damaged
      *     result of its format: {@code DamagedLegacyDocument} or {@code InvalidMusicXmlDocument}.
      */
-    public static SongLoadResult load(File file, LineWidth lineWidth, NoteOffsetLimits offsetLimits) {
+    public static SongLoadResult load(File file, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits) {
         var format = SongFormat.of(file);
 
         if (format == null) {
@@ -79,9 +79,9 @@ public final class SongFileLoader {
 
         return switch (format) {
             case LEGACY -> read(
-                () -> loadLegacy(file, lineWidth, offsetLimits), SongLoadResult.DamagedLegacyDocument::new);
+                () -> loadLegacy(file, unstatedPaper, offsetLimits), SongLoadResult.DamagedLegacyDocument::new);
             case MUSICXML -> read(
-                () -> loadMusicXml(file, offsetLimits), SongLoadResult.InvalidMusicXmlDocument::new);
+                () -> loadMusicXml(file, unstatedPaper, offsetLimits), SongLoadResult.InvalidMusicXmlDocument::new);
         };
     }
 
@@ -119,19 +119,20 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth, NoteOffsetLimits offsetLimits)
+    private static SongLoadResult loadLegacy(File file, PaperSize paper, NoteOffsetLimits offsetLimits)
         throws IOException, SAXException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth, offsetLimits), SongFormat.LEGACY);
+            return new SongLoadResult.Success(LegacySongLoader.read(file, paper, offsetLimits), SongFormat.LEGACY);
         } catch (SongIO.NewerVersionException e) {
             return new SongLoadResult.NewerVersion(e);
         }
     }
 
-    private static SongLoadResult loadMusicXml(File file, NoteOffsetLimits offsetLimits)
+    private static SongLoadResult loadMusicXml(File file, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits)
         throws IOException, DamagedDocumentException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(MusicXmlReader.read(file, offsetLimits), SongFormat.MUSICXML);
+            return new SongLoadResult.Success(
+                MusicXmlReader.read(file, unstatedPaper, offsetLimits), SongFormat.MUSICXML);
         } catch (ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(e.software());
         } catch (UnsupportedVersionException e) {

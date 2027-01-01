@@ -58,7 +58,6 @@ import songscribe.smufl.BBox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.MID_LINE_KEY_CHANGE_INDEX;
-import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.noteLine;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
@@ -88,11 +87,6 @@ class KeySignatureClearanceTest extends UnitTest {
 
     /** After the note behind the key change, a repeat and one more note follow. */
     private static final int SECOND_ENDING_NOTE_INDEX = NOTE_AFTER_KEY_CHANGE_INDEX + 2;
-
-    /** Puts the key change past the tempo mark, which would else rise over the signs, and under the credits. */
-    private static final int NOTES_BEFORE_THE_CREDITS = 6;
-
-    private static final double CREDITS_OVER_KEY_CHANGE_WIDTH_SS = 42.0;
 
     /** Its stem points down, and reaches lower than every key sign. */
     private static final StaffPosition STEM_DOWN_POSITION = StaffPosition.MIDDLE_LINE;
@@ -137,7 +131,7 @@ class KeySignatureClearanceTest extends UnitTest {
         KEY_CHANGE("a key change", List.of(HIGHEST_SHARP, HIGHEST_FLAT, HIGHEST_NATURAL)) {
             @Override
             Line lineFor(KeyChangeCase keys) {
-                return lineWithKeyChange(keys);
+                return lineWithKeyChange(keys, 0);
             }
 
             @Override
@@ -150,7 +144,8 @@ class KeySignatureClearanceTest extends UnitTest {
         KEY_CHANGE_ON_A_FULL_LINE("a key change on a full line", KEY_CHANGE.keys) {
             @Override
             Line lineFor(KeyChangeCase keys) {
-                return LineLayouts.atOverfullWidth(() -> lineWithKeyChange(keys));
+                return LineLayouts.overfullSong(
+                    fillerCount -> lineWithKeyChange(keys, fillerCount).getSong(), 1).getLine(1);
             }
 
             @Override
@@ -301,24 +296,25 @@ class KeySignatureClearanceTest extends UnitTest {
         assertThat(creditsOf(changed).ySs()).isEqualTo(creditsOf(unchanged).ySs());
     }
 
+    /**
+     * The line is filled with notes in front of the key change, which puts the key change under the credits at
+     * the end of the staff, and past the tempo mark, which would else rise over the signs.
+     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyChangeCases")
     void testTheCreditsIgnoreTheSignsOfAKeyChangeUnderThem(KeyChangeCase testCase) {
-        var changedLine = atLineWidth(CREDITS_OVER_KEY_CHANGE_WIDTH_SS, () -> buildSong(line -> {
+        var notesInFront = mostNotesInFrontOfKeyChange(testCase);
+        var changedLine = LineLayouts.atLeastLineWidth(() -> firstLineWithKeyChange(testCase, notesInFront));
+        var unchangedLine = LineLayouts.atLeastLineWidth(() -> buildSong(line -> {
             line.line().setKey(testCase.source());
-            notesBeforeTheCredits(line);
-            notesAroundKeyChange(line, testCase.target());
-        })).getLine(0);
-        var unchangedLine = atLineWidth(CREDITS_OVER_KEY_CHANGE_WIDTH_SS, () -> buildSong(line -> {
-            line.line().setKey(testCase.source());
-            notesBeforeTheCredits(line);
+            appendCrotchets(line, notesInFront);
             line.append(crotchet());
             line.append(singleBarline());
             line.append(crotchet());
-        })).getLine(0);
+        }).getLine(0));
 
         var changed = LineLayouts.layOut(changedLine);
-        var keyChange = (KeyChangeElement) changedLine.getElement(NOTES_BEFORE_THE_CREDITS + MID_LINE_KEY_CHANGE_INDEX);
+        var keyChange = (KeyChangeElement) changedLine.getElement(notesInFront + MID_LINE_KEY_CHANGE_INDEX);
 
         assertCreditsReachOver(changed, inkSs(keyChange.drawnRun(), changed.getElementXSs(keyChange)));
         assertThat(creditsOf(changed).ySs()).isEqualTo(creditsOf(LineLayouts.layOut(unchangedLine)).ySs());
@@ -328,8 +324,23 @@ class KeySignatureClearanceTest extends UnitTest {
         return LineLayouts.layOut(buildSong(noteLine(firstKey), noteLine(nextKey)).getLine(0));
     }
 
-    private static void notesBeforeTheCredits(LineDraft line) {
-        for (var i = 0; i < NOTES_BEFORE_THE_CREDITS; i++) {
+    /** The most notes with which {@link #firstLineWithKeyChange} fits at the least line width. */
+    private static int mostNotesInFrontOfKeyChange(KeyChangeCase keys) {
+        return LineLayouts.fewestFillers(
+            count -> !LineLayouts.committedLineFits(firstLineWithKeyChange(keys, count))) - 1;
+    }
+
+    /** The first line of a song: {@code notesInFront} notes, then a key change with a note on each side. */
+    private static Line firstLineWithKeyChange(KeyChangeCase keys, int notesInFront) {
+        return buildSong(line -> {
+            line.line().setKey(keys.source());
+            appendCrotchets(line, notesInFront);
+            notesAroundKeyChange(line, keys.target());
+        }).getLine(0);
+    }
+
+    private static void appendCrotchets(LineDraft line, int count) {
+        for (var i = 0; i < count; i++) {
             line.append(crotchet());
         }
     }
@@ -410,14 +421,15 @@ class KeySignatureClearanceTest extends UnitTest {
 
     /**
      * The second line of a song: a note, a barline, the key change, a note, a repeat that closes the
-     * section, and two notes.
+     * section, two notes, and the fillers.
      */
-    private static Line lineWithKeyChange(KeyChangeCase keys) {
+    private static Line lineWithKeyChange(KeyChangeCase keys, int fillerCount) {
         return buildSong(noteLine(keys.source()), line -> {
             notesAroundKeyChange(line, keys.target());
             line.append(repeatRight());
             line.append(crotchet());
             line.append(crotchet());
+            LineLayouts.fillers(fillerCount).forEach(line::append);
         }).getLine(1);
     }
 

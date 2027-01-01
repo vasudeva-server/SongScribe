@@ -23,7 +23,10 @@ package songscribe.layout;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LineBudget;
@@ -58,8 +61,11 @@ public final class MeasuredText {
      * @param baseline measured down from the top of the text
      * @param top measured down from the top of the text
      * @param bottom measured down from the top of the text
+     * @param ink {@code null} for a blank line
      */
-    public record Line(String text, Font font, Ss x, Ss baseline, Ss top, Ss bottom) {
+    public record Line(
+        String text, Font font, Ss x, Ss baseline, Ss top, Ss bottom, @Nullable InkSpan ink
+    ) {
 
         public boolean isBlank() {
             return !TextRule.hasVisibleText(text);
@@ -72,7 +78,22 @@ public final class MeasuredText {
                 x,
                 new Ss(baseline.value() + distanceSs),
                 new Ss(top.value() + distanceSs),
-                new Ss(bottom.value() + distanceSs));
+                new Ss(bottom.value() + distanceSs),
+                ink);
+        }
+    }
+
+    /**
+     * Where the ink starts and ends, each from the left edge of the text. The ink of a letter can reach
+     * past either end of its advance width, so {@code left} can be negative, and {@code right} can be
+     * greater than the width of the text.
+     */
+    public record InkSpan(Ss left, Ss right) {
+
+        InkSpan union(InkSpan other) {
+            return new InkSpan(
+                new Ss(Math.min(left.value(), other.left.value())),
+                new Ss(Math.max(right.value(), other.right.value())));
         }
     }
 
@@ -129,8 +150,9 @@ public final class MeasuredText {
         for (var line : text.split("\n")) {
             var topSs = lines.size() * lineHeightSs;
             var bottomSs = (lines.size() + 1) * lineHeightSs;
+            var ink = TextRule.hasVisibleText(line) ? InkLine.of(line, font).spanFrom(0) : null;
             lines.add(new Line(
-                line, font, new Ss(0), new Ss(topSs + ascentSs), new Ss(topSs), new Ss(bottomSs)));
+                line, font, new Ss(0), new Ss(topSs + ascentSs), new Ss(topSs), new Ss(bottomSs), ink));
         }
 
         var widthSs = DocumentScale.pxToSs(TextMeasurement.widestLineAdvance(font, text));
@@ -186,7 +208,8 @@ public final class MeasuredText {
                 new Ss(xSs),
                 new Ss(baselineSs),
                 new Ss(topSs),
-                new Ss(baselineSs + belowSs)));
+                new Ss(baselineSs + belowSs),
+                inkLine.spanFrom(xSs)));
         }
 
         return new MeasuredText(lines, new Ss(widthSs), lineCount < wrapped.size());
@@ -226,11 +249,17 @@ public final class MeasuredText {
         private double belowSs() {
             return DocumentScale.pxToSs(inkDocPx.belowBaseline());
         }
+
+        private InkSpan spanFrom(double originXSs) {
+            var leftSs = originXSs + leftBearingSs();
+
+            return new InkSpan(new Ss(leftSs), new Ss(leftSs + widthSs()));
+        }
     }
 
     /**
      * The top of the first of these lines is at 0. Every X and the width are those of the whole text,
-     * so all the parts of a text have one left edge.
+     * so all the parts of a text have one left edge. The ink is that of these lines only.
      *
      * @param first the index of the first line
      * @param end the index after the last line, greater than {@code first}
@@ -249,6 +278,18 @@ public final class MeasuredText {
 
     public Ss width() {
         return width;
+    }
+
+    /**
+     * From the start of the ink of the leftmost line to the end of that of the rightmost. The text must
+     * have a line with visible text.
+     */
+    public InkSpan ink() {
+        return lines.stream()
+            .map(Line::ink)
+            .filter(Objects::nonNull)
+            .reduce(InkSpan::union)
+            .orElseThrow(() -> new IllegalStateException("A text with no visible line has no ink"));
     }
 
     public Ss height() {

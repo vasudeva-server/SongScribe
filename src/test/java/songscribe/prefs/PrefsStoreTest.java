@@ -48,7 +48,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
-import songscribe.layout.PageModel;
+import songscribe.dom.PaperSize;
 import songscribe.midi.MidiProgram;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
@@ -155,7 +155,7 @@ class PrefsStoreTest extends UnitTest {
         bindings.onNotify(store.property(PrefsKey.PAGE_SIZE), () -> order.add("first"));
         bindings.onNotify(store.property(PrefsKey.PAGE_SIZE), () -> order.add("second"));
 
-        store.put(PrefsKey.PAGE_SIZE, PageModel.Size.A4);
+        store.put(PrefsKey.PAGE_SIZE, PaperSize.A4);
 
         assertThat(order).containsExactly("first", "second");
     }
@@ -174,17 +174,17 @@ class PrefsStoreTest extends UnitTest {
         bindings.onNotify(first, firstNotifications::incrementAndGet);
         bindings.onNotify(second, secondNotifications::incrementAndGet);
 
-        first.set(PageModel.Size.A4);
+        first.set(PaperSize.A4);
 
         assertThat(firstNotifications).hasValue(1);
         assertThat(secondNotifications).hasValue(1);
-        assertThat(first.get()).isEqualTo(PageModel.Size.A4);
-        assertThat(second.get()).isEqualTo(PageModel.Size.A4);
+        assertThat(first.get()).isEqualTo(PaperSize.A4);
+        assertThat(second.get()).isEqualTo(PaperSize.A4);
     }
 
     @ParameterizedTest
-    @EnumSource(PageModel.Size.class)
-    void testAStoredValueReadsAsItsConstantWhateverItsCase(PageModel.Size size) throws IOException {
+    @EnumSource(PaperSize.class)
+    void testAStoredValueReadsAsItsConstantWhateverItsCase(PaperSize size) throws IOException {
         // A prefs.json file can hold the name() form of a constant, so a stored value in
         // the wrong case is an expected input.
         var store = storeHolding(PrefsKey.PAGE_SIZE, new JsonPrimitive(size.storedValue().toUpperCase(Locale.ROOT)));

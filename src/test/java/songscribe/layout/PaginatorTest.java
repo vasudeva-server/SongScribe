@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -56,6 +57,8 @@ class PaginatorTest extends UnitTest {
 
     private static final int HALF_PAGE_ROWS = PAGE_ROWS / 2;
 
+    private static final int SPACE_ABOVE_FOOTNOTE_ROWS = 2;
+
     private static final int LINES_OF_A_MULTI_LINE_SONG = 3;
 
     private static final char BLANK_ROW = '_';
@@ -67,6 +70,10 @@ class PaginatorTest extends UnitTest {
 
         static Text of(int rowCount) {
             return new Text(0, String.valueOf(FILLED_ROW).repeat(rowCount));
+        }
+
+        Text withSpaceAbove(int spaceRows) {
+            return new Text(spaceRows, rows);
         }
 
         Paginator.Block toBlock(double rowHeightSs) {
@@ -97,7 +104,7 @@ class PaginatorTest extends UnitTest {
         PageHeight pageHeight,
         int headerRows,
         List<Text> flowBlocks,
-        List<Text> pinnedBlocks
+        @Nullable Text pinnedBlock
     ) {
 
         @Override
@@ -106,15 +113,13 @@ class PaginatorTest extends UnitTest {
         }
     }
 
-    private static SongCase song(String description, List<Text> flowBlocks, List<Text> pinnedBlocks) {
-        return new SongCase(description, 1, PageHeight.ROWS, 0, flowBlocks, pinnedBlocks);
+    private static SongCase song(String description, List<Text> flowBlocks, @Nullable Text pinnedBlock) {
+        return new SongCase(description, 1, PageHeight.ROWS, 0, flowBlocks, pinnedBlock);
     }
 
     private static SongCase staffLines(String description, PageHeight pageHeight) {
-        return new SongCase(description, LINES_OF_A_MULTI_LINE_SONG, pageHeight, 0, List.of(), List.of());
+        return new SongCase(description, LINES_OF_A_MULTI_LINE_SONG, pageHeight, 0, List.of(), null);
     }
-
-    private static final Text COPYRIGHT = Text.of(1);
 
     private static final SongCase STAFF_LINES_EXACT_FIT =
         staffLines("the staff lines fit a page exactly", PageHeight.THE_STAFF_LINES);
@@ -122,22 +127,37 @@ class PaginatorTest extends UnitTest {
     private static final SongCase BLOCKS_EXACT_FIT = song(
         "the staff line, a block and a pinned block fit a page exactly",
         List.of(Text.of(HALF_PAGE_ROWS)),
-        List.of(Text.of(PAGE_ROWS - HALF_PAGE_ROWS - 1)));
+        Text.of(PAGE_ROWS - HALF_PAGE_ROWS - 1));
 
     private static final SongCase FILLED_PAGE_THEN_PINNED = song(
         "content fills a page without the pinned block",
         List.of(Text.of(HALF_PAGE_ROWS - 1), Text.of(HALF_PAGE_ROWS)),
-        List.of(Text.of(SHORT_BLOCK_ROWS)));
+        Text.of(SHORT_BLOCK_ROWS));
 
     private static final SongCase BLOCK_ALONE_ON_LAST_PAGE = song(
-        "a block that fits a page but not the page less the pinned blocks is alone on the last page",
+        "a block that fits a page but not the page less the pinned block is alone on the last page",
         List.of(Text.of(PAGE_ROWS)),
-        List.of(Text.of(SHORT_BLOCK_ROWS)));
+        Text.of(SHORT_BLOCK_ROWS));
 
-    private static final SongCase BROKEN_FOOTNOTES_THEN_COPYRIGHT = song(
-        "broken footnotes whose last part leaves no room for the copyright line",
+    private static final SongCase SPACE_ABOVE_FOOTNOTES_EXACT_FIT = song(
+        "footnotes and the space above them fit a page exactly",
         List.of(),
-        List.of(Text.of(2 * PAGE_ROWS), COPYRIGHT));
+        Text.of(PAGE_ROWS - 1 - SPACE_ABOVE_FOOTNOTE_ROWS).withSpaceAbove(SPACE_ABOVE_FOOTNOTE_ROWS));
+
+    private static final SongCase SPACE_ABOVE_FOOTNOTES_TOO_TALL = song(
+        "footnotes that fit a page only without the space above them move to the next page",
+        List.of(),
+        Text.of(PAGE_ROWS - 1).withSpaceAbove(SPACE_ABOVE_FOOTNOTE_ROWS));
+
+    private static Stream<SongCase> rowsTallerThanAPage() {
+        return Stream.of(
+            new SongCase(
+                "lyrics of one row that is taller than a page",
+                1, PageHeight.HALF_A_STAFF_LINE, 0, List.of(Text.of(1)), null),
+            new SongCase(
+                "footnotes of one row that is taller than a page",
+                1, PageHeight.HALF_A_STAFF_LINE, 0, List.of(), Text.of(1)));
+    }
 
     private static Stream<SongCase> tallBlocks() {
         return Stream.of(TALLER_THAN_A_PAGE, TALLER_THAN_TWO_PAGES).flatMap(tallRows -> Stream.concat(
@@ -146,50 +166,49 @@ class PaginatorTest extends UnitTest {
                 IntStream.range(0, FLOW_BLOCK_COUNT)
                     .mapToObj(i -> Text.of(i == tallIndex ? tallRows : SHORT_BLOCK_ROWS))
                     .toList(),
-                List.of())),
+                null)),
             Stream.of(song(
                 "footnotes of " + tallRows + " rows",
                 List.of(),
-                List.of(Text.of(tallRows), COPYRIGHT)))));
+                Text.of(tallRows)))));
     }
 
     private static Stream<SongCase> songs() {
-        return Stream.concat(
+        return Stream.of(
             Stream.of(
                 STAFF_LINES_EXACT_FIT,
+                SPACE_ABOVE_FOOTNOTES_EXACT_FIT,
+                SPACE_ABOVE_FOOTNOTES_TOO_TALL,
                 BLOCKS_EXACT_FIT,
                 staffLines("a staff line taller than a page", PageHeight.HALF_A_STAFF_LINE),
                 song(
                     "a break that falls on blank rows",
                     List.of(new Text(0, "xxxxxxxxx__xxxx")),
-                    List.of()),
+                    null),
                 song(
                     "a block that follows the last part of a broken one",
                     List.of(Text.of(TALLER_THAN_A_PAGE), new Text(1, "xx")),
-                    List.of()),
+                    null),
                 song(
                     "three flow blocks that fit a page alone but not together",
                     List.of(Text.of(HALF_PAGE_ROWS), Text.of(HALF_PAGE_ROWS), Text.of(HALF_PAGE_ROWS)),
-                    List.of()),
+                    null),
                 FILLED_PAGE_THEN_PINNED,
                 BLOCK_ALONE_ON_LAST_PAGE,
                 song(
-                    "a broken block whose last part leaves no room for the pinned blocks",
+                    "a broken block whose last part leaves no room for the pinned block",
                     List.of(Text.of(2 * PAGE_ROWS - 1)),
-                    List.of(Text.of(SHORT_BLOCK_ROWS))),
+                    Text.of(SHORT_BLOCK_ROWS)),
                 song(
-                    "pinned blocks that cannot share the last page",
+                    "a pinned block that cannot share the last page",
                     List.of(Text.of(HALF_PAGE_ROWS)),
-                    List.of(Text.of(PAGE_ROWS - 1))),
-                song(
-                    "footnotes that fit a page but not with the copyright line",
-                    List.of(),
-                    List.of(Text.of(PAGE_ROWS), COPYRIGHT)),
-                BROKEN_FOOTNOTES_THEN_COPYRIGHT,
+                    Text.of(PAGE_ROWS - 1)),
                 new SongCase(
                     "a header that leaves no room for the first line",
-                    LINES_OF_A_MULTI_LINE_SONG, PageHeight.ROWS, PAGE_ROWS, List.of(), List.of())),
-            tallBlocks());
+                    LINES_OF_A_MULTI_LINE_SONG, PageHeight.ROWS, PAGE_ROWS, List.of(), null)),
+            tallBlocks(),
+            rowsTallerThanAPage()
+        ).flatMap(cases -> cases);
     }
 
     /** A song case with the measured sizes that its input and the places of its items come from. */
@@ -211,12 +230,13 @@ class PaginatorTest extends UnitTest {
                     + spacing.paintBelowMidline(lastLine).value();
                 case HALF_A_STAFF_LINE -> rowHeightSs / 2;
             };
+            var pinnedText = songCase.pinnedBlock();
             var input = new Paginator.Input(
                 new Ss(pageHeightSs),
                 new Ss(songCase.headerRows() * rowHeightSs),
                 spacing,
                 songCase.flowBlocks().stream().map(text -> text.toBlock(rowHeightSs)).toList(),
-                songCase.pinnedBlocks().stream().map(text -> text.toBlock(rowHeightSs)).toList());
+                pinnedText == null ? null : pinnedText.toBlock(rowHeightSs));
 
             return new Measured(songCase, spacing, input);
         }
@@ -224,13 +244,38 @@ class PaginatorTest extends UnitTest {
         double pageHeightSs() {
             return input.pageContentHeight().value();
         }
+
+        /** The flow blocks and then the pinned block, if there is one. */
+        List<Paginator.Block> allBlocks() {
+            return Stream.concat(input.flowBlocks().stream(), pinnedBlocks().stream()).toList();
+        }
+
+        /** The pinned block, as a list of none or one. */
+        List<Paginator.Block> pinnedBlocks() {
+            var pinnedBlock = input.pinnedBlock();
+
+            return pinnedBlock == null ? List.of() : List.of(pinnedBlock);
+        }
     }
 
     private enum ItemKind {
         STAFF_LINE, FLOW_PART, PINNED_PART
     }
 
-    private record Item(ItemKind kind, int pageIndex, double topSs, double bottomSs, double spaceAboveSs) {}
+    /** @param rowCount the rows of a part of a block; 0 for a staff line */
+    private record Item(
+        ItemKind kind, int pageIndex, double topSs, double bottomSs, double spaceAboveSs, int rowCount, ContentFit fit
+    ) {
+
+        boolean isLoneRowTallerThan(double pageHeightSs) {
+            return rowCount == 1 && bottomSs - topSs > pageHeightSs + TOLERANCE_SS;
+        }
+    }
+
+    /** The parts of the pinned block, as a list of none or one to stand beside {@link Measured#pinnedBlocks}. */
+    private static List<List<Paginator.Part>> pinnedPartsOf(Measured measured, Paginator.Pagination pagination) {
+        return measured.pinnedBlocks().isEmpty() ? List.of() : List.of(pagination.pinnedParts());
+    }
 
     private static List<Item> partItems(
         ItemKind kind, List<Paginator.Block> blocks, List<List<Paginator.Part>> partsOfEachBlock
@@ -245,7 +290,9 @@ class PaginatorTest extends UnitTest {
                 var heightSs = rows.get(part.rows().end() - 1).bottom().value()
                     - rows.get(part.rows().first()).top().value();
                 var topSs = part.top().value();
-                items.add(new Item(kind, part.pageIndex(), topSs, topSs + heightSs, block.spaceAbove().value()));
+                items.add(new Item(
+                    kind, part.pageIndex(), topSs, topSs + heightSs, block.spaceAbove().value(),
+                    part.rows().end() - part.rows().first(), part.fit()));
             }
         }
 
@@ -261,11 +308,12 @@ class PaginatorTest extends UnitTest {
             var topSs = line.top().value();
             var bottomSs = topSs + measured.spacing().paintAboveMidline(i).value()
                 + measured.spacing().paintBelowMidline(i).value();
-            items.add(new Item(ItemKind.STAFF_LINE, line.pageIndex(), topSs, bottomSs, 0));
+            items.add(new Item(ItemKind.STAFF_LINE, line.pageIndex(), topSs, bottomSs, 0, 0, line.fit()));
         }
 
         items.addAll(partItems(ItemKind.FLOW_PART, measured.input().flowBlocks(), pagination.flowBlocks()));
-        items.addAll(partItems(ItemKind.PINNED_PART, measured.input().pinnedBlocks(), pagination.pinnedBlocks()));
+        items.addAll(
+            partItems(ItemKind.PINNED_PART, measured.pinnedBlocks(), pinnedPartsOf(measured, pagination)));
 
         return items;
     }
@@ -298,7 +346,7 @@ class PaginatorTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("songs")
-    void testEveryPageHasAnItemAndOnlyAStaffLineThatIsFirstPassesTheBottom(SongCase songCase) {
+    void testEveryPageHasAnItemAndOnlyAFirstStaffLineOrALoneTallRowPassesTheBottom(SongCase songCase) {
         var measured = Measured.of(songCase);
         var pagination = Paginator.paginate(measured.input());
         var items = itemsOf(measured, pagination);
@@ -310,9 +358,15 @@ class PaginatorTest extends UnitTest {
             var item = items.get(i);
             var isFirstOnPage = i == 0 || items.get(i - 1).pageIndex() != item.pageIndex();
 
-            if (item.kind() != ItemKind.STAFF_LINE || !isFirstOnPage) {
-                assertThat(item.bottomSs()).isLessThanOrEqualTo(measured.pageHeightSs() + TOLERANCE_SS);
+            var passesBottom = item.bottomSs() > measured.pageHeightSs() + TOLERANCE_SS;
+
+            var isFirstStaffLine = item.kind() == ItemKind.STAFF_LINE && isFirstOnPage;
+
+            if (!isFirstStaffLine && !item.isLoneRowTallerThan(measured.pageHeightSs())) {
+                assertThat(passesBottom).isFalse();
             }
+
+            assertThat(item.fit()).isEqualTo(passesBottom ? ContentFit.CUT : ContentFit.FITS);
         }
     }
 
@@ -342,15 +396,18 @@ class PaginatorTest extends UnitTest {
         var measured = Measured.of(songCase);
         var pagination = Paginator.paginate(measured.input());
 
-        if (songCase.pinnedBlocks().isEmpty()) {
-            assertThat(pagination.pinnedBlocks()).isEmpty();
+        if (songCase.pinnedBlock() == null) {
+            assertThat(pagination.pinnedParts()).isEmpty();
             return;
         }
 
         var last = itemsOf(measured, pagination).getLast();
 
         assertThat(last.pageIndex()).isEqualTo(pagination.pageCount() - 1);
-        assertThat(last.bottomSs()).isCloseTo(measured.pageHeightSs(), within(TOLERANCE_SS));
+
+        if (!last.isLoneRowTallerThan(measured.pageHeightSs())) {
+            assertThat(last.bottomSs()).isCloseTo(measured.pageHeightSs(), within(TOLERANCE_SS));
+        }
     }
 
     @ParameterizedTest(name = "{0}")
@@ -358,10 +415,9 @@ class PaginatorTest extends UnitTest {
     void testABlockBreaksOnlyWhenTallerThanAPageAndItsPartsHoldEveryFilledRow(SongCase songCase) {
         var measured = Measured.of(songCase);
         var pagination = Paginator.paginate(measured.input());
-        var blocks = Stream.concat(
-            measured.input().flowBlocks().stream(), measured.input().pinnedBlocks().stream()).toList();
+        var blocks = measured.allBlocks();
         var partsOfEachBlock = Stream.concat(
-            pagination.flowBlocks().stream(), pagination.pinnedBlocks().stream()).toList();
+            pagination.flowBlocks().stream(), pinnedPartsOf(measured, pagination).stream()).toList();
 
         assertThat(partsOfEachBlock).hasSameSizeAs(blocks);
 
@@ -376,7 +432,9 @@ class PaginatorTest extends UnitTest {
                 continue;
             }
 
-            assertThat(parts).hasSizeGreaterThan(1);
+            if (rows.stream().filter(row -> !row.isBlank()).count() > 1) {
+                assertThat(parts).hasSizeGreaterThan(1);
+            }
 
             for (var j = 0; j < parts.size(); j++) {
                 var range = parts.get(j).rows();
@@ -399,10 +457,10 @@ class PaginatorTest extends UnitTest {
     /**
      * @param linePages the page of each staff line
      * @param flowPages the page of each part of each flow block
-     * @param pinnedPages the page of each part of each pinned block
+     * @param pinnedPages the page of each part of the pinned block
      */
     private record PagesCase(
-        SongCase songCase, List<Integer> linePages, List<List<Integer>> flowPages, List<List<Integer>> pinnedPages
+        SongCase songCase, List<Integer> linePages, List<List<Integer>> flowPages, List<Integer> pinnedPages
     ) {
 
         @Override
@@ -414,14 +472,13 @@ class PaginatorTest extends UnitTest {
     private static Stream<PagesCase> pagesCases() {
         return Stream.of(
             new PagesCase(STAFF_LINES_EXACT_FIT, List.of(0, 0, 0), List.of(), List.of()),
-            new PagesCase(BLOCKS_EXACT_FIT, List.of(0), List.of(List.of(0)), List.of(List.of(0))),
+            new PagesCase(BLOCKS_EXACT_FIT, List.of(0), List.of(List.of(0)), List.of(0)),
+            new PagesCase(SPACE_ABOVE_FOOTNOTES_EXACT_FIT, List.of(0), List.of(), List.of(0)),
+            new PagesCase(SPACE_ABOVE_FOOTNOTES_TOO_TALL, List.of(0), List.of(), List.of(1)),
             // The block that the pinned block pushes off the page stays off it.
-            new PagesCase(
-                FILLED_PAGE_THEN_PINNED, List.of(0), List.of(List.of(0), List.of(1)), List.of(List.of(1))),
+            new PagesCase(FILLED_PAGE_THEN_PINNED, List.of(0), List.of(List.of(0), List.of(1)), List.of(1)),
             // Reserving room cannot help, so only the pinned block moves.
-            new PagesCase(BLOCK_ALONE_ON_LAST_PAGE, List.of(0), List.of(List.of(1)), List.of(List.of(2))),
-            new PagesCase(
-                BROKEN_FOOTNOTES_THEN_COPYRIGHT, List.of(0), List.of(), List.of(List.of(1, 2, 3), List.of(3))));
+            new PagesCase(BLOCK_ALONE_ON_LAST_PAGE, List.of(0), List.of(List.of(1)), List.of(2)));
     }
 
     private static List<List<Integer>> pagesOfParts(List<List<Paginator.Part>> partsOfEachBlock) {
@@ -438,6 +495,7 @@ class PaginatorTest extends UnitTest {
         assertThat(pagination.lines().stream().map(Paginator.LinePlacement::pageIndex).toList())
             .isEqualTo(testCase.linePages());
         assertThat(pagesOfParts(pagination.flowBlocks())).isEqualTo(testCase.flowPages());
-        assertThat(pagesOfParts(pagination.pinnedBlocks())).isEqualTo(testCase.pinnedPages());
+        assertThat(pagination.pinnedParts().stream().map(Paginator.Part::pageIndex).toList())
+            .isEqualTo(testCase.pinnedPages());
     }
 }

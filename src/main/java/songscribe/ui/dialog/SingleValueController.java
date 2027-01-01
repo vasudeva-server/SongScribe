@@ -19,26 +19,21 @@
  */
 package songscribe.ui.dialog;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.util.Copyable;
 
 /**
- * The controller of a dialog that shows one value and gathers one of the same type.
- *
- * <p>{@link #read()} answers {@code null} when there is no value yet, and every gathered value then
- * counts as a change.
+ * The controller of a dialog that edits one value that always exists.
  *
  * <p><strong>One type parameter, not two</strong>, because two let a subclass name unrelated types,
  * which are never equal, so every OK would count as a change.
  *
- * @param <T> the value's type. Its {@code equals} must compare by value, because otherwise an
- *            unchanged OK adds an undo step and marks the document as modified
+ * @param <T> the value's type. Its {@code equals} must compare by value, as
+ *            {@link #differFromRead} states
  */
-public abstract class SingleValueController<T extends Copyable<T>> extends DialogController<@Nullable T, T> {
+public abstract class SingleValueController<T extends Copyable<T>> extends DialogController<T, T> {
 
     @Override
     protected final boolean wouldChange(T values) {
-        return !values.equals(read());
+        return differFromRead(values);
     }
 }

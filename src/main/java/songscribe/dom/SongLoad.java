@@ -62,10 +62,6 @@ public final class SongLoad {
             return report;
         }
 
-        public LineWidth lineWidth() {
-            return song.getLineWidth();
-        }
-
         /**
          * Must be called at most one time.
          *
@@ -114,9 +110,9 @@ public final class SongLoad {
      *     once the load stages have removed every mark that the song cannot keep
      */
     public static <X extends Exception, Y extends Exception> LoadedSong run(
-        StoredLayout storedLayout, NoteOffsetLimits offsetLimits, SongBuild<X, Y> build)
+        PageSetup pageSetup, StoredLayout storedLayout, NoteOffsetLimits offsetLimits, SongBuild<X, Y> build)
         throws X, Y, RefusedSongException {
-        var load = Song.newInLoad(storedLayout);
+        var load = Song.newInLoad(pageSetup, storedLayout);
         var song = load.song();
 
         new RawLoad(song, build.build(song)).settle().stamp().place().repair().limitOffsets(offsetLimits);

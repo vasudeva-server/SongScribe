@@ -24,11 +24,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 
 /**
@@ -49,7 +47,7 @@ public final class ScorePages {
      * @param title has no lines when the song has no title
      * @param subtitle has no lines when the song has no subtitle
      * @param textBlocks no entry for a kind that the song has no text for
-     * @param lineWidth must fit the page size
+     * @param geometry must have the line width that {@code lines} were laid out at
      */
     public record Input(
         List<LayoutResult> lines,
@@ -57,8 +55,7 @@ public final class ScorePages {
         ScoreTextBlock title,
         ScoreTextBlock subtitle,
         Map<TextBlockKind, ScoreTextBlock> textBlocks,
-        Ss lineWidth,
-        PageModel.Size pageSize,
+        PageGeometry geometry,
         PageNumbering pageNumbering
     ) {
 
@@ -67,13 +64,14 @@ public final class ScorePages {
             textBlocks = Map.copyOf(textBlocks);
         }
 
-        private List<PresentBlock> blocksAt(TextBlockKind.Position position) {
+        /** The blocks that follow the staves, from the top. */
+        private List<PresentBlock> flowBlocks() {
             var blocks = new ArrayList<PresentBlock>();
 
             for (var kind : TextBlockKind.values()) {
                 var block = textBlocks.get(kind);
 
-                if (block != null && kind.position() == position) {
+                if (block != null && kind != TextBlockKind.PINNED_TO_LAST_PAGE) {
                     blocks.add(new PresentBlock(kind, block));
                 }
             }
@@ -84,37 +82,40 @@ public final class ScorePages {
 
     private record PresentBlock(TextBlockKind kind, ScoreTextBlock block) {
 
-        private Ss width() {
-            return block.text().width();
+        private MeasuredText text() {
+            return block.text();
         }
     }
 
-    /** The sides of the printable area, from the left edge of the content area. */
-    private record PrintableSpan(double leftSs, double rightSs) {
+    /** Where the ink of a text can be on a page of every side, from the left edge of the content area. */
+    private record PrintableSpan(Ss left, Ss right) {
 
-        /** Absorbs the rounding of a sum. */
-        private static final double FIT_TOLERANCE_SS = 1e-6;
+        private static PrintableSpan of(PageGeometry geometry) {
+            var reach = geometry.reachPastContent();
 
-        private static PrintableSpan of(Input input) {
-            var lineWidth = input.lineWidth();
-            var horizontalMargin = PageModel.getHorizontalMargin(input.pageSize(), lineWidth);
-            var outsideContentSs = DocumentScale.toSs(horizontalMargin).value()
-                - DocumentScale.toSs(PageModel.getPrintableMargin()).value();
-
-            return new PrintableSpan(-outsideContentSs, lineWidth.value() + outsideContentSs);
+            return new PrintableSpan(
+                new Ss(-reach.left().value()),
+                new Ss(geometry.lineWidth().value() + reach.right().value()));
         }
 
         /**
-         * @return the place nearest to {@code left} where the whole width is in the span, or the left
-         *     side of the span when the width is greater than that of the span
+         * @param textLeft the left edge of the text
+         * @param ink from the left edge of the text
+         * @return the left edge nearest to {@code textLeft} that puts all the ink in the span, or the one
+         *     that starts the ink at the left side of the span when the ink is wider than the span
          */
-        private Ss movedInside(Ss left, Ss width) {
-            return new Ss(Math.max(leftSs, Math.min(left.value(), rightSs - width.value())));
+        private Ss movedInside(Ss textLeft, MeasuredText.InkSpan ink) {
+            var leastSs = left.value() - ink.left().value();
+            var greatestSs = right.value() - ink.right().value();
+
+            return new Ss(Math.max(leastSs, Math.min(textLeft.value(), greatestSs)));
         }
 
-        private ContentFit fitOf(MeasuredText text, Ss left) {
-            var isInside = left.value() >= leftSs - FIT_TOLERANCE_SS
-                && left.value() + text.width().value() <= rightSs + FIT_TOLERANCE_SS;
+        private ContentFit fitOf(MeasuredText text, Ss textLeft) {
+            var ink = text.ink();
+            var inkLeft = new Ss(textLeft.value() + ink.left().value());
+            var inkRight = new Ss(textLeft.value() + ink.right().value());
+            var isInside = inkLeft.isAtLeast(left) && right.isAtLeast(inkRight);
 
             return isInside ? text.contentFit() : ContentFit.CUT;
         }
@@ -123,7 +124,7 @@ public final class ScorePages {
     /** What stands at a placement. */
     public sealed interface Content {
 
-        record StaffLine(LayoutResult layout) implements Content {}
+        record StaffLine(LayoutResult layout, ContentFit fit) implements Content {}
 
         /** @param fit of the whole text, also when this is one part of a text that breaks */
         record Text(MeasuredText text, ContentFit fit) implements Content {}
@@ -141,7 +142,7 @@ public final class ScorePages {
 
     private final Input input;
 
-    private final int pageCount;
+    private final List<PageFooter.Row> footerRows;
 
     private final List<Placement<Content.Text>> title;
 
@@ -162,34 +163,30 @@ public final class ScorePages {
         var headerHeightSs =
             subtitleTopSs + subtitleBlock.text().height().value() + SPACE_ABOVE_STAFF.value();
 
-        var flowBlocks = input.blocksAt(TextBlockKind.Position.FLOW);
-        var pinnedBlocks = input.blocksAt(TextBlockKind.Position.PINNED_TO_LAST_PAGE);
+        var geometry = input.geometry();
+        var flowBlocks = input.flowBlocks();
+        var pinnedBlock = input.textBlocks().get(TextBlockKind.PINNED_TO_LAST_PAGE);
         var pagination = Paginator.paginate(new Paginator.Input(
-            input.pageSize().contentHeight(),
+            geometry.contentHeight(),
             new Ss(headerHeightSs),
             StaffSpacing.of(input.lines()),
-            toPaginatorBlocks(flowBlocks),
-            toPaginatorBlocks(pinnedBlocks)));
+            flowBlocks.stream().map(block -> block.block().toPaginatorBlock()).toList(),
+            pinnedBlock == null ? null : pinnedBlock.toPaginatorBlock()));
 
-        pageCount = pagination.pageCount();
-        title = placeTitle(titleBlock, new Ss(titleTopSs), input);
-        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), input);
+        footerRows = geometry.footerRows(input.pageNumbering(), pagination.pageCount());
+        title = placeTitle(titleBlock, new Ss(titleTopSs), geometry);
+        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), geometry);
         lines = placeLines(input, pagination.lines());
 
-        // The blocks that flow share one left edge, also when they stand on different pages.
-        var widestFlowSs = flowBlocks.stream().mapToDouble(block -> block.width().value()).max().orElse(0);
         var placements = new EnumMap<TextBlockKind, List<Placement<Content.Text>>>(TextBlockKind.class);
-        var span = PrintableSpan.of(input);
-        placements.putAll(placeBlocks(
-            flowBlocks,
-            pagination.flowBlocks(),
-            block -> leftOf(block.block(), new Ss(widestFlowSs), input),
-            span));
-        placements.putAll(placeBlocks(
-            pinnedBlocks,
-            pagination.pinnedBlocks(),
-            block -> leftOf(block.block(), block.width(), input),
-            span));
+        placements.putAll(placeFlowBlocks(flowBlocks, pagination.flowBlocks(), geometry));
+
+        if (pinnedBlock != null) {
+            placements.put(
+                TextBlockKind.PINNED_TO_LAST_PAGE,
+                placeParts(pinnedBlock.text(), leftOf(pinnedBlock, geometry), pagination.pinnedParts(), geometry));
+        }
+
         textBlocks = Map.copyOf(placements);
     }
 
@@ -197,25 +194,23 @@ public final class ScorePages {
         return new ScorePages(input);
     }
 
-    private static List<Paginator.Block> toPaginatorBlocks(List<PresentBlock> blocks) {
-        return blocks.stream().map(block -> block.block().toPaginatorBlock()).toList();
+    /** The left edge of a text that shares it with no other text. */
+    private static Ss leftOf(ScoreTextBlock block, PageGeometry geometry) {
+        var text = block.text();
+        var left = block.centering().left(geometry.lineWidth(), text.width());
+
+        return PrintableSpan.of(geometry).movedInside(left, text.ink());
     }
 
-    private static Ss leftOf(ScoreTextBlock block, Ss centeredWidth, Input input) {
-        var left = block.centering().left(input.lineWidth(), centeredWidth);
-
-        return PrintableSpan.of(input).movedInside(left, centeredWidth);
-    }
-
-    private static List<Placement<Content.Text>> placeTitle(ScoreTextBlock block, Ss top, Input input) {
+    private static List<Placement<Content.Text>> placeTitle(ScoreTextBlock block, Ss top, PageGeometry geometry) {
         var text = block.text();
 
         if (text.lines().isEmpty()) {
             return List.of();
         }
 
-        var left = leftOf(block, text.width(), input);
-        var fit = PrintableSpan.of(input).fitOf(text, left);
+        var left = leftOf(block, geometry);
+        var fit = PrintableSpan.of(geometry).fitOf(text, left);
 
         return List.of(placeText(0, left, top, new Content.Text(text, fit)));
     }
@@ -233,44 +228,61 @@ public final class ScorePages {
             .mapToObj(i -> {
                 var placement = linePlacements.get(i);
                 var layout = input.lines().get(i);
+                var widthFit = layout.overflowsStaffWidth() ? ContentFit.CUT : ContentFit.FITS;
 
                 return new Placement<>(
                     placement.pageIndex(),
                     new Ss(0),
                     placement.top(),
-                    input.lineWidth(),
+                    input.geometry().lineWidth(),
                     layout.paintLineHeightSs(),
-                    new Content.StaffLine(layout));
+                    new Content.StaffLine(layout, widthFit.and(placement.fit())));
             })
             .toList();
     }
 
-    private static Map<TextBlockKind, List<Placement<Content.Text>>> placeBlocks(
-        List<PresentBlock> blocks,
-        List<List<Paginator.Part>> partsOfEachBlock,
-        Function<PresentBlock, Ss> leftOfBlock,
-        PrintableSpan span
+    /** The blocks that flow share one left edge, also when they stand on different pages. */
+    private static Map<TextBlockKind, List<Placement<Content.Text>>> placeFlowBlocks(
+        List<PresentBlock> blocks, List<List<Paginator.Part>> partsOfEachBlock, PageGeometry geometry
     ) {
         var placements = new EnumMap<TextBlockKind, List<Placement<Content.Text>>>(TextBlockKind.class);
 
+        if (blocks.isEmpty()) {
+            return placements;
+        }
+
+        var widest = new Ss(blocks.stream().mapToDouble(block -> block.text().width().value()).max().orElseThrow());
+        var ink = blocks.stream()
+            .map(block -> block.text().ink())
+            .reduce(MeasuredText.InkSpan::union)
+            .orElseThrow();
+        var span = PrintableSpan.of(geometry);
+
         for (var i = 0; i < blocks.size(); i++) {
             var block = blocks.get(i);
-            var left = leftOfBlock.apply(block);
-            var wholeText = block.block().text();
-            var fit = span.fitOf(wholeText, left);
-            var parts = partsOfEachBlock.get(i)
-                .stream()
-                .map(part -> {
-                    var rows = part.rows();
-                    var text = wholeText.part(rows.first(), rows.end());
-
-                    return placeText(part.pageIndex(), left, part.top(), new Content.Text(text, fit));
-                })
-                .toList();
-            placements.put(block.kind(), parts);
+            var centeredLeft = block.block().centering().left(geometry.lineWidth(), widest);
+            var left = span.movedInside(centeredLeft, ink);
+            placements.put(block.kind(), placeParts(block.text(), left, partsOfEachBlock.get(i), geometry));
         }
 
         return placements;
+    }
+
+    private static List<Placement<Content.Text>> placeParts(
+        MeasuredText wholeText, Ss left, List<Paginator.Part> parts, PageGeometry geometry
+    ) {
+        var fit = parts.stream()
+            .map(Paginator.Part::fit)
+            .reduce(PrintableSpan.of(geometry).fitOf(wholeText, left), ContentFit::and);
+
+        return parts.stream()
+            .map(part -> {
+                var rows = part.rows();
+                var text = wholeText.part(rows.first(), rows.end());
+
+                return placeText(part.pageIndex(), left, part.top(), new Content.Text(text, fit));
+            })
+            .toList();
     }
 
     /** @return whether {@link #of} gives these same pages for {@code input} */
@@ -279,20 +291,20 @@ public final class ScorePages {
     }
 
     public int pageCount() {
-        return pageCount;
+        return footerRows.size();
     }
 
-    public PageModel.Size pageSize() {
-        return input.pageSize();
+    public PageGeometry geometry() {
+        return input.geometry();
     }
 
-    public PageNumbering pageNumbering() {
-        return input.pageNumbering();
+    /** One row for each page, in page order. */
+    public List<PageFooter.Row> footerRows() {
+        return footerRows;
     }
 
-    /** The width of the content area of every page. */
-    public Ss lineWidth() {
-        return input.lineWidth();
+    public PageFooter.Row footerRowOn(int pageIndex) {
+        return footerRows.get(pageIndex);
     }
 
     /** What the staff lines of these pages were laid out with, and must be drawn with. */
@@ -323,7 +335,7 @@ public final class ScorePages {
         return textBlocks.getOrDefault(kind, List.of());
     }
 
-    /** All that stands on one page, in no particular order. The page number is not included. */
+    /** All that stands on one page, in no particular order. The footer is not included. */
     public List<Placement<? extends Content>> placementsOn(int pageIndex) {
         var placements = new ArrayList<Placement<? extends Content>>();
         placements.addAll(title);
@@ -336,11 +348,11 @@ public final class ScorePages {
     }
 
     public ContentFit contentFit() {
-        var isAnyLineCut = input.lines().stream().anyMatch(LayoutResult::overflowsStaffWidth);
-        var isAnyTextCut = Stream.concat(Stream.of(title, subtitle), textBlocks.values().stream())
+        var lineFits = lines.stream().map(placement -> placement.content().fit());
+        var textFits = Stream.concat(Stream.of(title, subtitle), textBlocks.values().stream())
             .flatMap(List::stream)
-            .anyMatch(placement -> placement.content().fit() == ContentFit.CUT);
+            .map(placement -> placement.content().fit());
 
-        return isAnyLineCut || isAnyTextCut ? ContentFit.CUT : ContentFit.FITS;
+        return Stream.concat(lineFits, textFits).reduce(ContentFit.FITS, ContentFit::and);
     }
 }

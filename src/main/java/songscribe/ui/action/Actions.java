@@ -100,6 +100,7 @@ public final class Actions {
     public final SaveAsAction saveAsAction;
     public final RevertToSavedAction revertToSavedAction;
 
+    public final PageSetupOpenAction pageSetupAction;
     public final PrintAction printAction;
     public final ClearRecentsAction clearRecentsAction;
 
@@ -121,8 +122,8 @@ public final class Actions {
     public final ZoomAction zoomOutAction;
     private final List<ZoomStopAction> zoomStopActions;
 
+    public final ShowHideAction showHideMarginsAction;
     public final ShowHideAction showHideCopyrightAction;
-    public final ShowHideAction showHidePrintableAreaAction;
     public final PreferenceToggleAction alwaysShowPageNumbersAction;
 
     public final MinimizeWindowAction minimizeWindowAction;
@@ -244,6 +245,7 @@ public final class Actions {
         saveAsAction = register(SaveAsAction.createAction(context));
         revertToSavedAction = register(RevertToSavedAction.createAction(context));
 
+        pageSetupAction = register(PageSetupOpenAction.createAction(context));
         printAction = register(PrintAction.createAction(context));
         clearRecentsAction = register(ClearRecentsAction.createAction(context));
 
@@ -267,8 +269,8 @@ public final class Actions {
             .map(stop -> register(ZoomStopAction.createAction(context, stop)))
             .toList();
 
+        showHideMarginsAction = register(ShowHideAction.createMarginsAction(context));
         showHideCopyrightAction = register(ShowHideAction.createCopyrightAction(context));
-        showHidePrintableAreaAction = register(ShowHideAction.createPrintableAreaAction(context));
         alwaysShowPageNumbersAction =
             register(PreferenceToggleAction.createAlwaysShowPageNumbersAction(context));
 

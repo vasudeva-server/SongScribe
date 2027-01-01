@@ -182,6 +182,10 @@ public final class RecordedChange {
         return new RecordedChange(ChangeHeading.SONG_TITLE_ADDED, ChangeReason.General.NO_SONG_TITLE, null);
     }
 
+    public static RecordedChange pageMarginsChanged(ChangeReason reason) {
+        return new RecordedChange(ChangeHeading.PAGE_MARGINS_CHANGED, reason, null);
+    }
+
     static RecordedChange attachmentRemoved(Line line, Attachment attachment, ChangeReason reason) {
         var heading = switch (attachment) {
             case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;

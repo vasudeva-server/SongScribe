@@ -1,6 +1,6 @@
 # Preferences
 
-Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PageModel`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`, `MidiOutput`, `SequencePlayer`, `ScalePlayer`, `NotePreview`, `NoteFeedback`, `PlaybackController`
+Exercises: `PreferencesDialog`, `PreferencesOpenAction`, `Prefs`, `PrefsKey`, `PrefsValue`, `LengthUnit`, `StartupAction`, `Appearance`, `AppearanceManager`, `PaperSize`, `PlaybackVolume`, `PlaybackTempo`, `PlaybackNoteDuration`, `TickSlider`, `SliderStep`, `Controls`, `Bindings`, `MidiController`, `MidiOutput`, `SequencePlayer`, `ScalePlayer`, `NotePreview`, `NoteFeedback`, `PlaybackController`
 
 ## Units
 

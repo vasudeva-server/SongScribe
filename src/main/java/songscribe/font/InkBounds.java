@@ -22,9 +22,11 @@ package songscribe.font;
 
 import java.awt.geom.Rectangle2D;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The extent of the marks of one line of text, relative to the drawing origin, in the unit that the
- * font was sized in. Immutable.
+ * font was sized in. Immutable. Two are equal when their extents are.
  */
 public final class InkBounds {
 
@@ -71,5 +73,20 @@ public final class InkBounds {
     /** @return a new rectangle relative to the drawing origin, with y growing downward */
     public Rectangle2D toRectangle() {
         return copyOf(extent);
+    }
+
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof InkBounds otherBounds && extent.equals(otherBounds.extent);
+    }
+
+    @Override
+    public int hashCode() {
+        return extent.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "InkBounds[" + extent + "]";
     }
 }

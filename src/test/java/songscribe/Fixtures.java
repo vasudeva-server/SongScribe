@@ -29,11 +29,12 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.EditRelay;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.OpeningNoteOffsetLimits;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 
 /**
  * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
@@ -94,9 +95,9 @@ public final class Fixtures {
             "Fixture '" + fixtureName + "' failed to load: " + result, causeOf(result));
     }
 
-    /** What the app's loader makes of {@code file}, at the line width of the test songs. */
+    /** What the app's loader makes of {@code file}, on the paper of the preferences. */
     public static SongLoadResult loadFile(File file) {
-        return SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH, new OpeningNoteOffsetLimits());
+        return SongFileLoader.load(file, Prefs.get(PrefsKey.PAGE_SIZE), new OpeningNoteOffsetLimits());
     }
 
     private static @Nullable Throwable causeOf(SongLoadResult result) {

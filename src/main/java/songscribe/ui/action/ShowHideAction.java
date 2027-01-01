@@ -55,12 +55,12 @@ public final class ShowHideAction extends UIAction {
             Strings.ACTION_VIEW_COPYRIGHT_HIDE));
     }
 
-    public static ShowHideAction createPrintableAreaAction(ActionContext context) {
+    public static ShowHideAction createMarginsAction(ActionContext context) {
         return new ShowHideAction(context, new Definition(
-            PrefsKey.SHOW_PRINTABLE_AREA,
-            "toggle-printable-area",
-            Strings.ACTION_VIEW_PRINTABLE_AREA_SHOW,
-            Strings.ACTION_VIEW_PRINTABLE_AREA_HIDE));
+            PrefsKey.SHOW_MARGINS,
+            "toggle-margins",
+            Strings.ACTION_VIEW_MARGINS_SHOW,
+            Strings.ACTION_VIEW_MARGINS_HIDE));
     }
 
     private ShowHideAction(ActionContext context, Definition definition) {

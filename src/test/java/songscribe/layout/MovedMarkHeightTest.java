@@ -380,7 +380,7 @@ class MovedMarkHeightTest extends UnitTest {
     private static MovableMark credits() {
         DoubleFunction<LayoutResult> layOutMovedBy = userYOffsetSs -> {
             var layout = testLayout();
-            var movedLayout = new StoredLayout(layout.lineWidth(), layout.lineRest(), new Ss(userYOffsetSs));
+            var movedLayout = new StoredLayout(layout.lineRest(), new Ss(userYOffsetSs));
             var song = atLayout(movedLayout, () -> compactSong(Key.NO_ACCIDENTALS, FOUR_NOTES, EMPTY_LINE));
 
             return LineLayouts.layOut(song.getLine(0));

@@ -20,11 +20,14 @@
 
 package songscribe.e2e;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.event.KeyEvent;
 import java.awt.print.PrinterException;
+import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.Action;
@@ -40,6 +44,8 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
+import javax.swing.KeyStroke;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -51,23 +57,28 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.Fixtures;
 import songscribe.Strings;
-import songscribe.dom.DocumentScale;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
+import songscribe.dom.PageMargins;
+import songscribe.dom.PaperSize;
 import songscribe.dom.Ss;
-import songscribe.layout.PageModel;
-import songscribe.layout.ScorePages.Content;
-import songscribe.layout.ScorePages.Placement;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.FlatLafKey;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.ShowHideAction;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.score.PreviewElementOverlay;
+import songscribe.ui.dialog.PageSetupDialog;
+import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.dialog.PrintingWindow;
-import songscribe.ui.renderer.ScoreColors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * The pages of the score on the screen, what a pointer does between them, the page indicator, and
@@ -87,31 +98,38 @@ class PaginationTest extends E2ETest {
 
     private static final double MAX_MIDLINE_ABOVE_EDGE_SS = 4.5;
 
-    /** How far two view positions can differ through rounding alone. */
-    private static final int ROUNDING_VIEW_PX = 1;
-
     /** A time at which the printing window, which stays for 2 seconds, is still on screen. */
     private static final long JUST_BEFORE_MINIMUM_MS = 1_700;
 
     private static final long WINDOW_TIMEOUT_MS = 10_000;
 
+    /** The copyright line is wider than a page's width divided by this, and a page number is not. */
+    private static final int COPYRIGHT_LINE_MIN_WIDTH_DIVISOR = 4;
+
+    /** How far the place of a text of the footer can be from where it is meant to be. */
+    private static final int FOOTER_TOLERANCE_VIEW_PX = 2;
+
     private final DialogDriver dialogs = new DialogDriver(app);
 
-    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+    private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
 
-    private PageModel.Size storedPageSize = PageModel.Size.LETTER;
+    private final UndoDriver undo = new UndoDriver(app);
+
+    private PaperSize storedPageSize = PaperSize.LETTER;
 
     /** The preferences that the View menu changes. */
     private static final List<PrefsKey<Boolean>> VIEW_KEYS = List.of(
-        PrefsKey.SHOW_COPYRIGHT, PrefsKey.SHOW_PRINTABLE_AREA, PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS);
+        PrefsKey.SHOW_COPYRIGHT,
+        PrefsKey.SHOW_MARGINS,
+        PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS);
 
     private List<Boolean> storedViewValues = List.of();
 
     @BeforeEach
     void useLetterSizeAndTheDefaultView() {
-        storedPageSize = AppDriver.readOnEventThread(PageModel::getSize);
+        storedPageSize = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.PAGE_SIZE));
         storedViewValues = AppDriver.readOnEventThread(() -> VIEW_KEYS.stream().map(Prefs::get).toList());
-        setPageSize(PageModel.Size.LETTER);
+        setPageSize(PaperSize.LETTER);
         setViewValues(List.of(false, false, false));
     }
 
@@ -119,6 +137,7 @@ class PaginationTest extends E2ETest {
     void restoreThePreferences() {
         setPageSize(storedPageSize);
         setViewValues(storedViewValues);
+        app.forgetCurrentFile();
     }
 
     private void setViewValues(List<Boolean> values) {
@@ -132,6 +151,7 @@ class PaginationTest extends E2ETest {
 
     private record ShowHideCase(
         String description,
+        Consumer<ScoreDriver> loadSong,
         Supplier<ShowHideAction> action,
         BooleanSupplier isDrawn,
         Strings.PlainKey showName,
@@ -155,22 +175,24 @@ class PaginationTest extends E2ETest {
         return Stream.of(
             new ShowHideCase(
                 "the copyright line",
+                score -> score.loadFixture(SongFixture.TWO_PAGES),
                 () -> AppDriver.actions().showHideCopyrightAction,
                 PaginationTest::isCopyrightDrawn,
                 Strings.ACTION_VIEW_COPYRIGHT_SHOW,
                 Strings.ACTION_VIEW_COPYRIGHT_HIDE),
             new ShowHideCase(
-                "the printable area",
-                () -> AppDriver.actions().showHidePrintableAreaAction,
-                PaginationTest::isPrintableAreaOutlined,
-                Strings.ACTION_VIEW_PRINTABLE_AREA_SHOW,
-                Strings.ACTION_VIEW_PRINTABLE_AREA_HIDE));
+                "the margins",
+                ScoreDriver::newSong,
+                () -> AppDriver.actions().showHideMarginsAction,
+                PaginationTest::areMarginsOutlined,
+                Strings.ACTION_VIEW_MARGINS_SHOW,
+                Strings.ACTION_VIEW_MARGINS_HIDE));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("showHideCases")
     void testTheViewMenuShowsAndHidesAndNamesWhatItDoesNext(ShowHideCase testCase) {
-        score.newSong();
+        testCase.loadSong().accept(score);
         testCase.assertShown(false);
 
         app.clickMenuItem(testCase.action().get());
@@ -180,36 +202,70 @@ class PaginationTest extends E2ETest {
         testCase.assertShown(false);
     }
 
+    /**
+     * @return whether the copyright line is on both pages of the song of two pages, having checked
+     *     that the number of the second page is at the right margin in both cases
+     */
     private static boolean isCopyrightDrawn() {
-        var area = AppDriver.readOnEventThread(() -> ScoreDriver.copyrightLine().getBounds());
-        assertThat(area.isEmpty()).as("the copyright line has a place on the page").isFalse();
+        var shown = Stream.of(FIRST_PAGE, SECOND_PAGE)
+            .map(pageIndex -> ScoreDriver.footerInk(ScoreDriver.footerRow(pageIndex)).width
+                > ScoreDriver.pageBounds(pageIndex).width / COPYRIGHT_LINE_MIN_WIDTH_DIVISOR)
+            .distinct()
+            .toList();
+        assertThat(shown).as("the line is on both pages or on neither").hasSize(1);
 
-        return PixelCapture.inkAmount(PixelCapture.capture(ScoreDriver.scoreView().getMainPanel()), area) > 0;
+        var ink = ScoreDriver.footerInk(ScoreDriver.footerRow(SECOND_PAGE));
+        var marginRight = AppDriver.readOnEventThread(() -> {
+            var scoreView = ScoreDriver.scoreView();
+
+            return scoreView.getViewScale().toViewPx(scoreView.getSong().getPageSetup().margins().right()).positionPx();
+        });
+        assertThat(ink.getMaxX()).as("the right end of the number").isCloseTo(
+            ScoreDriver.pageBounds(SECOND_PAGE).getMaxX() - marginRight, within((double) FOOTER_TOLERANCE_VIEW_PX));
+
+        return shown.getFirst();
     }
 
-    private static int printableMarginViewPx() {
-        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView()
-            .getViewScale()
-            .toViewPx(DocumentScale.toSs(PageModel.getPrintableMargin()))
-            .positionPx());
+    private static boolean areMarginsOutlined() {
+        var margin = PageMargins.PRINTABLE_MARGIN;
+        var isPrintableAreaOutlined = isOutlined(
+            new PageMargins(margin, margin, margin, margin), FlatLafKey.SCORE_PRINTABLE_AREA_COLOR);
+        var pageMargins = AppDriver.readOnEventThread(
+            () -> ScoreDriver.scoreView().getSong().getPageSetup().margins());
+        assertThat(isOutlined(pageMargins, FlatLafKey.SCORE_PAGE_MARGINS_COLOR))
+            .as("the page margins are outlined together with the printable area")
+            .isEqualTo(isPrintableAreaOutlined);
+
+        return isPrintableAreaOutlined;
     }
 
-    /** @return whether each side of the first page has the outline just outside its printable margin */
-    private static boolean isPrintableAreaOutlined() {
+    /**
+     * @return whether each side of the first page has an outline in the color of {@code colorKey} just
+     *     outside the area that {@code margins} leave
+     */
+    private static boolean isOutlined(PageMargins margins, FlatLafKey<Color> colorKey) {
+        var color = AppDriver.readOnEventThread(colorKey::get);
         var image = PixelCapture.capture(ScoreDriver.scoreView());
-        var page = AppDriver.readOnEventThread(
-            () -> ScoreDriver.scoreView().getMainPanel().shownPageStack().pageBounds(FIRST_PAGE));
-        var edge = printableMarginViewPx() - 1;
-        var centerX = (int) page.getCenterX();
-        var centerY = (int) page.getCenterY();
-        var sides = List.of(
-            new Point(page.x + edge, centerY),
-            new Point(page.x + page.width - 1 - edge, centerY),
-            new Point(centerX, page.y + edge),
-            new Point(centerX, page.y + page.height - 1 - edge));
+        var page = ScoreDriver.pageBounds(FIRST_PAGE);
+        var sides = AppDriver.readOnEventThread(() -> {
+            var scoreView = ScoreDriver.scoreView();
+            var viewScale = scoreView.getViewScale();
+            var paper = scoreView.getSong().getPageSetup().paper();
+            var left = viewScale.toViewPx(margins.left()).positionPx();
+            var top = viewScale.toViewPx(margins.top()).positionPx();
+            var right = viewScale.toViewPx(new Ss(paper.width().value() - margins.right().value())).positionPx();
+            var bottom = viewScale.toViewPx(new Ss(paper.height().value() - margins.bottom().value())).positionPx();
+            var centerX = (int) page.getCenterX();
+            var centerY = (int) page.getCenterY();
+
+            return List.of(
+                new Point(page.x + left - 1, centerY),
+                new Point(page.x + right, centerY),
+                new Point(centerX, page.y + top - 1),
+                new Point(centerX, page.y + bottom));
+        });
         var outlined = sides.stream()
-            .filter(side -> PixelCapture.containsColor(
-                image, new Rectangle(side.x, side.y, 1, 1), ScoreColors.PRINTABLE_AREA_COLOR))
+            .filter(side -> PixelCapture.containsColor(image, new Rectangle(side.x, side.y, 1, 1), color))
             .toList();
         assertThat(outlined).as("the outline is on every side or on none").isIn(List.of(), sides);
 
@@ -220,6 +276,8 @@ class PaginationTest extends E2ETest {
     void testAlwaysShowPageNumbersNumbersASongOfOnePage() {
         score.newSong();
         var action = AppDriver.actions().alwaysShowPageNumbersAction;
+        assertThat(AppDriver.readOnEventThread(() -> action.getValue(Action.NAME))).as("the menu item")
+            .isEqualTo(Strings.ACTION_VIEW_PAGE_NUMBERS_ALWAYS.get());
         assertThat(isFirstPageNumbered()).as("numbered by default").isFalse();
 
         app.clickMenuItem(action);
@@ -231,22 +289,15 @@ class PaginationTest extends E2ETest {
         assertThat(AppDriver.readOnEventThread(action::isSelected)).as("checked").isFalse();
     }
 
+    /** The copyright line must be hidden, so that only a number can be in the footer row. */
     private static boolean isFirstPageNumbered() {
-        var image = PixelCapture.capture(ScoreDriver.scoreView());
-        var page = AppDriver.readOnEventThread(
-            () -> ScoreDriver.scoreView().getMainPanel().shownPageStack().pageBounds(FIRST_PAGE));
-        var margin = printableMarginViewPx();
-
-        // The bottom margin of a page is twice the printable margin, and the number stands in its upper half.
-        var area = new Rectangle(page.x, page.y + page.height - 2 * margin, page.width, margin + ROUNDING_VIEW_PX);
-
-        return !PixelCapture.inkBounds(image, area).isEmpty();
+        return !ScoreDriver.footerInk(ScoreDriver.footerRow(FIRST_PAGE)).isEmpty();
     }
 
     @Test
     void testAClickOnANoteOnTheSecondPageSelectsIt() {
         score.loadFixture(SongFixture.TWO_PAGES);
-        var note = new ElementLocation(firstLineOn(SECOND_PAGE), 0);
+        var note = new ElementLocation(ScoreDriver.firstLineOn(SECOND_PAGE), 0);
         scrollIntoView(score.lineBoundsInView(note.lineIndex()));
 
         score.selectNote(note);
@@ -279,20 +330,34 @@ class PaginationTest extends E2ETest {
     @Test
     void testTheStatusBarNamesThePageAndAChoiceInItsMenuGoesThere() {
         score.loadFixture(SongFixture.TWO_PAGES);
-        assertThat(lines().getLast().pageIndex()).as("the song has two pages").isEqualTo(SECOND_PAGE);
-        assertThat(pageIndicatorText()).startsWith(Strings.STATUS_PAGE_INDICATOR.format(1, 2));
+        // A page that is higher than the view lets the last page go to the top of the view.
+        score.zoomTo(ZoomStop.HIGHEST);
+        assertThat(ScoreDriver.linePlacements().getLast().pageIndex()).as("the song has two pages").isEqualTo(SECOND_PAGE);
+        assertThat(pageIndicatorText()).startsWith(Strings.STATUS_PAGE_NUMBER.format(1));
+        var pageCountLabel = app.robot().finder().findByName(ComponentNames.PAGE_COUNT_LABEL, JLabel.class);
+        assertThat(AppDriver.readOnEventThread(pageCountLabel::getText)).isEqualTo(Strings.STATUS_PAGE_COUNT.format(2));
 
-        var secondPageItem = Strings.STATUS_PAGE_ITEM.format(2);
+        var secondPageItem = Strings.STATUS_PAGE_NUMBER.format(2);
         app.openPopup(pageButton(), secondPageItem, JMenuItem.class::isInstance);
         app.click(app.showingComponentsOf(JMenuItem.class).stream()
             .filter(item -> secondPageItem.equals(item.getText()))
             .findFirst()
             .orElseThrow());
 
-        assertThat(pageIndicatorText()).startsWith(Strings.STATUS_PAGE_INDICATOR.format(2, 2));
-        assertThat(score.viewRect().contains(score.viewRect().x, pageInView(SECOND_PAGE).y))
-            .as("the top of page 2 is in the view")
-            .isTrue();
+        assertThat(pageIndicatorText()).startsWith(Strings.STATUS_PAGE_NUMBER.format(2));
+        assertThat(score.viewRect().y).as("the top of the view is the top of the gap above page 2")
+            .isEqualTo(gapBelow(FIRST_PAGE).y);
+
+        app.openPopup(pageButton(), secondPageItem, JMenuItem.class::isInstance);
+        assertThat(app.showingComponentsOf(JMenuItem.class).stream().filter(JMenuItem::isSelected))
+            .extracting(JMenuItem::getText)
+            .as("the checked page")
+            .containsExactly(secondPageItem);
+        var highlighted = AppDriver.readOnEventThread(
+            () -> List.of(MenuSelectionManager.defaultManager().getSelectedPath()).getLast());
+        assertThat(highlighted).as("the highlighted item").isInstanceOfSatisfying(
+            JMenuItem.class, item -> assertThat(item.getText()).isEqualTo(secondPageItem));
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
     }
 
     @Test
@@ -300,10 +365,12 @@ class PaginationTest extends E2ETest {
         score.loadFixture(SongFixture.TWO_PAGES);
         var letterPage = pageInView(FIRST_PAGE).getSize();
 
-        setPageSize(PageModel.Size.A4);
+        var dialog = dialogs.awaitDialogFromMenu(AppDriver.actions().pageSetupAction, PageSetupDialog.class);
+        dialog.radioButton(PageSetupDialog.A4_RADIO).click();
+        dialogs.pressOk(dialog);
 
         assertThat(pageInView(FIRST_PAGE).getSize()).as("the size of a page").isNotEqualTo(letterPage);
-        var placements = lines();
+        var placements = ScoreDriver.linePlacements();
 
         for (var i = 0; i < placements.size(); i++) {
             var page = pageInView(placements.get(i).pageIndex());
@@ -317,6 +384,9 @@ class PaginationTest extends E2ETest {
     @Test
     void testTheNotePreviewNearTheBottomEdgeOfAPageDoesNotPaintInTheGap() {
         score.loadFixture(SongFixture.STAFF_NEAR_PAGE_BOTTOM);
+        assertThat(ScoreDriver.linePlacements().getLast().pageIndex())
+            .as("a second page is below the gap")
+            .isEqualTo(SECOND_PAGE);
         score.enterEditMode();
         var page = pageInView(FIRST_PAGE);
         var midlineY = midlineInView(FIRST_PAGE);
@@ -341,27 +411,41 @@ class PaginationTest extends E2ETest {
     }
 
     @Test
-    void testAnOpenLyricEditorStaysOnItsLineWhenANewPageSizeMovesTheLine() {
-        score.loadFixture(SongFixture.TWO_PAGES);
-        var note = new ElementLocation(firstLineOn(SECOND_PAGE), 0);
-        scrollIntoView(score.lineBoundsInView(note.lineIndex()));
-        lyrics.openLyricEditorOn(note);
-        var lineBefore = score.lineBoundsInView(note.lineIndex());
-        var offsetBefore = editorOffsetFrom(lineBefore);
+    void testAChangeOfThePageSizePreferenceKeepsTheOpenSongAndSizesTheNextOne() {
+        score.newSong();
+        var letterPage = pageInView(FIRST_PAGE).getSize();
 
-        setPageSize(PageModel.Size.A4);
+        var preferences = dialogs.openPreferences();
+        preferences.radioButton(PreferencesDialog.A4_RADIO).click();
+        app.robot().waitForIdle();
 
-        var lineAfter = score.lineBoundsInView(note.lineIndex());
-        assertThat(lineAfter.getLocation()).as("the new page size moves the line")
-            .isNotEqualTo(lineBefore.getLocation());
-        lyrics.assertEditorOn(note, "the editor stays on its note");
-        var offsetAfter = editorOffsetFrom(lineAfter);
-        assertThat(offsetAfter.y).as("the editor's place below the top of its line")
-            .isBetween(offsetBefore.y - ROUNDING_VIEW_PX, offsetBefore.y + ROUNDING_VIEW_PX);
-        assertThat(offsetAfter.x).as("the editor's place from the left of its line")
-            .isBetween(offsetBefore.x - ROUNDING_VIEW_PX, offsetBefore.x + ROUNDING_VIEW_PX);
+        assertThat(pageInView(FIRST_PAGE).getSize()).as("the page of the open song").isEqualTo(letterPage);
 
-        lyrics.closeEditor();
+        app.robot().close(preferences.target());
+        app.robot().waitForIdle();
+        app.clickMenuItem(AppDriver.actions().newAction);
+
+        assertThat(AppDriver.readOnEventThread(() -> score.song().getPageSetup().paper()))
+            .as("the paper of the new song")
+            .isEqualTo(PaperSize.A4);
+        assertThat(pageInView(FIRST_PAGE).getSize()).as("the page of the new song").isNotEqualTo(letterPage);
+    }
+
+    @Test
+    void testAFileWithContradictoryMarginsOpensModifiedWithOneAlertAndAReport() throws URISyntaxException {
+        score.newSong();
+
+        app.openFile(Fixtures.file(SongFixture.CONTRADICTORY_MARGINS.fileName()));
+
+        var alert = dialogs.awaitAlert();
+        alert.requireTitle(Strings.ALERT_TITLE_PAGE_MARGINS.get());
+        assertThat(dialogs.messageOf(alert)).isEqualTo(Strings.ALERT_PAGE_MARGINS_UNUSABLE.get());
+        dialogs.dismissAlert(alert);
+        app.pause();
+        dialogs.assertNoAlertShows("one alert shows");
+        assertThat(messages.drawnChangeRows()).singleElement().satisfies(row -> assertThat(row)
+            .contains(ChangeHeading.PAGE_MARGINS_CHANGED.text(), ChangeReason.General.PAGE_MARGINS_UNUSABLE.text()));
+        assertThat(undo.isModified()).as("the song opens modified").isTrue();
     }
 
     @ParameterizedTest
@@ -463,25 +547,9 @@ class PaginationTest extends E2ETest {
         return windows.getFirst();
     }
 
-    private void setPageSize(PageModel.Size pageSize) {
+    private void setPageSize(PaperSize pageSize) {
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PAGE_SIZE, pageSize));
         app.pause();
-    }
-
-    private static List<Placement<Content.StaffLine>> lines() {
-        return AppDriver.readOnEventThread(() -> ScoreDriver.scoreView().pages().lines());
-    }
-
-    private static int firstLineOn(int pageIndex) {
-        var placements = lines();
-
-        for (var i = 0; i < placements.size(); i++) {
-            if (placements.get(i).pageIndex() == pageIndex) {
-                return i;
-            }
-        }
-
-        throw new AssertionError("no line is on page " + pageIndex);
     }
 
     private int elementCountOfSong() {
@@ -543,13 +611,6 @@ class PaginationTest extends E2ETest {
 
             return point;
         });
-    }
-
-    /** Where the open lyric editor is, measured from the top left of its line. */
-    private Point editorOffsetFrom(Rectangle lineInView) {
-        var editorBounds = AppDriver.readOnEventThread(() -> boundsInView(lyrics.activeEditor()));
-
-        return new Point(editorBounds.x - lineInView.x, editorBounds.y - lineInView.y);
     }
 
     private JButton pageButton() {

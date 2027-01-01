@@ -26,19 +26,23 @@ import java.util.function.Consumer;
 
 import org.audiveris.proxymusic.Defaults;
 import org.audiveris.proxymusic.FormattedText;
+import org.audiveris.proxymusic.PageLayout;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.TypedText;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Attribution;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
 import songscribe.dom.FileDate;
 import songscribe.dom.LineRest;
-import songscribe.dom.LineWidth;
 import songscribe.dom.LyricsSource;
+import songscribe.dom.MarginLimits;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
+import songscribe.dom.PageSetup;
+import songscribe.dom.PaperSize;
 import songscribe.dom.PartialDate;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.SongMetadata;
@@ -70,7 +74,9 @@ import songscribe.io.TagName;
  */
 final class HeaderMapper {
 
-    private final LineWidth lineWidth;
+    /** {@code null} when the file has no such field. */
+    private @Nullable String versoFirst = null;
+
     private LineRest lineRest = LineRest.DEFAULT;
     private Ss attributionUserYOffsetSs = new Ss(0);
 
@@ -103,13 +109,28 @@ final class HeaderMapper {
     // The writer writes no credit for a blank subtitle, so a file with no subtitle credit has a blank one.
     private String subtitle = "";
 
-    private HeaderMapper(LineWidth lineWidth) {
-        this.lineWidth = lineWidth;
-    }
+    private HeaderMapper() {}
 
     /**
-     * The line width of the result's {@link ScoreHeader#storedLayout()} is the {@code <page-width>}
-     * of the file. A role that the file names no font for keeps its
+     * What the {@link ScoreHeader#pageSetup()} of the result is:
+     *
+     * <ul>
+     *   <li>A file with {@code <page-margins>} states its paper and its margins. Margins that are not
+     *       legal are made legal and reported, as {@link PageSetup#ofFile} states. Margins that are
+     *       incomplete or contradictory become those of {@link PageSetup#ofNewSong} on the paper of the
+     *       file, with one {@link ChangeReason.General#PAGE_MARGINS_UNUSABLE} in the changes. Such are:
+     *       elements other than one of {@code type="both"}, or one of {@code type="odd"} with one of
+     *       {@code type="even"}; an {@code even} element that is not the {@code odd} one with its left
+     *       and its right margin exchanged; an absent margin; and a {@code verso-first} field that is
+     *       not {@code true}, or that stands beside {@code type="both"}.
+     *   <li>In a file without {@code <page-margins>}, {@code <page-width>} is the width of the lines,
+     *       which are centered on {@code unstatedPaper}. A line too wide for the paper becomes the
+     *       widest that fits, with one {@link ChangeReason.General#LINE_TOO_WIDE_FOR_PAGE} in the
+     *       changes. A line shorter than {@link MarginLimits#LEAST_LINE_WIDTH} gets that
+     *       width, with one {@link ChangeReason.General#LINE_TOO_SHORT}.
+     * </ul>
+     *
+     * <p>A role that the file names no font for keeps its
      * {@link FontKey#builtInFont()}. The result keeps every font name the file states,
      * installed or not. A file that states no source of the music gives the music
      * {@link MusicSource#OTHER} when the source of the words is {@link LyricsSource#OTHER}, and the
@@ -122,46 +143,43 @@ final class HeaderMapper {
      *
      * @param score a score that {@link MusicXmlParser#parse} returned, so who wrote it has been
      *     judged and it has an {@code <identification>}
+     * @param unstatedPaper the paper of a file without {@code <page-margins>}
      * @throws DamagedDocumentException if the file lacks an element or attribute that SongScribe always
      *     writes: {@code <defaults>}, {@code <page-layout>}, {@code <page-width>},
-     *     {@code <miscellaneous>}, {@code <word-font>}, {@code <lyric-font>}, the
+     *     {@code <page-height>} in a file with {@code <page-margins>}, {@code <miscellaneous>}, {@code <word-font>}, {@code <lyric-font>}, the
      *     {@code <credit-type>} or {@code <credit-words>} of a credit, or the {@code font-family} or
      *     {@code font-size} of a font; or if a role states one of its two font fields without the
-     *     other; or if it states a value that SongScribe never writes: a line width that is not
-     *     positive, a line rest below {@link LineRest#MIN_SS}, a line width or a line rest that is not
-     *     finite, a font size that is not a finite number, or that lies outside
+     *     other; or if it states a value that SongScribe never writes: a size of the page that is not
+     *     that of a {@link PaperSize}, in a file with {@code <page-margins>}, a line width that is not
+     *     positive, a line rest below {@link LineRest#MIN_SS}, a size of the page, a margin, a line
+     *     width or a line rest that is not finite, a font size that is not a finite number, or that lies outside
      *     {@link FontSize#MIN}..{@link FontSize#MAX} once a decimal size is rounded to the nearest
      *     whole size (a half rounds up), a row height adjustment or a line
      *     rest whose text is not a number, a lyrics or music source that the writer has no name for, or a translation flag that is
      *     not {@code true}
      */
-    static ScoreHeader read(ScorePartwise score) throws DamagedDocumentException {
+    static ScoreHeader read(ScorePartwise score, PaperSize unstatedPaper) throws DamagedDocumentException {
         var defaults = ProxyMusicAccess.require(score.getDefaults(), missingElement(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.DEFAULTS));
-        var mapper = new HeaderMapper(lineWidth(defaults));
+        var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.PAGE_LAYOUT));
+        var mapper = new HeaderMapper();
         mapper.mapScore(score, defaults);
 
-        return mapper.header();
+        return mapper.header(pageLayout, new PageSetupMapper(unstatedPaper));
     }
 
-    private static LineWidth lineWidth(Defaults defaults) throws DamagedDocumentException {
-        var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.PAGE_LAYOUT));
-        var tag = new TagName(MusicXmlTags.PAGE_WIDTH);
-        var widthSs = ProxyMusicAccess.require(
-            MusicXmlUnits.statedSs(tag, pageLayout.getPageWidth()), missingElement(MusicXmlTags.PAGE_LAYOUT, MusicXmlTags.PAGE_WIDTH));
-
-        return DocumentValidation.convert(tag, widthSs, LineWidth::new);
-    }
-
-    private static String missingElement(String parent, String child) {
+    static String missingElement(String parent, String child) {
         return "<" + parent + "> is missing its <" + child + "> element";
     }
 
-    private ScoreHeader header() {
+    private ScoreHeader header(PageLayout pageLayout, PageSetupMapper pageSetupMapper)
+        throws DamagedDocumentException {
         var changes = new ArrayList<RecordedChange>();
         var metadata = metadata(changes::add);
+        var pageSetup = pageSetupMapper.read(pageLayout, versoFirst, changes::add);
 
         return new ScoreHeader(
-            new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs),
+            pageSetup,
+            new StoredLayout(lineRest, attributionUserYOffsetSs),
             metadata,
             changes,
             new Ss(rowHeightAdjustmentSs),
@@ -206,8 +224,8 @@ final class HeaderMapper {
     }
 
     /**
-     * {@code <scaling>}, {@code <page-height>}, {@code <staff-layout>},
-     * {@code <music-font>} and {@code <lyric-language>} are write-forward.
+     * {@code <scaling>}, {@code <staff-layout>}, {@code <music-font>} and {@code <lyric-language>} are
+     * write-forward.
      */
     private void mapDefaults(Defaults defaults) throws DamagedDocumentException {
         var wordFont = ProxyMusicAccess.require(defaults.getWordFont(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.WORD_FONT));
@@ -328,6 +346,10 @@ final class HeaderMapper {
 
             // The writer omits it at the default.
             case DEFAULT_REST_LENGTH -> applyLineRest(field, text);
+
+            // Any text is kept: one that is not "true" makes the margins unusable, and does not refuse
+            // the file.
+            case VERSO_FIRST -> versoFirst = text;
 
             case TITLE_FONT,
                  TITLE_FONT_SIZE,

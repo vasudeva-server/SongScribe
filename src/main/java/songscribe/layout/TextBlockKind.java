@@ -30,7 +30,6 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
-import songscribe.font.PageFont;
 import songscribe.layout.ScoreTextBlock.Centering;
 
 /**
@@ -40,48 +39,34 @@ import songscribe.layout.ScoreTextBlock.Centering;
 public enum TextBlockKind {
 
     UNDER_LYRICS(
-        Position.FLOW,
         SpaceAbove.UNDER_LYRICS,
         Centering.WHOLE_WIDTH,
         song -> songText(song, song.getUnderLyrics(), FontKey.LYRICS)
     ),
 
     BANGLA(
-        Position.FLOW,
         SpaceAbove.BANGLA,
         Centering.WHOLE_WIDTH,
         song -> songText(song, song.getBanglaLyrics(), FontKey.BANGLA)
     ),
 
     TRANSLATION(
-        Position.FLOW,
         SpaceAbove.TRANSLATION,
         Centering.WHOLE_WIDTH,
         TextBlockKind::translation
     ),
 
     FOOTNOTES(
-        Position.PINNED_TO_LAST_PAGE,
         SpaceAbove.FOOTNOTES,
         Centering.AT_MOST_TWO_THIRDS_OF_LINE,
         song -> songText(song, song.getFootnotes(), FontKey.FOOTNOTE)
-    ),
-
-    COPYRIGHT(
-        Position.PINNED_TO_LAST_PAGE,
-        SpaceAbove.COPYRIGHT,
-        Centering.WHOLE_WIDTH,
-        _ -> MeasuredText.of(Strings.SONG_COPYRIGHT_NOTICE.get(), PageFont.COPYRIGHT.font())
     );
 
-    public enum Position {
-
-        /** After the staves and the blocks before it. */
-        FLOW,
-
-        /** At the bottom of the last page, whatever space is above it. */
-        PINNED_TO_LAST_PAGE
-    }
+    /**
+     * The one kind that stands at the bottom of the last page, whatever space is above it. Every other
+     * kind follows the staves and the blocks before it.
+     */
+    public static final TextBlockKind PINNED_TO_LAST_PAGE = FOOTNOTES;
 
     private static final class SpaceAbove {
 
@@ -89,12 +74,9 @@ public enum TextBlockKind {
         private static final Ss BANGLA = new Ss(2.0);
         private static final Ss TRANSLATION = new Ss(2.0);
         private static final Ss FOOTNOTES = new Ss(5.0);
-        private static final Ss COPYRIGHT = new Ss(2.0);
     }
 
     private static final double HEADER_GAP_FONT_SIZE_DIVISOR = 4;
-
-    private final Position position;
 
     private final Ss spaceAbove;
 
@@ -102,15 +84,10 @@ public enum TextBlockKind {
 
     private final Function<Song, MeasuredText> measure;
 
-    TextBlockKind(Position position, Ss spaceAbove, Centering centering, Function<Song, MeasuredText> measure) {
-        this.position = position;
+    TextBlockKind(Ss spaceAbove, Centering centering, Function<Song, MeasuredText> measure) {
         this.spaceAbove = spaceAbove;
         this.centering = centering;
         this.measure = measure;
-    }
-
-    public Position position() {
-        return position;
     }
 
     /** @return {@code null} when the song has no text for this block, which then takes no space */

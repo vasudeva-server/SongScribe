@@ -29,7 +29,6 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Objects;
-import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
 import org.jspecify.annotations.Nullable;
@@ -45,6 +44,7 @@ import songscribe.dom.ViewPx;
 import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.ColumnDisplacement;
+import songscribe.layout.ContentFit;
 import songscribe.layout.HitRegionBuilder;
 import songscribe.layout.KeyEditTarget;
 import songscribe.layout.LayoutEngine;
@@ -92,6 +92,8 @@ public class LineComponent extends ScoreComponent
     }
 
     private @Nullable CommittedLayout committedLayout;
+
+    private ContentFit staffLineFit = ContentFit.FITS;
 
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
@@ -153,6 +155,21 @@ public class LineComponent extends ScoreComponent
         return playing;
     }
 
+    /**
+     * The fit of this line on the pages that are on the screen. Draw with this and never with the fit
+     * in {@link MainPanel#pages}, which lays out the lines.
+     */
+    ContentFit staffLineFit() {
+        return staffLineFit;
+    }
+
+    void setStaffLineFit(ContentFit staffLineFit) {
+        if (this.staffLineFit != staffLineFit) {
+            this.staffLineFit = staffLineFit;
+            repaint();
+        }
+    }
+
     public void invalidateLayout() {
         committedLayout = null;
         revalidate();
@@ -202,11 +219,13 @@ public class LineComponent extends ScoreComponent
      * synchronously would re-enter painting.
      */
     private void warnLineOverflows() {
-        if (!getScoreView().getDocument().claimOverflowWarning()) {
+        var scoreView = getScoreView();
+
+        if (!scoreView.getDocument().claimOverflowWarning()) {
             return;
         }
 
-        SwingUtilities.invokeLater(() -> OptionDialogs.showWarningMessage(
+        scoreView.deferredAlerts().show(() -> OptionDialogs.showWarningMessage(
             null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, LocalizedMessage.of(Strings.ALERT_LINES_DO_NOT_FIT)));
     }
 

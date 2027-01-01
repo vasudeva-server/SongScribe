@@ -70,10 +70,14 @@ class AnnotationPlacementTest extends UnitTest {
 
     @Test
     void testABelowStaffAnnotationPastTheEndOfTheStaffLiesBelowTheLyricBand() {
-        var last = syllable("ma", SyllableEnd.WORD_END);
-        var annotation = putBelowStaff(last, Annotation.Alignment.LEFT);
-        var line = LineLayouts.atOverfullWidth(
-            () -> songOfLines(List.of(syllable("na", SyllableEnd.WORD_END), last))).getLine(0);
+        var line = LineLayouts.overfullSong(
+            fillerCount -> songOfLines(LineLayouts.withFillersInFront(
+                List.of(syllable("ma", SyllableEnd.WORD_END)), fillerCount)), 0).getLine(0);
+        var last = LineLayouts.lastElementOf(line);
+        var annotation = new AnnotationAttachment(
+            Annotation.of(LONG_TEXT, Annotation.Alignment.LEFT, Direction.DOWN));
+        line.getSong().withModification(
+            () -> line.write(last, new ElementWrite.PutAttachment(annotation)));
 
         var result = LineLayouts.layOut(line);
 

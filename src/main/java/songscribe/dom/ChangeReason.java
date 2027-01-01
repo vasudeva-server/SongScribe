@@ -27,8 +27,9 @@ import songscribe.Strings;
  * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
  */
 public sealed interface ChangeReason
-    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.NotASongNumber, ChangeReason.OfDate,
-    ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
+    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.MarginTooSmall,
+    ChangeReason.NotASongNumber, ChangeReason.OfDate, ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason,
+    TupletValidator.Reason {
 
     /**
      * The text is plain, not markup.
@@ -69,14 +70,24 @@ public sealed interface ChangeReason
         HIDDEN_TEMPO_NO_DESCRIPTION(Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION),
         LEADING_BAR(Strings.REPORT_REASON_LEADING_BAR),
         LEADING_BAR_KEY(Strings.REPORT_REASON_LEADING_BAR_KEY),
+        /** For a file that states the width of its lines and no margins. */
+        LINE_TOO_SHORT(Strings.REPORT_REASON_LINE_TOO_SHORT),
+        /** For a file that states the width of its lines and no margins. */
+        LINE_TOO_WIDE_FOR_PAGE(Strings.REPORT_REASON_LINE_TOO_WIDE_FOR_PAGE),
         LYRICS_OF_NO_SCRIPT(Strings.REPORT_LYRICS_DETAIL),
         LYRIC_CHAIN_ACROSS_REPEAT(Strings.REPORT_LYRIC_CHAINS_DETAIL),
+        /** The top and the bottom margin that the file states are too large together. */
+        MARGINS_LEAVE_LOW_CONTENT(Strings.REPORT_REASON_MARGINS_LEAVE_LOW_CONTENT),
+        /** The left and the right margin that the file states are too large together. */
+        MARGINS_LEAVE_SHORT_LINE(Strings.REPORT_REASON_MARGINS_LEAVE_SHORT_LINE),
         MARK_FIRST_ELEMENT(Strings.REPORT_REASON_MARK_FIRST_ELEMENT),
         MELISMA_AT_SONG_END(Strings.REPORT_MELISMAS_SONG_END_DETAIL),
         MELISMA_NO_ROOM(Strings.REPORT_REASON_MELISMA_NO_ROOM),
         MELISMA_ON_GRACE_NOTE(Strings.REPORT_MELISMAS_DETAIL),
         METRONOME_MARK_INSIDE_TUPLET(Strings.REPORT_REASON_METRONOME_MARK_INSIDE_TUPLET),
         NO_SONG_TITLE(Strings.REPORT_REASON_SONG_TITLE),
+        /** The file states its margins incompletely or in contradiction. */
+        PAGE_MARGINS_UNUSABLE(Strings.REPORT_REASON_PAGE_MARGINS_UNUSABLE),
         PASTE_FRAGMENT_DROPPED(Strings.REPORT_REASON_PASTE_FRAGMENT_DROPPED),
         PASTE_STRADDLED(Strings.REPORT_REASON_PASTE_STRADDLED),
         REPEATS_JOINED(Strings.REPORT_REASON_REPEATS_JOINED),
@@ -118,6 +129,24 @@ public sealed interface ChangeReason
         @Override
         public String text() {
             return Strings.REPORT_REASON_HAIRPIN_ENDPOINT.format(verbKey.get());
+        }
+    }
+
+    /** The file states a margin that is below its least value. */
+    record MarginTooSmall(MarginName name) implements ChangeReason {
+
+        @Override
+        public String text() {
+            var key = switch (name) {
+                case TOP -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_TOP;
+                case BOTTOM -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_BOTTOM;
+                case LEFT -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_LEFT;
+                case RIGHT -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_RIGHT;
+                case INSIDE -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_INSIDE;
+                case OUTSIDE -> Strings.REPORT_REASON_MARGIN_TOO_SMALL_OUTSIDE;
+            };
+
+            return key.get();
         }
     }
 

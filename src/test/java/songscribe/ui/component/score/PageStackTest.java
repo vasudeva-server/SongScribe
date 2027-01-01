@@ -30,11 +30,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.layout.PageModel;
+import songscribe.dom.PageSetup;
+import songscribe.dom.PaperSize;
+import songscribe.font.FontKey;
+import songscribe.layout.PageFooter;
+import songscribe.layout.PageGeometry;
+import songscribe.layout.PageNumbering;
 import songscribe.ui.ViewScale;
 import songscribe.ui.ZoomStop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class PageStackTest extends UnitTest {
 
@@ -44,10 +50,19 @@ class PageStackTest extends UnitTest {
 
     private static final int MANY_PAGES = 7;
 
-    private record StackCase(PageModel.Size pageSize, ZoomStop zoomStop, int pageCount) {
+    /** Less than the height of a gap. */
+    private static final int OFF_PAPER = 5;
+
+    private static final double ROUNDING = 1e-6;
+
+    private record StackCase(PaperSize pageSize, ZoomStop zoomStop, int pageCount) {
 
         PageStack stack() {
-            return new PageStack(pageCount, pageSize, ViewScale.at(zoomStop.getPercent()));
+            var footer = PageFooter.withNumbersIn(FontKey.LYRICS.builtInFont().resolve());
+            var geometry = new PageGeometry(PageSetup.ofNewSong(pageSize), footer);
+            var footerRows = geometry.footerRows(PageNumbering.EVERY_SONG, pageCount);
+
+            return new PageStack(footerRows, geometry, ViewScale.at(zoomStop.getPercent()));
         }
 
         @Override
@@ -57,7 +72,7 @@ class PageStackTest extends UnitTest {
     }
 
     private static Stream<StackCase> stacks() {
-        return Stream.of(PageModel.Size.values()).flatMap(pageSize ->
+        return Stream.of(PaperSize.values()).flatMap(pageSize ->
             Stream.of(ZoomStop.values()).flatMap(zoomStop ->
                 Stream.of(ONE_PAGE, TWO_PAGES, MANY_PAGES)
                     .map(pageCount -> new StackCase(pageSize, zoomStop, pageCount))));
@@ -136,5 +151,33 @@ class PageStackTest extends UnitTest {
         }
 
         assertThat(stack.pageNearestTo(2 * height)).isEqualTo(testCase.pageCount() - 1);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("stacks")
+    void testAZoomKeepsAPointOnItsPlaceOnThePaperAndAPointOffThePaperAtItsDistance(StackCase testCase) {
+        var stack = testCase.stack();
+        var pages = pagesOf(stack);
+
+        for (var zoomStop : ZoomStop.values()) {
+            var zoomed = new StackCase(testCase.pageSize(), zoomStop, testCase.pageCount()).stack();
+            var ratio = zoomStop.getPercent().ratioTo(testCase.zoomStop().getPercent());
+
+            for (var i = 0; i < pages.size(); i++) {
+                var page = pages.get(i);
+                var zoomedTop = zoomed.pageBounds(i).y;
+                var center = centerOf(page);
+                var inGap = new Point(0, bottomOf(page) + OFF_PAPER);
+
+                var zoomedCenter = stack.placeIn(zoomed, center);
+
+                assertThat(zoomedCenter.getX()).isCloseTo(center.x * ratio, within(ROUNDING));
+                assertThat(zoomedCenter.getY()).isCloseTo(zoomedTop + (center.y - page.y) * ratio, within(ROUNDING));
+                assertThat(stack.placeIn(zoomed, inGap).getY())
+                    .isCloseTo(zoomedTop + page.height * ratio + OFF_PAPER, within(ROUNDING));
+            }
+
+            assertThat(stack.placeIn(zoomed, new Point(0, -OFF_PAPER)).getY()).isCloseTo(-OFF_PAPER, within(ROUNDING));
+        }
     }
 }

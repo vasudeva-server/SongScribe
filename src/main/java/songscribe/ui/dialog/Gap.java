@@ -43,11 +43,19 @@ enum Gap {
         this.verticalKey = verticalKey;
     }
 
+    int horizontalSize() {
+        return horizontalKey.get();
+    }
+
+    int verticalSize() {
+        return verticalKey.get();
+    }
+
     Component horizontal() {
-        return Box.createHorizontalStrut(horizontalKey.get());
+        return Box.createHorizontalStrut(horizontalSize());
     }
 
     Component vertical() {
-        return Box.createVerticalStrut(verticalKey.get());
+        return Box.createVerticalStrut(verticalSize());
     }
 }

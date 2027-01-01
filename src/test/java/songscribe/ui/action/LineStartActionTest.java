@@ -122,8 +122,10 @@ class LineStartActionTest extends UnitTest {
 
     @Test
     void testARefusalThatAnAlertExplainsDoesNotBeepAndChangesNothing() {
-        var notation = "*N=a N=b N=c N=d";
-        var line = LineLayouts.narrowestSongToFit(() -> LineStartNotation.song(notation), 0).getLine(0);
+        var line = LineLayouts.narrowestSongToFit(
+            fillerCount -> LineStartNotation.song("*N=a N=b N=c N=d" + LineLayouts.fillerNotation(fillerCount)),
+            0).getLine(0);
+        var notationBefore = LineStartNotation.notation(line);
         var noteThatNeedsABarline = 2;
         var action = actionWithSelection(coordinator -> coordinator.selectSingleElement(line, noteThatNeedsABarline));
 
@@ -132,7 +134,7 @@ class LineStartActionTest extends UnitTest {
             recordedBeep.assertCount(0);
         }
 
-        assertThat(LineStartNotation.notation(line)).isEqualTo(notation);
+        assertThat(LineStartNotation.notation(line)).isEqualTo(notationBefore);
     }
 
     private record DisabledCase(String description, BiConsumer<SelectionCoordinator, Line> select) {

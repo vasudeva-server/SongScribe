@@ -51,6 +51,8 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ObservableView;
+import songscribe.dom.ChangeReason;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
@@ -63,7 +65,6 @@ import songscribe.io.SongLoadResult;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.LyricMeasurement;
 import songscribe.layout.OpeningNoteOffsetLimits;
-import songscribe.layout.PageModel;
 import songscribe.layout.ScorePages;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
@@ -98,8 +99,8 @@ import songscribe.ui.edit.EntryState;
 import songscribe.ui.platform.mac.PinchGesture;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineHighlights;
-import songscribe.ui.renderer.PageNumberRenderer;
-import songscribe.ui.renderer.PrintableAreaRenderer;
+import songscribe.ui.renderer.PageFooterRenderer;
+import songscribe.ui.renderer.PageOutlineRenderer;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
 import songscribe.util.GraphicsState;
@@ -234,14 +235,19 @@ public final class ScoreView extends JComponent {
 
         // Not stored: the bus holds it strongly, and nothing else calls it.
         new ScoreViewRefresh(this, selectionCoordinator, messageCenter);
-        bindings.onNotify(Prefs.property(PrefsKey.PAGE_SIZE), this::relayoutPage);
-        bindings.bind(mainPanel::setCopyrightVisible, Prefs.property(PrefsKey.SHOW_COPYRIGHT));
-        bindings.onNotify(Prefs.property(PrefsKey.SHOW_PRINTABLE_AREA), this::repaint);
-        bindings.onNotify(Prefs.property(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS), this::repaint);
+        bindings.onNotify(Prefs.property(PrefsKey.SHOW_COPYRIGHT), this::repaint);
+        bindings.onNotify(Prefs.property(PrefsKey.SHOW_MARGINS), this::repaint);
+        bindings.onNotify(Prefs.property(PrefsKey.ALWAYS_SHOW_PAGE_NUMBERS), this::pageNumberingDidChange);
 
         messageCenter.addProcessListener(this);
 
         showDocument();
+    }
+
+    private void pageNumberingDidChange() {
+        // The footer rows belong to the shown pages, which only a layout replaces.
+        mainPanel.revalidate();
+        repaint();
     }
 
     public PlaybackController playback() {
@@ -283,26 +289,28 @@ public final class ScoreView extends JComponent {
     /**
      * @return whether the file became the open document
      * @effects on {@code false}, one alert has told the user why the file was not opened, and the
-     *     document that was open is the open document still, unmodified. A song whose line does not
-     *     fit every page size ({@link PageModel#fitsEveryPageSize}) is not opened.
+     *     document that was open is the open document still, unmodified
+     * @effects when the page margins that the file states are incomplete or contradictory, an alert tells
+     *     the user that the default margins are used. It shows after this method returns, with the song
+     *     open.
      * @effects a song read from a format that a save does not write becomes a document with no
      *     file, so a save asks for a new one; a song read from the save format becomes a document
      *     whose file is the one it was read from
      */
     public boolean openFile(File file) {
         return switch (SongFileLoader.load(
-            file, PageModel.getSize().defaultLineWidth(), new OpeningNoteOffsetLimits())) {
+            file, Prefs.get(PrefsKey.PAGE_SIZE), new OpeningNoteOffsetLimits())) {
             case SongLoadResult.Success(var loaded, var format) -> {
-                var lineWidth = loaded.lineWidth().width();
-
-                if (!PageModel.fitsEveryPageSize(lineWidth)) {
-                    LOG.error("Refused to open {}: line width {} does not fit the page", file.getName(), lineWidth);
-                    yield refuse(LocalizedMessage.of(Strings.ERROR_LINE_WIDTH_TOO_LARGE));
-                }
-
                 setDocument(new SongDocument(loaded, format.isSaveFormat() ? file : null, messageCenter));
 
                 LOG.info("Song loaded: {}", file.getName());
+
+                if (hasUnusableMargins(loaded.report())) {
+                    LOG.warn("The page margins in {} are incomplete or contradictory", file.getName());
+                    deferredAlerts().show(() -> OptionDialogs.showWarningMessage(
+                        null, Strings.ALERT_TITLE_PAGE_MARGINS, LocalizedMessage.of(Strings.ALERT_PAGE_MARGINS_UNUSABLE)));
+                }
+
                 yield true;
             }
             case SongLoadResult.NewerVersion e -> {
@@ -370,6 +378,11 @@ public final class ScoreView extends JComponent {
         refuse(message);
     }
 
+    private static boolean hasUnusableMargins(ChangeReport report) {
+        return report.changes().stream()
+            .anyMatch(change -> change.reason() == ChangeReason.General.PAGE_MARGINS_UNUSABLE);
+    }
+
     private static boolean refuse(LocalizedMessage message) {
         OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_FILE_ERROR, message);
         return false;
@@ -383,7 +396,7 @@ public final class ScoreView extends JComponent {
         return noteDragHandler;
     }
 
-    DeferredAlerts deferredAlerts() {
+    public DeferredAlerts deferredAlerts() {
         return deferredAlerts;
     }
 
@@ -425,6 +438,10 @@ public final class ScoreView extends JComponent {
 
         var graphics2d = (Graphics2D) g;
         var pageStack = mainPanel.shownPageStack();
+        var geometry = pageStack.geometry();
+        var copyrightLine = Prefs.get(PrefsKey.SHOW_COPYRIGHT)
+            ? PageFooterRenderer.CopyrightLine.SHOWN
+            : PageFooterRenderer.CopyrightLine.HIDDEN;
         RenderingQuality.apply(graphics2d);
 
         for (var i = 0; i < pageStack.pageCount(); i++) {
@@ -439,13 +456,17 @@ public final class ScoreView extends JComponent {
                 graphics2d.fillRect(page.x, page.y, page.width, page.height);
             }
 
-            if (Prefs.get(PrefsKey.SHOW_PRINTABLE_AREA)) {
-                PrintableAreaRenderer.render(page, graphics2d, viewScale);
+            if (Prefs.get(PrefsKey.SHOW_MARGINS)) {
+                var outlines = List.of(
+                    new PageOutlineRenderer.Outline(
+                        geometry.printableArea(), FlatLafKey.SCORE_PRINTABLE_AREA_COLOR.get()),
+                    new PageOutlineRenderer.Outline(
+                        geometry.contentArea(i), FlatLafKey.SCORE_PAGE_MARGINS_COLOR.get()));
+                outlines.forEach(outline -> PageOutlineRenderer.render(outline, page, graphics2d, viewScale));
             }
 
-            if (PageModel.getPageNumbering().isShownOn(i)) {
-                PageNumberRenderer.render(i, page, graphics2d, viewScale);
-            }
+            var footer = new PageFooterRenderer.Footer(pageStack.footerRowOn(i), copyrightLine);
+            PageFooterRenderer.render(footer, page, graphics2d, viewScale);
         }
     }
 
@@ -748,11 +769,6 @@ public final class ScoreView extends JComponent {
         messageCenter.post(new ModeDidChangeNotification(newMode));
     }
 
-    /**
-     * Until it runs, the pages on the screen keep the state of the song, page size and zoom it last
-     * ran for. Does not mutate the song's stored line width, so a pure view change such as zoom
-     * never records a document mutation or undo entry.
-     */
     private void relayoutPage() {
         // A new line width moves the lines and can leave the size of the main panel as it was, and
         // Swing then lays out the panel only when it is invalid.
@@ -831,14 +847,19 @@ public final class ScoreView extends JComponent {
         );
     }
 
-    /** The top of the page goes to the top of the viewport, as far as the end of the score permits. */
+    /**
+     * The top of the gap above the page goes to the top of the viewport, as far as the end of the score
+     * permits. For the first page, the view goes to the start of the score.
+     */
     void scrollToPage(int pageIndex) {
         var viewport = scrollPane.getViewport();
-        var pageTop = mainPanel.shownPageStack().pageBounds(pageIndex).y;
-        var y = SwingUtilities.convertPoint(this, 0, pageTop, viewport.getView()).y;
+        var pageStack = mainPanel.shownPageStack();
+        var gapTop = pageStack.pageBounds(pageIndex).y - pageStack.gap();
+        var y = SwingUtilities.convertPoint(this, 0, gapTop, viewport.getView()).y;
 
+        // The space above the first page is less than a gap, so its Y is negative.
         viewport.setViewPosition(
-            new Point(viewport.getViewPosition().x, Math.min(y, scrollRange(viewport).height))
+            new Point(viewport.getViewPosition().x, Math.clamp(y, 0, scrollRange(viewport).height))
         );
     }
 
@@ -926,12 +947,13 @@ public final class ScoreView extends JComponent {
         var anchor = pointer == null
             ? ZoomAnchor.withoutPointer(viewportInScore)
             : ZoomAnchor.atPointer(pointer, viewportInScore);
-        var zoomRatio = newPercent.ratioTo(viewScale.getZoomPercent());
+        var oldPageStack = mainPanel.shownPageStack();
 
         applyZoomPercentAndRelayout(newPercent);
 
+        var zoomedPoint = oldPageStack.placeIn(mainPanel.shownPageStack(), anchor.scorePoint());
         var scoreOrigin = SwingUtilities.convertPoint(this, 0, 0, viewport.getView());
-        viewport.setViewPosition(anchor.scrollPositionAfterZoom(zoomRatio, scoreOrigin, scrollRange(viewport)));
+        viewport.setViewPosition(anchor.scrollPositionAfterZoom(zoomedPoint, scoreOrigin, scrollRange(viewport)));
     }
 
     /**

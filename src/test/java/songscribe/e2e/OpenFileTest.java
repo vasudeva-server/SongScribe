@@ -71,17 +71,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that was open, and several files open in the order of the requests.
  * <p>
  * The save format clause of the contract of {@link songscribe.ui.component.ScoreView#openFile}
- * decides which file an opened song saves to. That one alert explains a refusal and the open song
- * stays unmodified, and that a line wider than every page is refused, come from the same contract.
+ * decides which file an opened song saves to. The promise that one alert explains a refusal and
+ * the open song stays unmodified comes from the same contract.
  * The warning about a line that is too long shows one time for a song: that promise comes from
  * {@link songscribe.ui.component.SongDocument#claimOverflowWarning}.
  */
 class OpenFileTest extends E2ETest {
-
-    private static final String PAGE_WIDTH_ELEMENT = "<page-width>[^<]*</page-width>";
-
-    /** A line far wider than any page, stated in tenths of a staff space. */
-    private static final String WIDER_THAN_THE_PAGE_ELEMENT = "<page-width>100000.00</page-width>";
 
     /** Distinct from every fixture name, so that only this test's item matches. */
     private static final String RECENT_FILE_NAME = "recently-opened";
@@ -207,22 +202,6 @@ class OpenFileTest extends E2ETest {
 
         assertThat(openRefusedKeepingTheOpenSong(foreignFile.toFile())).as("the alert names no program")
             .isEqualTo(Strings.ALERT_MUSICXML_FOREIGN.format(Strings.ALERT_MUSICXML_FOREIGN_OTHER.get()));
-    }
-
-    @Test
-    void testAFileWiderThanThePageShowsTheLineWidthAlertAndTheOpenSongStays(@TempDir Path directory)
-        throws IOException, URISyntaxException {
-        score.newSong(directory.resolve("open.musicxml").toFile());
-
-        var wideFile = directory.resolve("wide.musicxml");
-        var document = Files.readString(fixtureFile(SongFixture.THREE_NOTES));
-        var wideDocument = document.replaceAll(PAGE_WIDTH_ELEMENT, WIDER_THAN_THE_PAGE_ELEMENT);
-
-        assertThat(wideDocument).as("the fixture states a page width").isNotEqualTo(document);
-        Files.writeString(wideFile, wideDocument);
-
-        assertThat(openRefusedKeepingTheOpenSong(wideFile.toFile())).as("the alert says the line is too wide")
-            .isEqualTo(Strings.ERROR_LINE_WIDTH_TOO_LARGE.get());
     }
 
     @Test

@@ -38,7 +38,7 @@ import javax.swing.SwingUtilities;
  *
  * <p>EDT only.
  */
-final class DeferredAlerts {
+public final class DeferredAlerts {
 
     private final ScoreView score;
     private final Deque<Runnable> waiting = new ArrayDeque<>();
@@ -52,7 +52,7 @@ final class DeferredAlerts {
     /**
      * @param alert shows one modal alert, after the current event at the earliest
      */
-    void show(Runnable alert) {
+    public void show(Runnable alert) {
         waiting.add(alert);
         SwingUtilities.invokeLater(this::showWaiting);
     }

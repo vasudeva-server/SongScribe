@@ -35,8 +35,11 @@ import org.audiveris.proxymusic.Credit;
 import org.audiveris.proxymusic.Encoding;
 import org.audiveris.proxymusic.FontStyle;
 import org.audiveris.proxymusic.FontWeight;
+import org.audiveris.proxymusic.MarginType;
 import org.audiveris.proxymusic.Miscellaneous;
 import org.audiveris.proxymusic.ObjectFactory;
+import org.audiveris.proxymusic.PageLayout;
+import org.audiveris.proxymusic.PageMargins;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.TypedText;
@@ -45,6 +48,8 @@ import org.audiveris.proxymusic.YesNo;
 import songscribe.dom.CreditedName;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LineRest;
+import songscribe.dom.MarginMirroring;
+import songscribe.dom.PageSetup;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -68,9 +73,8 @@ final class HeaderBuilder {
     private static final BigDecimal SCALING_TENTHS = new BigDecimal("40");
     private static final BigDecimal SCALING_MILLIMETERS = BigDecimal.valueOf(DocumentScale.STAFF_SPACE_MILLIMETERS)
         .multiply(SCALING_TENTHS)
-        .divide(BigDecimal.valueOf(MusicXmlUnits.TENTHS_PER_STAFF_SPACE))
+        .divide(MusicXmlUnits.EXACT_TENTHS_PER_STAFF_SPACE)
         .stripTrailingZeros();
-    private static final BigDecimal PAGE_HEIGHT_TENTHS = new BigDecimal("1596");
 
     private static final String LYRIC_LANGUAGE_DEFAULT = "en";
 
@@ -197,7 +201,7 @@ final class HeaderBuilder {
         fields.put(MiscellaneousField.MUSIC_SOURCE, MusicSourceMapping.toMusicXml(music.source()));
 
         if (attribution.unofficialTranslation()) {
-            fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");
+            fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, MiscellaneousField.TRUE);
         }
 
         var fonts = song.getFonts();
@@ -219,6 +223,10 @@ final class HeaderBuilder {
 
         if (!lineRest.equals(LineRest.DEFAULT)) {
             fields.put(MiscellaneousField.DEFAULT_REST_LENGTH, String.valueOf(lineRest.valueSs()));
+        }
+
+        if (song.getPageSetup().mirroring() == MarginMirroring.FIRST_PAGE_LEFT) {
+            fields.put(MiscellaneousField.VERSO_FIRST, MiscellaneousField.TRUE);
         }
 
         var miscellaneous = factory.createMiscellaneous();
@@ -245,10 +253,7 @@ final class HeaderBuilder {
         scaling.setTenths(SCALING_TENTHS);
         defaults.setScaling(scaling);
 
-        var pageLayout = factory.createPageLayout();
-        pageLayout.setPageHeight(PAGE_HEIGHT_TENTHS);
-        pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs()));
-        defaults.setPageLayout(pageLayout);
+        defaults.setPageLayout(buildPageLayout(factory, song.getPageSetup()));
 
         var staffLayout = factory.createStaffLayout();
         staffLayout.setStaffDistance(STAFF_DISTANCE_TENTHS);
@@ -276,6 +281,42 @@ final class HeaderBuilder {
         defaults.getLyricLanguage().add(lyricLanguage);
 
         scorePartwise.setDefaults(defaults);
+    }
+
+    private static PageLayout buildPageLayout(ObjectFactory factory, PageSetup pageSetup) {
+        var paper = pageSetup.paper();
+        var pageLayout = factory.createPageLayout();
+        pageLayout.setPageHeight(MusicXmlUnits.ssAsExactTenths(paper.height()));
+        pageLayout.setPageWidth(MusicXmlUnits.ssAsExactTenths(paper.width()));
+
+        var margins = pageLayout.getPageMargins();
+
+        switch (pageSetup.mirroring()) {
+            case NONE -> margins.add(newPageMargins(factory, pageSetup, MarginType.BOTH, 0));
+            case FIRST_PAGE_RIGHT, FIRST_PAGE_LEFT -> {
+                // The type names the page number, which is one more than the page index.
+                margins.add(newPageMargins(factory, pageSetup, MarginType.ODD, 0));
+                margins.add(newPageMargins(factory, pageSetup, MarginType.EVEN, 1));
+            }
+        }
+
+        return pageLayout;
+    }
+
+    /**
+     * @param pageIndex one of the pages that {@code type} names, counted from 0
+     */
+    private static PageMargins newPageMargins(
+        ObjectFactory factory, PageSetup pageSetup, MarginType type, int pageIndex) {
+        var margins = pageSetup.marginsOn(pageIndex);
+        var pageMargins = factory.createPageMargins();
+        pageMargins.setType(type);
+        pageMargins.setLeftMargin(MusicXmlUnits.ssAsExactTenths(margins.left()));
+        pageMargins.setRightMargin(MusicXmlUnits.ssAsExactTenths(margins.right()));
+        pageMargins.setTopMargin(MusicXmlUnits.ssAsExactTenths(margins.top()));
+        pageMargins.setBottomMargin(MusicXmlUnits.ssAsExactTenths(margins.bottom()));
+
+        return pageMargins;
     }
 
     static void buildCredits(BuildContext context, ScorePartwise scorePartwise, HeaderText headerText) {

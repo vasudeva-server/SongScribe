@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -216,7 +217,7 @@ class HorizontalNudgesTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("brokenTieCases")
     void testANoteMovedFarTowardTheLineBreakLeavesItsTieTheMinimumWidth(BrokenTieCase testCase) {
-        var song = songWithBrokenTie(testCase.nudges(), NEXT_KEY);
+        var song = songWithBrokenTie(testCase.nudges(), NEXT_KEY, 0);
 
         var result = LineLayouts.layOut(song.getLine(testCase.lineIndex()));
 
@@ -232,9 +233,9 @@ class HorizontalNudgesTest extends UnitTest {
         var nudged = layOutOverfullLineWithBrokenTie(BROKEN_TIE_NUDGE_SS, NEXT_KEY);
 
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
-        assertThat(firstColumnXSs(nudged))
+        assertThat(lastColumnXSs(nudged))
             .as("the note")
-            .isCloseTo(firstColumnXSs(spaced) + BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
+            .isCloseTo(lastColumnXSs(spaced) + BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
         assertThat(onlyTieWidthSs(nudged))
             .as("the width of the tie")
             .isGreaterThanOrEqualTo(TieLayout.MIN_HALF_WIDTH_SS);
@@ -247,7 +248,7 @@ class HorizontalNudgesTest extends UnitTest {
 
         assertThat(nudged.cautionaryPlacement()).as("the cautionary").isNull();
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
-        assertThat(firstColumnXSs(nudged)).as("the note").isEqualTo(firstColumnXSs(spaced));
+        assertThat(lastColumnXSs(nudged)).as("the note").isEqualTo(lastColumnXSs(spaced));
     }
 
     private static NoteElement heldSyllable() {
@@ -267,6 +268,19 @@ class HorizontalNudgesTest extends UnitTest {
         Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
 
         return LineLayouts.layOut(songOfLines(moved(elements, nudgesSs)).getLine(0));
+    }
+
+    /** As {@link #layOutMoved}, with so many fillers at the end of the line that it overflows. */
+    private static LayoutResult layOutMovedOnAnOverfullLine(
+        Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
+
+        return layOutOverfull(
+            fillerCount -> songOfLines(LineLayouts.withFillersBehind(moved(elements, nudgesSs), fillerCount)));
+    }
+
+    /** The first line of the song that {@code songWithFillers} builds, with so many fillers that it overflows. */
+    private static LayoutResult layOutOverfull(IntFunction<Song> songWithFillers) {
+        return LineLayouts.layOut(LineLayouts.overfullSong(songWithFillers, 0).getLine(0));
     }
 
     private static List<StaffElement> moved(Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
@@ -446,7 +460,7 @@ class HorizontalNudgesTest extends UnitTest {
 
         /** On a line that overflows, every gap is at the least length that spacing allows. */
         double leastPairDistanceSs() {
-            var overfull = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, Map.of()));
+            var overfull = layOutMovedOnAnOverfullLine(elements, Map.of());
 
             assertThat(overfull.overflowsStaffWidth()).as("the line overflows").isTrue();
 
@@ -483,7 +497,7 @@ class HorizontalNudgesTest extends UnitTest {
 
     @Test
     void testANoteMovedFarTowardTheEndOfItsLineLeavesItsMelismaTheMinimumLength() {
-        var nudged = layOutMelismaIntoNextLine(CROSSING_NUDGE_SS, FIRST_KEY);
+        var nudged = LineLayouts.layOut(songWithMelismaIntoNextLine(CROSSING_NUDGE_SS, FIRST_KEY, 0).getLine(0));
 
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isFalse();
         assertThat(onlyMelismaLengthSs(nudged))
@@ -492,28 +506,29 @@ class HorizontalNudgesTest extends UnitTest {
 
     @Test
     void testANoteWhoseMelismaRunsToABarLineThatMovesWithItMovesAllItsOffset() {
-        var spaced = LineLayouts.atOverfullWidth(() -> layOutMelismaIntoNextLine(0.0, NEXT_KEY));
-        var nudged = LineLayouts.atOverfullWidth(() -> layOutMelismaIntoNextLine(BROKEN_TIE_NUDGE_SS, NEXT_KEY));
+        var spaced = layOutOverfull(fillerCount -> songWithMelismaIntoNextLine(0.0, NEXT_KEY, fillerCount));
+        var nudged = layOutOverfull(
+            fillerCount -> songWithMelismaIntoNextLine(BROKEN_TIE_NUDGE_SS, NEXT_KEY, fillerCount));
 
         assertThat(nudged.overflowsStaffWidth()).as("the line overflows").isTrue();
-        assertThat(movedSs(spaced, nudged, 0)).isCloseTo(BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
+        assertThat(lastColumnXSs(nudged) - lastColumnXSs(spaced))
+            .isCloseTo(BROKEN_TIE_NUDGE_SS, within(TOLERANCE_SS));
         assertThat(onlyMelismaLengthSs(nudged))
             .isGreaterThanOrEqualTo(LyricMetrics.MIN_MELISMA_LENGTH_SS - TOLERANCE_SS);
     }
 
-    /** The first of two lines, whose one syllable starts a melisma that ends on the second. */
-    private static LayoutResult layOutMelismaIntoNextLine(double nudgeSs, Key secondLineKey) {
-        var song = buildSong(
+    /** Two lines: the last note of the first starts a melisma that ends on the second. Fillers stand before it. */
+    private static Song songWithMelismaIntoNextLine(double nudgeSs, Key secondLineKey, int fillerCount) {
+        return buildSong(
             line -> {
                 line.line().setKey(FIRST_KEY);
+                LineLayouts.fillers(fillerCount).forEach(line::append);
                 line.append(movedSideways(heldSyllable(), nudgeSs));
             },
             line -> {
                 line.line().setKey(secondLineKey);
                 line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
             });
-
-        return LineLayouts.layOut(song.getLine(0));
     }
 
     @Test
@@ -545,8 +560,8 @@ class HorizontalNudgesTest extends UnitTest {
         Supplier<List<StaffElement>> elements = () -> List.of(
             syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.MELISMA),
             syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.WORD_END));
-        var spaced = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, Map.of()));
-        var nudged = LineLayouts.atOverfullWidth(() -> layOutMoved(elements, testCase.nudgesSs()));
+        var spaced = layOutMovedOnAnOverfullLine(elements, Map.of());
+        var nudged = layOutMovedOnAnOverfullLine(elements, testCase.nudgesSs());
 
         assertThat(onlyMelismaLengthSs(spaced))
             .as("the fixture reaches the case only if spacing leaves less than the minimum")
@@ -725,13 +740,12 @@ class HorizontalNudgesTest extends UnitTest {
                 pairNudgeCases().map(nudge -> Arguments.of(notes, pitches, nudge))));
     }
 
-    private static LayoutResult layOutGlissando(
-        GlissandoNotes notes, GlissandoPitches pitches, Map<Integer, Double> nudgesSs) {
-
-        var song = songOfLines(moved(() -> notes.make(pitches), nudgesSs));
+    /** One line: {@code joinedNotes}, which {@code notes} made, then the fillers. */
+    private static Song songWithGlissando(GlissandoNotes notes, List<StaffElement> joinedNotes, int fillerCount) {
+        var song = songOfLines(LineLayouts.withFillersBehind(joinedNotes, fillerCount));
         notes.join(song);
 
-        return LineLayouts.layOut(song.getLine(0));
+        return song;
     }
 
     @ParameterizedTest(name = "{0} {1}: {2}")
@@ -739,9 +753,11 @@ class HorizontalNudgesTest extends UnitTest {
     void testTwoNotesOfAGlissandoMovedTowardEachOtherStopAtTheLeastDistanceWithItsWavesDrawn(
         GlissandoNotes notes, GlissandoPitches pitches, PairNudgeCase nudge) {
 
-        var nudged = atLineRest(
-            new LineRest(ROOMY_REST_SS), () -> layOutGlissando(notes, pitches, nudge.nudgesSs()));
-        var overfull = LineLayouts.atOverfullWidth(() -> layOutGlissando(notes, pitches, Map.of()));
+        var nudgedNotes = moved(() -> notes.make(pitches), nudge.nudgesSs());
+        var nudged = LineLayouts.layOut(atLineRest(
+            new LineRest(ROOMY_REST_SS), () -> songWithGlissando(notes, nudgedNotes, 0)).getLine(0));
+        var overfull = layOutOverfull(
+            fillerCount -> songWithGlissando(notes, notes.make(pitches), fillerCount));
 
         assertThat(overfull.overflowsStaffWidth()).as("the line overflows").isTrue();
         assertThat(distanceAfterSs(nudged, 0))
@@ -761,8 +777,8 @@ class HorizontalNudgesTest extends UnitTest {
             WaveRow.of(SlideLayout.Glissando.MIN_WAVES_WHEN_SPACED).lengthSs() - TOLERANCE_SS);
     }
 
-    private static double firstColumnXSs(LayoutResult layout) {
-        return layout.lineColumns().columns().getFirst().getXSs();
+    private static double lastColumnXSs(LayoutResult layout) {
+        return layout.lineColumns().columns().getLast().getXSs();
     }
 
     private static double onlyTieWidthSs(LayoutResult layout) {
@@ -777,22 +793,22 @@ class HorizontalNudgesTest extends UnitTest {
 
     private static LayoutResult layOutOverfullLineWithBrokenTie(double nudgeSs, Key secondLineKey) {
         var nudges = new BrokenTieNudges(nudgeSs, 0.0);
-        var song = atLineRest(
-            new LineRest(LineRest.MIN_SS),
-            () -> LineLayouts.atOverfullWidth(() -> songWithBrokenTie(nudges, secondLineKey)));
 
-        return LineLayouts.layOut(song.getLine(0));
+        return atLineRest(
+            new LineRest(LineRest.MIN_SS),
+            () -> layOutOverfull(fillerCount -> songWithBrokenTie(nudges, secondLineKey, fillerCount)));
     }
 
     /**
-     * Two lines of one note each, the first line in {@link #FIRST_KEY}, with the first note tied to the
-     * second.
+     * Two lines, the first in {@link #FIRST_KEY}, with the last note of the first line tied to the one note of
+     * the second. The fillers stand in front of the tied note.
      */
-    private static Song songWithBrokenTie(BrokenTieNudges nudges, Key secondLineKey) {
+    private static Song songWithBrokenTie(BrokenTieNudges nudges, Key secondLineKey, int fillerCount) {
         var anchor = movedSideways(note(TIED_STAFF_POSITION), nudges.anchorSs());
         var song = buildSong(
             line -> {
                 line.line().setKey(FIRST_KEY);
+                LineLayouts.fillers(fillerCount).forEach(line::append);
                 line.append(anchor);
             },
             line -> {

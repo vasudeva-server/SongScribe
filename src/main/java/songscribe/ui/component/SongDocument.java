@@ -27,18 +27,19 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ChangeReport;
-import songscribe.dom.LineWidth;
+import songscribe.dom.PageSetup;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongLoad;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
 import songscribe.io.SongFormat;
-import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.DocumentWasSavedNotification;
+import songscribe.prefs.Prefs;
+import songscribe.prefs.PrefsKey;
 import songscribe.undo.UndoHistory;
 
 /**
@@ -76,16 +77,16 @@ public final class SongDocument {
         linter = new Linter(song);
     }
 
-    private SongDocument(LineWidth lineWidth, MessageCenter messageCenter) {
+    private SongDocument(PageSetup pageSetup, MessageCenter messageCenter) {
         loadReport = ChangeReport.EMPTY;
         file = null;
         undoHistory = new UndoHistory(loadReport, messageCenter);
-        song = new Song(lineWidth, undoHistory);
+        song = new Song(pageSetup, undoHistory);
         linter = new Linter(song);
     }
 
     public static SongDocument blank(MessageCenter messageCenter) {
-        return new SongDocument(PageModel.getSize().defaultLineWidth(), messageCenter);
+        return new SongDocument(PageSetup.ofNewSong(Prefs.get(PrefsKey.PAGE_SIZE)), messageCenter);
     }
 
     public Song getSong() {

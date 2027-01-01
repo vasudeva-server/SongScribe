@@ -55,7 +55,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).
 - **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PastePlacement`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
 - **Line layout** — `LayoutEngine`, `LayoutResult`, the geometry of a note or a bracket, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md).
-- **Pagination and printing** — `ScorePages`, `Paginator`, the text above and below the staves, page numbers, the copyright line, the page indicator, or printing: [Pagination and Printing](guides/subsystems/pagination.md).
+- **Pagination and printing** — `ScorePages`, `Paginator`, the text above and below the staves, page numbers, the copyright line, the page setup, the margins, `PaperSize`, the page indicator, or printing: [Pagination and Printing](guides/subsystems/pagination.md).
 - **Horizontal spacing** — columns, springs, `HorizontalSpacingCalculator`, or whether an edit fits on a line: [Horizontal Spacing](guides/subsystems/horizontal-spacing.md) and [Horizontal Spacing concepts](guides/concepts/horizontal-spacing.md).
 - **Vertical stacking** — `StaffExtents`, the stackers, or where a mark goes above or below the staff: [Vertical Stacking](guides/subsystems/vertical-stacking.md) and [Vertical Stacking concepts](guides/concepts/vertical-stacking.md).
 - **Ties** — `Tie`, `BezierBow`, `TieLoadPass`, `TieRule`, where a tie is drawn, or when a tie is kept or removed: [Ties](guides/subsystems/ties.md).

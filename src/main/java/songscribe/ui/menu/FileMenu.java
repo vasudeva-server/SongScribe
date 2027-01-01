@@ -54,6 +54,7 @@ final class FileMenu extends JMenu {
 
         addSeparator();
 
+        add(actions.pageSetupAction);
         add(actions.printAction);
 
         if (!SystemInfo.isMacOS) {

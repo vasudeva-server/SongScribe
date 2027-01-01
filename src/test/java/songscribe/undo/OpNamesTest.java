@@ -58,6 +58,7 @@ import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.MutationBatch;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -285,6 +286,10 @@ class OpNamesTest extends UnitTest {
                 return new TempoChange(tempo, tempo);
             }),
             new Representative("the footnotes changed", Rank.PROPERTY, _ -> new FootnotesChange("", "")),
+            new Representative("the page setup changed", Rank.PROPERTY, line -> {
+                var pageSetup = line.getSong().getPageSetup();
+                return new PageSetupChange(pageSetup, pageSetup);
+            }),
             new Representative("the row height changed", Rank.PROPERTY,
                 _ -> new RowHeightAdjustmentChange(new Ss(0), new Ss(1))),
             new Representative("the lyrics changed", Rank.PROPERTY,

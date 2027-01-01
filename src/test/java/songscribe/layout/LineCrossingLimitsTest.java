@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricNotes.UnsungFollower;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -48,7 +47,6 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
@@ -77,8 +75,6 @@ class LineCrossingLimitsTest extends UnitTest {
 
     private static final Key NEXT_KEY = Key.TWO_SHARPS;
 
-    private static final double NARROWEST_LINE_WIDTH_SS = 1.0;
-    private static final double WIDEST_LINE_WIDTH_SS = 60.0;
     private static final double LINE_WIDTH_STEP_SS = 0.1;
 
     /** Far more than any rounding, so that the last element is plainly short of the staff end. */
@@ -143,11 +139,13 @@ class LineCrossingLimitsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("crossingCases")
     void testEveryMarkIntoTheNextLineStopsAtTheBarLineBeforeACautionary(CrossingCase testCase) {
-        var lineWidthsSs = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS, LINE_WIDTH_STEP_SS).toArray();
+        var fillerCount = LineLayouts.fewestFillers(
+            count -> layOut(songWithCrossingMarks(testCase, count).getLine(0)).overflowsStaffWidth());
+        var lineWidthsSs = LineLayouts.legalLineWidths(LINE_WIDTH_STEP_SS).toArray();
         var fittingWidthsSs = new ArrayList<Double>();
 
         for (var lineWidthSs : lineWidthsSs) {
-            var song = atLineWidth(lineWidthSs, () -> songWithCrossingMarks(testCase));
+            var song = atLineWidth(lineWidthSs, () -> songWithCrossingMarks(testCase, fillerCount));
             var layout = layOut(song.getLine(0));
 
             if (!layout.overflowsStaffWidth()) {
@@ -196,7 +194,7 @@ class LineCrossingLimitsTest extends UnitTest {
             },
             line -> line.append(withLyric(
                 note(STAFF_POSITION), Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END))));
-        tieAcrossTheLineBreak(song);
+        tieAcrossTheLineBreak(song, 0);
 
         var layout = layOut(song.getLine(1), LyricLayoutBuilder.EnteringMark.EXTENDER);
         var entryXSs = layout.staffHeader().rightEdgeXSs() + LineCrossingLimits.HEADER_GAP_SS;
@@ -294,13 +292,17 @@ class LineCrossingLimitsTest extends UnitTest {
         };
     }
 
-    /** The elements of {@code testCase} with a long syllable, in front of a second line in another key. */
-    private static Song songWithCrossingMarks(CrossingCase testCase) {
+    /**
+     * The fillers and the elements of {@code testCase} with a long syllable, in front of a second line in
+     * another key.
+     */
+    private static Song songWithCrossingMarks(CrossingCase testCase, int fillerCount) {
         var syllable = new Lyric.Syllable(text(LONG_SYLLABLE), testCase.syllableEnd());
         var song = buildSong(
             line -> {
                 line.line().setKey(Key.NO_ACCIDENTALS);
-                testCase.lastElements().newElements(syllable).forEach(line::append);
+                LineLayouts.withFillersInFront(testCase.lastElements().newElements(syllable), fillerCount)
+                    .forEach(line::append);
 
                 if (testCase.lineEnd() == LineEnd.BAR_LINE) {
                     line.append(singleBarline());
@@ -312,16 +314,16 @@ class LineCrossingLimitsTest extends UnitTest {
             });
 
         if (testCase.hasTie()) {
-            tieAcrossTheLineBreak(song);
+            tieAcrossTheLineBreak(song, fillerCount);
         }
 
         return song;
     }
 
-    /** Ties the first note of the first line, which no other note follows there. */
-    private static void tieAcrossTheLineBreak(Song song) {
+    /** @param noteIndex of a note of the first line that no other note follows there */
+    private static void tieAcrossTheLineBreak(Song song, int noteIndex) {
         var line = song.getLine(0);
 
-        song.withModification(() -> line.addTie((NoteElement) line.getElement(0)));
+        song.withModification(() -> line.addTie(line.noteAt(noteIndex)));
     }
 }

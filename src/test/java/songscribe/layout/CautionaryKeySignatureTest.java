@@ -42,13 +42,13 @@ import songscribe.engraving.LyricMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.NullGuards.assertNonNull;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.layout.LineLayouts.atOverfullWidth;
 import static songscribe.layout.LineLayouts.layOut;
 import static songscribe.layout.LineLayouts.narrowestSongToFit;
-import static songscribe.NullGuards.assertNonNull;
+import static songscribe.layout.LineLayouts.overfullSong;
 
 /**
  * The geometry {@link CautionaryKeySignature} promises: where the parts of a cautionary stand, and how
@@ -89,6 +89,11 @@ class CautionaryKeySignatureTest extends UnitTest {
             return lineBeforeAnother(elements.get());
         }
 
+        /** The line, with so many fillers in front of its elements that it overflows. */
+        Line overfullLine() {
+            return overfullLineEndingIn(elements);
+        }
+
         /** The expected span from the ink of the music to the first accidental. */
         double leadInSs(Line line) {
             return drawsBarLine
@@ -123,7 +128,7 @@ class CautionaryKeySignatureTest extends UnitTest {
                 () -> List.of(StaffElementFactory.bar(barType)), false)));
     }
 
-    /** Lines whose first note is nudged so far right that it reaches past the element after it. */
+    /** Lines of two elements, the first nudged so far right that it reaches past the one after it. */
     static Stream<LineEndingCase> nudgedPastTheLastElementCases() {
         return Stream.concat(
             Stream.of(new LineEndingCase("a note ends the line",
@@ -174,7 +179,10 @@ class CautionaryKeySignatureTest extends UnitTest {
     /** The narrowest width at which the line fits is where the solve leaves the least room after the note. */
     @Test
     void testOnALineThatBarelyFitsTheCautionarysBarLineStandsAtLeastOneLineRestPastTheLastNote() {
-        var song = narrowestSongToFit(() -> lineBeforeAnother(List.of(crotchet(), crotchet())).getSong(), 0);
+        var song = narrowestSongToFit(
+            fillerCount -> lineBeforeAnother(
+                LineLayouts.withFillersInFront(List.of(crotchet(), crotchet()), fillerCount)).getSong(),
+            0);
         var line = song.getLine(0);
         var lastNote = LineLayouts.lastElementOf(line);
         var layout = layOut(line);
@@ -214,19 +222,20 @@ class CautionaryKeySignatureTest extends UnitTest {
     void testPlacementOnAnOverflowingLineStartsOneLeadInPastAnElementThatReachesFartherThanTheLast(
         LineEndingCase testCase) {
 
-        var line = atOverfullWidth(testCase::line);
+        var line = testCase.overfullLine();
         var layout = layOut(line);
-        var firstRightEdgeXSs = layout.requireElementColumn(line.getElement(0)).getRightEdgeXSs();
+        var nudgedElement = line.getElement(line.elementCount() - 2);
+        var nudgedRightEdgeXSs = layout.requireElementColumn(nudgedElement).getRightEdgeXSs();
         var lastElement = LineLayouts.lastElementOf(line);
 
         assertThat(layout.overflowsStaffWidth()).isTrue();
-        assertThat(firstRightEdgeXSs)
-            .as("the first element reaches farther right than the last")
+        assertThat(nudgedRightEdgeXSs)
+            .as("the element before the last reaches farther right than the last")
             .isGreaterThan(layout.requireElementColumn(lastElement).getRightEdgeXSs());
 
         var placement = assertNonNull(layout.cautionaryPlacement());
 
-        assertThat(placement.accidentalsXSs() - firstRightEdgeXSs)
+        assertThat(placement.accidentalsXSs() - nudgedRightEdgeXSs)
             .isCloseTo(testCase.leadInSs(line), within(TOLERANCE_SS));
 
         assertBarLinePlacement(testCase, placement);
@@ -234,10 +243,10 @@ class CautionaryKeySignatureTest extends UnitTest {
 
     @Test
     void testOnAnOverflowingLineTheBarLineLeavesAMelismaThatARestFollowsItsMinimumLength() {
-        var line = atOverfullWidth(() -> lineBeforeAnother(List.of(
+        var line = overfullLineEndingIn(() -> List.of(
             StaffElementFactory.movedSideways(
                 syllable(LineLayouts.LONG_SYLLABLE, SyllableEnd.MELISMA), NUDGE_PAST_THE_NEXT_ELEMENT_SS),
-            StaffElementFactory.crotchetRest())));
+            StaffElementFactory.crotchetRest()));
         var layout = layOut(line);
 
         assertThat(layout.overflowsStaffWidth()).isTrue();
@@ -305,6 +314,17 @@ class CautionaryKeySignatureTest extends UnitTest {
         StaffElementFactory.movedSideways(note, NUDGE_PAST_THE_NEXT_ELEMENT_SS);
 
         return note;
+    }
+
+    /**
+     * A line with so many fillers in front of {@code elements} that it overflows, and that a line in another
+     * key follows.
+     */
+    private static Line overfullLineEndingIn(Supplier<List<StaffElement>> elements) {
+        return overfullSong(
+            fillerCount -> lineBeforeAnother(
+                LineLayouts.withFillersInFront(elements.get(), fillerCount)).getSong(),
+            0).getLine(0);
     }
 
     /** A line that holds {@code elements}, and that a line in another key follows. */

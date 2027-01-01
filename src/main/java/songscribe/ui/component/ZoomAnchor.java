@@ -23,6 +23,7 @@ package songscribe.ui.component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
 
 /**
  * The point of the score that a zoom keeps at the same place in the viewport.
@@ -52,8 +53,13 @@ final class ZoomAnchor {
         return new ZoomAnchor(new Point(viewport.x + viewport.width / 2, viewport.y), viewport);
     }
 
+    /** In the score view's coordinates at the old zoom. */
+    Point scorePoint() {
+        return new Point(scorePoint);
+    }
+
     /**
-     * @param zoomRatio   the new zoom divided by the old
+     * @param zoomedPoint where {@link #scorePoint} is in the score view's coordinates after the zoom
      * @param scoreOrigin the origin of the score view in the scrolled panel, after the zoom
      * @param scrollRange the largest scroll position after the zoom, zero in a direction in which the
      *                    whole panel fits in the viewport
@@ -61,9 +67,9 @@ final class ZoomAnchor {
      *         viewport as before the zoom. Where that is outside the scrollable area, in either
      *         direction, the position is the nearest edge of that area. Rounded to whole pixels.
      */
-    Point scrollPositionAfterZoom(double zoomRatio, Point scoreOrigin, Dimension scrollRange) {
-        var x = scoreOrigin.x + scorePoint.x * zoomRatio - placeInViewport.x;
-        var y = scoreOrigin.y + scorePoint.y * zoomRatio - placeInViewport.y;
+    Point scrollPositionAfterZoom(Point2D zoomedPoint, Point scoreOrigin, Dimension scrollRange) {
+        var x = scoreOrigin.x + zoomedPoint.getX() - placeInViewport.x;
+        var y = scoreOrigin.y + zoomedPoint.getY() - placeInViewport.y;
 
         return new Point(
             (int) Math.round(Math.clamp(x, 0, scrollRange.width)),

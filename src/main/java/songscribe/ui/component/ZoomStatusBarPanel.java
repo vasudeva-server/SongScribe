@@ -24,7 +24,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.HashMap;
 import java.util.Map;
-import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -46,10 +45,6 @@ public final class ZoomStatusBarPanel extends JPanel {
     private final StatusBarMenuButton percentButton = new StatusBarMenuButton();
 
     private final Map<ZoomPercent, JCheckBoxMenuItem> stopItems = new HashMap<>();
-
-    // A click reverses the mark of an ungrouped check box item, even when the zoom does not change
-    // and so nothing sets the mark again. A group does not let a click clear its selected item.
-    private final ButtonGroup stopGroup = new ButtonGroup();
 
     private final JSlider zoomSlider = new JSlider(
         ZoomPercent.MIN.value(),
@@ -86,7 +81,7 @@ public final class ZoomStatusBarPanel extends JPanel {
     private void buildPercentMenu(Actions actions) {
         for (var stop : ZoomStop.values()) {
             var stopPercent = stop.getPercent();
-            var item = new JCheckBoxMenuItem(percentLabel(stopPercent));
+            var item = percentButton.addChoice(percentLabel(stopPercent));
             var stopAction = actions.zoomStopAction(stop);
             item.addActionListener(_ -> stopAction.perform(item));
 
@@ -95,22 +90,13 @@ public final class ZoomStatusBarPanel extends JPanel {
             item.setAccelerator(stopAction.getAccelerator());
 
             stopItems.put(stopPercent, item);
-            stopGroup.add(item);
-            percentButton.popupMenu().add(item);
         }
     }
 
     private void updateState(ZoomPercent currentPercent) {
         percentButton.setMenuText(percentLabel(currentPercent));
         zoomSlider.setValue(currentPercent.value());
-        var currentItem = stopItems.get(currentPercent);
-
-        if (currentItem == null) {
-            // A group ignores setSelected(false) on its selected item.
-            stopGroup.clearSelection();
-        } else {
-            currentItem.setSelected(true);
-        }
+        percentButton.checkOnly(stopItems.get(currentPercent));
     }
 
     private static String percentLabel(ZoomPercent percent) {

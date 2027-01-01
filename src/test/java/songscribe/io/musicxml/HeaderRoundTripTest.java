@@ -37,11 +37,17 @@ import songscribe.UnitTest;
 import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
+import songscribe.dom.DocumentScale;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRest;
-import songscribe.dom.LineWidth;
 import songscribe.dom.LyricsSource;
+import songscribe.dom.MarginLimits;
+import songscribe.dom.MarginMirroring;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
+import songscribe.dom.PageMargins;
+import songscribe.dom.PageSetup;
+import songscribe.dom.PaperSize;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -54,23 +60,27 @@ import songscribe.font.FontSize;
 import songscribe.font.InstalledFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.TEST_LINE_WIDTH;
 import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
 import static songscribe.dom.SongMetadataFactory.withAttribution;
 import static songscribe.dom.SongMetadataFactory.withSubtitle;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
  * the credits, the place, the dates, the fonts of the eight roles, the text blocks below the score,
- * and the layout values: the line
- * width, the line rest, the offset of the attribution and the row height adjustment. The source of
+ * and the layout values: the page
+ * setup, the line rest, the offset of the attribution and the row height adjustment. The source of
  * the music survives beside each source of the words, and a file that states none gives a default.
  */
 class HeaderRoundTripTest extends UnitTest {
@@ -81,13 +91,22 @@ class HeaderRoundTripTest extends UnitTest {
 
     private static final String UNINSTALLED_FONT_NAME = "SongScribeTestFontThatNoSystemHas-Regular";
 
-    private static final double LINE_WIDTH_EXTRA_SS = 1.5;
-
     private static final double LINE_REST_EXTRA_SS = 2.5;
 
     private static final double ATTRIBUTION_OFFSET_SS = 3.5;
 
     private static final double ROW_HEIGHT_ADJUSTMENT_SS = 4.5;
+
+    private static final double TOLERANCE_SS = 1e-6;
+
+    /** Margins that are not whole hundredths of an inch, and differ on each side. */
+    private static final double UNEVEN_TOP_INCHES = 0.5123;
+
+    private static final double UNEVEN_BOTTOM_INCHES = 0.8765;
+
+    private static final double UNEVEN_LEFT_INCHES = 1.2345;
+
+    private static final double UNEVEN_RIGHT_INCHES = 0.6789;
 
     private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
 
@@ -125,7 +144,6 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testTheLayoutValuesOfAFileSurviveASaveAndAReopen() throws Exception {
         var layout = new StoredLayout(
-            new LineWidth(new Ss(TEST_LINE_WIDTH.width().value() + LINE_WIDTH_EXTRA_SS)),
             new LineRest(LineRest.DEFAULT.valueSs() + LINE_REST_EXTRA_SS),
             new Ss(ATTRIBUTION_OFFSET_SS));
         var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
@@ -133,10 +151,63 @@ class HeaderRoundTripTest extends UnitTest {
 
         var reopened = roundTrip(song);
 
-        assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth().width());
         assertThat(reopened.getLineRest()).isEqualTo(layout.lineRest());
         assertThat(reopened.getAttributionUserYOffsetSs()).isEqualTo(layout.attributionUserYOffsetSs());
         assertThat(reopened.getRowHeightAdjustmentSs().value()).isEqualTo(ROW_HEIGHT_ADJUSTMENT_SS);
+    }
+
+    private record PageSetupCase(PaperSize paper, MarginMirroring mirroring, String margins, PageMargins values) {
+
+        @Override
+        public String toString() {
+            return margins + " margins on " + paper + ", " + mirroring;
+        }
+    }
+
+    private static Stream<PageSetupCase> pageSetupCases() {
+        var minimum = PageMargins.of(MarginLimits::least);
+        var uneven = new PageMargins(
+            DocumentScale.inchesToSs(UNEVEN_TOP_INCHES), DocumentScale.inchesToSs(UNEVEN_BOTTOM_INCHES),
+            DocumentScale.inchesToSs(UNEVEN_LEFT_INCHES), DocumentScale.inchesToSs(UNEVEN_RIGHT_INCHES));
+
+        return Arrays.stream(PaperSize.values()).flatMap(paper -> Arrays.stream(MarginMirroring.values())
+            .flatMap(mirroring -> Stream.of(
+                new PageSetupCase(paper, mirroring, "minimum", minimum),
+                new PageSetupCase(paper, mirroring, "uneven", uneven))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pageSetupCases")
+    void testAPageSetupSurvivesASaveAndAReopen(PageSetupCase testCase) throws Exception {
+        var song = SongFactory.buildSong(line -> line.append(crotchet()));
+        var pageSetup = new PageSetup(testCase.paper(), testCase.values(), testCase.mirroring());
+        song.setPageSetup(pageSetup);
+
+        assertThat(roundTrip(song).getPageSetup()).isEqualTo(pageSetup);
+    }
+
+    @ParameterizedTest
+    @EnumSource(PaperSize.class)
+    void testAFileWithNoMarginsCentersItsLineOnThePaperAndReportsNothing(PaperSize paper) throws Exception {
+        var lineWidthSs = TEST_LINE_WIDTH.width().value();
+        var xml = scoreWithMeasureBody(middleCEighth());
+
+        var loaded = parseResult(xml, paper);
+        assertThat(loaded.report().changes()).isEmpty();
+        var song = EditRelay.open(loaded);
+        var pageSetup = song.getPageSetup();
+
+        var side = (paper.width().value() - lineWidthSs) / 2;
+        assertThat(pageSetup.paper()).isEqualTo(paper);
+        assertThat(pageSetup.mirroring()).isEqualTo(MarginMirroring.NONE);
+        assertThat(pageSetup.lineWidth().value()).isCloseTo(lineWidthSs, within(TOLERANCE_SS));
+        assertThat(pageSetup.margins().left().value()).isCloseTo(side, within(TOLERANCE_SS));
+        assertThat(pageSetup.margins().right().value()).isCloseTo(side, within(TOLERANCE_SS));
+
+        var reopened = parseResult(writeToString(song), paper);
+
+        assertThat(reopened.report().changes()).isEmpty();
+        assertThat(EditRelay.open(reopened).getPageSetup()).isEqualTo(pageSetup);
     }
 
     @Test

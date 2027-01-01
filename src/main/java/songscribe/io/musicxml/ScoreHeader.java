@@ -21,6 +21,7 @@ package songscribe.io.musicxml;
 
 import java.util.List;
 
+import songscribe.dom.PageSetup;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
@@ -32,6 +33,7 @@ import songscribe.font.DocumentFonts;
  * The header that a MusicXML file states: what its score-header gives the song.
  */
 record ScoreHeader(
+    PageSetup pageSetup,
     StoredLayout storedLayout,
     SongMetadata metadata,
     List<RecordedChange> changes,

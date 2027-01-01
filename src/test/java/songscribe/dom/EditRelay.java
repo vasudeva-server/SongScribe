@@ -48,7 +48,7 @@ public final class EditRelay implements EditListener {
 
     /** A blank song, open for editing. */
     public static Song blankSong(LineWidth lineWidth) {
-        return opened(relay -> new Song(lineWidth, relay));
+        return opened(relay -> new Song(SongFactory.pageSetupOf(lineWidth), relay));
     }
 
     public static Song open(SongLoad.LoadedSong loaded) {

@@ -42,6 +42,7 @@ import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
+import songscribe.message.mutation.PageSetupChange;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -109,10 +110,14 @@ final class ScoreViewRefresh {
         var mainPanel = score.getMainPanel();
 
         var batch = message.getBatch();
-        var changesFonts = batch.hasMutationOf(FontChange.class);
+        var changesEveryLine = batch.hasMutationOf(PageSetupChange.class) || batch.hasMutationOf(FontChange.class);
 
-        if (changesFonts) {
-            mainPanel.fontsDidChange();
+        if (changesEveryLine) {
+            mainPanel.allTextsDidChange();
+
+            // The score view itself paints the outlines and the footer, which would otherwise stay as
+            // they were until the debounced repaint, after the music has moved.
+            score.repaint();
         }
 
         // Three mutually exclusive cases for the staff, checked widest first: a line insert or
@@ -124,14 +129,14 @@ final class ScoreViewRefresh {
         //
         // The rebuild is tested ahead of the every-line case because it subsumes it — it
         // recreates every LineComponent, layout and all — while the reverse is not true, and a batch
-        // that changes fonts and inserts a line carries both.
+        // that changes fonts or the page setup and inserts a line carries both.
         if (batch.hasMutationOf(LineInsertion.class) || batch.hasMutationOf(LineDeletion.class)) {
             // rebuildLineComponents() is the only add/remove primitive for LineComponents;
             // per-line invalidation cannot add a component for an inserted line or remove one
             // for a deleted line. Coarse (recreates every LineComponent) but correct for both
             // forward edits and undo/redo replay, which funnel through this same handler.
             mainPanel.rebuildLineComponents();
-        } else if (changesFonts || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
+        } else if (changesEveryLine || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
             mainPanel.invalidateLineLayouts();
         } else {
             var touched = batch.linesTouched();
@@ -186,7 +191,7 @@ final class ScoreViewRefresh {
                 case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _,
                      LineInsertion _, LineDeletion _, LineKeyChange _, SpanAddition _, SpanRemoval _,
                      TieAddition _, TieRemoval _, AccidentalRestamp _, RowHeightAdjustmentChange _,
-                     LyricsChange _, FontChange _ -> { }
+                     LyricsChange _, FontChange _, PageSetupChange _ -> { }
             }
         }
 

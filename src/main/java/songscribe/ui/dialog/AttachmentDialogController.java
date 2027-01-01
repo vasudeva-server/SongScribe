@@ -43,10 +43,14 @@ import songscribe.util.Copyable;
 /**
  * The controller of a {@link MarkDialog} that edits an attachment of an element.
  *
- * @param <T> the attachment's value type
+ * <p>{@link #read()} answers {@code null} when the element has no attachment of this kind yet, and every
+ * gathered value then counts as a change.
+ *
+ * @param <T> the attachment's value type. Its {@code equals} must compare by value, as
+ *            {@link #differFromRead} states
  */
 public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
-    extends SingleValueController<T>
+    extends DialogController<@Nullable T, T>
     permits AnnotationController, MetronomeDialogController {
 
     /** What a write does to the element's attachment. */
@@ -63,6 +67,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
 
     protected final StaffElement element() {
         return element;
+    }
+
+    @Override
+    protected final boolean wouldChange(T values) {
+        return differFromRead(values);
     }
 
     protected abstract OpName opName(AttachmentOp op);

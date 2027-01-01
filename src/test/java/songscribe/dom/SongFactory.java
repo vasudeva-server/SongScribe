@@ -26,7 +26,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -66,13 +65,28 @@ public final class SongFactory {
 
     /** The layout that every song this factory builds has, which {@link #atLayout} replaces for a scope. */
     private static final ThreadLocal<StoredLayout> SCOPED_LAYOUT =
-        ThreadLocal.withInitial(() -> StoredLayout.ofNewSong(TEST_LINE_WIDTH));
+        ThreadLocal.withInitial(StoredLayout::ofNewSong);
+
+    /** The page setup of every song this factory builds, which {@link #atLineWidth} replaces for a scope. */
+    private static final ThreadLocal<PageSetup> SCOPED_PAGE_SETUP =
+        ThreadLocal.withInitial(() -> pageSetupOf(TEST_LINE_WIDTH));
 
     private SongFactory() {}
 
-    /** The layout of a song this factory builds now: {@link #TEST_LINE_WIDTH} unless a scope says otherwise. */
+    /** The layout of a song this factory builds now. */
     public static StoredLayout testLayout() {
         return SCOPED_LAYOUT.get();
+    }
+
+    /** The page setup of a song this factory builds now: of {@link #TEST_LINE_WIDTH} unless a scope says otherwise. */
+    public static PageSetup testPageSetup() {
+        return SCOPED_PAGE_SETUP.get();
+    }
+
+    /** A page setup on Letter that centers a line of {@code lineWidth}, which must give legal margins. */
+    static PageSetup pageSetupOf(LineWidth lineWidth) {
+        return new PageSetup(
+            PaperSize.LETTER, PageMargins.centering(PaperSize.LETTER, lineWidth), MarginMirroring.NONE);
     }
 
     /**
@@ -82,26 +96,30 @@ public final class SongFactory {
      * @return what {@code body} answers
      */
     public static <T> T atLayout(StoredLayout layout, Supplier<T> body) {
-        var outer = SCOPED_LAYOUT.get();
-        SCOPED_LAYOUT.set(layout);
-
-        try {
-            return body.get();
-        } finally {
-            SCOPED_LAYOUT.set(outer);
-        }
+        return scoped(SCOPED_LAYOUT, layout, body);
     }
 
     /**
      * Runs {@code body}, in which every song this factory builds is {@code lineWidthSs} wide.
      *
-     * @param lineWidthSs positive, in staff spaces
+     * @param lineWidthSs in staff spaces, a width that a Letter page can have: at least
+     *                    {@link MarginLimits#LEAST_LINE_WIDTH}, and at most the width of the paper less
+     *                    two {@linkplain PageMargins#PRINTABLE_MARGIN printable margins}
      * @return what {@code body} answers
      */
     public static <T> T atLineWidth(double lineWidthSs, Supplier<T> body) {
-        var layout = testLayout();
+        return scoped(SCOPED_PAGE_SETUP, pageSetupOf(new LineWidth(new Ss(lineWidthSs))), body);
+    }
 
-        return atLayout(new StoredLayout(new LineWidth(new Ss(lineWidthSs)), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
+    private static <V, T> T scoped(ThreadLocal<V> scope, V value, Supplier<T> body) {
+        var outer = scope.get();
+        scope.set(value);
+
+        try {
+            return body.get();
+        } finally {
+            scope.set(outer);
+        }
     }
 
     /**
@@ -112,7 +130,7 @@ public final class SongFactory {
     public static <T> T atLineRest(LineRest lineRest, Supplier<T> body) {
         var layout = testLayout();
 
-        return atLayout(new StoredLayout(layout.lineWidth(), lineRest, layout.attributionUserYOffsetSs()), body);
+        return atLayout(new StoredLayout(lineRest, layout.attributionUserYOffsetSs()), body);
     }
 
     /** Where {@link #notesAroundKeyChange} puts its key change in a line that was empty. */
@@ -227,7 +245,7 @@ public final class SongFactory {
     }
 
     private static Song songInLoad(LineBuilder... builders) {
-        var song = Song.newInLoad(testLayout()).song();
+        var song = Song.newInLoad(testPageSetup(), testLayout()).song();
 
         addLines(song, builders);
 
@@ -249,15 +267,6 @@ public final class SongFactory {
             .map(DottableElement.class::cast)
             .findFirst()
             .ifPresent(opening -> opening.setLinePlace(LinePlace.LINE_START));
-    }
-
-    /**
-     * Every line width from {@code narrowestSs} to {@code widestSs}, both included, in ascending
-     * order, {@code stepSs} staff spaces apart.
-     */
-    public static DoubleStream lineWidths(double narrowestSs, double widestSs, double stepSs) {
-        return DoubleStream.iterate(
-            narrowestSs, lineWidthSs -> lineWidthSs <= widestSs, lineWidthSs -> lineWidthSs + stepSs);
     }
 
     /** A note token: an optional grace marker, a staff position, and an optional accidental code. */
@@ -530,7 +539,7 @@ public final class SongFactory {
     public static SongLoad.LoadedSong loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
-        return SongLoad.<RuntimeException, RuntimeException>run(testLayout(), new OpeningNoteOffsetLimits(), song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(testPageSetup(), testLayout(), new OpeningNoteOffsetLimits(), song -> {
             addLines(song, builders);
 
             return marksOf.apply(song);

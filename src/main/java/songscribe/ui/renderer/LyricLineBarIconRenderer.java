@@ -34,7 +34,7 @@ public final class LyricLineBarIconRenderer {
     public static void render(LineInvariants invariants, ElementFrame.InLine frame, Graphics2D g2) {
         var iconCenterXSs = invariants.layoutResult().lyricLineBarIconCenterXSs(frame.elementIndex());
 
-        if (iconCenterXSs == null) {
+        if (iconCenterXSs == null || invariants.editingMarks() == LineInvariants.EditingMarks.HIDDEN) {
             return;
         }
 

@@ -20,14 +20,20 @@
 
 package songscribe.layout;
 
-/** Whether the pages of a song show all that the song holds. */
+/** Whether the pages of a song show all that the song, or one item of it, holds. */
 public enum ContentFit {
 
     FITS,
 
     /**
-     * A staff line is wider than the staff, the title or the subtitle has more lines than it can show, or a
-     * text passes a side of the printable area.
+     * A staff line is wider than the staff, the title or the subtitle has more lines than it can show, a
+     * text passes a side of the printable area, or a staff line or a row of text passes the bottom of the
+     * content area.
      */
-    CUT
+    CUT;
+
+    /** @return the fit of two things together, which is {@link #CUT} when that of either is */
+    ContentFit and(ContentFit other) {
+        return this == CUT ? CUT : other;
+    }
 }

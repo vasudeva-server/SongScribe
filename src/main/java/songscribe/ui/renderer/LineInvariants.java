@@ -29,6 +29,7 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.StaffPosition;
 import songscribe.hit.HitTarget;
+import songscribe.layout.ContentFit;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.ui.OutputScale;
@@ -42,6 +43,8 @@ import songscribe.ui.OutputScale;
  *
  * @param layoutResult the layout to draw. It can be displaced for a preview, so it must not answer a hit
  *                     test or measure an insertion
+ * @param staffLineFit of the line on its page, which a layout alone does not give: a line can also pass the
+ *                     bottom of the page
  * @param editedLyric the syllable that the open lyric editor holds, or {@code null} when no editor is
  *                    open
  */
@@ -49,10 +52,21 @@ public record LineInvariants(
     LineHighlights highlights,
     MiddleLine middleLine,
     LayoutResult layoutResult,
+    ContentFit staffLineFit,
     LyricFontMetrics lyricFontMetrics,
     OutputScale scale,
-    HitTarget.@Nullable Lyric editedLyric
+    HitTarget.@Nullable Lyric editedLyric,
+    EditingMarks editingMarks
 ) {
+
+    /** Whether a line shows its marks that serve editing only, such as those of a line start. */
+    public enum EditingMarks {
+
+        SHOWN,
+
+        /** What goes on paper. */
+        HIDDEN
+    }
 
     public Line line() {
         return highlights.line();

@@ -35,6 +35,9 @@ enum SongFixture {
     /** F♭, a barline, F, G♭, and a second G♭ whose accidental is in parentheses. */
     ACCIDENTAL_LOAD("accidental-load", Map.of()),
 
+    /** Three notes in a file that states margins for the odd pages and none for the even ones. */
+    CONTRADICTORY_MARGINS("contradictory-margins", Map.of()),
+
     /**
      * The song of {@link #HAND_PLACED_ANNOTATION} with a second line that holds no element.
      */
@@ -365,8 +368,9 @@ enum SongFixture {
         Place.ENDING_NOTE, onThirdLine(1))),
 
     /**
-     * One line of two notes, the second with an annotation that the user moved so far up that the
-     * staff stands just above the bottom edge of the first page of Letter size.
+     * Two lines on two pages of Letter size. The first has two notes, the second with an annotation
+     * that the user moved so far up that the staff stands just above the bottom edge of the first
+     * page. The second has one note.
      */
     STAFF_NEAR_PAGE_BOTTOM("staff-near-page-bottom", Map.of()),
 

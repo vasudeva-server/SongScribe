@@ -158,12 +158,13 @@ class StaffHeaderTest extends UnitTest {
         var header = new StaffHeader(key);
         var syllableLimitXSs = header.firstSyllableLimitXSs();
         var fittedLines = fittedLines(
-            () -> buildSong(
+            fillerCount -> buildSong(
                 line -> {
                     line.line().setKey(key);
                     line.append(pairedGrace(
                         new Lyric.Syllable(text(SYLLABLE_WIDER_THAN_A_PAIR), SyllableEnd.WORD_END)));
                     line.append(crotchet());
+                    LineLayouts.fillers(fillerCount).forEach(line::append);
                 },
                 line -> line.append(crotchet())),
             SANS_SERIF_MEASUREMENT);
@@ -171,7 +172,7 @@ class StaffHeaderTest extends UnitTest {
         for (var fitted : fittedLines) {
             var columns = fitted.columns();
             var grace = columns.getFirst();
-            var host = columns.getLast();
+            var host = columns.get(1);
             var box = fitted.layout().getLyricBox(grace.getElement());
             assertThat(box)
                 .as("the box of the syllable at a line width of %s", fitted.lineWidthSs())

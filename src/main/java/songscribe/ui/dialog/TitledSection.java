@@ -21,6 +21,7 @@ package songscribe.ui.dialog;
 
 import java.awt.Component;
 import java.awt.Insets;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 
@@ -41,5 +42,10 @@ class TitledSection extends JPanel {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(new StandardTitledBorder(title, insets));
         setAlignmentX(Component.LEFT_ALIGNMENT);
+    }
+
+    /** The space between two sections, one above the other. */
+    static Component gap() {
+        return Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get());
     }
 }

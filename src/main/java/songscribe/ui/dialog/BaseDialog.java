@@ -32,6 +32,8 @@ import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -115,6 +117,45 @@ public abstract class BaseDialog implements Disposable {
         var content = new TabbedContent(first, rest);
         tabbedContent = content;
         return content.component();
+    }
+
+    /**
+     * The controls that the user can use, in the order of the components. Those of a tab that is not
+     * selected are among them. A disabled control is not, and neither is one that is hidden within
+     * its tab.
+     */
+    final List<JComponent> usableControls() {
+        var controls = new ArrayList<JComponent>();
+        collectUsableControls(contentPanel, controls);
+
+        return controls;
+    }
+
+    private static void collectUsableControls(Container parent, List<? super JComponent> controls) {
+        for (var child : parent.getComponents()) {
+            // CardLayout hides each tab that is not selected.
+            if (!child.isVisible() && !(child instanceof Tab)) {
+                continue;
+            }
+
+            if (child instanceof JComponent control && control.isEnabled()) {
+                controls.add(control);
+            }
+
+            if (child instanceof Container container) {
+                collectUsableControls(container, controls);
+            }
+        }
+    }
+
+    /**
+     * A control outside the tabs changes nothing. A change of the tab also posts a request for the
+     * focus, so a caller that wants the focus elsewhere calls {@link #requestFocusLater} afterwards.
+     */
+    final void selectTabOf(JComponent control) {
+        if (tabbedContent != null && SwingUtilities.getAncestorOfClass(Tab.class, control) instanceof Tab tab) {
+            tabbedContent.select(tab);
+        }
     }
 
     /** What one opening on a given tab asks for. */
@@ -456,7 +497,7 @@ public abstract class BaseDialog implements Disposable {
         protected abstract void initContents();
 
         protected final void addSectionGap() {
-            add(Box.createVerticalStrut(FlatLafKey.DIALOG_SECTION_GAP.get()));
+            add(TitledSection.gap());
         }
 
         /**

@@ -56,11 +56,16 @@ final class MusicXmlTags {
 
     static final String MISCELLANEOUS = "miscellaneous";
 
-    static final String DEFAULTS    = "defaults";
-    static final String PAGE_LAYOUT = "page-layout";
-    static final String PAGE_WIDTH  = "page-width";
-    static final String WORD_FONT  = "word-font";
-    static final String LYRIC_FONT = "lyric-font";
+    static final String DEFAULTS      = "defaults";
+    static final String PAGE_LAYOUT   = "page-layout";
+    static final String PAGE_HEIGHT   = "page-height";
+    static final String PAGE_WIDTH    = "page-width";
+    static final String LEFT_MARGIN   = "left-margin";
+    static final String RIGHT_MARGIN  = "right-margin";
+    static final String TOP_MARGIN    = "top-margin";
+    static final String BOTTOM_MARGIN = "bottom-margin";
+    static final String WORD_FONT     = "word-font";
+    static final String LYRIC_FONT    = "lyric-font";
 
     static final String CREDIT       = "credit";
     static final String CREDIT_TYPE  = "credit-type";

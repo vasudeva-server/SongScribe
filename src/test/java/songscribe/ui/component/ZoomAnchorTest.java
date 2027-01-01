@@ -23,6 +23,7 @@ package songscribe.ui.component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -80,10 +81,15 @@ class ZoomAnchorTest extends UnitTest {
         assertKeepsItsPlace(ZoomAnchor.withoutPointer(VIEWPORT), centerOfTopEdge, testCase);
     }
 
+    private static Point2D scaled(Point point, double ratio) {
+        return new Point2D.Double(point.x * ratio, point.y * ratio);
+    }
+
     private static void assertKeepsItsPlace(ZoomAnchor anchor, Point scorePoint, ZoomCase zoom) {
         var ratio = zoom.ratio();
         var scoreOrigin = zoom.scoreOrigin();
-        var scrollPosition = anchor.scrollPositionAfterZoom(ratio, scoreOrigin, AMPLE_SCROLL_RANGE);
+        var scrollPosition =
+            anchor.scrollPositionAfterZoom(scaled(anchor.scorePoint(), ratio), scoreOrigin, AMPLE_SCROLL_RANGE);
         var tolerance = within(HALF_A_PIXEL + FLOATING_POINT_ERROR);
 
         assertThat(scoreOrigin.x + scorePoint.x * ratio - scrollPosition.x)
@@ -118,7 +124,8 @@ class ZoomAnchorTest extends UnitTest {
     void testAPositionPastAnEdgeStopsAtThatEdge(EdgeCase testCase) {
         var anchor = ZoomAnchor.atPointer(testCase.pointer(), VIEWPORT_NEAR_THE_EDGES);
 
-        assertThat(anchor.scrollPositionAfterZoom(testCase.ratio(), new Point(0, 0), testCase.scrollRange()))
+        var zoomedPoint = scaled(testCase.pointer(), testCase.ratio());
+        assertThat(anchor.scrollPositionAfterZoom(zoomedPoint, new Point(0, 0), testCase.scrollRange()))
             .isEqualTo(testCase.expected());
     }
 }

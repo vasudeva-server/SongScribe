@@ -30,6 +30,8 @@ Terms are in [Spatial Units concepts](../concepts/spatial-units.md). Zoom behavi
 - Never use the typed unit records (`Ss`, `DocPx`, `ViewPx`) inside the per-frame paint path, and
   unwrap a typed value from a measurement helper at once there, because the wrapper costs an
   allocation on every frame and buys no correctness.
+- Compare a distance with a limit through `Ss.isAtLeast`, because the rounding of a sum or a
+  conversion refuses a distance that meets the limit exactly.
 - Pass an `Ss` on as it is. Never unwrap one to cross a call and wrap the `double` again on the
   other side, because a `double` in pixels compiles at the same place.
 - Type a spatial field of the document model `Ss`, or `double` with the `Ss` suffix, unless it is

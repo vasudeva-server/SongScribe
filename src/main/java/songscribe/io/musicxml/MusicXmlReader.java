@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 import songscribe.dom.NoteOffsetLimits;
+import songscribe.dom.PaperSize;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.io.DamagedDocumentException;
@@ -65,17 +66,21 @@ public final class MusicXmlReader {
      *       reported as updated.
      *   <li>A note whose offset {@code offsetLimits} limits takes the limited offset, and
      *       each such note is reported.
+     *   <li>Page margins that are not legal are made legal, margins that are
+     *       incomplete or contradictory become the default ones, and a line width that gives no legal
+     *       margins is changed. Each change is reported.
      * </ul>
      *
      * <p>Before the first line, a document may hold only {@code <attributes>} that state no key,
      * and one {@code <direction>} that states the song's tempo.
      *
-     * <p>A song that {@link MusicXmlWriter} wrote reads back with the same marks, and with an empty
-     * report unless {@code offsetLimits} limits a note's offset.
+     * <p>A song that {@link MusicXmlWriter} wrote reads back with the same marks, with an equal page
+     * setup, and with an empty report unless {@code offsetLimits} limits a note's offset.
      *
      * <p>A caller tells the refusals apart by their type; the user is shown one result for a
      * damaged document.
      *
+     * @param unstatedPaper the paper of a document that states no page margins
      * @throws IOException if the file cannot be read
      * @throws DamagedDocumentException if the document is not well-formed; if, outside the drops
      *     above, it lacks a value that every SongScribe since {@link SoftwareProvenance#MIN_VERSION}
@@ -89,20 +94,21 @@ public final class MusicXmlReader {
      * @throws RefusedSongException if the document is well formed but states a song that the model
      *     cannot hold, as {@link SongLoad#run} states
      */
-    public static SongLoad.LoadedSong read(File file, NoteOffsetLimits offsetLimits)
+    public static SongLoad.LoadedSong read(File file, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits)
         throws IOException, DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
         NewerMajorVersionException, RefusedSongException {
-        return read(Files.readAllBytes(file.toPath()), offsetLimits);
+        return read(Files.readAllBytes(file.toPath()), unstatedPaper, offsetLimits);
     }
 
     /**
-     * Reads a document already in memory, under the contract of {@link #read(File, NoteOffsetLimits)}
-     * except for the {@code IOException}, which it never throws.
+     * Reads a document already in memory, under the contract of
+     * {@link #read(File, PaperSize, NoteOffsetLimits)} except for the {@code IOException},
+     * which it never throws.
      */
-    static SongLoad.LoadedSong read(byte[] document, NoteOffsetLimits offsetLimits)
+    static SongLoad.LoadedSong read(byte[] document, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits)
         throws DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
         NewerMajorVersionException, RefusedSongException {
-        return SongMapper.map(MusicXmlParser.parse(document), offsetLimits);
+        return SongMapper.map(MusicXmlParser.parse(document), unstatedPaper, offsetLimits);
     }
 
 }

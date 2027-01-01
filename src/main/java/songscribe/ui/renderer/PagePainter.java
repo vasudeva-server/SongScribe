@@ -25,7 +25,6 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Ss;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricFontMetrics;
 import songscribe.layout.ScorePages;
 import songscribe.layout.ScorePages.Content;
@@ -49,27 +48,26 @@ public final class PagePainter {
     /**
      * @param g2 in document pixels, with its origin at the top left corner of the paper
      * @param pageIndex counts from 0
-     * @param contentOrigin the top left of the content area of the page, in document pixels
      */
-    public static void paint(Graphics2D g2, ScorePages pages, int pageIndex, Point2D.Double contentOrigin) {
-        var pageSize = pages.pageSize();
-        var page = new Rectangle2D.Double(0, 0, pageSize.pageWidth().value(), pageSize.pageHeight().value());
+    public static void paint(Graphics2D g2, ScorePages pages, int pageIndex) {
+        var geometry = pages.geometry();
+        var paper = geometry.paper();
+        var page = new Rectangle2D.Double(0, 0, toDocPx(paper.width()), toDocPx(paper.height()));
+        var content = geometry.contentArea(pageIndex);
         var pageGraphics = (Graphics2D) g2.create();
 
         try {
             RenderingQuality.apply(pageGraphics);
             pageGraphics.clip(page);
-
-            if (pages.pageNumbering().isShownOn(pageIndex)) {
-                PageNumberRenderer.render(pageIndex, page, pageGraphics, SCALE);
-            }
-
-            pageGraphics.translate(contentOrigin.x, contentOrigin.y);
+            var footer = new PageFooterRenderer.Footer(
+                pages.footerRowOn(pageIndex), PageFooterRenderer.CopyrightLine.SHOWN);
+            PageFooterRenderer.render(footer, page, pageGraphics, SCALE);
+            pageGraphics.translate(toDocPx(content.left()), toDocPx(content.top()));
 
             for (var placement : pages.placementsOn(pageIndex)) {
                 switch (placement.content()) {
-                    case Content.StaffLine(var layout) ->
-                        paintLine(pageGraphics, placement, layout, pages.lyricFontMetrics());
+                    case Content.StaffLine staffLine ->
+                        paintLine(pageGraphics, placement, staffLine, pages.lyricFontMetrics());
                     case Content.Text text -> {
                         var topLeft = new Point2D.Double(
                             toDocPx(placement.left()), toDocPx(placement.top()));
@@ -87,15 +85,21 @@ public final class PagePainter {
     }
 
     private static void paintLine(
-        Graphics2D pageGraphics, Placement<?> placement, LayoutResult layout, LyricFontMetrics lyricFontMetrics
+        Graphics2D pageGraphics,
+        Placement<?> placement,
+        Content.StaffLine staffLine,
+        LyricFontMetrics lyricFontMetrics
     ) {
+        var layout = staffLine.layout();
         var invariants = new LineInvariants(
             LineHighlights.none(layout.line()),
             MiddleLine.of(layout),
             layout,
+            staffLine.fit(),
             lyricFontMetrics,
             SCALE,
-            null);
+            null,
+            LineInvariants.EditingMarks.HIDDEN);
         var lineGraphics = (Graphics2D) pageGraphics.create();
 
         try {
