@@ -23,6 +23,7 @@ package songscribe.undo;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +38,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
+import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
@@ -307,7 +309,8 @@ public final class OpNames {
      * it.
      *
      * <p>Of the changes of the highest rank, changes of one kind name the edit together: several
-     * notes taken out are {@code Remove Notes}. Element changes of mixed kinds are
+     * notes taken out are {@code Remove Notes}, and several notes modified are {@code Edit Notes},
+     * but several changes to one note are {@code Edit Note}. Element changes of mixed kinds are
      * {@code Edit Notes}, and line changes of mixed kinds {@code Edit Lines}. Of any other mix, the
      * earlier change names the edit, because those changes are to different things.
      */
@@ -322,7 +325,7 @@ public final class OpNames {
         }
 
         return switch (rank) {
-            case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
+            case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE, leaders.size());
             case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
             case LINE_PLACE, ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> changeName(List.of(first));
         };
@@ -361,7 +364,9 @@ public final class OpNames {
             case ElementInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_NOTE);
             case ElementDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, removedCount(sameKind));
             case ElementReplacement _ -> OpName.of(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
-            case ElementModification _, AccidentalRestamp _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE);
+            case ElementModification _ -> editName(sameKind, ElementModification.class,
+                modification -> new ElementPlace(modification.line(), modification.index()));
+            case AccidentalRestamp _ -> editName(sameKind, AccidentalRestamp.class, AccidentalRestamp::note);
             case LineInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_LINE);
             case LineDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LINE);
             case LineKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
@@ -376,6 +381,17 @@ public final class OpNames {
             case PageSetupChange _ -> OpName.of(Strings.ACTION_EDIT_OP_PAGE_SETUP);
             case LyricsChange _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
         };
+    }
+
+    private record ElementPlace(Line line, int index) {
+    }
+
+    /** @param changedElement gives equal results for two changes to one element */
+    private static <M extends Mutation> OpName editName(
+        List<Mutation> changes, Class<M> kind, Function<M, Object> changedElement) {
+
+        var count = changes.stream().map(kind::cast).map(changedElement).distinct().count();
+        return OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE, count);
     }
 
     private static int removedCount(List<Mutation> deletions) {

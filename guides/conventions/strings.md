@@ -34,6 +34,7 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which a `ToolTip.Section` combines.
 - Number the placeholders of a pattern from 0 with no gap, three at most, because the build fails otherwise.
 - Write a number inline in the pattern, as `{0,number,0.00}`, never pre-formatted in Java.
-- Write a plural as a choice: `{0,choice,0#No notes|1#1 note|1<{0} notes}`.
+- Write a singular and a plural as one key with a choice, never as two keys, when the text differs only by the number.
+- Put only the text that changes inside the choice: `{0} flat{0,choice,1#|1<s}`, never `{0,choice,1#{0} flat|1<{0} flats}`.
 - Use a curly apostrophe in a pattern value, because a straight `'` quotes literal text and a `{0}` inside it does not expand.
 - Double a straight apostrophe that is unavoidable in a pattern value, also inside embedded HTML attributes.

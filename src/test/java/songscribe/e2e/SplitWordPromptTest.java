@@ -102,11 +102,13 @@ class SplitWordPromptTest extends E2ETest {
         return prompt;
     }
 
-    private JOptionPaneFixture deleteLine(int lineIndex, Strings.PlainKey messageKey) {
+    /** @param placeKey where the one word that the deletion splits stands */
+    private JOptionPaneFixture deleteLine(int lineIndex, Strings.PlainKey placeKey) {
         score.selectLine(lineIndex);
 
         var prompt = dialogs.awaitAlertFromMenu(AppDriver.actions().deleteAction);
-        assertThat(dialogs.messageOf(prompt)).isEqualTo(messageKey.get());
+        assertThat(dialogs.messageOf(prompt))
+            .isEqualTo(Strings.CONFIRM_DELETE_LINE_SPLITS_WORD.format(1, placeKey.get()));
 
         return prompt;
     }

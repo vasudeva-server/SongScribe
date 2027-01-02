@@ -21,6 +21,7 @@ package songscribe.undo;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -337,7 +338,7 @@ class OpNamesTest extends UnitTest {
             }
 
             return switch (earlier.rank()) {
-                case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
+                case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE, SEVERAL);
                 case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
                 case LINE_PLACE, ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> OpNames.changesName(batchOf(earlierChange));
             };
@@ -385,6 +386,41 @@ class OpNamesTest extends UnitTest {
 
         assertThat(OpNames.changesName(batchOf(first, second)))
             .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, QUAVERS));
+    }
+
+    /**
+     * @param change a change of one kind to the note at an index of the line
+     */
+    private record NoteChangeCase(String description, BiFunction<Line, Integer, Mutation> change) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<NoteChangeCase> noteChangeCases() {
+        return Stream.of(
+            new NoteChangeCase("modifications", (line, index) ->
+                ElementModification.begin(line, index, line.getElement(index), Set.of(ElementField.PITCH)).finish()),
+            new NoteChangeCase("accidental restamps", (line, index) -> {
+                var note = line.noteAt(index);
+                return AccidentalRestamp.stamping(line, note, note.accidentalState());
+            }));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("noteChangeCases")
+    void testChangesNameCountsTheNotesChangedAndNotTheChanges(NoteChangeCase testCase) {
+        var line = lineOfQuavers(QUAVERS);
+        var first = testCase.change().apply(line, 0);
+        var firstAgain = testCase.change().apply(line, 0);
+        var second = testCase.change().apply(line, 1);
+
+        assertThat(OpNames.changesName(batchOf(first, firstAgain)))
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE, 1));
+        assertThat(OpNames.changesName(batchOf(first, second)))
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE, QUAVERS));
     }
 
     private static MutationBatch batchOf(Mutation... mutations) {

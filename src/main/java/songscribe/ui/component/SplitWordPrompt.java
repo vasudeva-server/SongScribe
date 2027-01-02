@@ -35,6 +35,9 @@ import songscribe.ui.OptionDialogs;
  */
 final class SplitWordPrompt {
 
+    /** One word at each place: a word that is written in two scripts counts once. */
+    private static final int WORDS_AT_BOTH_PLACES = 2;
+
     private SplitWordPrompt() {
     }
 
@@ -53,13 +56,17 @@ final class SplitWordPrompt {
             return true;
         }
 
-        var message = LocalizedMessage.of(switch (place) {
-            case END_OF_PREVIOUS_LINE -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS;
-            case START_OF_NEXT_LINE -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT;
-            case BOTH -> Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_BOTH;
-        });
+        var message = switch (place) {
+            case END_OF_PREVIOUS_LINE -> deletionMessage(1, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_PREVIOUS);
+            case START_OF_NEXT_LINE -> deletionMessage(1, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_NEXT);
+            case BOTH -> deletionMessage(WORDS_AT_BOTH_PLACES, Strings.CONFIRM_DELETE_LINE_SPLITS_WORD_BOTH);
+        };
 
         return confirm(Strings.CONFIRM_TITLE_DELETE_LINE, message);
+    }
+
+    private static LocalizedMessage deletionMessage(int wordCount, Strings.PlainKey placeKey) {
+        return LocalizedMessage.of(Strings.CONFIRM_DELETE_LINE_SPLITS_WORD, wordCount, placeKey.get());
     }
 
     private static boolean confirm(Strings.PlainKey titleKey, LocalizedMessage message) {
