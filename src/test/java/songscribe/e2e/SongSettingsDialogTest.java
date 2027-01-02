@@ -32,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -98,8 +99,9 @@ import static songscribe.NullGuards.assertNonNull;
  * field, its font Choose and Reset; the Reset of every font row, each of which commits the font of its
  * own role, where {@link FontKey#BANGLA} is the only role that has no row in the dialog; the Reset tab,
  * which resets that role also; the footer
- * preview and the footer of the score following the page number font; how the dialog grows with a
- * large font and where it then stays on the screen; the search and size preview of the font dialog,
+ * preview and the footer of the score following the page number font; how the dialog and its preview take
+ * the greatest size of a font, with no scroll bar for a wide footnote or for a title that wraps; the
+ * preview that is higher than the screen, which scrolls while OK stays on the screen; the search and size preview of the font dialog,
  * and another size alone on a title font that is not installed; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
@@ -170,8 +172,11 @@ class SongSettingsDialogTest extends E2ETest {
 
     private static final float FONT_SIZE_TOLERANCE = 0.01f;
 
-    /** The footnotes sample is then wider than the line of the song, and a screen still holds its height. */
-    private static final int LARGE_FOOTNOTE_SIZE = 40;
+    /** In the greatest size of the title, it fits on the line of {@link SongFixture#LONG_LAST_SYLLABLE}. */
+    private static final String TITLE_OF_ONE_LINE = "Morning";
+
+    /** In the greatest size of the title, it wraps there onto a second line. */
+    private static final String TITLE_OF_TWO_LINES = "Morning light over the quiet river";
 
     private static final int SECOND_PAGE = 1;
 
@@ -698,7 +703,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
 
         var heightWithoutYear = windowHeight(dialog);
-        var previewHeightWithoutYear = preferredAttributionPreviewHeight(dialog);
+        var previewHeightWithoutYear = preferredPreviewSize(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW).height;
         commitYear(dialog, TYPED_YEAR);
         assertThat(windowHeight(dialog))
             .as("the year moves the buttons past the pressed point")
@@ -715,7 +720,7 @@ class SongSettingsDialogTest extends E2ETest {
 
         try {
             app.pause();
-            assertThat(preferredAttributionPreviewHeight(dialog))
+            assertThat(preferredPreviewSize(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW).height)
                 .as("the press commits the year, and the preview gains a line")
                 .isGreaterThan(previewHeightWithoutYear);
             assertThat(windowHeight(dialog))
@@ -920,7 +925,7 @@ class SongSettingsDialogTest extends E2ETest {
 
             assertThat(description.text()).as("the description of the font of " + row.fontKey())
                 .isNotEqualTo(before);
-            expected = expected.withFont(row.fontKey(), row.fontKey().builtInFont());
+            expected = expected.withFonts(List.of(row.fontKey().builtInFont()));
         }
 
         dialogs.pressOk(dialog);
@@ -1004,7 +1009,7 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
 
         assertThat(statedTitleFont()).as("the song states the new size and the same name")
-            .isEqualTo(new DocumentFont(statedFont.psName(), smallest));
+            .isEqualTo(statedFont.withSize(smallest));
     }
 
     @Test
@@ -1067,8 +1072,16 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES);
         var widthBefore = windowSize(dialog).width;
+        var previewBefore = preferredPreviewSize(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW);
 
-        chooseSize(openFontDialog(dialog, SongSettingsDialog.FOOTNOTES_FONT_CHOOSE_BUTTON), LARGE_FOOTNOTE_SIZE);
+        chooseGreatestSize(
+            openFontDialog(dialog, SongSettingsDialog.FOOTNOTES_FONT_CHOOSE_BUTTON), FontKey.FOOTNOTE);
+
+        var preview = preferredPreviewSize(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW);
+        var lineWidth = AppDriver.readOnEventThread(
+            () -> ViewScale.NATURAL.toViewPx(score.song().getLineWidthSs()).sizePx());
+        assertThat(preview.height).as("the preview takes the larger font").isGreaterThan(previewBefore.height);
+        assertThat(preview.width).as("the preview is wider than the line of the song").isGreaterThan(lineWidth);
 
         assertThat(windowSize(dialog).width).as("the dialog keeps its width").isEqualTo(widthBefore);
 
@@ -1086,31 +1099,112 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, largest.tab);
 
-        chooseSize(openFontDialog(dialog, largest.chooseButton), FontSize.MAX);
+        var heightBefore = preferredPreviewSize(dialog, largest.preview).height;
 
-        var ok = dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).target();
-        var usable = AppDriver.readOnEventThread(() -> UsableArea.ofScreenOf((Window) dialog.target()).area());
-        var windowBounds = AppDriver.readOnEventThread(() -> new Rectangle(dialog.target().getBounds()));
-        var okBounds = AppDriver.readOnEventThread(() -> new Rectangle(ok.getLocationOnScreen(), ok.getSize()));
-        assertThat(usable.contains(windowBounds)).as("the window lies in the usable area of the screen").isTrue();
-        assertThat(usable.contains(okBounds)).as("OK lies in the usable area of the screen").isTrue();
+        chooseGreatestSize(openFontDialog(dialog, largest.chooseButton), largest.role);
+
+        assertThat(preferredPreviewSize(dialog, largest.preview).height).as("the preview takes the larger font")
+            .isGreaterThan(heightBefore);
+        requireWindowAndOkOnTheScreen(dialog);
 
         var scroll = previewScroll(dialog, largest.preview);
         assertThat(scroll.scrollBarShows())
             .as("the scroll bar shows exactly when the preview is higher than its viewport")
             .isEqualTo(scroll.previewHeight() > scroll.viewportHeight());
 
-        if (scroll.scrollBarShows()) {
-            assertThat(windowBounds.height)
-                .as("the preview is cut only when the window has all the height of the usable area")
-                .isEqualTo(usable.height);
-        }
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testAPreviewHigherThanTheScreenScrollsInAWindowOfTheFullUsableHeight() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+
+        var heightOfOneLine = heightWithLyricistLines(dialog, 1);
+        // Each height is rounded up to a whole pixel, so their difference can be almost one pixel more
+        // than the exact height of a line, and over many lines that adds up to several lines.
+        var leastLineHeight = heightWithLyricistLines(dialog, 2) - heightOfOneLine - 1;
+        assertThat(leastLineHeight).as("one more line of the lyricist makes the preview higher").isPositive();
+        var usableHeight = usableArea(dialog).height;
+        var previewHeight = heightWithLyricistLines(dialog, usableHeight / leastLineHeight + 1);
+        assertThat(previewHeight).as("the preview is higher than the screen").isGreaterThan(usableHeight);
+
+        assertThat(previewScroll(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW).scrollBarShows())
+            .as("the scroll bar shows")
+            .isTrue();
+        assertThat(windowHeight(dialog)).as("the window has the full usable height").isEqualTo(usableHeight);
+        requireWindowAndOkOnTheScreen(dialog);
 
         dialogs.pressCancel(dialog);
     }
 
-    /** Chooses the size in the font dialog and accepts it. */
-    private void chooseSize(DialogFixture fontDialog, int points) {
+    /** Puts a lyricist of {@code lineCount} lines in the field and leaves it, which commits the name. */
+    private int heightWithLyricistLines(DialogFixture dialog, int lineCount) {
+        var field = dialog.textBox(SongSettingsDialog.LYRICIST_FIELD);
+        var name = String.join("\n", Collections.nCopies(lineCount, ANOTHER_PERSON));
+
+        // Not typed: the screen decides the number of lines, and the keys are not the promise.
+        app.robot().click(field.target());
+        GuiActionRunner.execute(() -> field.target().setText(name));
+        clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
+        app.robot().waitForIdle();
+        app.pause();
+
+        return preferredPreviewSize(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW).height;
+    }
+
+    /**
+     * The attribution of this song has two lines, the fewest that a song can have, so no song gives the
+     * window less height.
+     */
+    @Test
+    void testATitleOfTheGreatestSizeThatWrapsNeedsNoScrollBarAndLeavesTheHeightOfTheWindow() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_RESET);
+        dialog.button(SongSettingsDialog.RESET_ALL_BUTTON).click();
+        app.pause();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_TITLE);
+        chooseGreatestSize(openTitleFontDialog(dialog), FontKey.TITLE);
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD), TYPED_SUBTITLE);
+
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TITLE_OF_ONE_LINE);
+        var heightOfOneLine = preferredPreviewSize(dialog, SongSettingsDialog.TITLE_PREVIEW).height;
+        var windowHeightBefore = windowHeight(dialog);
+
+        dialogs.enterText(dialog.textBox(SongSettingsDialog.TITLE_FIELD), TITLE_OF_TWO_LINES);
+
+        assertThat(preferredPreviewSize(dialog, SongSettingsDialog.TITLE_PREVIEW).height)
+            .as("the title wraps onto a second line")
+            .isGreaterThan(heightOfOneLine);
+        assertThat(windowHeight(dialog)).as("the window keeps its height")
+            .isEqualTo(windowHeightBefore)
+            .isLessThan(usableArea(dialog).height);
+        assertThat(previewScroll(dialog, SongSettingsDialog.TITLE_PREVIEW).scrollBarShows())
+            .as("the scroll bar shows")
+            .isFalse();
+
+        dialogs.pressCancel(dialog);
+    }
+
+    private static Rectangle usableArea(DialogFixture dialog) {
+        return AppDriver.readOnEventThread(() -> UsableArea.ofScreenOf((Window) dialog.target()).area());
+    }
+
+    private void requireWindowAndOkOnTheScreen(DialogFixture dialog) {
+        var ok = dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).target();
+        var usable = usableArea(dialog);
+        var windowBounds = AppDriver.readOnEventThread(() -> new Rectangle(dialog.target().getBounds()));
+        var okBounds = AppDriver.readOnEventThread(() -> new Rectangle(ok.getLocationOnScreen(), ok.getSize()));
+
+        assertThat(usable.contains(windowBounds)).as("the window lies in the usable area of the screen").isTrue();
+        assertThat(usable.contains(okBounds)).as("OK lies in the usable area of the screen").isTrue();
+    }
+
+    /** Chooses the greatest size of {@code role} in the font dialog and accepts it. */
+    private void chooseGreatestSize(DialogFixture fontDialog, FontKey role) {
+        var points = role.sizes().greatest().points();
         fontDialog.list(FontDialog.SIZE_LIST).selectItem(String.valueOf(points));
         dialogs.pressOk(fontDialog);
         app.pause();
@@ -1138,32 +1232,35 @@ class SongSettingsDialogTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> preview.getFont().getSize2D());
     }
 
-    /** The size of the font that draws a document font of {@code points} on the screen. */
+    /** The size of the font that draws a title font of {@code points} on the screen. */
     private static float outputSize(String psName, int points) {
         return AppDriver.readOnEventThread(() -> ViewScale.NATURAL
-            .toOutputFont(new DocumentFont(psName, new FontSize(points)).resolve())
+            .toOutputFont(new DocumentFont(FontKey.TITLE, psName, new FontSize(points)).resolve())
             .getSize2D());
     }
 
     private record PreviewScroll(boolean scrollBarShows, int previewHeight, int viewportHeight) {}
 
-    /** A tab, its font's Choose button and its preview. */
+    /** A tab, its font's Choose button, its preview and the role of its font. */
     private enum LargestFont {
         TITLE(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE, SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
-            SongSettingsDialog.TITLE_PREVIEW),
+            SongSettingsDialog.TITLE_PREVIEW, FontKey.TITLE),
         ATTRIBUTION(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION,
-            SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON, SongSettingsDialog.ATTRIBUTION_PREVIEW),
+            SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON, SongSettingsDialog.ATTRIBUTION_PREVIEW,
+            FontKey.ATTRIBUTION),
         BLOCK_TEXT(Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT, SongSettingsDialog.BLOCK_TEXT_FONT_CHOOSE_BUTTON,
-            SongSettingsDialog.BLOCK_TEXT_PREVIEW);
+            SongSettingsDialog.BLOCK_TEXT_PREVIEW, FontKey.BLOCK_TEXT);
 
         private final Strings.PlainKey tab;
         private final String chooseButton;
         private final String preview;
+        private final FontKey role;
 
-        LargestFont(Strings.PlainKey tab, String chooseButton, String preview) {
+        LargestFont(Strings.PlainKey tab, String chooseButton, String preview, FontKey role) {
             this.tab = tab;
             this.chooseButton = chooseButton;
             this.preview = preview;
+            this.role = role;
         }
     }
 
@@ -1540,10 +1637,10 @@ class SongSettingsDialogTest extends E2ETest {
         return AppDriver.readOnEventThread(preview::getHeight);
     }
 
-    private int preferredAttributionPreviewHeight(DialogFixture dialog) {
-        var preview = namedComponent(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW);
+    private Dimension preferredPreviewSize(DialogFixture dialog, String previewName) {
+        var preview = namedComponent(dialog, previewName);
 
-        return AppDriver.readOnEventThread(() -> preview.getPreferredSize().height);
+        return AppDriver.readOnEventThread(preview::getPreferredSize);
     }
 
     private SongMetadata metadata() {

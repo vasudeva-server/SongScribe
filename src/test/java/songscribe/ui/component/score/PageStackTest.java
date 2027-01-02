@@ -98,12 +98,14 @@ class PageStackTest extends UnitTest {
 
         assertThat(pages).allSatisfy(page -> assertThat(page.getSize()).isEqualTo(stack.pageSize()));
         assertThat(pages.getFirst().getLocation()).isEqualTo(new Point());
+        assertThat(stack.gap()).isPositive();
         assertThat(IntStream.range(1, pages.size())
             .map(i -> pages.get(i).y - bottomOf(pages.get(i - 1)))
-            .distinct()
             .boxed())
-            .hasSizeLessThanOrEqualTo(1)
-            .allSatisfy(gap -> assertThat(gap).isPositive());
+            .allSatisfy(gap -> assertThat(gap).isEqualTo(stack.gap()));
+        assertThat(Stream.of(ZoomStop.values())
+            .map(zoomStop -> new StackCase(testCase.pageSize(), zoomStop, testCase.pageCount()).stack().gap()))
+            .containsOnly(stack.gap());
         assertThat(stack.size().height).isEqualTo(bottomOf(pages.getLast()));
         assertThat(stack.size().width).isEqualTo(stack.pageSize().width);
     }
@@ -148,6 +150,10 @@ class PageStackTest extends UnitTest {
             assertThat(stack.pageNearestTo(page.y)).isEqualTo(i);
             assertThat(stack.pageNearestTo(bottomOf(page) - 1)).isEqualTo(i);
             assertThat(stack.pageNearestTo(bottomOf(page))).isEqualTo(i);
+
+            if (i + 1 < pages.size()) {
+                assertThat(stack.pageNearestTo(pages.get(i + 1).y - 1)).isEqualTo(i);
+            }
         }
 
         assertThat(stack.pageNearestTo(2 * height)).isEqualTo(testCase.pageCount() - 1);

@@ -139,6 +139,20 @@ public final class InstalledFonts {
         return font.deriveFont(font.getStyle() | Font.ITALIC);
     }
 
+    /**
+     * The face of another family that is nearest in style to {@code face}, so that bold text stays bold
+     * and italic text stays italic. {@link FaceStyle#nearestOf} states which one is nearest.
+     *
+     * @param family the name of an installed family
+     */
+    public static Font nearestFaceOf(Font face, String family) {
+        var faces = getAllFonts().stream().filter(candidate -> candidate.getFamily().equals(family)).toList();
+        var styles = faces.stream().map(FaceStyle::withFamilyWeight).toList();
+        var nearest = FaceStyle.withFamilyWeight(face).nearestOf(styles);
+
+        return faces.get(styles.indexOf(nearest));
+    }
+
     /** Requires the look and feel to be installed. */
     public static Font labelFont() {
         return UIManager.getFont("Label.font");

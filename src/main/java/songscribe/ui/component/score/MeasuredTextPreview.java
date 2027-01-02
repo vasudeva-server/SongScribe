@@ -38,7 +38,7 @@ import songscribe.util.RenderingQuality;
  * The preferred size is that of the text as drawn, and zero for text with no visible text. Give the
  * preview that size, because it does not center the text in a larger one.
  */
-public class MeasuredTextPreview extends JComponent {
+public final class MeasuredTextPreview extends JComponent {
 
     private MeasuredText measuredText;
 
@@ -46,7 +46,7 @@ public class MeasuredTextPreview extends JComponent {
         this.measuredText = measuredText;
     }
 
-    public final void setText(MeasuredText text) {
+    public void setText(MeasuredText text) {
         measuredText = text;
         revalidate();
         repaint();

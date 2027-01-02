@@ -28,7 +28,7 @@ import songscribe.font.DocumentFont;
 import songscribe.message.MessageCenter;
 
 /** A tab that edits the font of one role, above a preview of it. */
-abstract class SongSettingsFontTab extends BaseDialog.Tab implements FontSettingsTab {
+abstract class SongSettingsSingleFontTab extends BaseDialog.Tab implements FontRowsTab {
 
     record Spec(String title, FontSettingRow.Spec fontRow) {}
 
@@ -38,16 +38,12 @@ abstract class SongSettingsFontTab extends BaseDialog.Tab implements FontSetting
     private final FontSettingRow fontRow;
     private final ValueProperty<Ss> lineWidthSs = new ValueProperty<>(new Ss(0));
 
-    SongSettingsFontTab(SongSettingsDialog dialog, MessageCenter messageCenter, Spec spec) {
+    SongSettingsSingleFontTab(SongSettingsDialog dialog, MessageCenter messageCenter, Spec spec) {
         dialog.super(spec.title());
         fontRow = new FontSettingRow(getMainFrame(), messageCenter, bindings(), spec.fontRow());
     }
 
-    /**
-     * Called once, after the constructor of the subclass. The subclass binds the preview to
-     * {@link #font()} in its constructor, because the dialog packs itself again on a change of the font
-     * and must find the new height of the preview then.
-     */
+    /** Called once, after the constructor of the subclass. */
     abstract PlacedPreview preview();
 
     final ObservableValue<DocumentFont> font() {

@@ -20,11 +20,17 @@
 package songscribe.io.musicxml;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -86,8 +92,6 @@ class HeaderRoundTripTest extends UnitTest {
 
     private static final CreditedName TRADITIONAL = new CreditedName("Traditional");
 
-    private static final int FIRST_NON_DEFAULT_SIZE = 31;
-
     private static final String UNINSTALLED_FONT_NAME = "SongScribeTestFontThatNoSystemHas-Regular";
 
     private static final double LINE_REST_EXTRA_SS = 2.5;
@@ -108,6 +112,12 @@ class HeaderRoundTripTest extends UnitTest {
     private static final double UNEVEN_RIGHT_INCHES = 0.6789;
 
     private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
+
+    /**
+     * For each role, a size of its range that is not its built-in size. No other role has it here, because
+     * a role that reads the size field of another is found only by its size.
+     */
+    private static final Map<FontKey, FontSize> OWN_SIZES = ownSizes();
 
     /**
      * A role whose font a credit states, one whose font {@code <word-font>} states, and one whose
@@ -240,7 +250,8 @@ class HeaderRoundTripTest extends UnitTest {
 
         var reopened = parse(withoutFontFields(writeToString(song)));
 
-        assertThat(reopened.getFonts().get(FontKey.BLOCK_TEXT)).isEqualTo(song.getFonts().get(FontKey.LYRICS));
+        assertThat(reopened.getFonts().get(FontKey.BLOCK_TEXT))
+            .isEqualTo(song.getFonts().get(FontKey.LYRICS).forRole(FontKey.BLOCK_TEXT));
     }
 
     @Test
@@ -250,7 +261,7 @@ class HeaderRoundTripTest extends UnitTest {
         var fieldFonts = new EnumMap<FontKey, DocumentFont>(FontKey.class);
 
         for (var role : ROLES_STATED_ELSEWHERE) {
-            var fieldFont = new DocumentFont(FIELD_FONT_NAME_PREFIX + role.name(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal()));
+            var fieldFont = new DocumentFont(role, FIELD_FONT_NAME_PREFIX + role.name(), ownSizeOf(role));
             var fontFields = FontFields.from(role);
             xml = withFieldText(xml, fontFields.name(), fieldFont.psName());
             xml = withFieldText(xml, fontFields.size(), Integer.toString(fieldFont.size().points()));
@@ -267,8 +278,8 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testAFontThatIsNotInstalledKeepsItsStatedNameThroughASaveAndAReopen() throws Exception {
         var song = fullSong(EnumSet.noneOf(FontKey.class));
-        var statedFont = new DocumentFont(UNINSTALLED_FONT_NAME, new FontSize(FIRST_NON_DEFAULT_SIZE));
-        song.setFonts(song.getFonts().withFont(FontKey.TITLE, statedFont));
+        var statedFont = new DocumentFont(FontKey.TITLE, UNINSTALLED_FONT_NAME, ownSizeOf(FontKey.TITLE));
+        song.setFonts(song.getFonts().withFonts(List.of(statedFont)));
 
         var reopened = roundTrip(song);
 
@@ -356,25 +367,38 @@ class HeaderRoundTripTest extends UnitTest {
      */
     private static DocumentFonts fontsOwnedBy(Set<FontKey> roles) {
         var defaults = DocumentFonts.defaultFonts();
-        var fonts = defaults;
         var faces = InstalledFonts.getAllFonts();
+        var fonts = defaults.withFonts(roles.stream()
+            .map(role -> new DocumentFont(
+                role, faces.get(role.ordinal() % faces.size()).getPSName(), ownSizeOf(role)))
+            .toList());
 
-        // A role that reads the size field of another is found only by its size.
-        assertThat(ALL_ROLES.stream().map(HeaderRoundTripTest::ownSizeOf)).doesNotHaveDuplicates();
-
-        for (var role : roles) {
-            var face = faces.get(role.ordinal() % faces.size());
-            fonts = fonts.withFont(role, new DocumentFont(face.getPSName(), ownSizeOf(role)));
-            assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
-            assertThat(fonts.get(role).size()).isNotEqualTo(defaults.get(role).size());
-        }
+        assertThat(roles)
+            .allSatisfy(role -> assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role)));
 
         return fonts;
     }
 
     private static FontSize ownSizeOf(FontKey role) {
-        var greatest = role.sizes().greatest().points();
+        return Objects.requireNonNull(OWN_SIZES.get(role));
+    }
 
-        return new FontSize(Math.min(FIRST_NON_DEFAULT_SIZE + role.ordinal(), greatest));
+    private static Map<FontKey, FontSize> ownSizes() {
+        var sizes = new EnumMap<FontKey, FontSize>(FontKey.class);
+
+        // A role with a smaller range chooses first, so that a role with a greater one leaves it a size.
+        ALL_ROLES.stream()
+            .sorted(Comparator.comparingInt(role -> role.sizes().greatest().points()))
+            .forEach(role -> sizes.put(role, leastFreeSizeOf(role, sizes.values())));
+
+        return sizes;
+    }
+
+    private static FontSize leastFreeSizeOf(FontKey role, Collection<FontSize> taken) {
+        return IntStream.rangeClosed(role.sizes().least().points(), role.sizes().greatest().points())
+            .mapToObj(FontSize::new)
+            .filter(size -> !size.equals(role.builtInFont().size()) && !taken.contains(size))
+            .findFirst()
+            .orElseThrow();
     }
 }

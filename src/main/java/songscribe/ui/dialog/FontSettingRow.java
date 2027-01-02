@@ -122,10 +122,6 @@ final class FontSettingRow extends JPanel {
         UIUtils.flexWidthAtPreferredHeight(this);
     }
 
-    FontKey fontKey() {
-        return fontKey;
-    }
-
     ObservableValue<DocumentFont> font() {
         return font;
     }
@@ -147,6 +143,6 @@ final class FontSettingRow extends JPanel {
     }
 
     private void choose(MainFrame mainFrame, MessageCenter messageCenter) {
-        font.set(FontDialog.showDialog(mainFrame, messageCenter, fontKey, font.get()));
+        font.set(FontDialog.showDialog(mainFrame, messageCenter, font.get()));
     }
 }

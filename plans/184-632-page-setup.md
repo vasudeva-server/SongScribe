@@ -352,7 +352,7 @@ This section is the current specification. Where the tasks of a completed phase 
    Beside the table:
    - `testTheFirstPageHasANumberOnlyWhenPageNumbersAlwaysShow` stays, and looks for the number at the right of the footer row;
    - `testAFootnoteIsInThePrintableAreaUnlessItIsWiderThanTheArea` judges the ink of the footnote and not its advance width;
-   - a staff line that passes the bottom of the content height gives `ContentFit.CUT`: use a page setup with 2 inches between the margins, and a title of two lines in `FontSize.MAX`;
+   - a footnote wider than the paper gives `ContentFit.CUT`;
    - a print of the fixture `lyric-line-marks` has no pixel in the color of `ScoreColors.getLineStartMarkColor()`.
    Remove the assertion that the page number is centered, and the assertion that the last page has ink at the bottom of its content area.
 7. In `src/test/java/songscribe/io/musicxml/`, with the helpers of `MusicXmlRoundTripSupport`:

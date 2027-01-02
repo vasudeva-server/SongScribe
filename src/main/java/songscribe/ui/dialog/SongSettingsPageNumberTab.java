@@ -26,7 +26,7 @@ import songscribe.message.MessageCenter;
 import songscribe.ui.component.score.FooterPreview;
 
 /** The Page number tab: the font of the page number, above the whole footer row of a page. */
-final class SongSettingsPageNumberTab extends SongSettingsFontTab {
+final class SongSettingsPageNumberTab extends SongSettingsSingleFontTab {
 
     private final FooterPreview preview;
 

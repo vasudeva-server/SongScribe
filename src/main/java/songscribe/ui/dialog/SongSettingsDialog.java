@@ -20,6 +20,7 @@
 package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -102,7 +103,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
 
     private final SongSettingsTitleTab titleTab;
     private final SongSettingsAttributionTab attributionTab;
-    private final List<SongSettingsFontTab> fontTabs;
+    private final List<SongSettingsSingleFontTab> singleFontTabs;
     private final FontSettingRows fontRows;
 
     private DocumentFonts shownFonts = DocumentFonts.defaultFonts();
@@ -114,77 +115,62 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         titleTab = new SongSettingsTitleTab(this, messageCenter);
         attributionTab = new SongSettingsAttributionTab(this, messageCenter);
 
-        var lyricsTab = new SongSettingsTextFontTab(
-            this,
-            messageCenter,
-            new SongSettingsFontTab.Spec(
-                Strings.DIALOG_SONG_SETTINGS_TAB_LYRICS.get(),
-                FontSettingRow.Spec.captionedFont(
-                    FontKey.LYRICS,
-                    new FontSettingRow.Names(
-                        LYRICS_FONT_LABEL, LYRICS_FONT_CHOOSE_BUTTON, LYRICS_FONT_RESET_BUTTON)
-                )
-            ),
-            new SongSettingsTextFontTab.Sample(
-                LYRICS_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS.get())
-        );
-        var blockTextTab = new SongSettingsTextFontTab(
-            this,
-            messageCenter,
-            new SongSettingsFontTab.Spec(
-                Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT.get(),
-                FontSettingRow.Spec.captionedFont(
-                    FontKey.BLOCK_TEXT,
-                    new FontSettingRow.Names(
-                        BLOCK_TEXT_FONT_LABEL, BLOCK_TEXT_FONT_CHOOSE_BUTTON, BLOCK_TEXT_FONT_RESET_BUTTON)
-                )
-            ),
-            new SongSettingsTextFontTab.Sample(
-                BLOCK_TEXT_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_BLOCK_TEXT.get())
-        );
-        var annotationTab = new SongSettingsTextFontTab(
-            this,
-            messageCenter,
-            new SongSettingsFontTab.Spec(
+        singleFontTabs = List.of(
+            textFontTab(messageCenter, new TextFontTabSpec(
                 Strings.DIALOG_SONG_SETTINGS_TAB_ANNOTATION.get(),
-                FontSettingRow.Spec.captionedFont(
-                    FontKey.ANNOTATION,
-                    new FontSettingRow.Names(
-                        ANNOTATION_FONT_LABEL, ANNOTATION_FONT_CHOOSE_BUTTON, ANNOTATION_FONT_RESET_BUTTON)
-                )
-            ),
-            new SongSettingsTextFontTab.Sample(
-                ANNOTATION_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION.get())
-        );
-        var footnotesTab = new SongSettingsTextFontTab(
-            this,
-            messageCenter,
-            new SongSettingsFontTab.Spec(
+                FontKey.ANNOTATION,
+                new FontSettingRow.Names(
+                    ANNOTATION_FONT_LABEL, ANNOTATION_FONT_CHOOSE_BUTTON, ANNOTATION_FONT_RESET_BUTTON),
+                new SongSettingsTextFontTab.Sample(
+                    ANNOTATION_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION.get()))),
+            textFontTab(messageCenter, new TextFontTabSpec(
+                Strings.DIALOG_SONG_SETTINGS_TAB_LYRICS.get(),
+                FontKey.LYRICS,
+                new FontSettingRow.Names(LYRICS_FONT_LABEL, LYRICS_FONT_CHOOSE_BUTTON, LYRICS_FONT_RESET_BUTTON),
+                new SongSettingsTextFontTab.Sample(
+                    LYRICS_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS.get()))),
+            textFontTab(messageCenter, new TextFontTabSpec(
+                Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT.get(),
+                FontKey.BLOCK_TEXT,
+                new FontSettingRow.Names(
+                    BLOCK_TEXT_FONT_LABEL, BLOCK_TEXT_FONT_CHOOSE_BUTTON, BLOCK_TEXT_FONT_RESET_BUTTON),
+                new SongSettingsTextFontTab.Sample(
+                    BLOCK_TEXT_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_BLOCK_TEXT.get()))),
+            textFontTab(messageCenter, new TextFontTabSpec(
                 Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES.get(),
-                FontSettingRow.Spec.captionedFont(
-                    FontKey.FOOTNOTE,
-                    new FontSettingRow.Names(
-                        FOOTNOTES_FONT_LABEL, FOOTNOTES_FONT_CHOOSE_BUTTON, FOOTNOTES_FONT_RESET_BUTTON)
-                )
-            ),
-            new SongSettingsTextFontTab.Sample(
-                FOOTNOTES_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES.get())
-        );
-        var pageNumberTab = new SongSettingsPageNumberTab(this, messageCenter);
-
-        fontTabs = List.of(annotationTab, lyricsTab, blockTextTab, footnotesTab, pageNumberTab);
+                FontKey.FOOTNOTE,
+                new FontSettingRow.Names(
+                    FOOTNOTES_FONT_LABEL, FOOTNOTES_FONT_CHOOSE_BUTTON, FOOTNOTES_FONT_RESET_BUTTON),
+                new SongSettingsTextFontTab.Sample(
+                    FOOTNOTES_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES.get()))),
+            new SongSettingsPageNumberTab(this, messageCenter));
         fontRows = FontSettingRows.joining(
-            Stream.concat(Stream.<FontSettingsTab>of(titleTab, attributionTab), fontTabs.stream())
-                .map(FontSettingsTab::fontRows)
+            Stream.concat(Stream.<FontRowsTab>of(titleTab, attributionTab), singleFontTabs.stream())
+                .map(FontRowsTab::fontRows)
                 .toList());
 
-        contentPanel.add(BorderLayout.CENTER, createTabbedContent(
-            titleTab, attributionTab, annotationTab, lyricsTab, blockTextTab, footnotesTab, pageNumberTab,
-            new SongSettingsResetTab(this, () -> showFonts(DocumentFonts.defaultFonts()))));
+        var tabsAfterTitle = new ArrayList<Tab>();
+        tabsAfterTitle.add(attributionTab);
+        tabsAfterTitle.addAll(singleFontTabs);
+        tabsAfterTitle.add(new SongSettingsResetTab(this, () -> showFonts(DocumentFonts.defaultFonts())));
+        contentPanel.add(
+            BorderLayout.CENTER, createTabbedContent(titleTab, tabsAfterTitle.toArray(Tab[]::new)));
 
-        // After the tabs, because each binds its preview to its font as it is constructed, and the
-        // dialog must find the new height of the preview when it packs itself again.
+        // A font changes the height of its preview, and the size of the window is fixed when it opens.
         fontRows.onChange(bindings(), this::repackToContent);
+    }
+
+    private record TextFontTabSpec(
+        String title, FontKey role, FontSettingRow.Names names, SongSettingsTextFontTab.Sample sample
+    ) {}
+
+    private SongSettingsTextFontTab textFontTab(MessageCenter messageCenter, TextFontTabSpec spec) {
+        return new SongSettingsTextFontTab(
+            this,
+            messageCenter,
+            new SongSettingsSingleFontTab.Spec(
+                spec.title(), FontSettingRow.Spec.captionedFont(spec.role(), spec.names())),
+            spec.sample());
     }
 
     public void show(Section section) {
@@ -202,7 +188,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     protected void populate(SongSettingsInput values) {
         titleTab.populate(values);
         attributionTab.populate(values);
-        fontTabs.forEach(tab -> tab.populate(values));
+        singleFontTabs.forEach(tab -> tab.populate(values));
         showFonts(values.settings().fonts());
     }
 

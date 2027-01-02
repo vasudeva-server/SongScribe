@@ -73,7 +73,7 @@ import songscribe.util.GraphicsState;
 import songscribe.util.RenderingQuality;
 
 /** The Attribution tab: the attribution of a song, and the two fonts that it is set in. */
-final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontSettingsTab {
+final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRowsTab {
 
     private static final Rows LYRICIST_ROWS = new Rows(2);
     private static final Columns LYRICIST_COLUMNS = new Columns(20);
@@ -235,10 +235,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontSet
         dialogBindings.bind(Widgets.visible(translationRow), hasTranslation);
 
         // Showing or hiding the words-date panel changes the tab's height, and the dialog
-        // is packed to a fixed height at show time. Registered after the visibility
-        // binding above so the panel has already taken its new state when this re-packs,
-        // and on the property rather than the preview because an unchecked box with empty
-        // date fields leaves what the preview draws untouched.
+        // is packed to a fixed height at show time. Registered on the property rather than
+        // the preview because an unchecked box with empty date fields leaves what the
+        // preview draws untouched.
         dialogBindings.onNotify(differentDate, this::repackToContent);
 
         // The preview is one derivation over every value above, folded through a
@@ -254,8 +253,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontSet
         // The preview's height changes with both the line count and the
         // attribution/sub-attribution font size. The dialog is packed to a fixed height
         // at show time, so a taller preview would scroll although the screen has room for it.
-        // Registering the effect after the binding keeps the binding's settling write
-        // from re-packing a dialog that is not yet shown.
         dialogBindings.onNotify(previewState, this::repackToContent);
     }
 

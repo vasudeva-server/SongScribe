@@ -20,6 +20,8 @@
 
 package songscribe.io;
 
+import java.util.function.Consumer;
+
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
@@ -125,7 +127,7 @@ final class OriginalBodyReader extends LegacyBodyReader {
      * The defaults: a version 1.0 document states no font.
      */
     @Override
-    DocumentFonts fonts() {
+    DocumentFonts fonts(Consumer<? super RecordedChange> report) {
         return DocumentFonts.defaultFonts();
     }
 

@@ -49,7 +49,6 @@ import songscribe.engraving.LyricMetrics;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
-import songscribe.font.FontSize;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -108,13 +107,11 @@ public final class LineLayouts {
 
     private static final int SANS_SERIF_FONT_SIZE = 12;
 
-    private static final int NARROWER_LYRICS_FONT_SIZE = 7;
+    public static final DocumentFont NARROWER_LYRICS_FONT =
+        FontKey.LYRICS.builtInFont().withSize(FontKey.LYRICS.sizes().least());
 
-    private static final int WIDER_LYRICS_FONT_SIZE = 2 * NARROWER_LYRICS_FONT_SIZE;
-
-    public static final DocumentFont NARROWER_LYRICS_FONT = lyricsFontAt(NARROWER_LYRICS_FONT_SIZE);
-
-    public static final DocumentFont WIDER_LYRICS_FONT = lyricsFontAt(WIDER_LYRICS_FONT_SIZE);
+    public static final DocumentFont WIDER_LYRICS_FONT =
+        FontKey.LYRICS.builtInFont().withSize(FontKey.LYRICS.sizes().greatest());
 
     public static final LyricMeasurement LYRIC_MEASUREMENT = LyricMeasurement.of(
         DocumentFonts.defaultFonts().getFont(FontKey.LYRICS), Script.LATIN);
@@ -125,13 +122,9 @@ public final class LineLayouts {
 
     private LineLayouts() {}
 
-    private static DocumentFont lyricsFontAt(int size) {
-        return new DocumentFont(FontKey.LYRICS.builtInFont().psName(), new FontSize(size));
-    }
-
     /** The default document fonts, but with {@code lyricsFont} for the lyrics. */
     public static DocumentFonts fontsWithLyrics(DocumentFont lyricsFont) {
-        return DocumentFonts.defaultFonts().withFont(FontKey.LYRICS, lyricsFont);
+        return DocumentFonts.defaultFonts().withFonts(List.of(lyricsFont));
     }
 
     /**

@@ -56,7 +56,7 @@ import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
-import songscribe.font.FontSize;
+import songscribe.font.StatedFontSize;
 import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
@@ -89,7 +89,9 @@ final class HeaderMapper {
     private String translation = "";
     private String footnotes = "";
 
-    private final Map<FontKey, DocumentFont> statedFonts = new EnumMap<>(FontKey.class);
+    private record StatedFont(String psName, StatedFontSize size) {}
+
+    private final Map<FontKey, StatedFont> statedFonts = new EnumMap<>(FontKey.class);
     private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
     private String title = "";
@@ -140,7 +142,9 @@ final class HeaderMapper {
      * {@link DocumentFonts#stating} gives it. The result keeps every font name the file states,
      * installed or not. A font size is in points in a file that declares
      * {@link SupportedFeature#FONT_SIZE}, and in document pixels in any other file. The result has the
-     * nearest whole point, where a half rounds up, and the changes do not report the conversion. A file
+     * nearest whole point, where a half rounds up, and the changes do not report the rounding. A size
+     * outside the {@link FontKey#sizes()} of its role becomes the nearest limit, with one change for the
+     * role; a size that a font field replaces is not reported. A file
      * that states no source of the music gives the music
      * {@link MusicSource#OTHER} when the source of the words is {@link LyricsSource#OTHER}, and the
      * source of {@link Attribution#DEFAULT} otherwise, because a SongScribe older than the field
@@ -162,8 +166,8 @@ final class HeaderMapper {
      *     other; or if it states a value that SongScribe never writes: a size of the page that is not
      *     that of a {@link PaperSize}, in a file with {@code <page-margins>}, a line width that is not
      *     positive, a line rest below {@link LineRest#MIN_SS}, a size of the page, a margin, a line
-     *     width or a line rest that is not finite, a font size that is not a finite number, or whose
-     *     nearest whole point is outside the {@link FontKey#sizes()} of its role, a row height adjustment or a line
+     *     width or a line rest that is not finite, a font size that is not a finite number greater than 0,
+     *     a row height adjustment or a line
      *     rest whose text is not a number, a lyrics or music source that the writer has no name for, or a translation flag that is
      *     not {@code true}
      */
@@ -186,6 +190,7 @@ final class HeaderMapper {
         var changes = new ArrayList<RecordedChange>();
         var metadata = metadata(changes::add);
         var pageSetup = pageSetupMapper.read(pageLayout, versoFirst, changes::add);
+        var fonts = fonts(changes::add);
 
         return new ScoreHeader(
             pageSetup,
@@ -197,7 +202,17 @@ final class HeaderMapper {
             banglaLyrics,
             translation,
             footnotes,
-            DocumentFonts.stating(statedFonts));
+            fonts);
+    }
+
+    private DocumentFonts fonts(Consumer<? super RecordedChange> report) {
+        return DocumentFonts.stating(statedFonts.entrySet().stream()
+            .map(entry -> {
+                var role = entry.getKey();
+                var statedFont = entry.getValue();
+                return new DocumentFont(role, statedFont.psName(), statedFont.size().nearestIn(role, report));
+            })
+            .toList());
     }
 
     private void mapScore(ScorePartwise score, Defaults defaults) throws DamagedDocumentException {
@@ -398,7 +413,7 @@ final class HeaderMapper {
         var sizeText = ProxyMusicAccess.require(
             attributes.size(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_SIZE + " attribute");
         var sizeLabel = new TagName("<" + element + "> " + MusicXmlTags.ATTR_FONT_SIZE);
-        statedFonts.put(key, new DocumentFont(family, fontSize(key, sizeLabel, sizeText)));
+        statedFonts.put(key, new StatedFont(family, fontSize(sizeLabel, sizeText)));
     }
 
     /**
@@ -417,24 +432,22 @@ final class HeaderMapper {
                 continue;
             }
 
-            statedFonts.put(fontKey, new DocumentFont(
+            statedFonts.put(fontKey, new StatedFont(
                 ProxyMusicAccess.require(name, "the " + sizeField.token() + " field has no " + nameField.token() + " field"),
                 fontSize(
-                    fontKey,
                     sizeField.tagName(),
                     ProxyMusicAccess.require(sizeText, "the " + nameField.token() + " field has no " + sizeField.token() + " field"))));
         }
     }
 
-    private FontSize fontSize(FontKey key, TagName tag, String text) throws DamagedDocumentException {
+    private StatedFontSize fontSize(TagName tag, String text) throws DamagedDocumentException {
         var stated = DocumentValidation.parseDoubleOrThrow(tag, text);
-        var sizes = key.sizes();
 
         if (features.contains(SupportedFeature.FONT_SIZE)) {
-            return DocumentValidation.convert(tag, stated, sizes::nearestToPoints);
+            return DocumentValidation.convert(tag, stated, StatedFontSize::new);
         }
 
-        return DocumentValidation.convert(tag, stated, docPx -> sizes.nearestTo(new DocPx(docPx)));
+        return DocumentValidation.convert(tag, stated, docPx -> StatedFontSize.of(new DocPx(docPx)));
     }
 
     private SongMetadata metadata(Consumer<RecordedChange> report) {

@@ -119,7 +119,7 @@ enum SongFixture {
      * Rabindranath Tagore, dated June 2, 2005; the music is dated March 14, 2008; the place is set;
      * the song has a translation, which is unofficial. Each font is the built-in one of its role in
      * another size, in points: title 17, subtitle 12, lyrics and block text 13, attribution 9, sub-attribution 8,
-     * annotation 7, Bangla 12, footnote 7 and page number 12.
+     * annotation 9, Bangla 12, footnote 9 and page number 12.
      */
     EVERY_HEADER_PART("every-header-part", Map.of()),
 

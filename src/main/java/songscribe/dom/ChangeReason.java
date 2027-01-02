@@ -20,6 +20,7 @@
 package songscribe.dom;
 
 import songscribe.Strings;
+import songscribe.font.FontKey;
 
 /**
  * Why the song made a change on its own, as the user is told about it.
@@ -27,9 +28,9 @@ import songscribe.Strings;
  * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
  */
 public sealed interface ChangeReason
-    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.MarginTooSmall,
-    ChangeReason.NotASongNumber, ChangeReason.OfDate, ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason,
-    TupletValidator.Reason {
+    permits ChangeReason.FontSizeLimited, ChangeReason.General, ChangeReason.HairpinEndpoint,
+    ChangeReason.MarginTooSmall, ChangeReason.NotASongNumber, ChangeReason.OfDate, ChangeReason.RatioDerived,
+    MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
 
     /**
      * The text is plain, not markup.
@@ -129,6 +130,47 @@ public sealed interface ChangeReason
         @Override
         public String text() {
             return Strings.REPORT_REASON_HAIRPIN_ENDPOINT.format(verbKey.get());
+        }
+    }
+
+    /** A limit of the sizes that a font of a role can have. */
+    enum FontSizeLimit {
+        LEAST,
+        GREATEST
+    }
+
+    /**
+     * The file states a font size outside the range of its role.
+     *
+     * @param limit the limit that the size became
+     */
+    record FontSizeLimited(FontKey role, FontSizeLimit limit) implements ChangeReason {
+
+        @Override
+        public String text() {
+            var sizes = role.sizes();
+
+            return switch (limit) {
+                case LEAST -> Strings.REPORT_REASON_FONT_SIZE_TOO_SMALL.format(roleName(), sizes.least().points());
+                case GREATEST -> Strings.REPORT_REASON_FONT_SIZE_TOO_LARGE.format(roleName(), sizes.greatest().points());
+            };
+        }
+
+        private String roleName() {
+            var key = switch (role) {
+                case TITLE -> Strings.REPORT_FONT_ROLE_TITLE;
+                case SUBTITLE -> Strings.REPORT_FONT_ROLE_SUBTITLE;
+                case LYRICS -> Strings.REPORT_FONT_ROLE_LYRICS;
+                case BLOCK_TEXT -> Strings.REPORT_FONT_ROLE_BLOCK_TEXT;
+                case ATTRIBUTION -> Strings.REPORT_FONT_ROLE_ATTRIBUTION;
+                case SUB_ATTRIBUTION -> Strings.REPORT_FONT_ROLE_SUB_ATTRIBUTION;
+                case ANNOTATION -> Strings.REPORT_FONT_ROLE_ANNOTATION;
+                case BANGLA -> Strings.REPORT_FONT_ROLE_BANGLA;
+                case FOOTNOTE -> Strings.REPORT_FONT_ROLE_FOOTNOTE;
+                case PAGE_NUMBER -> Strings.REPORT_FONT_ROLE_PAGE_NUMBER;
+            };
+
+            return key.get();
         }
     }
 

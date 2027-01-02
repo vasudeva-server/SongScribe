@@ -20,7 +20,6 @@
 package songscribe.ui.dialog;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 import songscribe.binding.Bindings;
 import songscribe.font.DocumentFonts;
@@ -50,14 +49,9 @@ record FontSettingRows(List<FontSettingRow> rows) {
 
     /** A role that no row edits keeps the font that it has in {@code fonts}. */
     DocumentFonts applyTo(DocumentFonts fonts) {
-        return fonts.withFonts(
-            rows.stream().collect(Collectors.toMap(FontSettingRow::fontKey, row -> row.font().get())));
+        return fonts.withFonts(rows.stream().map(row -> row.font().get()).toList());
     }
 
-    /**
-     * {@code action} runs after everything that is already registered on the font of a row, so register
-     * first what it relies on.
-     */
     void onChange(Bindings bindings, Runnable action) {
         rows.forEach(row -> bindings.onNotify(row.font(), action));
     }

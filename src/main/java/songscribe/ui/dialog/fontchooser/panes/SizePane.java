@@ -32,7 +32,6 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.plaf.UIResource;
 
@@ -139,9 +138,7 @@ public class SizePane extends JPanel implements LabeledField.Composite {
     private void initSizeList() {
         sizeList.setName(FontDialog.SIZE_LIST);
         sizeList.setModel(sizeListModel);
-        sizeList
-            .getSelectionModel()
-            .setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        sizeList.setSelectionModel(new RequiredSelectionModel());
         sizeList.addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting() && !sizeList.isSelectionEmpty()) {
                 sizeSpinner.setValue(sizeList.getSelectedValue());

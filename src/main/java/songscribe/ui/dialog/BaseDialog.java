@@ -357,20 +357,24 @@ public abstract class BaseDialog implements Disposable {
      * Call it when the content changes height while the dialog is up: the window's size is pinned
      * when it opens, so it does not follow the content. Before the window is up it does nothing.
      *
+     * <p>The window is resized once after the current event, however often this is called before then.
+     * So the content can still change after the call, and a caller cannot read the new size when it
+     * returns. While a mouse button is down, the resize waits until the release has been delivered, so
+     * a press still ends in a click on the control it started on.
+     *
      * <p>Afterwards the window is no higher than the usable area of its screen, and lies on that
      * screen: it moves from its place only as far as it must. Content that is higher is cut off at
      * the bottom, except in a tab with a {@linkplain Tab#addYielding yielding} component.
-     *
-     * <p>While a mouse button is down, the repack waits until the release has been delivered, so
-     * a press still ends in a click on the control it started on.
      */
     protected void repackToContent() {
         // The window is not up while the dialog is built and filled, and content-population code
         // (document listeners on a tab's fields, say) calls this then.
-        if (!dialog.isShowing() || repackHold.deferWhileButtonDown()) {
-            return;
+        if (dialog.isShowing()) {
+            repackHold.request();
         }
+    }
 
+    private void resizeToContent() {
         var location = dialog.getLocation();
         var area = UsableArea.ofScreenOf(dialog);
         dialog.setPreferredSize(null);
@@ -392,10 +396,10 @@ public abstract class BaseDialog implements Disposable {
     protected void loadValues() {}
 
     /**
-     * Holds a repack while a mouse button is down. A repack moves the controls, so
-     * one that runs between a press and its release puts the release off the pressed control, and
-     * Swing then reports no click. A text field that commits on focus loss repacks on exactly that
-     * press, when the press is on Cancel or OK.
+     * Joins the requests for a repack that one event makes, and holds the repack while a mouse button
+     * is down. A repack moves the controls, so one that runs between a press and its release puts the
+     * release off the pressed control, and Swing then reports no click. A text field that commits on
+     * focus loss asks for a repack on exactly that press, when the press is on Cancel or OK.
      */
     private final class RepackHold implements AWTEventListener {
 
@@ -405,16 +409,24 @@ public abstract class BaseDialog implements Disposable {
         private boolean buttonDown = false;
         private boolean repackWaiting = false;
 
-        /**
-         * @return whether the repack must wait; when it must, it runs once the release has been
-         *     delivered
-         */
-        boolean deferWhileButtonDown() {
-            if (buttonDown) {
+        void request() {
+            if (!repackWaiting) {
                 repackWaiting = true;
+                SwingUtilities.invokeLater(this::repackIfReleased);
+            }
+        }
+
+        private void repackIfReleased() {
+            if (!repackWaiting || buttonDown) {
+                return;
             }
 
-            return buttonDown;
+            repackWaiting = false;
+
+            // The dialog can close between the request and now.
+            if (dialog.isShowing()) {
+                resizeToContent();
+            }
         }
 
         @Override
@@ -428,11 +440,9 @@ public abstract class BaseDialog implements Disposable {
             buttonDown = (mouseEvent.getModifiersEx() & ANY_BUTTON_DOWN) != 0;
 
             if (!buttonDown && repackWaiting) {
-                repackWaiting = false;
-
                 // A listener sees the release before the pressed control does, so the repack is
                 // queued behind the click the release completes.
-                SwingUtilities.invokeLater(BaseDialog.this::repackToContent);
+                SwingUtilities.invokeLater(this::repackIfReleased);
             }
         }
     }

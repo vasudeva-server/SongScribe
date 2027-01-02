@@ -34,9 +34,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
+import songscribe.dom.ChangeReason.FontSizeLimit;
+import songscribe.dom.EditRelay;
 import songscribe.dom.LineRest;
 import songscribe.dom.NoteValue;
 import songscribe.dom.PaperSize;
+import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.font.DocumentFonts;
@@ -70,6 +75,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronomeWithWedge
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithCredit;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithKeyBeforeAnyLine;
@@ -133,7 +139,8 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                 new DocumentCase("a font name field without its size field",
                     () -> scoreWithIdentification("", fontNameField(FontKey.TITLE))),
                 new DocumentCase("a font size field without its name field",
-                    () -> scoreWithIdentification("", fontSizeField(FontKey.TITLE, Integer.toString(FontSize.MIN)))),
+                    () -> scoreWithIdentification("", fontSizeField(
+                        FontKey.TITLE, Integer.toString(FontKey.TITLE.sizes().least().points())))),
                 new DocumentCase("a lyrics source the writer has no name for",
                     () -> scoreWithIdentification("",
                         miscellaneousField(MiscellaneousField.LYRICS_SOURCE, UNKNOWN_SOURCE_NAME))),
@@ -168,13 +175,16 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
     /**
      * A file that states a number which the song cannot hold is refused. The corpus is the damaged
      * files below, each one with one number that is out of its range: a page width that is not
-     * positive, a line rest below {@link LineRest#MIN_SS}, a row height adjustment that is no number,
-     * a font size that is no number or, for each role, lies just outside the {@link FontKey#sizes()} of
-     * the role, and a page width, a page height, a margin or a position of a note that is outside the range of a
-     * {@code double}. A margin is refused also in a {@code <page-margins>} that comes after an
-     * unusable one. A decimal font size is not
-     * damaged: it is read as the nearest whole size, a half rounded up, wherever the file states it.
-     * A file with {@code <page-margins>} must also state a paper of a known size.
+     * positive, a line rest below {@link LineRest#MIN_SS}, one that is no number and one that is not
+     * finite, a row height adjustment that is no number, a font size that is not a finite number greater
+     * than 0, and a page width, a page height, a margin or a position of a note that is outside the range
+     * of a {@code double}. A margin is refused also in a {@code <page-margins>} that comes after an
+     * unusable one. A file with {@code <page-margins>} must also state a paper of a known size.
+     *
+     * <p>These font sizes are not damaged, wherever the file states them: a decimal one, which is read as
+     * the nearest whole size, a half rounded up; one outside the {@link FontKey#sizes()} of its role,
+     * which becomes the nearest limit and is reported; and one in a file that does not declare point
+     * sizes, which is in document pixels.
      */
     @Nested
     class ANumberTheSongCannotHold {
@@ -195,8 +205,8 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         private static final double LESS_THAN_HALF = 0.25;
 
         /** A size in document pixels, and the whole size in points nearest to it. */
-        private static final int OLDER_FONT_SIZE = 18;
-        private static final int POINTS_OF_OLDER_FONT_SIZE = 11;
+        private static final int OLDER_FONT_SIZE = 24;
+        private static final int POINTS_OF_OLDER_FONT_SIZE = 15;
 
         private static final String NOT_A_NUMBER = "NaN";
         private static final String INFINITY = "Infinity";
@@ -233,21 +243,19 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
             WORD_FONT_OF_DEFAULTS(FontKey.ANNOTATION) {
                 @Override
                 String document(String sizeText) {
-                    return scoreWithMeasureBody(middleCEighth()).replaceFirst(
-                        "(<" + MusicXmlTags.WORD_FONT + "[^>]*? " + MusicXmlTags.ATTR_FONT_SIZE + "=\")[^\"]*",
-                        "$1" + sizeText);
+                    return withSizeOfFontElement(MusicXmlTags.WORD_FONT, sizeText);
+                }
+            },
+            LYRIC_FONT_OF_DEFAULTS(FontKey.LYRICS) {
+                @Override
+                String document(String sizeText) {
+                    return withSizeOfFontElement(MusicXmlTags.LYRIC_FONT, sizeText);
                 }
             },
             CREDIT(CreditType.TITLE.fontKey) {
                 @Override
                 String document(String sizeText) {
-                    var face = DocumentFonts.defaultFonts().getFont(CreditType.TITLE.fontKey).getPSName();
-
-                    return scoreWithCredit(
-                        creditType(CreditType.TITLE.token()) +
-                        '<' + MusicXmlTags.CREDIT_WORDS + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, face) + ' ' +
-                            attr(MusicXmlTags.ATTR_FONT_SIZE, sizeText) + '>' +
-                        "text" + closeTag(MusicXmlTags.CREDIT_WORDS));
+                    return scoreWithCredit(titleCreditBody(sizeText));
                 }
             },
             FONT_FIELD(FontKey.TITLE) {
@@ -280,7 +288,7 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         }
 
         static Stream<DocumentCase> damagedFileCases() {
-            return Stream.concat(outOfRangeFontSizeCases(), Stream.of(
+            return Stream.of(
                 new DocumentCase("a page width of zero", () -> withPageWidth(ZERO)),
                 new DocumentCase("a negative page width", () -> withPageWidth(NEGATIVE)),
                 new DocumentCase("a page width outside the range of a double", () -> withPageWidth(OUT_OF_RANGE)),
@@ -294,6 +302,10 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                     () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, NOT_A_NUMBER)),
                 new DocumentCase("a font size that is no number",
                     () -> withFontSize(FontKey.TITLE, NOT_A_NUMBER)),
+                new DocumentCase("a font size that is not finite",
+                    () -> withFontSize(FontKey.TITLE, INFINITY)),
+                new DocumentCase("a font size of zero", () -> withFontSize(FontKey.TITLE, ZERO)),
+                new DocumentCase("a negative font size", () -> withFontSize(FontKey.TITLE, NEGATIVE)),
                 new DocumentCase("a position of a note outside the range of a double",
                     () -> withNoteOffset(OUT_OF_RANGE)),
                 new DocumentCase("<page-margins> on a paper of no known size",
@@ -310,15 +322,7 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                         LETTER_HEIGHT_TENTHS, MARGINS_WITH_ONE_MISSING + MARGINS_WITH_ONE_OUT_OF_RANGE)),
                 new DocumentCase("a page height outside the range of a double",
                     () -> withLetterPage(OUT_OF_RANGE, USABLE_MARGINS))
-            ));
-        }
-
-        private static Stream<DocumentCase> outOfRangeFontSizeCases() {
-            return Stream.of(FontKey.values()).flatMap(key -> Stream.of(
-                new DocumentCase("a " + key + " font size below its range",
-                    () -> withFontSize(key, Integer.toString(key.sizes().least().points() - 1))),
-                new DocumentCase("a " + key + " font size above its range",
-                    () -> withFontSize(key, Integer.toString(key.sizes().greatest().points() + 1)))));
+            );
         }
 
         @ParameterizedTest(name = "{0}")
@@ -389,6 +393,70 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
             var song = parse(withoutPointSizes(place.document(Integer.toString(OLDER_FONT_SIZE))));
 
             assertThat(fontPoints(song, place.key)).isEqualTo(POINTS_OF_OLDER_FONT_SIZE);
+        }
+
+        private record OutOfRangeFontSizeCase(FontKey key, int stated, FontSize expected, FontSizeLimit limit) {
+
+            @Override
+            public String toString() {
+                return "a " + key + " font size of " + stated + " → " + expected.points();
+            }
+        }
+
+        static Stream<OutOfRangeFontSizeCase> outOfRangeFontSizeCases() {
+            return Stream.of(FontKey.values()).flatMap(key -> {
+                var least = key.sizes().least();
+                var greatest = key.sizes().greatest();
+
+                return Stream.of(
+                    new OutOfRangeFontSizeCase(key, least.points() - 1, least, FontSizeLimit.LEAST),
+                    new OutOfRangeFontSizeCase(key, greatest.points() + 1, greatest, FontSizeLimit.GREATEST));
+            });
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("outOfRangeFontSizeCases")
+        void testAFontSizeOutsideTheRangeOfItsRoleBecomesTheNearestLimitAndIsReportedOnce(
+            OutOfRangeFontSizeCase testCase
+        ) throws Exception {
+            var key = testCase.key();
+
+            var loaded = parseResult(withFontSize(key, Integer.toString(testCase.stated())));
+
+            assertThat(loaded.report().changes()).containsExactly(fontSizeChange(key, testCase.limit()));
+            assertThat(fontPoints(EditRelay.open(loaded), key)).isEqualTo(testCase.expected().points());
+        }
+
+        @Test
+        void testASizeThatACreditAndAFontFieldBothStateTooLargeIsReportedOnce() throws Exception {
+            var tooLarge = Integer.toString(FontKey.TITLE.sizes().greatest().points() + 1);
+            var document = withFontSize(FontKey.TITLE, tooLarge).replace(
+                TEST_DEFAULTS,
+                TEST_DEFAULTS + element(MusicXmlTags.CREDIT, titleCreditBody(tooLarge)));
+
+            assertThat(parseResult(document).report().changes())
+                .containsExactly(fontSizeChange(FontKey.TITLE, FontSizeLimit.GREATEST));
+        }
+
+        private static ReportedChange fontSizeChange(FontKey key, FontSizeLimit limit) {
+            return new ReportedChange(
+                ChangeHeading.FONT_SIZES_CHANGED, new ChangeReason.FontSizeLimited(key, limit), null);
+        }
+
+        /** The children of a {@code <credit>} that states {@code sizeText} as the size of the title. */
+        private static String titleCreditBody(String sizeText) {
+            var face = DocumentFonts.defaultFonts().getFont(CreditType.TITLE.fontKey).getPSName();
+
+            return creditType(CreditType.TITLE.token()) +
+                '<' + MusicXmlTags.CREDIT_WORDS + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, face) + ' ' +
+                    attr(MusicXmlTags.ATTR_FONT_SIZE, sizeText) + '>' +
+                "text" + closeTag(MusicXmlTags.CREDIT_WORDS);
+        }
+
+        /** @param tag an element of {@code <defaults>} that states a font */
+        private static String withSizeOfFontElement(String tag, String sizeText) {
+            return scoreWithMeasureBody(middleCEighth()).replaceFirst(
+                "(<" + tag + "[^>]*? " + MusicXmlTags.ATTR_FONT_SIZE + "=\")[^\"]*", "$1" + sizeText);
         }
 
         private static String withoutPointSizes(String document) {

@@ -19,18 +19,22 @@
  */
 package songscribe.io;
 
+import java.math.BigInteger;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.DocPx;
+import songscribe.dom.RecordedChange;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.StatedFontSize;
 
 public final class ViewIO {
 
@@ -71,21 +75,22 @@ public final class ViewIO {
         private static final Logger LOG = LoggerFactory.getLogger(ViewReader.class);
 
         private final LeafTagText leaf = new LeafTagText();
-        private final Map<FontKey, DocumentFont> documentFonts = new EnumMap<>(FontKey.class);
+        private final Map<FontKey, String> statedNames = new EnumMap<>(FontKey.class);
+        private final Map<FontKey, StatedFontSize> statedSizes = new EnumMap<>(FontKey.class);
         private final Map<String, Consumer<String>> setters = new HashMap<>();
 
         public ViewReader() {
             for (var t : FONT_TAGS) {
                 var key = t.key;
                 var sizeTag = t.sizeTag;
-                documentFonts.put(key, key.builtInFont());
-                setters.put(t.nameTag, v -> documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(v, font.size())));
+                setters.put(t.nameTag, v -> statedNames.put(key, v));
                 setters.put(sizeTag, v -> {
                     try {
-                        var size = key.sizes().nearestTo(new DocPx(Integer.parseInt(v)));
-                        documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(font.psName(), size));
+                        statedSizes.put(key, StatedFontSize.of(new DocPx(new BigInteger(v).doubleValue())));
                     } catch (IllegalArgumentException e) {
-                        LOG.warn("Corrupt document: malformed or out-of-range font size for {}: '{}', using default", sizeTag, v);
+                        LOG.warn(
+                            "Corrupt document: the font size for {} is not a whole number greater than 0: '{}', using default",
+                            sizeTag, v);
                     }
                 });
             }
@@ -110,10 +115,26 @@ public final class ViewIO {
         }
 
         /**
-         * A role absent from the block has the font that {@link DocumentFonts#stating} gives it.
+         * The fonts of the block. A stated size is in document pixels. The font has the nearest whole
+         * size in points, or the nearest limit of its role when that size is outside the
+         * {@link FontKey#sizes()} of the role. A size that is not a whole number greater than 0 in the text
+         * of the file is ignored, and the role then has the size of a file that states none. A role
+         * absent from the block has the font that {@link DocumentFonts#stating} gives it.
+         *
+         * @effects {@code report} gets one change for each size that became a limit
          */
-        public DocumentFonts getDocumentFonts() {
-            return DocumentFonts.stating(documentFonts);
+        public DocumentFonts getDocumentFonts(Consumer<? super RecordedChange> report) {
+            return DocumentFonts.stating(Stream.of(FONT_TAGS).map(tags -> font(tags.key, report)).toList());
+        }
+
+        private DocumentFont font(FontKey key, Consumer<? super RecordedChange> report) {
+            var builtInFont = key.builtInFont();
+            var statedSize = statedSizes.get(key);
+
+            return new DocumentFont(
+                key,
+                statedNames.getOrDefault(key, builtInFont.psName()),
+                statedSize == null ? builtInFont.size() : statedSize.nearestIn(key, report));
         }
     }
 }

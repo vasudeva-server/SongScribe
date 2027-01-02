@@ -28,7 +28,6 @@ import songscribe.Strings;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.PageMargins;
 import songscribe.dom.PageSetup;
-import songscribe.dom.PageSide;
 import songscribe.dom.Ss;
 import songscribe.font.CopyrightFont;
 import songscribe.font.InkBounds;
@@ -93,16 +92,16 @@ public final class PageFooter {
     }
 
     /** The space that holds the texts of a row: that between the side margins of a page, or a whole strip. */
-    private record Span(PageSide side, double leftSs, double rightSs) {
+    private record Span(double leftSs, double rightSs) {
 
         private static Span of(PageSetup setup, int pageIndex) {
             var leftSs = setup.marginsOn(pageIndex).left().value();
 
-            return new Span(setup.sideOf(pageIndex), leftSs, leftSs + setup.lineWidth().value());
+            return new Span(leftSs, leftSs + setup.lineWidth().value());
         }
 
         private static Span ofStrip(Ss width) {
-            return new Span(PageSide.RIGHT_HAND, 0, width.value());
+            return new Span(0, width.value());
         }
 
         private Label atLeft(MeasuredLabel label) {
@@ -111,20 +110,6 @@ public final class PageFooter {
 
         private Label atRight(MeasuredLabel label) {
             return label.withInkFrom(rightSs - label.inkWidthSs());
-        }
-
-        private Label atInside(MeasuredLabel label) {
-            return switch (side) {
-                case RIGHT_HAND -> atLeft(label);
-                case LEFT_HAND -> atRight(label);
-            };
-        }
-
-        private Label atOutside(MeasuredLabel label) {
-            return switch (side) {
-                case RIGHT_HAND -> atRight(label);
-                case LEFT_HAND -> atLeft(label);
-            };
         }
 
         private Label centered(MeasuredLabel label) {
@@ -150,10 +135,8 @@ public final class PageFooter {
             setup.paper().height().value() - PageMargins.PRINTABLE_MARGIN.value() - inkBelowBaselineSs());
     }
 
-    private Row placeWithNumberIn(Span span, int pageIndex, Ss baseline) {
-        var number = MeasuredLabel.of(String.valueOf(PageNumbering.numberOf(pageIndex)), numberFont);
-
-        return new Row(span.atInside(copyrightLine), span.atOutside(number), baseline);
+    private MeasuredLabel numberOfPage(int pageIndex) {
+        return MeasuredLabel.of(String.valueOf(PageNumbering.numberOf(pageIndex)), numberFont);
     }
 
     /** The ink of the copyright line is centered between the left and the right margin of the page. */
@@ -168,7 +151,14 @@ public final class PageFooter {
      * at the outer margin. With no mirrored margins, the inner margin is the left one.
      */
     Row placeWithNumber(PageSetup setup, int pageIndex) {
-        return placeWithNumberIn(Span.of(setup, pageIndex), pageIndex, baselineOn(setup));
+        var span = Span.of(setup, pageIndex);
+        var number = numberOfPage(pageIndex);
+        var baseline = baselineOn(setup);
+
+        return switch (setup.sideOf(pageIndex)) {
+            case RIGHT_HAND -> new Row(span.atLeft(copyrightLine), span.atRight(number), baseline);
+            case LEFT_HAND -> new Row(span.atRight(copyrightLine), span.atLeft(number), baseline);
+        };
     }
 
     /**
@@ -184,7 +174,10 @@ public final class PageFooter {
      *     line and of the ten digits touches the top of the strip
      */
     public Row placeAcross(Ss width, int pageIndex) {
-        return placeWithNumberIn(Span.ofStrip(width), pageIndex, new Ss(inkAboveBaselineSs()));
+        var span = Span.ofStrip(width);
+
+        return new Row(
+            span.atLeft(copyrightLine), span.atRight(numberOfPage(pageIndex)), new Ss(inkAboveBaselineSs()));
     }
 
     /**

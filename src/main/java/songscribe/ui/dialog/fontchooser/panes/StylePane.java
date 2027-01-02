@@ -27,17 +27,14 @@ import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
 import javax.swing.event.ListSelectionListener;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.FontFamilies;
-import songscribe.ui.dialog.fontchooser.model.FontSelectionModel;
 
-public class StylePane extends JScrollPane implements ChangeListener, LabeledField.Composite {
+public class StylePane extends JScrollPane implements LabeledField.Composite {
 
     private final JList<StyleEntry> styleList = new JList<>();
 
@@ -64,22 +61,12 @@ public class StylePane extends JScrollPane implements ChangeListener, LabeledFie
         styleList.addListSelectionListener(listener);
     }
 
-    public void removeListSelectionListener(ListSelectionListener listener) {
-        styleList.removeListSelectionListener(listener);
-    }
-
     public void setSelectedStyle(Font font) {
         styleList.setSelectedValue(new StyleEntry(font), true);
     }
 
     public StyleEntry getSelectedStyle() {
         return styleList.getSelectedValue();
-    }
-
-    @Override
-    public void stateChanged(ChangeEvent e) {
-        var fontSelectionModel = (FontSelectionModel) e.getSource();
-        loadFamily(fontSelectionModel.getSelectedFontFamily());
     }
 
     public void loadFamily(String family) {

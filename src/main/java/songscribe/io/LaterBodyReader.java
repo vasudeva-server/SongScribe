@@ -20,11 +20,14 @@
 
 package songscribe.io;
 
+import java.util.function.Consumer;
+
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.PendingMarks;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.font.DocumentFonts;
 
@@ -118,8 +121,8 @@ final class LaterBodyReader extends LegacyBodyReader {
     }
 
     @Override
-    DocumentFonts fonts() {
-        return viewReader.getDocumentFonts();
+    DocumentFonts fonts(Consumer<? super RecordedChange> report) {
+        return viewReader.getDocumentFonts(report);
     }
 
     @Override

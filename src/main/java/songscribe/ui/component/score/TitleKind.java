@@ -95,10 +95,16 @@ public enum TitleKind {
      *     {@linkplain TextRule#hasVisibleText visible text}
      */
     ScoreTextBlock block(String text, Font font, Ss wrapWidth) {
-        var measured = MeasuredText.wrapped(
-            new MeasuredText.Wrapping(text, font, wrapWidth, lineBudget, firstBaseline()));
+        return new ScoreTextBlock(
+            wrapped(text, font, wrapWidth), new Ss(0), ScoreTextBlock.Centering.WHOLE_WIDTH);
+    }
 
-        return new ScoreTextBlock(measured, new Ss(0), ScoreTextBlock.Centering.WHOLE_WIDTH);
+    /**
+     * @param font sized in document pixels
+     */
+    public MeasuredText wrapped(String text, Font font, Ss wrapWidth) {
+        return MeasuredText.wrapped(
+            new MeasuredText.Wrapping(text, font, wrapWidth, lineBudget, firstBaseline()));
     }
 
     private MeasuredText.FirstBaseline firstBaseline() {

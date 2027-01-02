@@ -23,6 +23,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.font.FontKey;
+
 /**
  * One change the song made on its own during an edit or a load, before its report is built.
  */
@@ -72,6 +74,16 @@ public final class RecordedChange {
 
     static RecordedChange dateChanged(ChangeReason.OfDate reason) {
         return new RecordedChange(ChangeHeading.DATES_CHANGED, reason, null);
+    }
+
+    /**
+     * @param limit the limit of the range of {@code role} that the size became
+     */
+    public static RecordedChange fontSizeChanged(FontKey role, ChangeReason.FontSizeLimit limit) {
+        return new RecordedChange(
+            ChangeHeading.FONT_SIZES_CHANGED,
+            new ChangeReason.FontSizeLimited(role, limit),
+            null);
     }
 
     /**

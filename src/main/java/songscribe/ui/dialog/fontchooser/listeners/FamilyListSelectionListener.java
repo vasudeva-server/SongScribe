@@ -20,11 +20,10 @@
 
 package songscribe.ui.dialog.fontchooser.listeners;
 
-import java.awt.Font;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
-import songscribe.font.DocumentFont;
+import songscribe.font.InstalledFonts;
 import songscribe.ui.dialog.fontchooser.FontContainer;
 
 /**
@@ -46,13 +45,15 @@ public class FamilyListSelectionListener implements ListSelectionListener {
         }
 
         var family = fontContainer.getSelectedFamily();
-        var oldFace = fontContainer.getSelectedFont().resolve();
+        var oldFont = fontContainer.getSelectedFont();
+        var oldFace = oldFont.resolve();
 
         // A stated font that is not installed shows as its substitute's family, which a drag that
         // returns to it reports as a selection. That is no choice, so the stated name stays.
         if (!family.equals(oldFace.getFamily())) {
-            var face = new Font(family, oldFace.getStyle(), 1);
-            fontContainer.setSelectedFont(new DocumentFont(face.getPSName(), fontContainer.getSelectedSize()));
+            var face = InstalledFonts.nearestFaceOf(oldFace, family);
+            fontContainer.setSelectedFont(
+                oldFont.withName(face.getPSName()).withSize(fontContainer.getSelectedSize()));
         }
     }
 }

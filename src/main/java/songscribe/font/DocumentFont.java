@@ -24,11 +24,43 @@ import java.awt.Font;
 import songscribe.util.Copyable;
 
 /**
- * The font that a document states for one {@link FontKey}.
+ * The font that a document states for one role.
  *
  * @param psName the PostScript name the document states; it may name a font that is not installed
+ * @param size a size in the {@link FontKey#sizes()} of {@code role}; the constructor throws
+ *     {@link IllegalArgumentException} for any other
  */
-public record DocumentFont(String psName, FontSize size) implements Copyable<DocumentFont> {
+public record DocumentFont(FontKey role, String psName, FontSize size) implements Copyable<DocumentFont> {
+
+    public DocumentFont {
+        var range = role.sizes();
+        var least = range.least().points();
+        var greatest = range.greatest().points();
+        var points = size.points();
+
+        if (points < least || points > greatest) {
+            throw new IllegalArgumentException(
+                "The font size of " + role + " is from " + least + " to " + greatest + " points, not " + points);
+        }
+    }
+
+    public DocumentFont withName(String newPsName) {
+        return new DocumentFont(role, newPsName, size);
+    }
+
+    /**
+     * @param newSize a size in the range of the role
+     */
+    public DocumentFont withSize(FontSize newSize) {
+        return new DocumentFont(role, psName, newSize);
+    }
+
+    /**
+     * @param newRole a role whose range holds the size of this font
+     */
+    public DocumentFont forRole(FontKey newRole) {
+        return new DocumentFont(newRole, psName, size);
+    }
 
     @Override
     public DocumentFont copy() {

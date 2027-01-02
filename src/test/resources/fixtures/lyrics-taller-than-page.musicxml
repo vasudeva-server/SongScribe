@@ -33,7 +33,7 @@
     </staff-layout>
     <music-font font-family="Bravura" font-size="32"/>
     <word-font font-family="SourceSans3SongScribe-Medium" font-size="16"/>
-    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="40"/>
+    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="18"/>
     <lyric-language xml:lang="en"/>
   </defaults>
   <credit>
@@ -54,7 +54,7 @@
   </credit>
   <credit>
     <credit-type>underlyrics</credit-type>
-    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="40" font-weight="normal">Line 1 under the song
+    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="29" font-weight="normal">Line 1 under the song
 Line 2 under the song
 Line 3 under the song
 Line 4 under the song
@@ -85,7 +85,15 @@ Line 28 under the song
 Line 29 under the song
 Line 30 under the song
 Line 31 under the song
-Line 32 under the song</credit-words>
+Line 32 under the song
+Line 33 under the song
+Line 34 under the song
+Line 35 under the song
+Line 36 under the song
+Line 37 under the song
+Line 38 under the song
+Line 39 under the song
+Line 40 under the song</credit-words>
   </credit>
   <part-list>
     <score-part id="P1">

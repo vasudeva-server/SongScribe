@@ -51,12 +51,12 @@ import songscribe.ui.component.NonBlankTextArea;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
 import songscribe.ui.component.Rows;
+import songscribe.ui.component.score.MeasuredTextPreview;
 import songscribe.ui.component.score.TitleKind;
-import songscribe.ui.component.score.TitlePreview;
 
 /** The Title tab: the number, the title and the subtitle of a song, and the fonts of the two texts. */
 final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongSettings>.ValidatingTab
-    implements FontSettingsTab {
+    implements FontRowsTab {
 
     private static final Columns NUMBER_FIELD_COLUMNS = new Columns(3);
 
@@ -171,32 +171,29 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         // the property answers: the property normalizes on focus loss, so a preview reading it raw
         // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
-        var titleContent = dialogBindings.computed(() -> new TitlePreview.Content(
+        var titleText = dialogBindings.computed(() -> TitleKind.TITLE.wrapped(
             getSongNumber().numberedTitle(cleanedTitle()),
             titleFontRow.font().get().resolve(),
-            wrapWidthSs.get()
-        ));
-        var titlePreview = new TitlePreview(TitleKind.TITLE, titleContent.get());
+            wrapWidthSs.get()));
+        var titlePreview = new MeasuredTextPreview(titleText.get());
         titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
         titlePreviewRow = new FixedWidthPreviewRow(
             titlePreview, SongSettingsPreviewRow.Placement.CENTERED);
-        dialogBindings.bind(titlePreview::setContent, titleContent);
+        dialogBindings.bind(titlePreview::setText, titleText);
 
-        var subtitleContent = dialogBindings.computed(() -> new TitlePreview.Content(
+        var subtitleText = dialogBindings.computed(() -> TitleKind.SUBTITLE.wrapped(
             getSongSubtitle().text(),
             subtitleFontRow.font().get().resolve(),
-            wrapWidthSs.get()
-        ));
-        var subtitlePreview = new TitlePreview(TitleKind.SUBTITLE, subtitleContent.get());
+            wrapWidthSs.get()));
+        var subtitlePreview = new MeasuredTextPreview(subtitleText.get());
         subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
         subtitlePreviewRow = new FixedWidthPreviewRow(
             subtitlePreview, SongSettingsPreviewRow.Placement.CENTERED);
-        dialogBindings.bind(subtitlePreview::setContent, subtitleContent);
+        dialogBindings.bind(subtitlePreview::setText, subtitleText);
 
         // The subtitle preview collapses to zero height when empty and expands when
         // non-empty. The dialog is packed to a fixed height at show time, so re-pack
-        // when it crosses that line. Registering the effect after the binding keeps
-        // the binding's settling write from re-packing a dialog that is not yet shown.
+        // when it crosses that line.
         dialogBindings.bind(subtitleEmpty, dialogBindings.computed(() -> getSongSubtitle().text().isEmpty()));
         dialogBindings.onNotify(subtitleEmpty, this::repackToContent);
 

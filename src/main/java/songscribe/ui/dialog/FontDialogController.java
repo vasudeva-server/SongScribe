@@ -22,10 +22,8 @@ package songscribe.ui.dialog;
 import songscribe.font.DocumentFont;
 
 /**
- * The controller behind {@link FontDialog}. Commits to itself rather than to any document;
- * {@link FontDialog#showDialog} reads {@link #getSelectedFont()} once the dialog closes.
- *
- * <p>Constructed per gesture and discarded with the dialog.
+ * Holds the font that the user accepts in {@link FontDialog}. Each showing of the dialog
+ * needs a new one.
  */
 final class FontDialogController extends DialogController<DocumentFont, DocumentFont> {
 

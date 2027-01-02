@@ -23,6 +23,7 @@ package songscribe.io;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.Attributes;
@@ -30,6 +31,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.LineDraft;
 import songscribe.dom.PendingMarks;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Tempo;
 import songscribe.font.DocumentFonts;
@@ -76,7 +78,10 @@ abstract sealed class LegacyBodyReader permits OriginalBodyReader, LaterBodyRead
      */
     abstract boolean characters(char[] ch, int start, int length);
 
-    abstract DocumentFonts fonts();
+    /**
+     * @param report gets each change that is made to a size that the document states
+     */
+    abstract DocumentFonts fonts(Consumer<? super RecordedChange> report);
 
     abstract PendingMarks pendingMarks();
 

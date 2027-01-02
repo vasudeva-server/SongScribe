@@ -266,7 +266,7 @@ public final class SongIO {
             song.setBanglaLyrics(banglaLyrics);
             song.setTranslatedLyrics(translatedLyrics);
             song.setFootnotes(footnotes);
-            song.setFonts(body.fonts());
+            song.setFonts(body.fonts(song::report));
 
             drafts.forEach(LineDraft::place);
 

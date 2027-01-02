@@ -34,7 +34,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
@@ -198,7 +197,7 @@ class DeliveredEditTest extends UnitTest {
     private static DocumentFonts largerTitleFont(Song song) {
         var current = song.getFonts().get(FontKey.TITLE);
         return DocumentFonts.defaultFonts()
-            .withFont(FontKey.TITLE, new DocumentFont(current.psName(), new FontSize(current.size().points() + FONT_SIZE_STEP)));
+            .withFonts(List.of(current.withSize(new FontSize(current.size().points() + FONT_SIZE_STEP))));
     }
 
     private static Outcome deliver(DeliveryCase testCase) {

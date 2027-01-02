@@ -25,7 +25,7 @@ import songscribe.message.MessageCenter;
 import songscribe.ui.component.score.MeasuredTextPreview;
 
 /** A tab that edits the font of one role, above a sample text in that font. */
-final class SongSettingsTextFontTab extends SongSettingsFontTab {
+final class SongSettingsTextFontTab extends SongSettingsSingleFontTab {
 
     /** @param previewName the component name of the preview, unique within the dialog */
     record Sample(String previewName, String text) {

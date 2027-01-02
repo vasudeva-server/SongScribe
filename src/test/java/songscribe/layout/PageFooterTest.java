@@ -40,7 +40,6 @@ import songscribe.dom.PageMargins;
 import songscribe.dom.PageSetup;
 import songscribe.dom.PaperSize;
 import songscribe.dom.Ss;
-import songscribe.font.DocumentFont;
 import songscribe.font.FontKey;
 import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
@@ -54,6 +53,10 @@ class PageFooterTest extends UnitTest {
 
     /** Pages on both sides, whose numbers have one, two and three digits. */
     private static final List<Integer> PAGE_INDEXES = List.of(0, 1, 9, 10, 99, 100);
+
+    /** The narrowest line of a song, and one twice as wide. */
+    private static final List<Ss> STRIP_WIDTHS =
+        List.of(MarginLimits.LEAST_LINE_WIDTH, new Ss(MarginLimits.LEAST_LINE_WIDTH.value() * 2));
 
     private static final double INSIDE_INCHES = 1.5;
 
@@ -99,9 +102,8 @@ class PageFooterTest extends UnitTest {
         return PageFooter.withNumbersIn(FontKey.PAGE_NUMBER.builtInFont().resolve());
     }
 
-    private static PageFooter greatestNumberFooter() {
-        var font = new DocumentFont(
-            FontKey.PAGE_NUMBER.builtInFont().psName(), FontKey.PAGE_NUMBER.sizes().greatest());
+    private static PageFooter greatestSizeFooter() {
+        var font = FontKey.PAGE_NUMBER.builtInFont().withSize(FontKey.PAGE_NUMBER.sizes().greatest());
 
         return PageFooter.withNumbersIn(font.resolve());
     }
@@ -113,29 +115,35 @@ class PageFooterTest extends UnitTest {
         var bottom = paper.height().value() - PageMargins.PRINTABLE_MARGIN.value();
 
         for (var footer : footers()) {
-            var withoutNumber = footer.placeWithoutNumber(setup, 0);
-            var withNumber = footer.placeWithNumber(setup, 0);
+            var baseline = footer.placeWithoutNumber(setup, PAGE_INDEXES.getFirst()).baseline();
 
-            assertThat(withoutNumber.baseline()).isEqualTo(withNumber.baseline());
-            assertThat(inksOf(withoutNumber))
-                .allSatisfy(ink -> assertThat(ink.bottom()).isLessThanOrEqualTo(bottom + TOLERANCE_SS));
-            assertThat(inksOf(withNumber).stream().mapToDouble(Ink::bottom).max().orElseThrow())
-                .isCloseTo(bottom, within(TOLERANCE_SS));
+            for (int pageIndex : PAGE_INDEXES) {
+                var withoutNumber = footer.placeWithoutNumber(setup, pageIndex);
+                var withNumber = footer.placeWithNumber(setup, pageIndex);
+
+                assertThat(List.of(withoutNumber, withNumber)).extracting(PageFooter.Row::baseline)
+                    .as("the baselines of page index %d", pageIndex)
+                    .containsOnly(baseline);
+                assertThat(inksOf(withoutNumber))
+                    .allSatisfy(ink -> assertThat(ink.bottom()).isLessThanOrEqualTo(bottom + TOLERANCE_SS));
+                assertThat(inksOf(withNumber).stream().mapToDouble(Ink::bottom).max().orElseThrow())
+                    .isCloseTo(bottom, within(TOLERANCE_SS));
+            }
         }
     }
 
     /** One with numbers of the built-in size, and one with numbers of the greatest size. */
     private static List<PageFooter> footers() {
-        return List.of(builtInFooter(), greatestNumberFooter());
+        return List.of(builtInFooter(), greatestSizeFooter());
     }
 
     @ParameterizedTest
     @EnumSource(PaperSize.class)
-    void testTheGreatestNumberFitsBesideTheCopyrightLineOnTheNarrowestLineAndBelowTheContent(PaperSize paper) {
+    void testANumberOfTheGreatestSizeFitsBesideTheCopyrightLineOnTheNarrowestLineAndBelowTheContent(PaperSize paper) {
         var side = new Ss((paper.width().value() - MarginLimits.LEAST_LINE_WIDTH.value()) / 2);
         var margins = new PageMargins(PageMargins.DEFAULT.top(), PageMargins.LEAST_BOTTOM_MARGIN, side, side);
         var setup = new PageSetup(paper, margins, MarginMirroring.NONE);
-        var footer = greatestNumberFooter();
+        var footer = greatestSizeFooter();
         var content = new PageGeometry(setup, footer).contentArea(THREE_DIGIT_PAGE_INDEX);
         var contentBottom = content.top().value() + content.height().value();
 
@@ -149,19 +157,25 @@ class PageFooterTest extends UnitTest {
     @ParameterizedTest
     @MethodSource("stripPageIndexes")
     void testTheRowOfAStripReachesBothEndsAndFillsItsInkHeight(int pageIndex) {
-        var width = MarginLimits.LEAST_LINE_WIDTH;
-
         for (var footer : footers()) {
-            var row = footer.placeAcross(width, pageIndex);
-            var copyright = Ink.of(row.copyrightLine(), row);
-            var numberLabel = Objects.requireNonNull(row.number());
-            var digits = Ink.of(new PageFooter.Label(EVERY_DIGIT, numberLabel.font(), new Ss(0)), row);
+            for (var width : STRIP_WIDTHS) {
+                var row = footer.placeAcross(width, pageIndex);
+                var copyright = Ink.of(row.copyrightLine(), row);
+                var numberLabel = Objects.requireNonNull(row.number());
+                var digits = Ink.of(new PageFooter.Label(EVERY_DIGIT, numberLabel.font(), new Ss(0)), row);
 
-            assertThat(copyright.left()).isCloseTo(0, within(TOLERANCE_SS));
-            assertThat(Ink.of(numberLabel, row).right()).isCloseTo(width.value(), within(TOLERANCE_SS));
-            assertThat(Math.min(copyright.top(), digits.top())).isCloseTo(0, within(TOLERANCE_SS));
-            assertThat(Math.max(copyright.bottom(), digits.bottom()))
-                .isCloseTo(footer.inkHeight().value(), within(TOLERANCE_SS));
+                assertThat(copyright.text()).isEqualTo(Strings.SONG_COPYRIGHT_NOTICE.get());
+                assertThat(numberLabel.text()).isEqualTo(String.valueOf(pageIndex + 1));
+                assertThat(copyright.left()).isCloseTo(0, within(TOLERANCE_SS));
+                assertThat(Ink.of(numberLabel, row).right()).isCloseTo(width.value(), within(TOLERANCE_SS));
+                assertThat(Math.min(copyright.top(), digits.top())).isCloseTo(0, within(TOLERANCE_SS));
+                assertThat(Math.max(copyright.bottom(), digits.bottom()))
+                    .isCloseTo(footer.inkHeight().value(), within(TOLERANCE_SS));
+            }
+
+            assertThat(STRIP_WIDTHS.stream().map(width -> footer.placeAcross(width, pageIndex).baseline()).distinct())
+                .as("the baselines of the strips")
+                .hasSize(1);
         }
     }
 

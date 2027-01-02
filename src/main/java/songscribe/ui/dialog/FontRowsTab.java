@@ -17,27 +17,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.ui.dialog.fontchooser.model;
-
-import javax.swing.event.ChangeListener;
-
-import songscribe.font.DocumentFont;
+package songscribe.ui.dialog;
 
 /**
- * @author Christos Bohoris
+ * A tab in which the user edits fonts. The dialog shows the fonts in the rows and gathers them, so the
+ * tab does neither.
  */
-public interface FontSelectionModel {
-    DocumentFont getSelectedFont();
+interface FontRowsTab {
 
-    /**
-     * @return the family of the installed font that draws the selected font, which is a substitute
-     *     when no installed font has its name
-     */
-    String getSelectedFontFamily();
-
-    void setSelectedFont(DocumentFont font);
-
-    void addChangeListener(ChangeListener listener);
-
-    void removeChangeListener(ChangeListener listener);
+    FontSettingRows fontRows();
 }

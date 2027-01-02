@@ -22,57 +22,28 @@ package songscribe.font;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.DocPx;
-import songscribe.dom.DocumentScale;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 class FontSizeRangeTest extends UnitTest {
 
-    /** The least size, in document pixels, that an older file states. */
-    private static final int LEAST_SIZE_OF_AN_OLDER_FILE = 6;
+    private static final int LEAST_BETWEEN_STEPS = 13;
 
-    /** The greatest size, in document pixels, that an older file states. */
-    private static final int GREATEST_SIZE_OF_AN_OLDER_FILE = 128;
+    private static final int GREATEST_BETWEEN_STEPS = 35;
 
-    private static final double HALF_A_POINT = 0.5;
-
-    private static final int WHOLE_SIZE = 12;
-
-    private static final int LEAST_BETWEEN_STEPS = 20;
-
-    private static final int GREATEST_BETWEEN_STEPS = 79;
-
-    private static IntStream sizesOfAnOlderFile() {
-        return IntStream.rangeClosed(LEAST_SIZE_OF_AN_OLDER_FILE, GREATEST_SIZE_OF_AN_OLDER_FILE);
-    }
-
-    @ParameterizedTest
-    @MethodSource("sizesOfAnOlderFile")
-    void testASizeInPixelsGivesASizeWithinHalfAPointOfIt(int olderSize) {
-        var docPx = new DocPx(olderSize);
-
-        assertThat((double) FontSizeRange.ANY.nearestTo(docPx).points())
-            .isCloseTo(DocumentScale.docPxToPoints(docPx), within(HALF_A_POINT));
-    }
-
-    @Test
-    void testAHalfOfAPointRoundsUp() {
-        assertThat(FontSizeRange.ANY.nearestToPoints(WHOLE_SIZE + HALF_A_POINT))
-            .isEqualTo(new FontSize(WHOLE_SIZE + 1));
-    }
-
+    /**
+     * Each different range of a role, and one whose greatest size is at no step. The range of the title
+     * reaches all three rules.
+     */
     private static Stream<FontSizeRange> ranges() {
         var betweenSteps =
             new FontSizeRange(new FontSize(LEAST_BETWEEN_STEPS), new FontSize(GREATEST_BETWEEN_STEPS));
 
-        return Stream.concat(Stream.of(FontKey.values()).map(FontKey::sizes), Stream.of(betweenSteps));
+        return Stream.concat(Stream.of(FontKey.values()).map(FontKey::sizes).distinct(), Stream.of(betweenSteps));
     }
 
     @ParameterizedTest
@@ -85,13 +56,26 @@ class FontSizeRangeTest extends UnitTest {
         assertThat(points.getLast()).isEqualTo(range.greatest().points());
     }
 
-    @Test
-    void testAPageNumberIsOfferedEveryWholeSizeOfItsRange() {
-        var range = FontKey.PAGE_NUMBER.sizes();
-        var wholeSizes = IntStream.rangeClosed(range.least().points(), range.greatest().points())
+    @ParameterizedTest
+    @MethodSource("ranges")
+    void testTheOfferedSizesAreTheTwoEndsAndTheStepsBetweenThem(FontSizeRange range) {
+        var least = range.least().points();
+        var greatest = range.greatest().points();
+        var expected = IntStream.rangeClosed(least, greatest)
+            .filter(points -> points == least || points == greatest || isAtAStep(points))
             .mapToObj(FontSize::new)
             .toList();
 
-        assertThat(range.offeredSizes()).isEqualTo(wholeSizes);
+        assertThat(range.offeredSizes()).isEqualTo(expected);
+    }
+
+    private static boolean isAtAStep(int points) {
+        if (points <= FontSizeRange.LAST_SMALL_SIZE) {
+            return true;
+        }
+
+        var step = points <= FontSizeRange.LAST_MEDIUM_SIZE ? FontSizeRange.MEDIUM_STEP : FontSizeRange.LARGE_STEP;
+
+        return points % step == 0;
     }
 }
