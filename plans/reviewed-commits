@@ -2,3 +2,4 @@ base 01fe618333dfaf833272a98a9fe4dc982640f77f feat: add Fit Page in Window and u
 2fe40bd1bc33a025e4cf71a155ab7d96ecd18eee chore: ignore the IntelliJ module files in .idea
 7486cf7f7f0234a070c70e43140bc4856b4bb90c feat: group lyric actions together, clarify title
 ed5ede06f5f00c74f34842325106afe40fc97fa0 feat: wrap footnotes and move blocks to make room for them
+04802756f0c45caa8e4784179e6823a097cda2d9 chore: record each commit that /check reviewed, not one mark
