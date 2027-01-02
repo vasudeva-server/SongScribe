@@ -140,7 +140,7 @@ const failure = (name, reply) => ({
 
 const isDone = reply => reply?.status === 'DONE'
 
-async function confirm(sources, diagnosisFile) {
+async function confirm(diagnosisFile) {
   const reply = await launch(
     CONFIRMING,
     lines(
@@ -148,7 +148,6 @@ async function confirm(sources, diagnosisFile) {
       `Read ${RULES}/confirm.md and do Job 1.`,
       `The run directory is ${runDirectory}. The final diagnosis is ${inRunDirectory(diagnosisFile)}.`,
       `The /check arguments are: ${checkArguments || 'none'}.`,
-      `These sources ran: ${sources.join(', ')}.`,
       decisionDocuments.length > 0 &&
         `The decision documents, for Structures that a document settled: ${decisionDocuments.join(', ')}.`,
     ),
@@ -159,10 +158,10 @@ async function confirm(sources, diagnosisFile) {
     return failure(CONFIRMING.name, reply)
   }
 
-  return { status: 'DONE', sources, findings: reply.findings, questions: reply.questions }
+  return { status: 'DONE', findings: reply.findings, questions: reply.questions }
 }
 
-const nothingFound = sources => ({ status: 'DONE', sources, findings: 0, questions: 0 })
+const NOTHING_FOUND = { status: 'DONE', findings: 0, questions: 0 }
 
 async function reviewWithOneReviewer() {
   const report = 'diagnosis.md'
@@ -181,8 +180,7 @@ async function reviewWithOneReviewer() {
     return failure(SINGLE_REVIEWER.name, reply)
   }
 
-  const sources = [SINGLE_REVIEWER.name]
-  return reply.findings === 0 ? nothingFound(sources) : confirm(sources, report)
+  return reply.findings === 0 ? NOTHING_FOUND : confirm(report)
 }
 
 const collectorRuns = COLLECTORS.filter(collector => collector.runs).flatMap(collector =>
@@ -246,11 +244,10 @@ async function reviewWithCollectors() {
     return failure(collectorRuns[failed].label, collected[failed])
   }
 
-  const sources = [...new Set(collectorRuns.map(run => run.role.name)), DIAGNOSIS.name]
   const itemCount = collected.reduce((sum, reply) => sum + reply.findings + reply.symptoms, 0)
 
   if (itemCount === 0) {
-    return first.findings === 0 ? nothingFound(sources) : confirm(sources, firstReport)
+    return first.findings === 0 ? NOTHING_FOUND : confirm(firstReport)
   }
 
   const final = await diagnose({
@@ -264,7 +261,7 @@ async function reviewWithCollectors() {
     ),
   })
 
-  return isDone(final) ? confirm(sources, finalReport) : failure(DIAGNOSIS.name, final)
+  return isDone(final) ? confirm(finalReport) : failure(DIAGNOSIS.name, final)
 }
 
 return fileCount > SINGLE_REVIEWER_FILE_LIMIT ? reviewWithCollectors() : reviewWithOneReviewer()

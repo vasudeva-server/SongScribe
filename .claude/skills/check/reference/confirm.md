@@ -25,9 +25,9 @@ The agent never asks the user. It changes no file except
 
 ## Job 1: Confirm the findings and write the file
 
-The prompt gives the run directory, the file of the final diagnosis in it, and the
-sources that ran. The directory also holds `scope.md`, and one report from each
-collector when collectors ran.
+The prompt gives the run directory, and the file of the final diagnosis in it. The
+directory also holds `scope.md`, and one report from each collector when collectors
+ran.
 
 - **With collector reports**, those reports are the source of each item in them. The
   mark that the diagnosis gives an item decides only where the item goes. Check that
@@ -68,8 +68,8 @@ their time, and reopens a decision that the code and the tests build on. Before 
 write a question for the user, or confirm a finding whose fix changes what the user of
 the app sees or hears, search for the decision in all of these places:
 
-1. the Javadoc, the guides and the test descriptions **at the commit that the review
-   started from**. A sentence that the change under review wrote settles nothing;
+1. the Javadoc, the guides and the test descriptions **at the commit that the diff
+   command in `scope.md` compares with**, or at `HEAD` where it has none. A sentence that the change under review wrote settles nothing;
 2. the decision documents that the prompt names;
 3. the history: `git log -S'<words of the promise>' -- src guides specs plans` and
    `git log --grep='<subject>'`. A commit that made the app act this way on purpose
@@ -116,23 +116,11 @@ Open it with these lines:
 - **Status**, which is `Open questions`.
 - **Scope**, which is the `/check` arguments and the resolved commit or range
   where there is one.
+- **Full review**, which is that line of `scope.md`, copied. Omit it when `scope.md`
+  has none.
 - **Reports**, which is the absolute path of the file of the final diagnosis.
 - **Confirming agent**, which the main session fills in when it launches the agent
   for Job 2 or Job 3.
-- **Yield**, which is the file count from `scope.md`, and the count of confirmed
-  findings for each source that ran: `Correctness & Efficiency`, `Contract
-  Mechanics` and `Test Conformance` for the collectors, and each axis that the
-  diagnosis agent or the single reviewer owned, such as `Diagnosis: Design 2,
-  Contract & API 4` or `Single reviewer: Design 2, Contract & API 1, Correctness &
-  Efficiency 0, Test Conformance 3`.
-
-Count for the **Yield** line by these rules:
-
-- A finding counts for each source that reported it. One that a design finding
-  explains still counts for its own source.
-- A symptom counts only when it became a finding.
-- A questionable or dropped finding counts for no source. Write 0 for a source that
-  ran and has no confirmed finding.
 
 Then write the findings in this order, each with a number of its own:
 
@@ -211,9 +199,7 @@ file on the **Reports** line first, because it holds the reasoning. When that fi
 gone, answer from the finding and the code, and say so.
 
 When the answer shows that a finding or an option in `plans/check-findings.md` is
-wrong, correct it in the file, and name the corrected finding in the answer. When
-the correction changes whether a finding is confirmed, correct the **Yield** line
-also.
+wrong, correct it in the file, and name the corrected finding in the answer.
 
 ## Job 3: Turn the approved findings into fix instructions
 

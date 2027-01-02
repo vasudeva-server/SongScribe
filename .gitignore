@@ -2,9 +2,6 @@
 .claude.local.md
 .claude/**/*.lock
 
-# Record of the /check reviews
-/plans/check-yield.md
-
 # Build output
 build/
 build/jacoco/

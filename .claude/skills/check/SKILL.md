@@ -138,7 +138,7 @@ silently. Mode B takes no filter: if one is given, say so and stop.
 
 ### Mode selection (the remaining token)
 
-- **Empty** → Mode A (working-tree diff).
+- **Empty** → Mode A (everything since the last full review).
 - **A commit range** (`<from>..<to>` or `<from>...<to>`) → Mode C, when
   `git rev-parse --verify --quiet "<end>^{commit}"` succeeds for each end. An
   omitted end is `HEAD`. If an end does not resolve, name it and stop.
@@ -153,14 +153,26 @@ command** that the agents run. Exclude deleted files from every list.
 
 ### Mode A: Git Diff (default)
 
-- List the files with `git diff --name-only HEAD`. The diff command is
-  `git diff HEAD`.
+- Read `plans/check-mark`, which *Mark a full review* writes. Its first line is the
+  **mark**: the last commit that a full review checked.
+- **When the file exists**, the diff command is `git diff <mark>`, which covers every
+  later commit and the uncommitted changes. List the files with the same command and
+  `--name-only`. When `git merge-base --is-ancestor <mark> HEAD` fails, a rebase or a
+  squash replaced the commit. Settle the mark by the first of these that applies:
+  1. Exactly one commit of `git log --format='%H %at %s' HEAD` has the time and the
+     subject of the file's second line: that commit is the mark.
+  2. `git cat-file -e '<mark>^{commit}'` succeeds: keep the mark. The diff then misses
+     nothing, but it can include changes that came from another branch.
+  3. Neither: tell the user that the mark is lost, and that a review of everything
+     needs a range, or the deletion of `plans/check-mark`. Stop.
+- **When it does not**, list the files with `git diff --name-only HEAD`. The diff
+  command is `git diff HEAD`.
 - **Also collect untracked files**, which `git diff` never shows. Run
   `git status --porcelain --untracked-files=all` and take every path marked `??`
   under `src/` (any extension — production code, tests, and resources alike).
   Mark each one in the scope file as untracked: it has no diff, so the whole
   file is the target.
-- **If there are no uncommitted changes**, fall back to the branch's own commits
+- **If there is no mark and there are no uncommitted changes**, fall back to the branch's own commits
   — everything this branch has added since it forked from `develop`:
   - Determine the base ref: use `develop` if
     `git rev-parse --verify --quiet develop` succeeds,
@@ -241,13 +253,18 @@ otherwise as `-- . ':!plans'`.
 
 **Collect the decision documents for the confirming agent instead**: each changed file
 under `plans/` that still exists, and each plan that the user names as the one that the
-code was built from. Leave out `plans/check-findings.md` and `plans/check-yield.md`, which
-are this skill's own output, and `plans/open-findings.md`. In Mode B, only a plan that the
-user names is one.
+code was built from. Leave out `plans/check-findings.md` and `plans/check-mark`, which
+are this skill's own output, and `plans/open-findings.md`. In Mode B, only a plan that
+the user names is one.
+
+A run is a **full review** when it is in Mode A with a diff command, and has no path
+filter and no `--tests-only`. Its **reviewed head** is the output of
+`git rev-parse HEAD` now. Write the line `**Full review:** <reviewed head>` into
+`scope.md` for a full review only.
 
 Make a new, empty **run directory** in the session's scratchpad. It stays outside
 the repository, because a report inside `plans/` would enter the doc scope of the
-next review. Write `scope.md` into it: the mode, the diff command, the file count,
+next review. Write `scope.md` into it: the mode, the diff command,
 the three subsets with repo-relative paths, the batches where there are any, and,
 in Mode C, the rule that the working tree is judged. Do not name a decision document
 in it.
@@ -319,8 +336,7 @@ Call `Workflow` with the absolute path of `workflows/review.js` and these `args`
 | `testsOnly` | whether the flag is given |
 | `decisionDocuments` | the absolute path of each decision document, for *Structures that a document settled* in `confirm.md`, or an empty list |
 
-It returns a `status`, the `sources` that ran, and the number of `findings` and of
-open `questions`:
+It returns a `status`, and the number of `findings` and of open `questions`:
 
 - **`DONE` with 0 findings** — the review found nothing. No confirming agent ran, or
   it left none, and `plans/check-findings.md` can be missing. Go to *Close the
@@ -514,9 +530,9 @@ Every review ends here, one that found nothing or declined every finding include
 1. **Ask whether to close the related issue**, as *The related issue* states, when the
    review made a fix.
 2. **Set the Status line to `Fixed`**, when `plans/check-findings.md` exists.
-3. **Append the yield line**, as *The yield line* states.
-4. **Commit, and report**, as *Commit and report* states. The commit that it names is
-   the user's standing request, so do not ask whether to make it.
+3. **Commit, and report**, as *Commit and report* states. The commit that it names is
+   the user's standing request, so do not ask whether to make it. For a full review,
+   do *Mark a full review* after the commit and before the report.
 
 #### The related issue
 
@@ -539,34 +555,16 @@ each issue: whether the commit closes it. Give its number and title, and say in 
 sentence what of the review is not done or fails, if anything. Wait for the answer. It
 goes into the argument of the commit.
 
-#### The yield line
-
-Append one line to `plans/check-yield.md`. When the file does not exist, create it
-with the heading `# Findings confirmed in each review`. The line holds the date,
-the `/check` arguments (`none` when there are none), the file count, and the count
-of confirmed findings for each source that ran:
-
-```markdown
-- 2026-03-14 | `HEAD~3..HEAD` | 14 files | Correctness & Efficiency 3 | Contract Mechanics 1 | Test Conformance 2 | Diagnosis: Design 2, Contract & API 4
-- 2026-03-15 | none | 6 files | Single reviewer: Design 2, Contract & API 1, Correctness & Efficiency 0, Test Conformance 3
-```
-
-Copy the file count and the counts from the **Yield** line of
-`plans/check-findings.md`. When the review found nothing, that file does not exist:
-take the file count from `scope.md`, and write 0 for each source that ran. When
-`/check continue` resumes a review whose line is already there, do not add it again.
-
 #### Commit and report
 
-When the review made no fix, commit nothing: the changes in the tree are the
-user's own work, which the review did not touch. Say that the review found
+When the review made no fix, commit nothing but the mark: the other changes in the
+tree are the user's own work, which the review did not touch. Say that the review found
 nothing, or say in one sentence for each finding why it was declined, and stop.
 
 Otherwise commit every change in the working tree except `plans/check-findings.md`:
 start the agent that commits, with the argument *"Commit every changed and untracked
 file except `plans/check-findings.md`."* The findings file stays uncommitted, because
 it is this skill's working state and a new review refuses to start while it exists.
-Git ignores `plans/check-yield.md`. Never add it with `git add -f`.
 
 For each issue that the user was asked about, add a sentence to that argument: *"The
 user said to close issue #N: end the body with `Closes #N`."* after a yes, and
@@ -579,3 +577,20 @@ language that `reference/check-findings.md` asks for. Name each decision that th
 advisor made, with its reason in one sentence, and each declined finding. Where a
 fix is a workaround, say that the flaw remains. This report is needed, because the
 user has not seen the findings.
+
+#### Mark a full review
+
+The next run with no scope starts from `plans/check-mark`, and only this section
+writes it. The review is a full one when `plans/check-findings.md` has a **Full
+review** line, or `scope.md` has one when that file does not exist. The line holds the
+reviewed head. When the commit of the fixes failed, leave the mark as it is.
+
+The mark is `HEAD`. When `git log <reviewed head>..HEAD` lists a commit that this
+review did not make, such as one of the user's own, nothing reviewed that commit, and
+the mark is the reviewed head.
+
+When the first line of the file is that commit already, change nothing. Otherwise run
+`git log -1 --format='%H%n%at %s' <mark>`, and put its two lines into the file with
+`Write`. Then start the agent that commits, with the argument *"Commit only
+`plans/check-mark`. Give `git commit` the pathspec `-- plans/check-mark`, so that
+other staged files stay out of the commit."*
