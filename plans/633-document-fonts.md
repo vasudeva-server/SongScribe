@@ -35,7 +35,7 @@
 | `PAGE_NUMBER` (new) | Medium | 10 | 8 | 14 |
 
 - **`LYRICS` is the font of the syllables under the staves, and `BLOCK_TEXT` that of the lyrics below the staves and the translation.** A file that states no block text font gives that role its lyrics font.
-- **The tabs of Song Settings**, in order: Title, Attribution, Annotation, Lyrics, Text blocks, Footnotes, Page number. This replaces the tabs that Phase 4 names.
+- **The tabs of Song Settings**, in order: Title, Attribution, Annotation, Lyrics, Text blocks, Footnotes, Page number, Reset. This replaces the tabs that Phase 4 names.
 
 - **The font of the copyright line is fixed.** `font/CopyrightFont` gives it. No `FontKey`, file field or dialog row exists for it.
 - **Files.** A MusicXML file that SongScribe writes declares `<supports type="yes" element="word-font" attribute="font-size"/>`. In a file with this declaration, every font size is in points. In a file without it, and in every `.mssw` file, every font size is in document pixels, and the reader converts it to the nearest whole point. The conversion is silent: it adds nothing to the change report. A file that states no page number font gets the built-in one.

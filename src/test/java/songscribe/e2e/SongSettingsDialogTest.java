@@ -96,7 +96,8 @@ import static songscribe.NullGuards.assertNonNull;
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
  * field, its font Choose and Reset; the Reset of every font row, each of which commits the font of its
- * own role, where {@link FontKey#BANGLA} is the only role that has no row in the dialog; the footer
+ * own role, where {@link FontKey#BANGLA} is the only role that has no row in the dialog; the Reset tab,
+ * which resets that role also; the footer
  * preview and the footer of the score following the page number font; how the dialog grows with a
  * large font and where it then stays on the screen; the search and size preview of the font dialog,
  * and another size alone on a title font that is not installed; Tab and
@@ -926,6 +927,52 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
 
         assertThat(fonts()).as("OK commits the font of each row to its own role").isEqualTo(expected);
+    }
+
+    @Test
+    void testTheResetTabGivesEveryRoleItsBuiltInFontAndItsMessageGoesWithTheTab() {
+        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var cleanTitle = undo.cleanTitle();
+        var fixtureFonts = fonts();
+        assertThat(FontKey.values()).as("the fixture states a font other than the built-in one for every role")
+            .noneMatch(key -> fixtureFonts.get(key).equals(key.builtInFont()));
+
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_RESET);
+        var result = dialog.label(SongSettingsDialog.RESET_ALL_RESULT_LABEL);
+        assertThat(result.text()).as("no message shows before the reset").isBlank();
+
+        var resetButton = dialog.button(SongSettingsDialog.RESET_ALL_BUTTON);
+        resetButton.click();
+        app.pause();
+        assertThat(result.text()).as("the message of the reset")
+            .isEqualTo(Strings.DIALOG_SONG_SETTINGS_RESET_DONE.get());
+
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_TITLE);
+        assertThat(dialog.label(SongSettingsDialog.TITLE_FONT_LABEL).text())
+            .as("the font row of another tab shows the built-in font")
+            .isEqualTo(FontDescription.full(FontKey.TITLE.builtInFont()));
+
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_RESET);
+        assertThat(result.text()).as("the message after another tab was selected").isBlank();
+
+        // The first reset changes the fonts of the previews, and the height of the window follows them.
+        // This one changes no font, so only the message can move the button.
+        var placeBefore = AppDriver.readOnEventThread(resetButton.target()::getLocationOnScreen);
+        resetButton.click();
+        app.pause();
+        assertThat(result.text()).as("the message of a second reset")
+            .isEqualTo(Strings.DIALOG_SONG_SETTINGS_RESET_DONE.get());
+        assertThat(AppDriver.readOnEventThread(resetButton.target()::getLocationOnScreen))
+            .as("the button stays in its place when the message shows")
+            .isEqualTo(placeBefore);
+
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_TITLE);
+        dialogs.pressOk(dialog);
+        assertThat(fonts()).as("OK commits the built-in font of every role").isEqualTo(DocumentFonts.defaultFonts());
+
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
+        assertThat(fonts()).as("the same Undo restores every font").isEqualTo(fixtureFonts);
     }
 
     @Test

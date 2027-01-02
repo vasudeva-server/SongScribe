@@ -90,6 +90,8 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String ANNOTATION_PREVIEW = "annotation-preview";
     public static final String FOOTNOTES_PREVIEW = "footnotes-preview";
     public static final String FOOTER_PREVIEW = "footer-preview";
+    public static final String RESET_ALL_BUTTON = "reset-all-button";
+    public static final String RESET_ALL_RESULT_LABEL = "reset-all-result-label";
 
     /** A part of the song that the dialog can be opened at. */
     public enum Section {
@@ -177,7 +179,8 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
                 .toList());
 
         contentPanel.add(BorderLayout.CENTER, createTabbedContent(
-            titleTab, attributionTab, annotationTab, lyricsTab, blockTextTab, footnotesTab, pageNumberTab));
+            titleTab, attributionTab, annotationTab, lyricsTab, blockTextTab, footnotesTab, pageNumberTab,
+            new SongSettingsResetTab(this, () -> showFonts(DocumentFonts.defaultFonts()))));
 
         // After the tabs, because each binds its preview to its font as it is constructed, and the
         // dialog must find the new height of the preview when it packs itself again.
@@ -197,11 +200,15 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
 
     @Override
     protected void populate(SongSettingsInput values) {
-        shownFonts = values.settings().fonts();
         titleTab.populate(values);
         attributionTab.populate(values);
         fontTabs.forEach(tab -> tab.populate(values));
-        fontRows.show(shownFonts);
+        showFonts(values.settings().fonts());
+    }
+
+    private void showFonts(DocumentFonts fonts) {
+        shownFonts = fonts;
+        fontRows.show(fonts);
     }
 
     @Override

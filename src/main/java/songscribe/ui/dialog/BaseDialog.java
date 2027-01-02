@@ -495,7 +495,7 @@ public abstract class BaseDialog implements Disposable {
         }
 
         /**
-         * Adds the tab's controls, with {@link #add} and {@link #addYielding}. It is called once, from
+         * Adds the tab's controls, with {@link #add}, {@link #addYielding} and {@link #addCentered}. It is called once, from
          * {@link BaseDialog#createTabbedContent}; the tab's constructor adds none.
          */
         protected abstract void initContents();
@@ -519,6 +519,17 @@ public abstract class BaseDialog implements Disposable {
             column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
             column.add(component);
             add(column, BorderLayout.CENTER);
+        }
+
+        /**
+         * Puts {@code component}, at its preferred size, in the center of the space below the controls
+         * that {@link #add} adds. Call it at most once, and not in a tab that calls {@link #addYielding}.
+         */
+        protected final void addCentered(JComponent component) {
+            // A GridBagLayout centers a component that has no weight and no fill.
+            var space = new JPanel(new GridBagLayout());
+            space.add(component);
+            add(space, BorderLayout.CENTER);
         }
 
         /**
