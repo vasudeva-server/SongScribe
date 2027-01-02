@@ -23,8 +23,11 @@ package songscribe.ui.component.score;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 
+import songscribe.binding.Bindings;
+import songscribe.binding.ObservableValue;
 import songscribe.layout.MeasuredText;
 import songscribe.layout.ScorePages;
 import songscribe.ui.ViewScale;
@@ -40,14 +43,31 @@ import songscribe.util.RenderingQuality;
  */
 public final class MeasuredTextPreview extends JComponent {
 
+    private final ObservableValue<MeasuredText> text;
     private MeasuredText measuredText;
 
-    public MeasuredTextPreview(MeasuredText measuredText) {
-        this.measuredText = measuredText;
+    private MeasuredTextPreview(ObservableValue<MeasuredText> text) {
+        this.text = text;
+        measuredText = text.get();
     }
 
-    public void setText(MeasuredText text) {
-        measuredText = text;
+    /**
+     * @param text a derivation, as {@link Bindings#computed} takes it
+     * @return a preview that shows the value of {@code text} until {@code bindings} is disposed
+     */
+    public static MeasuredTextPreview following(Bindings bindings, Supplier<MeasuredText> text) {
+        var preview = new MeasuredTextPreview(bindings.computed(text));
+        bindings.bind(preview::setText, preview.text);
+
+        return preview;
+    }
+
+    public ObservableValue<MeasuredText> text() {
+        return text;
+    }
+
+    private void setText(MeasuredText newText) {
+        measuredText = newText;
         revalidate();
         repaint();
     }

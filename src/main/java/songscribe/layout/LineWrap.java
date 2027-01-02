@@ -24,23 +24,39 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
+import songscribe.dom.CreditedName;
 import songscribe.dom.Ss;
 import songscribe.dom.TextRule;
 
 /**
- * The wrap of a text into balanced lines, which is the wrap that a centered title wants: a greedy
- * wrap can leave a single word under a full-width line.
+ * The two wraps of a text into lines: {@link #balanced} for a centered title, where a greedy wrap can
+ * leave a single word under a full-width line, and {@link #greedy} for a paragraph with a left edge.
+ * <p>
+ * A typed line is a part of the text between two line feeds. White space is what
+ * {@link Character#isWhitespace(char)} accepts, so a no-break space is not white space. A word is a
+ * run of characters that are not white space and that has visible text, as
+ * {@link TextRule#hasVisibleText} defines it, so a no-break space holds two words together.
+ * The name of Sri Chinmoy is held together in the same way: a no-break space replaces the space in it,
+ * also in the lines of the result. A gap is
+ * everything from the end of one word to the start of the next. What a wrap keeps of a typed line
+ * before its first word or after its last belongs to that word.
  */
-final class BalancedWrap {
-
-    private static final String LINE_FEED = "\n";
+final class LineWrap {
 
     // javaWhitespace is Character.isWhitespace, by which String.strip also strips.
     private static final Pattern RUN_PATTERN = Pattern.compile("\\P{javaWhitespace}+");
 
     private static final Pattern ASCII_WHITE_SPACE_PATTERN = Pattern.compile("\\s+");
+
+    private static final char NO_BREAK_SPACE = '\u00A0';
+
+    private static final String SRI_CHINMOY = CreditedName.SRI_CHINMOY.text();
+
+    private static final String UNBREAKABLE_SRI_CHINMOY = SRI_CHINMOY.replace(' ', NO_BREAK_SPACE);
 
     private static final double UNREACHABLE = Double.POSITIVE_INFINITY;
 
@@ -50,15 +66,10 @@ final class BalancedWrap {
      */
     static final double EQUAL_BALANCE_TOLERANCE = 1e-3;
 
-    private BalancedWrap() {}
+    private LineWrap() {}
 
     /**
-     * A segment is the part of {@code text} between two line feeds, {@linkplain String#strip()
-     * stripped}. White space is what {@link Character#isWhitespace(char)} accepts, so a no-break
-     * space is not white space. A word is a run of characters that are not white space and that has
-     * visible text, as {@link TextRule#hasVisibleText} defines it, so a no-break space holds two
-     * words together. A gap is everything from the end of one word to the start of the next. What
-     * stands in a segment before its first word or after its last belongs to that word.
+     * A segment is a typed line, {@linkplain String#strip() stripped} at both ends.
      *
      * @param widthOf the width of a whole line as it is painted, not rounded
      * @invariant the result is empty exactly when {@code text} has no visible text, as
@@ -81,13 +92,48 @@ final class BalancedWrap {
      *     line wins, so a centered title is top-heavy rather than bottom-heavy
      * @invariant no word is dropped, duplicated or reordered
      */
-    static List<String> wrap(String text, Function<String, Ss> widthOf, Ss maxWidth) {
+    static List<String> balanced(String text, Function<String, Ss> widthOf, Ss maxWidth) {
         var maxWidthSs = maxWidth.value();
         var lines = new ArrayList<String>();
 
-        for (var segment : text.split(LINE_FEED)) {
-            var candidates = candidateLines(Segment.of(segment.strip()), widthOf, maxWidthSs);
+        for (var typedLine : text.split(TextRule.LINE_FEED)) {
+            var candidates = candidateLines(Segment.of(typedLine.strip()), widthOf, maxWidthSs);
             lines.addAll(balancedLines(candidates, greedyLineCount(candidates), maxWidthSs));
+        }
+
+        return lines;
+    }
+
+    /**
+     * @param widthOf the width of a whole line as it is painted, not rounded
+     * @invariant each typed line gives one or more lines of its own, in order, and no line holds text
+     *     of two typed lines
+     * @invariant a typed line with no visible text, as {@link TextRule#hasVisibleText} defines it,
+     *     gives one line with no visible text
+     * @invariant white space at the start of a typed line stays at the start of its first line,
+     *     because it can be an indent; white space at the end of a typed line is in no line
+     * @invariant each line holds as many words as {@code maxWidth} allows
+     * @invariant a line exceeds {@code maxWidth} only when it holds a single word too wide to fit,
+     *     which is not split
+     * @invariant a gap inside a line is one space when it holds only ASCII white space, and is
+     *     otherwise as typed; the gap at which a line breaks is in no line
+     * @invariant no word is dropped, duplicated or reordered
+     */
+    static List<String> greedy(String text, Function<String, Ss> widthOf, Ss maxWidth) {
+        var maxWidthSs = maxWidth.value();
+        var lines = new ArrayList<String>();
+
+        // The limit of -1 keeps the empty typed lines at the end of the text.
+        for (var typedLine : text.split(TextRule.LINE_FEED, -1)) {
+            var segment = Segment.of(typedLine.stripTrailing());
+            var wordCount = segment.words().size();
+
+            if (wordCount == 0) {
+                lines.add("");
+            } else {
+                greedyLines(wordCount, firstWord -> linesFrom(firstWord, segment, widthOf, maxWidthSs))
+                    .forEach(line -> lines.add(line.text()));
+            }
         }
 
         return lines;
@@ -97,12 +143,20 @@ final class BalancedWrap {
     private record WordSpan(int start, int end) {}
 
     /**
+     * The words of one line, by their indexes in the segment.
+     *
+     * @param last is part of the line
+     */
+    private record LineWords(int first, int last) {}
+
+    /**
      * @param drawnText the segment as it is drawn when it stands on one line
      */
     private record Segment(String drawnText, List<WordSpan> words) {
 
-        private static Segment of(String strippedText) {
-            var runs = RUN_PATTERN.matcher(strippedText)
+        private static Segment of(String typedLine) {
+            var typedText = typedLine.replace(SRI_CHINMOY, UNBREAKABLE_SRI_CHINMOY);
+            var runs = RUN_PATTERN.matcher(typedText)
                 .results()
                 .filter(run -> TextRule.hasVisibleText(run.group()))
                 .toList();
@@ -116,13 +170,13 @@ final class BalancedWrap {
 
                 if (i > 0) {
                     typedStart = run.start();
-                    drawnText.append(drawnGap(strippedText.substring(typedEnd, typedStart)));
+                    drawnText.append(drawnGap(typedText.substring(typedEnd, typedStart)));
                 }
 
-                typedEnd = i == runs.size() - 1 ? strippedText.length() : run.end();
+                typedEnd = i == runs.size() - 1 ? typedText.length() : run.end();
 
                 var start = drawnText.length();
-                drawnText.append(strippedText, typedStart, typedEnd);
+                drawnText.append(typedText, typedStart, typedEnd);
                 words.add(new WordSpan(start, drawnText.length()));
             }
 
@@ -133,8 +187,8 @@ final class BalancedWrap {
             return ASCII_WHITE_SPACE_PATTERN.matcher(typedGap).matches() ? " " : typedGap;
         }
 
-        private String line(int firstWord, int lastWord) {
-            return drawnText.substring(words.get(firstWord).start(), words.get(lastWord).end());
+        private String line(LineWords lineWords) {
+            return drawnText.substring(words.get(lineWords.first()).start(), words.get(lineWords.last()).end());
         }
     }
 
@@ -152,44 +206,59 @@ final class BalancedWrap {
         }
     }
 
-    /**
-     * @return for each word, the lines that start at that word and fit, the first of one word and each
-     *     further one a word longer
-     */
+    /** @return for each word, its {@link #linesFrom} */
     private static List<List<CandidateLine>> candidateLines(
         Segment segment, Function<String, Ss> widthOf, double maxWidthSs
     ) {
-        var wordCount = segment.words().size();
-        var candidates = new ArrayList<List<CandidateLine>>(wordCount);
+        return IntStream.range(0, segment.words().size())
+            .mapToObj(firstWord -> linesFrom(firstWord, segment, widthOf, maxWidthSs))
+            .toList();
+    }
 
-        for (var i = 0; i < wordCount; i++) {
-            var linesFromWord = new ArrayList<CandidateLine>();
+    /**
+     * @return the lines that start at {@code firstWord} and fit, the first of one word and each further
+     *     one a word longer; never empty
+     */
+    private static List<CandidateLine> linesFrom(
+        int firstWord, Segment segment, Function<String, Ss> widthOf, double maxWidthSs
+    ) {
+        var lines = new ArrayList<CandidateLine>();
 
-            for (var j = i; j < wordCount; j++) {
-                var text = segment.line(i, j);
-                var line = new CandidateLine(text, widthOf.apply(text).value(), i == j);
+        for (var lastWord = firstWord; lastWord < segment.words().size(); lastWord++) {
+            var text = segment.line(new LineWords(firstWord, lastWord));
+            var line = new CandidateLine(text, widthOf.apply(text).value(), firstWord == lastWord);
 
-                if (!line.fits(maxWidthSs)) {
-                    break;
-                }
-
-                linesFromWord.add(line);
+            if (!line.fits(maxWidthSs)) {
+                break;
             }
 
-            candidates.add(linesFromWord);
+            lines.add(line);
         }
 
-        return candidates;
+        return lines;
     }
 
     private static int greedyLineCount(List<List<CandidateLine>> candidates) {
-        var lineCount = 0;
+        return greedyLines(candidates.size(), candidates::get).size();
+    }
 
-        for (var i = 0; i < candidates.size(); i += candidates.get(i).size()) {
-            lineCount++;
+    /**
+     * @param linesFromWord gives, for the index of a word, the lines that start there, as
+     *     {@link #linesFrom} does
+     */
+    private static List<CandidateLine> greedyLines(
+        int wordCount, IntFunction<List<CandidateLine>> linesFromWord
+    ) {
+        var lines = new ArrayList<CandidateLine>();
+        var firstWord = 0;
+
+        while (firstWord < wordCount) {
+            var candidates = linesFromWord.apply(firstWord);
+            lines.add(candidates.getLast());
+            firstWord += candidates.size();
         }
 
-        return lineCount;
+        return lines;
     }
 
     private static List<String> balancedLines(

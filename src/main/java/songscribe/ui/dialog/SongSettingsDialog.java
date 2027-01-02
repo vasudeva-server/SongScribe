@@ -89,6 +89,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String LYRICS_PREVIEW = "lyrics-preview";
     public static final String BLOCK_TEXT_PREVIEW = "block-text-preview";
     public static final String ANNOTATION_PREVIEW = "annotation-preview";
+    public static final String FOOTNOTES_SOURCE_COMBO = "footnotes-source-combo";
     public static final String FOOTNOTES_PREVIEW = "footnotes-preview";
     public static final String FOOTER_PREVIEW = "footer-preview";
     public static final String RESET_ALL_BUTTON = "reset-all-button";
@@ -136,13 +137,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
                     BLOCK_TEXT_FONT_LABEL, BLOCK_TEXT_FONT_CHOOSE_BUTTON, BLOCK_TEXT_FONT_RESET_BUTTON),
                 new SongSettingsTextFontTab.Sample(
                     BLOCK_TEXT_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_BLOCK_TEXT.get()))),
-            textFontTab(messageCenter, new TextFontTabSpec(
-                Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES.get(),
-                FontKey.FOOTNOTE,
-                new FontSettingRow.Names(
-                    FOOTNOTES_FONT_LABEL, FOOTNOTES_FONT_CHOOSE_BUTTON, FOOTNOTES_FONT_RESET_BUTTON),
-                new SongSettingsTextFontTab.Sample(
-                    FOOTNOTES_PREVIEW, Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES.get()))),
+            new SongSettingsFootnotesTab(this, messageCenter),
             new SongSettingsPageNumberTab(this, messageCenter));
         fontRows = FontSettingRows.joining(
             Stream.concat(Stream.<FontRowsTab>of(titleTab, attributionTab), singleFontTabs.stream())
@@ -155,9 +150,6 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         tabsAfterTitle.add(new SongSettingsResetTab(this, () -> showFonts(DocumentFonts.defaultFonts())));
         contentPanel.add(
             BorderLayout.CENTER, createTabbedContent(titleTab, tabsAfterTitle.toArray(Tab[]::new)));
-
-        // A font changes the height of its preview, and the size of the window is fixed when it opens.
-        fontRows.onChange(bindings(), this::repackToContent);
     }
 
     private record TextFontTabSpec(

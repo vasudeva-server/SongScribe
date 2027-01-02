@@ -101,6 +101,9 @@ public final class Controls {
     }
 
     /**
+     * The property also notifies when {@code combo} gets a new model. A new model must have a
+     * selected item.
+     *
      * @param combo must be uneditable, because an editable combo's editor text can diverge
      *     from the selection
      */
@@ -111,6 +114,9 @@ public final class Controls {
             WriteNotification.FROM_SOURCE
         );
         combo.addActionListener(event -> property.notifyObservers());
+
+        // JComboBox.setModel changes the selection and fires no action event.
+        combo.addPropertyChangeListener("model", event -> property.notifyObservers());
 
         return property;
     }

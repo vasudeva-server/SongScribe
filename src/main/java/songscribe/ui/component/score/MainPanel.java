@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.font.FontKey;
+import songscribe.layout.MeasuredText;
 import songscribe.layout.PageFooter;
 import songscribe.layout.PageGeometry;
 import songscribe.layout.PageNumbering;
@@ -67,9 +68,9 @@ public class MainPanel extends JPanel {
     private final Map<TextBlockKind, TextBlockComponent> textBlockComponents =
         new EnumMap<>(TextBlockKind.class);
 
-    private ScoreTextBlock title;
+    private MeasuredText title;
 
-    private ScoreTextBlock subtitle;
+    private MeasuredText subtitle;
 
     /** No entry for a kind that the song has no text for. */
     private final Map<TextBlockKind, ScoreTextBlock> textBlocks = new EnumMap<>(TextBlockKind.class);
@@ -175,8 +176,8 @@ public class MainPanel extends JPanel {
 
     private void measureTitles() {
         var song = scoreView.getSong();
-        title = TitleKind.TITLE.block(song);
-        subtitle = TitleKind.SUBTITLE.block(song);
+        title = TitleKind.TITLE.measured(song);
+        subtitle = TitleKind.SUBTITLE.measured(song);
     }
 
     private void measureFooter() {

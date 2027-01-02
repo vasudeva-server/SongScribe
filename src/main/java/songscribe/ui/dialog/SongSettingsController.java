@@ -49,7 +49,8 @@ public final class SongSettingsController extends DialogController<SongSettingsI
             currentSettings(),
             song.getLineWidthSs(),
             song.lyricWords(activeScript),
-            song.hasTranslation()
+            song.hasTranslation(),
+            song.getFootnotes()
         );
     }
 

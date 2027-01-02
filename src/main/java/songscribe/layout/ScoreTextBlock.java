@@ -23,37 +23,14 @@ package songscribe.layout;
 import songscribe.dom.Ss;
 
 /**
- * A measured text with its place relative to the rest of the score.
+ * A measured text below the staves, with its place relative to the rest of the score.
  *
+ * @param text has at least one line
  * @param spaceAbove separates the text from what is above it on its page
  */
-public record ScoreTextBlock(MeasuredText text, Ss spaceAbove, Centering centering) {
+public record ScoreTextBlock(MeasuredText text, Ss spaceAbove) {
 
-    /** The part of the width of a text that centers in the line, which positions its left edge. */
-    public enum Centering {
-
-        WHOLE_WIDTH,
-
-        /** A text wider than two thirds of the line starts where one of two thirds does. */
-        AT_MOST_TWO_THIRDS_OF_LINE;
-
-        private static final double MAX_CENTERED_LINE_FRACTION = 2.0 / 3.0;
-
-        /** @return the left edge of the text, from the left edge of the line */
-        public Ss left(Ss lineWidth, Ss textWidth) {
-            var lineWidthSs = lineWidth.value();
-            var textWidthSs = textWidth.value();
-            var centeredWidthSs = switch (this) {
-                case WHOLE_WIDTH -> textWidthSs;
-                case AT_MOST_TWO_THIRDS_OF_LINE ->
-                    Math.min(textWidthSs, lineWidthSs * MAX_CENTERED_LINE_FRACTION);
-            };
-
-            return new Ss((lineWidthSs - centeredWidthSs) / 2);
-        }
-    }
-
-    /** Requires a text with at least one line. Each row is the line with the same index. */
+    /** Each row is the line with the same index. */
     public Paginator.Block toPaginatorBlock() {
         var rows = text.lines()
             .stream()

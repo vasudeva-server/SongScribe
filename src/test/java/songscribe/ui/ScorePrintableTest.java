@@ -81,8 +81,8 @@ class ScorePrintableTest extends UnitTest {
 
     private static final String LINE_MARKS_SONG = "lyric-line-marks";
 
-    /** Wider than every paper size. */
-    private static final int MOST_FOOTNOTE_WORDS = 50;
+    /** A footnote of one word with this many repeats is wider than every paper size. */
+    private static final int MOST_FOOTNOTE_WORD_REPEATS = 50;
 
     /** How far antialiasing can carry ink past the edge of what is drawn. */
     private static final int ANTIALIAS_PX = 1;
@@ -198,7 +198,7 @@ class ScorePrintableTest extends UnitTest {
             fits("one page, footnotes and Bangla", ONE_PAGE_SONG, PageSetup::ofNewSong),
             fits("lyrics taller than a page", TALL_LYRICS_SONG, PageSetup::ofNewSong),
             new PrintCase("two pages, a footnote wider than the paper", TWO_PAGE_SONG, PageSetup::ofNewSong,
-                "word ".repeat(MOST_FOOTNOTE_WORDS).strip(), ContentFit.CUT));
+                "word".repeat(MOST_FOOTNOTE_WORD_REPEATS), ContentFit.CUT));
     }
 
     private static Stream<PaperPrintCase> paperPrintCases() {

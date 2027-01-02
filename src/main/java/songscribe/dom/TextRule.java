@@ -58,9 +58,9 @@ public enum TextRule {
      */
     TYPOGRAPHIC_PLAIN_A;
 
-    private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\R");
+    public static final String LINE_FEED = "\n";
 
-    static final String LINE_FEED = "\n";
+    private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("\\R");
 
     private static final Pattern SHORT_A_PATTERN = Pattern.compile("(?:[\u0103\u0102]|[aA]\u0306)(?!\\p{M})");
 

@@ -28,12 +28,14 @@ import songscribe.util.Copyable;
  * What the Song Settings dialog shows of a song, as a snapshot.
  *
  * @param lyricWords the words of the lyrics in song order, empty when the song has no lyrics
+ * @param footnotes empty when the song has no footnotes with visible text
  */
 public record SongSettingsInput(
     SongSettings settings,
     Ss lineWidthSs,
     List<String> lyricWords,
-    boolean hasTranslation
+    boolean hasTranslation,
+    String footnotes
 ) implements Copyable<SongSettingsInput> {
 
     public SongSettingsInput {

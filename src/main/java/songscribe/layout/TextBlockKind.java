@@ -30,7 +30,6 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
-import songscribe.layout.ScoreTextBlock.Centering;
 
 /**
  * The text blocks below the staves, in their order down the score. Each is a block of its own,
@@ -40,27 +39,27 @@ public enum TextBlockKind {
 
     UNDER_LYRICS(
         SpaceAbove.UNDER_LYRICS,
-        Centering.WHOLE_WIDTH,
         song -> songText(song, song.getUnderLyrics(), FontKey.BLOCK_TEXT)
     ),
 
     BANGLA(
         SpaceAbove.BANGLA,
-        Centering.WHOLE_WIDTH,
         song -> songText(song, song.getBanglaLyrics(), FontKey.BANGLA)
     ),
 
     TRANSLATION(
         SpaceAbove.TRANSLATION,
-        Centering.WHOLE_WIDTH,
         TextBlockKind::translation
     ),
 
     FOOTNOTES(
         SpaceAbove.FOOTNOTES,
-        Centering.AT_MOST_TWO_THIRDS_OF_LINE,
-        song -> songText(song, song.getFootnotes(), FontKey.FOOTNOTE)
+        song -> footnotes(
+            song.getFootnotes(), song.getFonts().getFont(FontKey.FOOTNOTE), song.getLineWidthSs())
     );
+
+    /** A longer line of running text is hard to read. */
+    public static final int MAX_FOOTNOTE_WIDTH_EMS = 30;
 
     /**
      * The one kind that stands at the bottom of the last page, whatever space is above it. Every other
@@ -80,13 +79,10 @@ public enum TextBlockKind {
 
     private final Ss spaceAbove;
 
-    private final Centering centering;
-
     private final Function<Song, MeasuredText> measure;
 
-    TextBlockKind(Ss spaceAbove, Centering centering, Function<Song, MeasuredText> measure) {
+    TextBlockKind(Ss spaceAbove, Function<Song, MeasuredText> measure) {
         this.spaceAbove = spaceAbove;
-        this.centering = centering;
         this.measure = measure;
     }
 
@@ -94,7 +90,21 @@ public enum TextBlockKind {
     public @Nullable ScoreTextBlock block(Song song) {
         var text = measure.apply(song);
 
-        return text.lines().isEmpty() ? null : new ScoreTextBlock(text, spaceAbove, centering);
+        return text.lines().isEmpty() ? null : new ScoreTextBlock(text, spaceAbove);
+    }
+
+    /**
+     * The lines share one left edge. The text is at most {@value #MAX_FOOTNOTE_WIDTH_EMS} ems of
+     * {@code font} wide and never wider than {@code lineWidth}, except for a single word that is too
+     * wide, which is not split. A line breaks inside a typed line only where the next word would pass
+     * that width.
+     *
+     * @param font sized in document pixels
+     */
+    public static MeasuredText footnotes(String text, Font font, Ss lineWidth) {
+        var maxWidthSs = DocumentScale.pxToSs(MAX_FOOTNOTE_WIDTH_EMS * font.getSize2D());
+
+        return MeasuredText.paragraphs(text, font, new Ss(Math.min(maxWidthSs, lineWidth.value())));
     }
 
     private static MeasuredText songText(Song song, String text, FontKey fontKey) {
@@ -114,7 +124,7 @@ public enum TextBlockKind {
             translationHeader(song), bodyFont.deriveFont(Font.BOLD, fontSizeDocPx));
         var gap = new Ss(DocumentScale.pxToSs(fontSizeDocPx / HEADER_GAP_FONT_SIZE_DIVISOR));
 
-        return MeasuredText.headed(header, gap, body);
+        return MeasuredText.headed(new MeasuredText.Headed(header, gap, body));
     }
 
     private static String translationHeader(Song song) {

@@ -5,6 +5,7 @@ Read `ScorePages` first.
 ## Membership
 
 - `Paginator`
+- `RowRange`
 - `ScorePages`
 - `ScoreTextBlock`
 - `TextBlockKind`
@@ -50,7 +51,7 @@ Read `ScorePages` first.
 - Measure a text block in `songscribe.layout`, in staff spaces, from its document font, and let an `OutputScale` take part only in drawing it.
 - Ask `MainPanel.pages()` about the song and `MainPanel.shownPageStack()` about the screen.
 - Take the placements and the blocks of both the screen and paper from a `ScorePages`.
-- Break a text below the staves or a footnote text between two rows only when it is taller than a page, and draw all of its parts with one component.
+- Draw all the parts of a broken text with one component.
 - Draw no component for paper output.
 - Keep all ink at least `PageMargins.PRINTABLE_MARGIN` from each edge of the paper, because a printer cuts what is nearer.
 - Paint the copyright line and never make it a component, because a component would cover the whole page stack, and take the clicks of the titles and the lyrics.

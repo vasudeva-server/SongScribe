@@ -24,7 +24,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.util.List;
 import javax.swing.BoxLayout;
 import javax.swing.InputVerifier;
 import javax.swing.JCheckBox;
@@ -39,9 +38,9 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
-import songscribe.binding.WritableValue;
 import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
@@ -67,7 +66,6 @@ import songscribe.ui.component.BaseTextArea;
 import songscribe.ui.component.BaseTextField;
 import songscribe.ui.component.Columns;
 import songscribe.ui.component.Rows;
-import songscribe.ui.component.WidestTextLabel;
 import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.util.GraphicsState;
 import songscribe.util.RenderingQuality;
@@ -103,6 +101,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
     private final JCheckBox arrangementCheck = new JCheckBox(
         Strings.DIALOG_SONG_SETTINGS_ARRANGEMENT.get()
     );
+    private final ObservableValue<AttributionPreviewWidget.PreviewState> previewState;
     private final AttributionPreviewWidget attributionPreview;
 
     // The controls stay fields because the layout code adds them; everything read or
@@ -120,13 +119,13 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
     private final Property<Boolean> arrangement = Controls.selected(arrangementCheck);
 
-    private final ColumnLabels dateLabels = columnLabels(
-        new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
+    private final ColumnLabels dateLabels = ColumnLabels.of(
+        new ColumnLabels.Keys(Strings.DIALOG_SONG_SETTINGS_YEAR, Strings.DIALOG_SONG_SETTINGS_PLACE));
 
     private final SongSettingsDateInputRow musicDate;
     private final SongSettingsDateInputRow wordsDate;
 
-    private final ColumnLabels fontLabels = columnLabels(new ColumnLabelKeys(
+    private final ColumnLabels fontLabels = ColumnLabels.of(new ColumnLabels.Keys(
         Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
     private final FontSettingRow attributionFontRow;
     private final FontSettingRow subAttributionFontRow;
@@ -201,8 +200,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
         );
         fontRows = FontSettingRows.of(attributionFontRow, subAttributionFontRow);
 
-        var initialPreviewState = buildPreviewState();
-        attributionPreview = new AttributionPreviewWidget(initialPreviewState);
+        previewState = bindings().computed(this::buildPreviewState);
+        attributionPreview = new AttributionPreviewWidget(previewState.get());
         placeField.setName(SongSettingsDialog.PLACE_FIELD);
         composerField.setName(SongSettingsDialog.COMPOSER_FIELD);
         lyricistField.setName(SongSettingsDialog.LYRICIST_FIELD);
@@ -240,20 +239,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
         // preview draws untouched.
         dialogBindings.onNotify(differentDate, this::repackToContent);
 
-        // The preview is one derivation over every value above, folded through a
-        // ValueProperty so the re-pack below runs on a change to what is drawn rather
-        // than on every notification a dependency makes. Seeding the property from the
-        // same derivation makes the binding's settling write an equal one, which is
-        // silent.
-        var previewState = new ValueProperty<>(initialPreviewState);
-        WritableValue<AttributionPreviewWidget.PreviewState> preview = attributionPreview::setPreviewState;
-        dialogBindings.bind(previewState, dialogBindings.computed(this::buildPreviewState));
-        dialogBindings.bind(preview, previewState);
-
-        // The preview's height changes with both the line count and the
-        // attribution/sub-attribution font size. The dialog is packed to a fixed height
-        // at show time, so a taller preview would scroll although the screen has room for it.
-        dialogBindings.onNotify(previewState, this::repackToContent);
+        dialogBindings.bind(attributionPreview::setPreviewState, previewState);
     }
 
     @Override
@@ -266,7 +252,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
         addSectionGap();
 
         addYielding(new SongSettingsPreviewSection(
-            new SongSettingsPreviewRow(attributionPreview, SongSettingsPreviewRow.Placement.CENTERED)));
+            this,
+            new SongSettingsPreviewRow(attributionPreview, SongSettingsPreviewRow.Placement.CENTERED),
+            previewState));
     }
 
     private static void addHorizontalDivider(JComponent container) {
@@ -282,8 +270,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
             Strings.ATTRIBUTION_ROLE_WORDS.get()
         );
 
-        var labels = columnLabels(
-            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE));
+        var labels = ColumnLabels.of(
+            new ColumnLabels.Keys(Strings.DIALOG_SONG_SETTINGS_WORDS, Strings.DIALOG_SONG_SETTINGS_SOURCE));
         section.add(LabeledField.scrolled(labels.first(), lyricistField));
         section.add(Gap.NORMAL.vertical());
 
@@ -316,8 +304,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
         var composerRow = new JPanel(new BorderLayout(horizontalGap, 0));
         composerRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        var sourceLabels = columnLabels(
-            new ColumnLabelKeys(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE));
+        var sourceLabels = ColumnLabels.of(
+            new ColumnLabels.Keys(Strings.DIALOG_SONG_SETTINGS_COMPOSER, Strings.DIALOG_SONG_SETTINGS_SOURCE));
         composerRow.add(LabeledField.filled(sourceLabels.first(), composerField), BorderLayout.CENTER);
 
         // Arrangement checkbox, anchored to the right. BorderLayout.EAST
@@ -350,20 +338,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
     @Override
     public FontSettingRows fontRows() {
         return fontRows;
-    }
-
-    /** The labels of two rows, one above the other, whose fields line up. */
-    private record ColumnLabels(JLabel first, JLabel second) {}
-
-    /** The {@code Strings} keys of the texts of {@link ColumnLabels}. */
-    private record ColumnLabelKeys(Strings.PlainKey first, Strings.PlainKey second) {}
-
-    private static ColumnLabels columnLabels(ColumnLabelKeys keys) {
-        var firstText = keys.first().get();
-        var secondText = keys.second().get();
-        var texts = List.of(firstText, secondText);
-
-        return new ColumnLabels(new WidestTextLabel(firstText, texts), new WidestTextLabel(secondText, texts));
     }
 
     private CreditedName getComposer() {
@@ -483,10 +457,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontRow
 
         private TextBlock content;
 
-        /**
-         * One value, so the binding can compare against what it last wrote and the tab's re-pack
-         * effect fires only on a change to what is drawn.
-         */
+        /** Everything that the preview draws, as one value that a binding can compare with an earlier one. */
         record PreviewState(AttributionFonts fonts, Attribution.Lines lines) {}
 
         AttributionPreviewWidget(PreviewState initialState) {

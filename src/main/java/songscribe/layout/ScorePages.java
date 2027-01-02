@@ -56,8 +56,8 @@ public final class ScorePages {
     public record Input(
         List<LayoutResult> lines,
         LyricFontMetrics lyricFontMetrics,
-        ScoreTextBlock title,
-        ScoreTextBlock subtitle,
+        MeasuredText title,
+        MeasuredText subtitle,
         Map<TextBlockKind, ScoreTextBlock> textBlocks,
         PageGeometry geometry,
         PageNumbering pageNumbering
@@ -159,16 +159,14 @@ public final class ScorePages {
     private ScorePages(Input input) {
         this.input = input;
 
-        var titleBlock = input.title();
-        var subtitleBlock = input.subtitle();
-        var titleTopSs = titleBlock.spaceAbove().value();
-        var subtitleTopSs =
-            titleTopSs + titleBlock.text().height().value() + subtitleBlock.spaceAbove().value();
-        var headerBottomSs = subtitleTopSs + subtitleBlock.text().height().value();
+        var titleText = input.title();
+        var subtitleText = input.subtitle();
+        var subtitleTop = titleText.height();
+        var headerBottomSs = subtitleTop.value() + subtitleText.height().value();
 
         var geometry = input.geometry();
-        title = placeTitle(titleBlock, new Ss(titleTopSs), geometry);
-        subtitle = placeTitle(subtitleBlock, new Ss(subtitleTopSs), geometry);
+        title = placeTitle(titleText, new Ss(0), geometry);
+        subtitle = placeTitle(subtitleText, subtitleTop, geometry);
 
         var firstLine = input.lines().getFirst();
         var firstLineTopSs = Stream.concat(title.stream(), subtitle.stream())
@@ -191,9 +189,10 @@ public final class ScorePages {
         placements.putAll(placeFlowBlocks(flowBlocks, pagination.flowBlocks(), geometry));
 
         if (pinnedBlock != null) {
+            var text = pinnedBlock.text();
+            var left = leftEdge(geometry, text.width(), text.ink());
             placements.put(
-                TextBlockKind.PINNED_TO_LAST_PAGE,
-                placeParts(pinnedBlock.text(), leftOf(pinnedBlock, geometry), pagination.pinnedParts(), geometry));
+                TextBlockKind.PINNED_TO_LAST_PAGE, placeParts(text, left, pagination.pinnedParts(), geometry));
         }
 
         textBlocks = Map.copyOf(placements);
@@ -206,6 +205,9 @@ public final class ScorePages {
      *     spaces below each line of the title and the subtitle that it stands under. Content less than
      *     that distance to the side of the ink of a line counts as under it.
      * @invariant the first staff line is as high as these two distances let it be
+     * @invariant the title, the subtitle and the footnotes are each centered between the margins by their
+     *     width, and so is the widest of the texts that follow the staves, unless that puts ink past
+     *     {@link PageGeometry#reachPastContent}
      * @invariant the ink of each text stays within {@link PageGeometry#reachPastContent}, because a printer
      *     cuts what is past the printable area. Ink that is too wide for that starts at the left end of the
      *     reach.
@@ -237,31 +239,31 @@ public final class ScorePages {
         return leastMidlineSs - line.paintAboveMidlineSs();
     }
 
-    /** The left edge of a text that shares it with no other text. */
-    private static Ss leftOf(ScoreTextBlock block, PageGeometry geometry) {
-        var text = block.text();
-        var left = block.centering().left(geometry.lineWidth(), text.width());
+    /** @return measured from the left margin */
+    private static Ss leftEdge(PageGeometry geometry, Ss width, MeasuredText.InkSpan ink) {
+        var centered = new Ss((geometry.lineWidth().value() - width.value()) / 2);
 
-        return PrintableSpan.of(geometry).movedInside(left, text.ink());
+        return PrintableSpan.of(geometry).movedInside(centered, ink);
     }
 
-    private static List<Placement<Content.Text>> placeTitle(ScoreTextBlock block, Ss top, PageGeometry geometry) {
-        var text = block.text();
-
+    private static List<Placement<Content.Text>> placeTitle(MeasuredText text, Ss top, PageGeometry geometry) {
         if (text.lines().isEmpty()) {
             return List.of();
         }
 
-        var left = leftOf(block, geometry);
+        var left = leftEdge(geometry, text.width(), text.ink());
         var fit = PrintableSpan.of(geometry).fitOf(text, left);
 
-        return List.of(placeText(0, left, top, new Content.Text(text, fit)));
+        return List.of(placeText(0, new TopLeft(left, top), new Content.Text(text, fit)));
     }
 
-    private static Placement<Content.Text> placeText(int pageIndex, Ss left, Ss top, Content.Text content) {
+    /** The top left corner of a text, from that of the content area of its page. */
+    private record TopLeft(Ss left, Ss top) {}
+
+    private static Placement<Content.Text> placeText(int pageIndex, TopLeft corner, Content.Text content) {
         var text = content.text();
 
-        return new Placement<>(pageIndex, left, top, text.width(), text.height(), content);
+        return new Placement<>(pageIndex, corner.left(), corner.top(), text.width(), text.height(), content);
     }
 
     private static List<Placement<Content.StaffLine>> placeLines(
@@ -299,12 +301,10 @@ public final class ScorePages {
             .map(block -> block.text().ink())
             .reduce(MeasuredText.InkSpan::union)
             .orElseThrow();
-        var span = PrintableSpan.of(geometry);
+        var left = leftEdge(geometry, widest, ink);
 
         for (var i = 0; i < blocks.size(); i++) {
             var block = blocks.get(i);
-            var centeredLeft = block.block().centering().left(geometry.lineWidth(), widest);
-            var left = span.movedInside(centeredLeft, ink);
             placements.put(block.kind(), placeParts(block.text(), left, partsOfEachBlock.get(i), geometry));
         }
 
@@ -320,10 +320,9 @@ public final class ScorePages {
 
         return parts.stream()
             .map(part -> {
-                var rows = part.rows();
-                var text = wholeText.part(rows.first(), rows.end());
+                var content = new Content.Text(wholeText.part(part.rows()), fit);
 
-                return placeText(part.pageIndex(), left, part.top(), new Content.Text(text, fit));
+                return placeText(part.pageIndex(), new TopLeft(left, part.top()), content);
             })
             .toList();
     }

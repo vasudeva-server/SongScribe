@@ -61,6 +61,22 @@ class PaginatorTest extends UnitTest {
 
     private static final int LINES_OF_A_MULTI_LINE_SONG = 3;
 
+    private static final int UPPER_BLOCK_ROWS = 3;
+
+    private static final int FOOTNOTE_ROWS_THAT_MOVE_A_BLOCK = 7;
+
+    /** The rows of a block whose last part leaves room for one more row on its page. */
+    private static final int BROKEN_BLOCK_ROWS = 2 * PAGE_ROWS - 1;
+
+    private static final int BLANK_ROWS_ABOVE_THE_LAST = 2;
+
+    private static final int ROWS_ABOVE_THE_BLANK_ROWS = BROKEN_BLOCK_ROWS - 1 - BLANK_ROWS_ABOVE_THE_LAST;
+
+    private static final int ROWS_ABOVE_A_LOW_STAFF_LINE = 3;
+
+    /** They fit on a page with one staff line, but not below {@link #ROWS_ABOVE_A_LOW_STAFF_LINE}. */
+    private static final int FOOTNOTE_ROWS_UNDER_A_LOW_STAFF_LINE = 8;
+
     private static final char BLANK_ROW = '_';
 
     private static final char FILLED_ROW = 'x';
@@ -149,6 +165,43 @@ class PaginatorTest extends UnitTest {
         List.of(),
         Text.of(PAGE_ROWS - 1).withSpaceAbove(SPACE_ABOVE_FOOTNOTE_ROWS));
 
+    private static final SongCase LAST_BLOCK_ONLY_MOVES = song(
+        "only the last block moves, although the page that it leaves still has no room for the footnotes",
+        List.of(Text.of(UPPER_BLOCK_ROWS), Text.of(SHORT_BLOCK_ROWS)),
+        Text.of(FOOTNOTE_ROWS_THAT_MOVE_A_BLOCK));
+
+    private static final SongCase LAST_STAFF_LINE_MOVES = new SongCase(
+        "the last staff line moves with the footnotes, on a page that the staff lines fill exactly",
+        LINES_OF_A_MULTI_LINE_SONG, PageHeight.THE_STAFF_LINES, 0, List.of(), Text.of(1));
+
+    private static final SongCase LAST_ROW_OF_BROKEN_BLOCK_MOVES = song(
+        "a broken block whose last part leaves no room for the pinned block",
+        List.of(Text.of(BROKEN_BLOCK_ROWS)),
+        Text.of(SHORT_BLOCK_ROWS));
+
+    private static final SongCase ROW_BELOW_BLANK_ROWS_MOVES = song(
+        "the last row of a broken block moves, and the blank rows above it are in no part",
+        List.of(new Text(
+            0,
+            String.valueOf(FILLED_ROW).repeat(ROWS_ABOVE_THE_BLANK_ROWS)
+                + String.valueOf(BLANK_ROW).repeat(BLANK_ROWS_ABOVE_THE_LAST)
+                + FILLED_ROW)),
+        Text.of(SHORT_BLOCK_ROWS));
+
+    private static final SongCase PINNED_BLOCK_TOO_TALL_TO_SHARE = song(
+        "a pinned block that cannot share the last page",
+        List.of(Text.of(HALF_PAGE_ROWS)),
+        Text.of(PAGE_ROWS - 1));
+
+    private static final SongCase SPACE_ABOVE_FOOTNOTES_KEEPS_THE_LAST_BLOCK = song(
+        "the last block and the footnotes fit on one page only without the space above the footnotes",
+        List.of(Text.of(UPPER_BLOCK_ROWS), Text.of(SHORT_BLOCK_ROWS)),
+        Text.of(FOOTNOTE_ROWS_THAT_MOVE_A_BLOCK).withSpaceAbove(SPACE_ABOVE_FOOTNOTE_ROWS));
+
+    private static final SongCase ONLY_STAFF_LINE_STAYS = new SongCase(
+        "the only staff line stays, although it and the footnotes would fit on a further page",
+        1, PageHeight.ROWS, ROWS_ABOVE_A_LOW_STAFF_LINE, List.of(), Text.of(FOOTNOTE_ROWS_UNDER_A_LOW_STAFF_LINE));
+
     private static Stream<SongCase> rowsTallerThanAPage() {
         return Stream.of(
             new SongCase(
@@ -195,14 +248,13 @@ class PaginatorTest extends UnitTest {
                     null),
                 FILLED_PAGE_THEN_PINNED,
                 BLOCK_ALONE_ON_LAST_PAGE,
-                song(
-                    "a broken block whose last part leaves no room for the pinned block",
-                    List.of(Text.of(2 * PAGE_ROWS - 1)),
-                    Text.of(SHORT_BLOCK_ROWS)),
-                song(
-                    "a pinned block that cannot share the last page",
-                    List.of(Text.of(HALF_PAGE_ROWS)),
-                    Text.of(PAGE_ROWS - 1)),
+                LAST_BLOCK_ONLY_MOVES,
+                LAST_STAFF_LINE_MOVES,
+                LAST_ROW_OF_BROKEN_BLOCK_MOVES,
+                ROW_BELOW_BLANK_ROWS_MOVES,
+                PINNED_BLOCK_TOO_TALL_TO_SHARE,
+                SPACE_ABOVE_FOOTNOTES_KEEPS_THE_LAST_BLOCK,
+                ONLY_STAFF_LINE_STAYS,
                 new SongCase(
                     "a first line that starts at the bottom of the page",
                     LINES_OF_A_MULTI_LINE_SONG, PageHeight.ROWS, PAGE_ROWS, List.of(), null)),
@@ -428,7 +480,7 @@ class PaginatorTest extends UnitTest {
             if (rows.getLast().bottom().value() <= measured.pageHeightSs() + TOLERANCE_SS) {
                 assertThat(parts).singleElement()
                     .extracting(Paginator.Part::rows)
-                    .isEqualTo(new Paginator.RowRange(0, rows.size()));
+                    .isEqualTo(new RowRange(0, rows.size()));
                 continue;
             }
 
@@ -454,13 +506,26 @@ class PaginatorTest extends UnitTest {
         }
     }
 
+    /** The rows of a block that stand on one page. */
+    private record RowsOnPage(int pageIndex, RowRange rows) {
+
+        static List<RowsOnPage> of(List<Paginator.Part> parts) {
+            return parts.stream().map(part -> new RowsOnPage(part.pageIndex(), part.rows())).toList();
+        }
+    }
+
+    /** The one part of a block of {@code rowCount} rows that is not broken. */
+    private static List<RowsOnPage> wholeOnPage(int pageIndex, int rowCount) {
+        return List.of(new RowsOnPage(pageIndex, new RowRange(0, rowCount)));
+    }
+
     /**
      * @param linePages the page of each staff line
-     * @param flowPages the page of each part of each flow block
-     * @param pinnedPages the page of each part of the pinned block
+     * @param flowParts the page and the rows of each part of each flow block
+     * @param pinnedParts the page and the rows of each part of the pinned block
      */
     private record PagesCase(
-        SongCase songCase, List<Integer> linePages, List<List<Integer>> flowPages, List<Integer> pinnedPages
+        SongCase songCase, List<Integer> linePages, List<List<RowsOnPage>> flowParts, List<RowsOnPage> pinnedParts
     ) {
 
         @Override
@@ -472,30 +537,134 @@ class PaginatorTest extends UnitTest {
     private static Stream<PagesCase> pagesCases() {
         return Stream.of(
             new PagesCase(STAFF_LINES_EXACT_FIT, List.of(0, 0, 0), List.of(), List.of()),
-            new PagesCase(BLOCKS_EXACT_FIT, List.of(0), List.of(List.of(0)), List.of(0)),
-            new PagesCase(SPACE_ABOVE_FOOTNOTES_EXACT_FIT, List.of(0), List.of(), List.of(0)),
-            new PagesCase(SPACE_ABOVE_FOOTNOTES_TOO_TALL, List.of(0), List.of(), List.of(1)),
+            new PagesCase(
+                BLOCKS_EXACT_FIT,
+                List.of(0),
+                List.of(wholeOnPage(0, HALF_PAGE_ROWS)),
+                wholeOnPage(0, PAGE_ROWS - HALF_PAGE_ROWS - 1)),
+            new PagesCase(
+                SPACE_ABOVE_FOOTNOTES_EXACT_FIT,
+                List.of(0),
+                List.of(),
+                wholeOnPage(0, PAGE_ROWS - 1 - SPACE_ABOVE_FOOTNOTE_ROWS)),
+            new PagesCase(SPACE_ABOVE_FOOTNOTES_TOO_TALL, List.of(0), List.of(), wholeOnPage(1, PAGE_ROWS - 1)),
             // The block that the pinned block pushes off the page stays off it.
-            new PagesCase(FILLED_PAGE_THEN_PINNED, List.of(0), List.of(List.of(0), List.of(1)), List.of(1)),
-            // Reserving room cannot help, so only the pinned block moves.
-            new PagesCase(BLOCK_ALONE_ON_LAST_PAGE, List.of(0), List.of(List.of(1)), List.of(2)));
-    }
-
-    private static List<List<Integer>> pagesOfParts(List<List<Paginator.Part>> partsOfEachBlock) {
-        return partsOfEachBlock.stream()
-            .map(parts -> parts.stream().map(Paginator.Part::pageIndex).toList())
-            .toList();
+            new PagesCase(
+                FILLED_PAGE_THEN_PINNED,
+                List.of(0),
+                List.of(wholeOnPage(0, HALF_PAGE_ROWS - 1), wholeOnPage(1, HALF_PAGE_ROWS)),
+                wholeOnPage(1, SHORT_BLOCK_ROWS)),
+            // The block is alone on its page, so only the pinned block moves.
+            new PagesCase(
+                BLOCK_ALONE_ON_LAST_PAGE,
+                List.of(0),
+                List.of(wholeOnPage(1, PAGE_ROWS)),
+                wholeOnPage(2, SHORT_BLOCK_ROWS)),
+            new PagesCase(
+                LAST_BLOCK_ONLY_MOVES,
+                List.of(0),
+                List.of(wholeOnPage(0, UPPER_BLOCK_ROWS), wholeOnPage(1, SHORT_BLOCK_ROWS)),
+                wholeOnPage(1, FOOTNOTE_ROWS_THAT_MOVE_A_BLOCK)),
+            new PagesCase(LAST_STAFF_LINE_MOVES, List.of(0, 0, 1), List.of(), wholeOnPage(1, 1)),
+            new PagesCase(
+                LAST_ROW_OF_BROKEN_BLOCK_MOVES,
+                List.of(0),
+                List.of(List.of(
+                    new RowsOnPage(1, new RowRange(0, PAGE_ROWS)),
+                    new RowsOnPage(2, new RowRange(PAGE_ROWS, BROKEN_BLOCK_ROWS - 1)),
+                    new RowsOnPage(3, new RowRange(BROKEN_BLOCK_ROWS - 1, BROKEN_BLOCK_ROWS)))),
+                wholeOnPage(3, SHORT_BLOCK_ROWS)),
+            new PagesCase(
+                ROW_BELOW_BLANK_ROWS_MOVES,
+                List.of(0),
+                List.of(List.of(
+                    new RowsOnPage(1, new RowRange(0, PAGE_ROWS)),
+                    new RowsOnPage(2, new RowRange(PAGE_ROWS, ROWS_ABOVE_THE_BLANK_ROWS)),
+                    new RowsOnPage(3, new RowRange(BROKEN_BLOCK_ROWS - 1, BROKEN_BLOCK_ROWS)))),
+                wholeOnPage(3, SHORT_BLOCK_ROWS)),
+            new PagesCase(
+                PINNED_BLOCK_TOO_TALL_TO_SHARE,
+                List.of(0),
+                List.of(wholeOnPage(0, HALF_PAGE_ROWS)),
+                wholeOnPage(1, PAGE_ROWS - 1)),
+            new PagesCase(
+                SPACE_ABOVE_FOOTNOTES_KEEPS_THE_LAST_BLOCK,
+                List.of(0),
+                List.of(wholeOnPage(0, UPPER_BLOCK_ROWS), wholeOnPage(0, SHORT_BLOCK_ROWS)),
+                wholeOnPage(1, FOOTNOTE_ROWS_THAT_MOVE_A_BLOCK)),
+            new PagesCase(
+                ONLY_STAFF_LINE_STAYS,
+                List.of(0),
+                List.of(),
+                wholeOnPage(1, FOOTNOTE_ROWS_UNDER_A_LOW_STAFF_LINE)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("pagesCases")
-    void testTheItemsStandOnTheExpectedPages(PagesCase testCase) {
+    void testTheItemsAndTheirRowsStandOnTheExpectedPages(PagesCase testCase) {
         var pagination = Paginator.paginate(Measured.of(testCase.songCase()).input());
 
         assertThat(pagination.lines().stream().map(Paginator.LinePlacement::pageIndex).toList())
             .isEqualTo(testCase.linePages());
-        assertThat(pagesOfParts(pagination.flowBlocks())).isEqualTo(testCase.flowPages());
-        assertThat(pagination.pinnedParts().stream().map(Paginator.Part::pageIndex).toList())
-            .isEqualTo(testCase.pinnedPages());
+        assertThat(pagination.flowBlocks().stream().map(RowsOnPage::of).toList()).isEqualTo(testCase.flowParts());
+        assertThat(RowsOnPage.of(pagination.pinnedParts())).isEqualTo(testCase.pinnedParts());
+    }
+
+    /** @param rows {@link #NO_ROWS} for a staff line */
+    private record Place(int pageIndex, Ss top, RowRange rows) {
+
+        private static final RowRange NO_ROWS = new RowRange(0, 0);
+
+        /** The places of the staff lines and then of the parts of the flow blocks. */
+        static List<Place> beforeThePinnedBlock(Paginator.Pagination pagination) {
+            return Stream.concat(
+                pagination.lines().stream().map(line -> new Place(line.pageIndex(), line.top(), NO_ROWS)),
+                pagination.flowBlocks()
+                    .stream()
+                    .flatMap(List::stream)
+                    .map(part -> new Place(part.pageIndex(), part.top(), part.rows()))).toList();
+        }
+    }
+
+    private static Stream<SongCase> songsWithAPinnedBlock() {
+        return songs().filter(songCase -> songCase.pinnedBlock() != null);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songsWithAPinnedBlock")
+    void testThePinnedBlockMovesNoItemButTheLastOntoItsOwnPage(SongCase songCase) {
+        var input = Measured.of(songCase).input();
+        var pagination = Paginator.paginate(input);
+        var paginationWithoutPinned = Paginator.paginate(new Paginator.Input(
+            input.pageContentHeight(), input.firstLineTop(), input.staffSpacing(), input.flowBlocks(), null));
+        var places = Place.beforeThePinnedBlock(pagination);
+        var placesWithoutPinned = Place.beforeThePinnedBlock(paginationWithoutPinned);
+        var lastIndex = placesWithoutPinned.size() - 1;
+
+        assertThat(places.subList(0, lastIndex)).isEqualTo(placesWithoutPinned.subList(0, lastIndex));
+
+        if (places.equals(placesWithoutPinned)) {
+            return;
+        }
+
+        var moved = places.getLast();
+        var lastWithoutPinned = placesWithoutPinned.getLast();
+
+        assertThat(moved.pageIndex())
+            .isEqualTo(pagination.pinnedParts().getFirst().pageIndex())
+            .isEqualTo(paginationWithoutPinned.pageCount());
+
+        if (places.size() == placesWithoutPinned.size()) {
+            assertThat(moved.rows()).isEqualTo(lastWithoutPinned.rows());
+            return;
+        }
+
+        assertThat(places).hasSize(placesWithoutPinned.size() + 1);
+
+        var left = places.get(lastIndex);
+        assertThat(left.pageIndex()).isEqualTo(lastWithoutPinned.pageIndex());
+        assertThat(left.top()).isEqualTo(lastWithoutPinned.top());
+        assertThat(left.rows().first()).isEqualTo(lastWithoutPinned.rows().first());
+        assertThat(left.rows().end()).isLessThan(lastWithoutPinned.rows().end());
     }
 }

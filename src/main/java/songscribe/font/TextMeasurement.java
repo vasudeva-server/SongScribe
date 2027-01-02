@@ -30,6 +30,7 @@ import java.awt.font.TextLayout;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.text.AttributedString;
+import java.util.List;
 import javax.swing.JComponent;
 
 import songscribe.dom.DocumentScale;
@@ -122,13 +123,13 @@ public final class TextMeasurement {
      * The advance, not the ink: centering an ink width against a pen origin displaces the text by
      * the left side bearing of its first glyph.
      *
-     * @param text lines separated by {@code \n}, any of which may be empty
+     * @param lines each a single line of text, any of which may be empty
      * @return 0 when no line holds a character
      */
-    public static double widestLineAdvance(Font font, String text) {
+    public static double widestLineAdvance(Font font, List<String> lines) {
         var widestAdvance = 0d;
 
-        for (var line : text.split("\n")) {
+        for (var line : lines) {
             if (!line.isEmpty()) {
                 widestAdvance = Math.max(widestAdvance, textAdvance(font, line));
             }

@@ -32,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -60,6 +61,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.dom.Attribution;
 import songscribe.dom.CreditedName;
 import songscribe.dom.LyricsSource;
@@ -75,7 +77,9 @@ import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
+import songscribe.font.TextMeasurement;
 import songscribe.hit.HitTarget;
+import songscribe.layout.TextBlockKind;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
@@ -84,6 +88,7 @@ import songscribe.ui.Mode;
 import songscribe.ui.UsableArea;
 import songscribe.ui.ViewScale;
 import songscribe.ui.action.NewAction;
+import songscribe.ui.component.score.MeasuredTextPreview;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.DialogGeometry;
@@ -100,7 +105,9 @@ import static songscribe.NullGuards.assertNonNull;
  * own role, where {@link FontKey#BANGLA} is the only role that has no row in the dialog; the Reset tab,
  * which resets that role also; the footer
  * preview and the footer of the score following the page number font; how the dialog and its preview take
- * the greatest size of a font, with no scroll bar for a wide footnote or for a title that wraps; the
+ * the greatest size of a font, with no scroll bar for a footnote that wraps or for a title that wraps; the
+ * sources of the footnotes preview, in a song with footnotes and in one with none, and the height of the
+ * window for a short one and a long one; the
  * preview that is higher than the screen, which scrolls while OK stays on the screen; the search and size preview of the font dialog,
  * and another size alone on a title font that is not installed; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
@@ -1071,6 +1078,9 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES);
+        dialog.comboBox(SongSettingsDialog.FOOTNOTES_SOURCE_COMBO)
+            .selectItem(Strings.DIALOG_SONG_SETTINGS_FOOTNOTES_SOURCE_MEDIUM.get());
+        app.pause();
         var widthBefore = windowSize(dialog).width;
         var previewBefore = preferredPreviewSize(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW);
 
@@ -1078,10 +1088,14 @@ class SongSettingsDialogTest extends E2ETest {
             openFontDialog(dialog, SongSettingsDialog.FOOTNOTES_FONT_CHOOSE_BUTTON), FontKey.FOOTNOTE);
 
         var preview = preferredPreviewSize(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW);
-        var lineWidth = AppDriver.readOnEventThread(
-            () -> ViewScale.NATURAL.toViewPx(score.song().getLineWidthSs()).sizePx());
+        var sampleOnOneLineWidth = AppDriver.readOnEventThread(() -> {
+            var font = FontKey.FOOTNOTE.builtInFont().withSize(FontKey.FOOTNOTE.sizes().greatest()).resolve();
+            var widthSs = TextMeasurement.textWidthSs(font, Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES_MEDIUM.get());
+
+            return ViewScale.NATURAL.toViewPx(widthSs).sizePx();
+        });
         assertThat(preview.height).as("the preview takes the larger font").isGreaterThan(previewBefore.height);
-        assertThat(preview.width).as("the preview is wider than the line of the song").isGreaterThan(lineWidth);
+        assertThat(preview.width).as("the preview wraps the sample").isLessThan(sampleOnOneLineWidth);
 
         assertThat(windowSize(dialog).width).as("the dialog keeps its width").isEqualTo(widthBefore);
 
@@ -1090,6 +1104,116 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(scroll.previewHeight()).as("the whole preview shows").isLessThanOrEqualTo(scroll.viewportHeight());
 
         dialogs.pressCancel(dialog);
+    }
+
+    /** An item of the source menu of the Footnotes tab, and the text that it shows. */
+    private record FootnotesSource(String label, String text) {}
+
+    private static final List<FootnotesSource> FOOTNOTES_SAMPLES = List.of(
+        new FootnotesSource(Strings.DIALOG_SONG_SETTINGS_FOOTNOTES_SOURCE_SHORT.get(),
+            Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES_SHORT.get()),
+        new FootnotesSource(Strings.DIALOG_SONG_SETTINGS_FOOTNOTES_SOURCE_MEDIUM.get(),
+            Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES_MEDIUM.get()),
+        new FootnotesSource(Strings.DIALOG_SONG_SETTINGS_FOOTNOTES_SOURCE_LONG.get(),
+            Strings.DIALOG_SONG_SETTINGS_PREVIEW_FOOTNOTES_LONG.get()));
+
+    @Test
+    void testTheFootnotesPreviewStartsWithTheFootnotesOfTheSongAndFollowsTheSource() {
+        score.loadFixture(SongFixture.TEXT_BLOCKS);
+        var footnotes = AppDriver.readOnEventThread(() -> score.song().getFootnotes());
+        var sources = new ArrayList<FootnotesSource>();
+        sources.add(new FootnotesSource(Strings.DIALOG_SONG_SETTINGS_FOOTNOTES_SOURCE_CURRENT.get(), footnotes));
+        sources.addAll(FOOTNOTES_SAMPLES);
+
+        var dialog = requireFootnotesSources(sources);
+
+        for (var source : sources.reversed()) {
+            selectFootnotesSource(dialog, source);
+            requireFootnotesPreviewShows(dialog, source);
+        }
+
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testASongWithNoFootnotesOffersOnlyTheSamplesAndStartsWithTheFirst() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+
+        var dialog = requireFootnotesSources(FOOTNOTES_SAMPLES);
+
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testAnotherFootnotesSourceLeavesNoScrollBarUnlessTheWindowHasTheFullUsableHeight() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES);
+
+        var heightOfShort = previewHeightWithFootnotesSource(dialog, FOOTNOTES_SAMPLES.getFirst());
+        var heightOfLong = previewHeightWithFootnotesSource(dialog, FOOTNOTES_SAMPLES.getLast());
+        assertThat(heightOfLong).as("the long sample makes the preview higher").isGreaterThan(heightOfShort);
+
+        dialogs.pressCancel(dialog);
+    }
+
+    /**
+     * Selects {@code source}, and requires a window on the screen whose preview scrolls only when the
+     * window can get no higher.
+     *
+     * @return the preferred height of the preview
+     */
+    private int previewHeightWithFootnotesSource(DialogFixture dialog, FootnotesSource source) {
+        selectFootnotesSource(dialog, source);
+        requireWindowAndOkOnTheScreen(dialog);
+
+        if (previewScroll(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW).scrollBarShows()) {
+            assertThat(windowHeight(dialog))
+                .as("the window in which the preview of %s scrolls has the full usable height", source.label())
+                .isEqualTo(usableArea(dialog).height);
+        }
+
+        return preferredPreviewSize(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW).height;
+    }
+
+    private void selectFootnotesSource(DialogFixture dialog, FootnotesSource source) {
+        dialog.comboBox(SongSettingsDialog.FOOTNOTES_SOURCE_COMBO).selectItem(source.label());
+        app.pause();
+    }
+
+    /**
+     * Opens the dialog on the Footnotes tab, and requires the source menu to offer {@code sources}, with
+     * the first one selected and shown in the preview.
+     *
+     * @return the dialog, which the caller must close
+     */
+    private DialogFixture requireFootnotesSources(List<FootnotesSource> sources) {
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES);
+        var combo = dialog.comboBox(SongSettingsDialog.FOOTNOTES_SOURCE_COMBO);
+
+        assertThat(combo.contents()).as("the sources")
+            .containsExactlyElementsOf(sources.stream().map(FootnotesSource::label).toList());
+        combo.requireSelection(sources.getFirst().label());
+        requireFootnotesPreviewShows(dialog, sources.getFirst());
+
+        return dialog;
+    }
+
+    private void requireFootnotesPreviewShows(DialogFixture dialog, FootnotesSource source) {
+        var expected = AppDriver.readOnEventThread(() -> {
+            var song = score.song();
+            var text = TextBlockKind.footnotes(
+                source.text(), song.getFonts().getFont(FontKey.FOOTNOTE), song.getLineWidthSs());
+            var preview = MeasuredTextPreview.following(new Bindings(), () -> text);
+            preview.setSize(preview.getPreferredSize());
+
+            return preview;
+        });
+
+        assertThat(PixelCapture.samePixels(PixelCapture.capture(expected), capturePreview(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW)))
+            .as("the preview shows the text of %s as the score sets it", source.label())
+            .isTrue();
     }
 
     @ParameterizedTest(name = "{0}")

@@ -23,6 +23,8 @@ import java.awt.event.FocusEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
@@ -142,6 +144,17 @@ class ControlsTest extends UnitTest {
             case WHILE_TYPING -> List.<String>of();
         };
         assertThat(seen).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void testANewModelOfAComboBoxNotifiesOnceWithTheItemThatItSelects() {
+        var combo = new JComboBox<>(new String[] {"Piano", "Organ"});
+        combo.setSelectedItem("Organ");
+        var seen = NotifiedValues.of(new Bindings(), Controls.selectedItem(combo));
+
+        combo.setModel(new DefaultComboBoxModel<>(new String[] {"Flute", "Harp"}));
+
+        assertThat(seen).containsExactly("Flute");
     }
 
     private enum RowSelection {

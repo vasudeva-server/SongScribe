@@ -24,18 +24,20 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Ss;
+import songscribe.dom.TextRule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class BalancedWrapTest extends UnitTest {
+class LineWrapTest extends UnitTest {
 
     /**
      * Not whole, so that a wrap that rounds a width can choose another split. Every width is a whole
@@ -47,6 +49,8 @@ class BalancedWrapTest extends UnitTest {
     private static final double KERN_SS = 0.0625;
 
     private static final Pattern KERNED_PAIR_PATTERN = Pattern.compile("[a-z] ");
+
+    private static final int COLUMNS_WIDER_THAN_EACH_LINE = 20;
 
     private static final int SEARCHED_WORD_COUNT = 6;
     private static final List<Integer> SEARCHED_WORD_LENGTHS = List.of(1, 3, 4, 7);
@@ -68,9 +72,18 @@ class BalancedWrapTest extends UnitTest {
         return columns * CHARACTER_WIDTH_SS;
     }
 
-    private static List<String> wrap(String text, int maxWidthColumns) {
-        return BalancedWrap.wrap(
+    private static List<String> balancedWrap(String text, int maxWidthColumns) {
+        return LineWrap.balanced(
             text, line -> new Ss(widthSs(line)), new Ss(maxWidthSs(maxWidthColumns)));
+    }
+
+    private static List<String> greedyWrap(String text, int maxWidthColumns) {
+        return LineWrap.greedy(
+            text, line -> new Ss(widthSs(line)), new Ss(maxWidthSs(maxWidthColumns)));
+    }
+
+    private static IntStream searchedWidthColumns() {
+        return IntStream.of(3, 5, 8, 12);
     }
 
     /**
@@ -85,10 +98,50 @@ class BalancedWrapTest extends UnitTest {
     ) {}
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("wrapCases")
+    @MethodSource("balancedCases")
     void testWordsAndLineBreaksSeparateTheTextAndAPartWithNoWordsGivesNoLine(WrapCase testCase) {
-        assertThat(wrap(testCase.text(), testCase.maxWidthColumns()))
+        assertThat(balancedWrap(testCase.text(), testCase.maxWidthColumns()))
             .containsExactlyElementsOf(testCase.expectedLines());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("greedyCases")
+    void testGreedyWrapKeepsEachTypedLineAndWhatStartsItAndTreatsWhiteSpaceInAndAfterIt(WrapCase testCase) {
+        assertThat(greedyWrap(testCase.text(), testCase.maxWidthColumns()))
+            .containsExactlyElementsOf(testCase.expectedLines());
+    }
+
+    @Test
+    void testGreedyWrapGivesATypedLineWithNoVisibleTextOneLineWithNone() {
+        var lines = greedyWrap("one\n \u00A0 \ntwo", COLUMNS_WIDER_THAN_EACH_LINE);
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines.getFirst()).isEqualTo("one");
+        assertThat(TextRule.hasVisibleText(lines.get(1))).isFalse();
+        assertThat(lines.getLast()).isEqualTo("two");
+    }
+
+    /** Over every text of {@link #searchedTexts}. */
+    @ParameterizedTest
+    @MethodSource("searchedWidthColumns")
+    void testGreedyWrapKeepsTheWordsInOrderAndFillsEachLine(int maxWidthColumns) {
+        var maxWidthSs = maxWidthSs(maxWidthColumns);
+
+        for (var words : searchedTexts()) {
+            var text = String.join(" ", words);
+            var wrapped = greedyWrap(text, maxWidthColumns);
+
+            assertThat(String.join(" ", wrapped)).isEqualTo(text);
+            assertThat(wrapped).allMatch(line -> fits(line, maxWidthSs), "fits or is a single word");
+
+            for (var i = 1; i < wrapped.size(); i++) {
+                var firstWordOfNextLine = wrapped.get(i).split(" ")[0];
+
+                assertThat(widthSs(wrapped.get(i - 1) + " " + firstWordOfNextLine))
+                    .as("room in line %d of %s", i - 1, wrapped)
+                    .isGreaterThan(maxWidthSs);
+            }
+        }
     }
 
     /**
@@ -96,8 +149,8 @@ class BalancedWrapTest extends UnitTest {
      * {@link #SEARCHED_WORD_COUNT} words of {@link #SEARCHED_WORD_LENGTHS}.
      */
     @ParameterizedTest
-    @ValueSource(ints = {3, 5, 8, 12})
-    void testWrapKeepsTheWordsInOrderAndNoOtherSplitIsShorterOrBetterBalanced(int maxWidthColumns) {
+    @MethodSource("searchedWidthColumns")
+    void testBalancedWrapKeepsTheWordsInOrderAndNoOtherSplitIsShorterOrBetterBalanced(int maxWidthColumns) {
         var maxWidthSs = maxWidthSs(maxWidthColumns);
 
         for (var words : searchedTexts()) {
@@ -108,7 +161,7 @@ class BalancedWrapTest extends UnitTest {
                     .thenComparingDouble(split -> -widthSs(split.getFirst())))
                 .orElseThrow();
             var text = String.join(" ", words);
-            var wrapped = wrap(text, maxWidthColumns);
+            var wrapped = balancedWrap(text, maxWidthColumns);
 
             assertThat(String.join(" ", wrapped)).isEqualTo(text);
             assertThat(wrapped).allMatch(line -> fits(line, maxWidthSs), "fits or is a single word");
@@ -157,10 +210,10 @@ class BalancedWrapTest extends UnitTest {
         // The single word costs the same in both splits, and "b c" leaves 1 unused, which costs 1. So
         // the splits differ by what "a b" costs above 1.
         var pairWidthSs = 2.0;
-        var extraCost = testCase.costAboveLeast() * BalancedWrap.EQUAL_BALANCE_TOLERANCE;
+        var extraCost = testCase.costAboveLeast() * LineWrap.EQUAL_BALANCE_TOLERANCE;
         var firstPairWidthSs = maxWidthSs - Math.sqrt(1 + extraCost);
 
-        var lines = BalancedWrap.wrap(
+        var lines = LineWrap.balanced(
             "a b c",
             line -> new Ss(switch (line) {
                 case "a b" -> firstPairWidthSs;
@@ -224,13 +277,60 @@ class BalancedWrapTest extends UnitTest {
             .sum();
     }
 
-    static Stream<WrapCase> wrapCases() {
+    static Stream<WrapCase> greedyCases() {
+        return Stream.of(
+            new WrapCase("two typed lines that both fit", "one two\nthree", 20, List.of("one two", "three")),
+            new WrapCase(
+                "a typed line that wraps before one that does not",
+                "aaa bbb ccc\ndd ee",
+                7,
+                List.of("aaa bbb", "ccc", "dd ee")
+            ),
+            new WrapCase("a blank line between two typed lines", "one\n\ntwo", 20, List.of("one", "", "two")),
+            new WrapCase(
+                "an indent on a typed line that wraps", "  aaa bbb ccc", 9, List.of("  aaa bbb", "ccc")),
+            new WrapCase(
+                "white space at the end of a typed line is in no line", "one  \ntwo", 20, List.of("one", "two")),
+            new WrapCase("a line feed at the end of the text gives an empty line", "one\n", 20, List.of("one", "")),
+            new WrapCase("a gap of only ASCII white space is one space", "one\ttwo", 20, List.of("one two")),
+            new WrapCase(
+                "a gap of other white space inside a line is as typed",
+                "aaa\u3000bbb",
+                20,
+                List.of("aaa\u3000bbb")
+            ),
+            new WrapCase(
+                "the gap at which a line breaks is in neither line", "aaa\u3000bbb", 5, List.of("aaa", "bbb")),
+            new WrapCase(
+                "a no-break space holds two words together",
+                "aa bbbb\u00A0cc",
+                8,
+                List.of("aa", "bbbb\u00A0cc")
+            ),
+            new WrapCase(
+                // "by Sri" and "Chinmoy’s song" would fit.
+                "the name of Sri Chinmoy stays on one line",
+                "by Sri Chinmoy’s song",
+                14,
+                List.of("by", "Sri\u00A0Chinmoy’s", "song")
+            )
+        );
+    }
+
+    static Stream<WrapCase> balancedCases() {
         return Stream.of(
             new WrapCase(
                 "a no-break space holds two words together",
                 "aaaa\u00A0bbbb cc",
                 5,
                 List.of("aaaa\u00A0bbbb", "cc")
+            ),
+            new WrapCase(
+                // "Songs of Sri" and "Chinmoy" would be better balanced.
+                "the name of Sri Chinmoy stays on one line",
+                "Songs of Sri Chinmoy",
+                14,
+                List.of("Songs of", "Sri\u00A0Chinmoy")
             ),
             new WrapCase(
                 "a wide space inside a line is drawn as typed",

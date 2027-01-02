@@ -24,6 +24,7 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -47,7 +48,7 @@ import songscribe.font.TextMeasurement;
  */
 public final class MeasuredText {
 
-    /** The distance from the top of the ink of a wrapped line to that of the next, in ink heights. */
+    /** The distance from the top of the ink of a balanced line to that of the next, in ink heights. */
     private static final double INK_LINE_HEIGHT_FACTOR = 1.2;
 
     private static final MeasuredText EMPTY = new MeasuredText(List.of(), new Ss(0), false);
@@ -98,16 +99,23 @@ public final class MeasuredText {
     }
 
     /**
+     * A text with a header above it.
+     *
+     * @param gap the space between the bottom of {@code header} and the top of {@code body}
+     */
+    public record Headed(MeasuredText header, Ss gap, MeasuredText body) {}
+
+    /**
      * A text to set in balanced lines, each centered by its ink.
      *
      * @param font sized in document pixels
      * @param lineBudget the most lines; those past it are left out
      */
-    public record Wrapping(
+    public record BalancedWrapping(
         String text, Font font, Ss wrapWidth, LineBudget lineBudget, FirstBaseline firstBaseline
     ) {}
 
-    /** Where the first line of a wrapped text stands. */
+    /** Where the first line of a balanced text stands. */
     public sealed interface FirstBaseline {
 
         /** The ink of the first line starts at the top of the text. */
@@ -137,7 +145,28 @@ public final class MeasuredText {
      * @param font sized in document pixels
      */
     public static MeasuredText of(String text, Font font) {
-        if (!TextRule.hasVisibleText(text)) {
+        // The limit of -1 keeps the empty lines at the end of the text.
+        return withOneLeftEdge(List.of(text.split(TextRule.LINE_FEED, -1)), font);
+    }
+
+    /**
+     * The width of the result is the advance of its widest line, not the wrap width, so a caller that
+     * centers the text centers what shows of it.
+     *
+     * @param text each of its lines wraps on its own, blank ones included, with one left edge
+     * @param font sized in document pixels
+     * @param wrapWidth only a single word that is too wide, which is not split, goes past it
+     */
+    public static MeasuredText paragraphs(String text, Font font, Ss wrapWidth) {
+        return withOneLeftEdge(LineWrap.greedy(text, widthIn(font), wrapWidth), font);
+    }
+
+    private static Function<String, Ss> widthIn(Font font) {
+        return line -> TextMeasurement.textWidthSs(font, line);
+    }
+
+    private static MeasuredText withOneLeftEdge(List<String> textLines, Font font) {
+        if (textLines.stream().noneMatch(TextRule::hasVisibleText)) {
             return EMPTY;
         }
 
@@ -147,7 +176,7 @@ public final class MeasuredText {
             + TextMeasurement.fontLeadingSs(font).value();
         var lines = new ArrayList<Line>();
 
-        for (var line : text.split("\n")) {
+        for (var line : textLines) {
             var topSs = lines.size() * lineHeightSs;
             var bottomSs = (lines.size() + 1) * lineHeightSs;
             var ink = TextRule.hasVisibleText(line) ? InkLine.of(line, font).spanFrom(0) : null;
@@ -155,13 +184,14 @@ public final class MeasuredText {
                 line, font, new Ss(0), new Ss(topSs + ascentSs), new Ss(topSs), new Ss(bottomSs), ink));
         }
 
-        var widthSs = DocumentScale.pxToSs(TextMeasurement.widestLineAdvance(font, text));
+        var widthSs = DocumentScale.pxToSs(TextMeasurement.widestLineAdvance(font, textLines));
         return new MeasuredText(lines, new Ss(widthSs), false);
     }
 
-    /** @param gap the space between the bottom of {@code header} and the top of {@code body} */
-    public static MeasuredText headed(MeasuredText header, Ss gap, MeasuredText body) {
-        var bodyTopSs = header.height().value() + gap.value();
+    public static MeasuredText headed(Headed headed) {
+        var header = headed.header();
+        var body = headed.body();
+        var bodyTopSs = header.height().value() + headed.gap().value();
         var lines = Stream.concat(
             header.lines.stream(), body.lines.stream().map(line -> line.movedDown(bodyTopSs))).toList();
         var widthSs = Math.max(header.width.value(), body.width.value());
@@ -170,10 +200,9 @@ public final class MeasuredText {
     }
 
     /** The width of the result is that of the widest ink, not the wrap width. */
-    public static MeasuredText wrapped(Wrapping wrapping) {
+    public static MeasuredText balanced(BalancedWrapping wrapping) {
         var font = wrapping.font();
-        var wrapped = BalancedWrap.wrap(
-            wrapping.text(), line -> TextMeasurement.textWidthSs(font, line), wrapping.wrapWidth());
+        var wrapped = LineWrap.balanced(wrapping.text(), widthIn(font), wrapping.wrapWidth());
 
         if (wrapped.isEmpty()) {
             return EMPTY;
@@ -215,7 +244,7 @@ public final class MeasuredText {
         return new MeasuredText(lines, new Ss(widthSs), lineCount < wrapped.size());
     }
 
-    private static double firstBaselineSs(Wrapping wrapping, InkLine firstLine) {
+    private static double firstBaselineSs(BalancedWrapping wrapping, InkLine firstLine) {
         return switch (wrapping.firstBaseline()) {
             case FirstBaseline.InkAtTop() -> firstLine.aboveSs();
             case FirstBaseline.BelowGap(var gap) -> gap.value()
@@ -261,14 +290,14 @@ public final class MeasuredText {
      * The top of the first of these lines is at 0. Every X and the width are those of the whole text,
      * so all the parts of a text have one left edge. The ink is that of these lines only.
      *
-     * @param first the index of the first line
-     * @param end the index after the last line, greater than {@code first}
+     * @param rows holds at least one row; a row is the line with the same index
      */
-    public MeasuredText part(int first, int end) {
-        var topSs = lines.get(first).top().value();
-        var partLines = lines.subList(first, end).stream().map(line -> line.movedDown(-topSs)).toList();
+    public MeasuredText part(RowRange rows) {
+        var partLines = lines.subList(rows.first(), rows.end());
+        var topSs = partLines.getFirst().top().value();
+        var movedLines = partLines.stream().map(line -> line.movedDown(-topSs)).toList();
 
-        return new MeasuredText(partLines, width, hasOmittedLines);
+        return new MeasuredText(movedLines, width, hasOmittedLines);
     }
 
     /** From the top. */

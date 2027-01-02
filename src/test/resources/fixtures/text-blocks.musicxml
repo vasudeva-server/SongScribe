@@ -72,7 +72,7 @@ The second line of the translation</credit-words>
     <credit-type>footnotes</credit-type>
     <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="14" font-weight="normal">The first footnote under the song
 The second footnote
-The third footnote is long enough to pass the width that centering allows, so its left edge stays where the limit puts it and its end runs on to the right</credit-words>
+The third footnote is long enough to pass the width that footnotes can have, so the score wraps it onto a second line at the same left edge as the first</credit-words>
   </credit>
   <part-list>
     <score-part id="P1">

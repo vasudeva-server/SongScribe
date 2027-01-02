@@ -25,6 +25,7 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -161,12 +162,18 @@ class TextMeasurementTest extends UnitTest {
         assertThat(widening).isCloseTo(gapCount * TRACKING * SMALL_SIZE, within(INK_TOLERANCE));
     }
 
-    private record WidestLineCase(String description, String text, double expectedAdvance) {}
+    private record WidestLineCase(String description, List<String> lines, double expectedAdvance) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("widestLineCases")
     void testWidestLineAdvanceIsThatOfTheWidestLineAndZeroWithNoCharacters(WidestLineCase testCase) {
-        assertThat(TextMeasurement.widestLineAdvance(FONT, testCase.text()))
+        assertThat(TextMeasurement.widestLineAdvance(FONT, testCase.lines()))
             .isEqualTo(testCase.expectedAdvance());
     }
 
@@ -176,14 +183,13 @@ class TextMeasurementTest extends UnitTest {
         return Stream.of(
             new WidestLineCase(
                 "the widest line is not the first",
-                NARROW_LINE + "\n" + WIDE_LINE + "\n" + NARROW_LINE, wideAdvance
+                List.of(NARROW_LINE, WIDE_LINE, NARROW_LINE), wideAdvance
             ),
             new WidestLineCase(
                 "an empty line stands between two others",
-                NARROW_LINE + "\n\n" + WIDE_LINE, wideAdvance
+                List.of(NARROW_LINE, "", WIDE_LINE), wideAdvance
             ),
-            new WidestLineCase("the text is empty", "", 0),
-            new WidestLineCase("the text holds only line breaks", "\n\n", 0)
+            new WidestLineCase("every line is empty", List.of("", ""), 0)
         );
     }
 }

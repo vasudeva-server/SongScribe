@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import java.util.List;
 
-import songscribe.binding.Bindings;
 import songscribe.font.DocumentFonts;
 
 /**
@@ -50,9 +49,5 @@ record FontSettingRows(List<FontSettingRow> rows) {
     /** A role that no row edits keeps the font that it has in {@code fonts}. */
     DocumentFonts applyTo(DocumentFonts fonts) {
         return fonts.withFonts(rows.stream().map(row -> row.font().get()).toList());
-    }
-
-    void onChange(Bindings bindings, Runnable action) {
-        rows.forEach(row -> bindings.onNotify(row.font(), action));
     }
 }

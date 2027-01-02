@@ -20,6 +20,7 @@
 package songscribe.ui.dialog;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
 import songscribe.font.FontKey;
 import songscribe.layout.PageFooter;
 import songscribe.message.MessageCenter;
@@ -28,6 +29,7 @@ import songscribe.ui.component.score.FooterPreview;
 /** The Page number tab: the font of the page number, above the whole footer row of a page. */
 final class SongSettingsPageNumberTab extends SongSettingsSingleFontTab {
 
+    private final ObservableValue<FooterPreview.Content> content;
     private final FooterPreview preview;
 
     SongSettingsPageNumberTab(SongSettingsDialog dialog, MessageCenter messageCenter) {
@@ -43,7 +45,7 @@ final class SongSettingsPageNumberTab extends SongSettingsSingleFontTab {
             )
         ));
 
-        var content = bindings().computed(() -> new FooterPreview.Content(
+        content = bindings().computed(() -> new FooterPreview.Content(
             PageFooter.withNumbersIn(font().get().resolve()), lineWidthSs().get()));
         preview = new FooterPreview(content.get());
         preview.setName(SongSettingsDialog.FOOTER_PREVIEW);
@@ -52,6 +54,6 @@ final class SongSettingsPageNumberTab extends SongSettingsSingleFontTab {
 
     @Override
     PlacedPreview preview() {
-        return new PlacedPreview(preview, SongSettingsPreviewRow.Placement.CENTERED);
+        return new PlacedPreview(preview, content, SongSettingsPreviewRow.Placement.CENTERED);
     }
 }

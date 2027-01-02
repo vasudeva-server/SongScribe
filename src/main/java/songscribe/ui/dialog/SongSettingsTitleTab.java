@@ -32,6 +32,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.text.JTextComponent;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.dom.SongNumber;
@@ -39,6 +40,7 @@ import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.font.FontKey;
+import songscribe.layout.MeasuredText;
 import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
@@ -94,11 +96,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
     private final FixedWidthPreviewRow titlePreviewRow;
     private final FixedWidthPreviewRow subtitlePreviewRow;
 
-    // Whether the subtitle preview is currently collapsed (empty). A ValueProperty
-    // notifies only on a real change, so the effect over it re-packs the dialog on
-    // the empty <-> non-empty transition that actually changes the tab's height,
-    // and on no other keystroke.
-    private final ValueProperty<Boolean> subtitleEmpty = new ValueProperty<>(true);
+    private final ObservableValue<List<MeasuredText>> previewTexts;
 
     // The words of the song's lyrics, which the Take button derives a title from and is disabled
     // without, and the width the previews wrap at, which is the song's line width. Both are set
@@ -171,31 +169,24 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         // the property answers: the property normalizes on focus loss, so a preview reading it raw
         // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
-        var titleText = dialogBindings.computed(() -> TitleKind.TITLE.wrapped(
+        var titlePreview = MeasuredTextPreview.following(dialogBindings, () -> TitleKind.TITLE.wrapped(
             getSongNumber().numberedTitle(cleanedTitle()),
             titleFontRow.font().get().resolve(),
             wrapWidthSs.get()));
-        var titlePreview = new MeasuredTextPreview(titleText.get());
         titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
         titlePreviewRow = new FixedWidthPreviewRow(
             titlePreview, SongSettingsPreviewRow.Placement.CENTERED);
-        dialogBindings.bind(titlePreview::setText, titleText);
 
-        var subtitleText = dialogBindings.computed(() -> TitleKind.SUBTITLE.wrapped(
+        var subtitlePreview = MeasuredTextPreview.following(dialogBindings, () -> TitleKind.SUBTITLE.wrapped(
             getSongSubtitle().text(),
             subtitleFontRow.font().get().resolve(),
             wrapWidthSs.get()));
-        var subtitlePreview = new MeasuredTextPreview(subtitleText.get());
         subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
         subtitlePreviewRow = new FixedWidthPreviewRow(
             subtitlePreview, SongSettingsPreviewRow.Placement.CENTERED);
-        dialogBindings.bind(subtitlePreview::setText, subtitleText);
 
-        // The subtitle preview collapses to zero height when empty and expands when
-        // non-empty. The dialog is packed to a fixed height at show time, so re-pack
-        // when it crosses that line.
-        dialogBindings.bind(subtitleEmpty, dialogBindings.computed(() -> getSongSubtitle().text().isEmpty()));
-        dialogBindings.onNotify(subtitleEmpty, this::repackToContent);
+        previewTexts = dialogBindings.computed(
+            () -> List.of(titlePreview.text().get(), subtitlePreview.text().get()));
 
         // Both rows are as wide as the line the previews wrap at, so the wrap the user
         // sees is the wrap the page performs. Bound rather than set once, because the
@@ -220,7 +211,7 @@ final class SongSettingsTitleTab extends StandardDialog<SongSettingsInput, SongS
         stackedPreview.add(titlePreviewRow);
         stackedPreview.add(subtitlePreviewRow);
 
-        addYielding(new SongSettingsPreviewSection(stackedPreview));
+        addYielding(new SongSettingsPreviewSection(this, stackedPreview, previewTexts));
     }
 
     private JPanel createTitleSection() {

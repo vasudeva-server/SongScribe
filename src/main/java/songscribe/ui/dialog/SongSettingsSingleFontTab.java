@@ -19,6 +19,7 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.List;
 import javax.swing.JComponent;
 
 import songscribe.binding.ObservableValue;
@@ -32,8 +33,14 @@ abstract class SongSettingsSingleFontTab extends BaseDialog.Tab implements FontR
 
     record Spec(String title, FontSettingRow.Spec fontRow) {}
 
-    /** A preview, and where it stands on the line of the song. */
-    record PlacedPreview(JComponent component, SongSettingsPreviewRow.Placement placement) {}
+    /**
+     * A preview, and where it stands on the line of the song.
+     *
+     * @param shown what the preview shows, as {@link SongSettingsPreviewSection} takes it
+     */
+    record PlacedPreview(
+        JComponent component, ObservableValue<?> shown, SongSettingsPreviewRow.Placement placement
+    ) {}
 
     private final FontSettingRow fontRow;
     private final ValueProperty<Ss> lineWidthSs = new ValueProperty<>(new Ss(0));
@@ -45,6 +52,18 @@ abstract class SongSettingsSingleFontTab extends BaseDialog.Tab implements FontR
 
     /** Called once, after the constructor of the subclass. */
     abstract PlacedPreview preview();
+
+    /**
+     * The rows above the preview, in the section of the preview. Called once, after the constructor of
+     * the subclass.
+     */
+    List<JComponent> rowsAbovePreview() {
+        return List.of();
+    }
+
+    /** Fills the controls of {@link #rowsAbovePreview}, each time that the dialog is filled. */
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    void populateRowsAbovePreview(SongSettingsInput input) {}
 
     final ObservableValue<DocumentFont> font() {
         return fontRow.font();
@@ -67,10 +86,11 @@ abstract class SongSettingsSingleFontTab extends BaseDialog.Tab implements FontR
         var preview = preview();
         var previewRow = new FixedWidthPreviewRow(preview.component(), preview.placement());
         bindings().bind(previewRow::setLineWidth, lineWidthSs);
-        addYielding(new SongSettingsPreviewSection(previewRow));
+        addYielding(new SongSettingsPreviewSection(this, rowsAbovePreview(), previewRow, preview.shown()));
     }
 
     final void populate(SongSettingsInput input) {
         lineWidthSs.set(input.lineWidthSs());
+        populateRowsAbovePreview(input);
     }
 }

@@ -44,7 +44,9 @@ import songscribe.dom.PaperSize;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.engraving.Staff;
+import songscribe.font.DocumentFont;
 import songscribe.font.FontKey;
+import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -53,12 +55,16 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 
 class ScorePagesTest extends UnitTest {
 
-    /** In the font of each text block, wider than every paper size. */
+    /**
+     * So many words on one line are wider than every paper size, in the font of each text block. As
+     * footnotes they wrap.
+     */
     private static final int MOST_WORDS = 50;
 
-    private static final double ROUNDING_SS = 1e-6;
+    /** A footnote of one word with this many repeats is wider than every paper size. */
+    private static final int MOST_WORD_REPEATS = 50;
 
-    private static final Ss NO_SPACE = new Ss(0);
+    private static final double ROUNDING_SS = 1e-6;
 
     private static final double WIDE_MARGIN_INCHES = 1.5;
 
@@ -66,25 +72,28 @@ class ScorePagesTest extends UnitTest {
 
     private static final Consumer<Song> NO_TEXTS = _ -> {};
 
+    private static final String WORD = "word";
+
+    private enum LineCount {
+        ONE, SEVERAL
+    }
+
     /** What stands above the staves. Each of the two can be empty. */
-    private record Header(ScoreTextBlock title, ScoreTextBlock subtitle) {
+    private record Header(MeasuredText title, MeasuredText subtitle) {
 
         private static final Header EMPTY = of("", "");
 
         private static Header of(String title, String subtitle) {
-            return new Header(
-                centeredText(title, FontKey.TITLE, NO_SPACE), centeredText(subtitle, FontKey.SUBTITLE, NO_SPACE));
+            return new Header(measured(title, FontKey.TITLE), measured(subtitle, FontKey.SUBTITLE));
         }
 
         private double widthSs() {
-            return Math.max(title.text().width().value(), subtitle.text().width().value());
+            return Math.max(title.width().value(), subtitle.width().value());
         }
     }
 
-    private static ScoreTextBlock centeredText(String text, FontKey fontKey, Ss spaceAbove) {
-        var measured = MeasuredText.of(text, fontKey.builtInFont().resolve());
-
-        return new ScoreTextBlock(measured, spaceAbove, ScoreTextBlock.Centering.WHOLE_WIDTH);
+    private static MeasuredText measured(String text, FontKey fontKey) {
+        return MeasuredText.of(text, fontKey.builtInFont().resolve());
     }
 
     /**
@@ -118,7 +127,7 @@ class ScorePagesTest extends UnitTest {
     }
 
     private static String wordsOf(int count) {
-        return "word ".repeat(count).strip();
+        return (WORD + " ").repeat(count).strip();
     }
 
     /** @return the ink of the text, from the left edge of the content area */
@@ -182,17 +191,88 @@ class ScorePagesTest extends UnitTest {
         var setup = new PageSetup(testCase.paper(), margins, testCase.mirroring());
         var fits = EnumSet.noneOf(ContentFit.class);
 
-        for (var words = 1; words <= MOST_WORDS; words++) {
-            var footnotes = wordsOf(words);
+        // One word, because a text of several words wraps and does not grow past the reach.
+        for (var repeats = 1; repeats <= MOST_WORD_REPEATS; repeats++) {
+            var footnotes = WORD.repeat(repeats);
             var pages = pagesOf(setup, Header.EMPTY, song -> song.setFootnotes(footnotes));
             var ink = inkOnPage(pages.textBlock(TextBlockKind.FOOTNOTES).getFirst());
-            var expectedFit = assertStaysWithinReach(pages.geometry(), ink, words + " words");
+            var expectedFit = assertStaysWithinReach(pages.geometry(), ink, "a word of " + repeats + " repeats");
             fits.add(expectedFit);
 
-            assertThat(pages.contentFit()).as("%d words", words).isEqualTo(expectedFit);
+            assertThat(pages.contentFit()).as("%d repeats", repeats).isEqualTo(expectedFit);
         }
 
         assertThat(fits).as("the footnotes reach both cases").containsExactlyInAnyOrder(ContentFit.values());
+    }
+
+    private record FootnoteCase(String description, DocumentFont font, PageSetup setup) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** A new song's setup on A4, with side margins that leave a line of {@code lineWidth}. */
+    private static PageSetup setupWithLineWidth(Ss lineWidth) {
+        var setup = PageSetup.ofNewSong(PaperSize.A4);
+        var side = new Ss((setup.paper().width().value() - lineWidth.value()) / 2);
+        var margins = setup.margins().with(MarginPosition.LEFT, side).with(MarginPosition.RIGHT, side);
+
+        return new PageSetup(setup.paper(), margins, MarginMirroring.NONE);
+    }
+
+    private static Stream<FootnoteCase> footnoteCases() {
+        var builtIn = FontKey.FOOTNOTE.builtInFont();
+        var greatest = builtIn.withSize(FontKey.FOOTNOTE.sizes().greatest());
+        var newSongSetup = PageSetup.ofNewSong(PaperSize.A4);
+        var narrowestSetup = setupWithLineWidth(MarginLimits.LEAST_LINE_WIDTH);
+
+        return Stream.of(
+            new FootnoteCase("built-in size, the line of a new song", builtIn, newSongSetup),
+            new FootnoteCase("built-in size, the narrowest line", builtIn, narrowestSetup),
+            new FootnoteCase("greatest size, the line of a new song", greatest, newSongSetup),
+            new FootnoteCase("greatest size, the narrowest line", greatest, narrowestSetup));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("footnoteCases")
+    void testFootnotesWrapWithinTheirGreatestWidthAndStandInTheCenter(FootnoteCase testCase) {
+        var font = testCase.font().resolve();
+        var greatestFootnoteWidthSs = DocumentScale.pxToSs(
+            TextBlockKind.MAX_FOOTNOTE_WIDTH_EMS * font.getSize2D());
+        var lineCounts = EnumSet.noneOf(LineCount.class);
+
+        for (var words = 1; words <= MOST_WORDS; words++) {
+            var footnotes = wordsOf(words);
+            var pages = pagesOf(testCase.setup(), Header.EMPTY, song -> {
+                song.setFonts(song.getFonts().withFonts(List.of(testCase.font())));
+                song.setFootnotes(footnotes);
+            });
+            var placement = pages.textBlock(TextBlockKind.FOOTNOTES).getFirst();
+            var lineWidthSs = pages.geometry().lineWidth().value();
+            var wrapWidthSs = Math.min(greatestFootnoteWidthSs, lineWidthSs);
+            var widthSs = placement.width().value();
+            var leftSs = placement.left().value();
+            var lines = placement.content().text().lines();
+            lineCounts.add(lines.size() == 1 ? LineCount.ONE : LineCount.SEVERAL);
+
+            assertThat(widthSs).as("the width with %d words", words)
+                .isLessThanOrEqualTo(wrapWidthSs + ROUNDING_SS);
+            assertThat(lines.subList(0, lines.size() - 1)).as("the lines that break with %d words", words)
+                .allSatisfy(line -> {
+                    var withNextWord = line.text() + " " + WORD;
+                    assertThat(TextMeasurement.textWidthSs(font, withNextWord).value())
+                        .isGreaterThan(wrapWidthSs - ROUNDING_SS);
+                });
+            assertThat(leftSs).as("the space left and right with %d words", words)
+                .isCloseTo(lineWidthSs - leftSs - widthSs, within(ROUNDING_SS));
+            assertThat(lines).as("the lines with %d words", words)
+                .allSatisfy(line -> assertThat(line.x().value()).isZero());
+        }
+
+        assertThat(lineCounts).as("the footnotes reach both cases")
+            .containsExactlyInAnyOrder(LineCount.values());
     }
 
     private static Stream<TextBlockKind> kindsThatFollowTheStaves() {
@@ -241,8 +321,10 @@ class ScorePagesTest extends UnitTest {
         var bottom = new Ss(paper.height().value() - PageMargins.DEFAULT.top().value() - contentHeightSs);
         var setup = new PageSetup(
             paper, PageMargins.DEFAULT.with(MarginPosition.BOTTOM, bottom), MarginMirroring.NONE);
-        // With the title below this space, less than the height of a staff is left.
-        var title = centeredText("Title", FontKey.TITLE, new Ss(contentHeightSs - Staff.STAFF_HEIGHT_SS));
+        // The gap alone leaves the height of a staff, so less than that is left below the title.
+        var titleWord = measured("Title", FontKey.TITLE);
+        var gap = new Ss(contentHeightSs - Staff.STAFF_HEIGHT_SS);
+        var title = MeasuredText.headed(new MeasuredText.Headed(titleWord, gap, titleWord));
 
         var pages = pagesOf(setup, new Header(title, Header.EMPTY.subtitle()), NO_TEXTS);
 

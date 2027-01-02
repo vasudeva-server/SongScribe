@@ -28,10 +28,8 @@ import songscribe.dom.Song;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
-import songscribe.dom.TextRule;
 import songscribe.font.FontKey;
 import songscribe.layout.MeasuredText;
-import songscribe.layout.ScoreTextBlock;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.dialog.SongSettingsDialog;
 
@@ -84,27 +82,17 @@ public enum TitleKind {
         return editorSection;
     }
 
-    /** @return a block of size zero when the song has no text of this kind */
-    ScoreTextBlock block(Song song) {
-        return block(songText.apply(song), song.getFonts().getFont(fontKey), song.getLineWidthSs());
-    }
-
-    /**
-     * @param font sized in document pixels
-     * @return a block of size zero when {@code text} has no
-     *     {@linkplain TextRule#hasVisibleText visible text}
-     */
-    ScoreTextBlock block(String text, Font font, Ss wrapWidth) {
-        return new ScoreTextBlock(
-            wrapped(text, font, wrapWidth), new Ss(0), ScoreTextBlock.Centering.WHOLE_WIDTH);
+    /** @return a text that has no lines when the song has no text of this kind */
+    MeasuredText measured(Song song) {
+        return wrapped(songText.apply(song), song.getFonts().getFont(fontKey), song.getLineWidthSs());
     }
 
     /**
      * @param font sized in document pixels
      */
     public MeasuredText wrapped(String text, Font font, Ss wrapWidth) {
-        return MeasuredText.wrapped(
-            new MeasuredText.Wrapping(text, font, wrapWidth, lineBudget, firstBaseline()));
+        return MeasuredText.balanced(
+            new MeasuredText.BalancedWrapping(text, font, wrapWidth, lineBudget, firstBaseline()));
     }
 
     private MeasuredText.FirstBaseline firstBaseline() {

@@ -19,7 +19,6 @@
  */
 package songscribe.ui.dialog;
 
-import songscribe.font.DocumentFont;
 import songscribe.layout.MeasuredText;
 import songscribe.message.MessageCenter;
 import songscribe.ui.component.score.MeasuredTextPreview;
@@ -28,24 +27,19 @@ import songscribe.ui.component.score.MeasuredTextPreview;
 final class SongSettingsTextFontTab extends SongSettingsSingleFontTab {
 
     /** @param previewName the component name of the preview, unique within the dialog */
-    record Sample(String previewName, String text) {
-
-        private MeasuredText in(DocumentFont font) {
-            return MeasuredText.of(text, font.resolve());
-        }
-    }
+    record Sample(String previewName, String text) {}
 
     private final MeasuredTextPreview preview;
 
     SongSettingsTextFontTab(SongSettingsDialog dialog, MessageCenter messageCenter, Spec spec, Sample sample) {
         super(dialog, messageCenter, spec);
-        preview = new MeasuredTextPreview(sample.in(font().get()));
+        preview = MeasuredTextPreview.following(
+            bindings(), () -> MeasuredText.of(sample.text(), font().get().resolve()));
         preview.setName(sample.previewName());
-        bindings().bind(preview::setText, font(), sample::in);
     }
 
     @Override
     PlacedPreview preview() {
-        return new PlacedPreview(preview, SongSettingsPreviewRow.Placement.LEFT);
+        return new PlacedPreview(preview, preview.text(), SongSettingsPreviewRow.Placement.LEFT);
     }
 }
