@@ -20,12 +20,10 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
-import javax.swing.KeyStroke;
+import java.awt.KeyboardFocusManager;
+import javax.swing.SwingUtilities;
 
 import songscribe.Strings;
-import songscribe.ui.UIUtils;
 
 /**
  * Moves keyboard focus to the score.
@@ -42,17 +40,20 @@ public final class FocusScoreAction extends MirroredUIAction {
         super(
             context,
             ActionPresentation.named(Strings.ACTION_WINDOW_SCORE.get())
-                .withCommand("window-score")
-                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_0, UIUtils.MENU_SHORTCUT_MASK)),
+                .withCommand("window-score"),
             // Moves focus only; the document is untouched.
             AvailabilityRules.DEFAULT.and(Flag.ENABLED_DURING_GRACE_ENTRY)
         );
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        var mainFrame = getMainFrame();
-        mainFrame.focusScore();
-        mainFrame.syncScoreAction();
+    protected boolean mirroredState() {
+        var owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
+        return owner != null && SwingUtilities.isDescendingFrom(owner, getScoreView().getScrollPane());
+    }
+
+    @Override
+    protected void changeMirroredState() {
+        getMainFrame().focusScore();
     }
 }

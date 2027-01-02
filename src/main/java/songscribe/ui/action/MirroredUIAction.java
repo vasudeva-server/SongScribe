@@ -20,10 +20,12 @@
 
 package songscribe.ui.action;
 
+import java.awt.event.ActionEvent;
+
 /**
  * An action whose checked state mirrors state that lives elsewhere, such as focus or the
- * visibility of a panel. A keyboard shortcut leaves the checked state alone; the subclass sets it
- * whenever the mirrored state changes.
+ * visibility of a panel. The checked state is right after every click and every keyboard
+ * shortcut, also when they change nothing.
  */
 public abstract non-sealed class MirroredUIAction extends SelectableUIAction {
 
@@ -31,5 +33,24 @@ public abstract non-sealed class MirroredUIAction extends SelectableUIAction {
         ActionContext context, ActionPresentation presentation, AvailabilityRules rules
     ) {
         super(context, presentation, rules);
+    }
+
+    /** Read also while the action is disabled. */
+    protected abstract boolean mirroredState();
+
+    protected abstract void changeMirroredState();
+
+    /** Must be called whenever the mirrored state changes other than through this action. */
+    public final void mirror() {
+        setSelected(mirroredState());
+    }
+
+    @Override
+    protected final void performAction(ActionEvent e) {
+        changeMirroredState();
+
+        // A Swing button or menu item flips the check mark before it performs the action, and a change to
+        // the state that the song or the view has already notifies nothing.
+        mirror();
     }
 }

@@ -30,13 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.PageSetup;
 import songscribe.dom.PaperSize;
-import songscribe.font.FontKey;
-import songscribe.layout.PageFooter;
-import songscribe.layout.PageGeometry;
-import songscribe.layout.PageNumbering;
-import songscribe.ui.ViewScale;
 import songscribe.ui.ZoomStop;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,11 +52,7 @@ class PageStackTest extends UnitTest {
     private record StackCase(PaperSize pageSize, ZoomStop zoomStop, int pageCount) {
 
         PageStack stack() {
-            var footer = PageFooter.withNumbersIn(FontKey.PAGE_NUMBER.builtInFont().resolve());
-            var geometry = new PageGeometry(PageSetup.ofNewSong(pageSize), footer);
-            var footerRows = geometry.footerRows(PageNumbering.EVERY_SONG, pageCount);
-
-            return new PageStack(footerRows, geometry, ViewScale.at(zoomStop.getPercent()));
+            return PageStacks.of(pageSize, zoomStop.getPercent(), pageCount);
         }
 
         @Override
@@ -136,7 +126,7 @@ class PageStackTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("stacks")
-    void testTheNearestPageToAYAboveInAndBelowTheStack(StackCase testCase) {
+    void testAYInAGapGivesThePageAboveItAndAYOutsideTheStackGivesTheFirstOrLastPage(StackCase testCase) {
         var stack = testCase.stack();
         var pages = pagesOf(stack);
         var height = stack.size().height;

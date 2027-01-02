@@ -31,7 +31,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
-import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
@@ -59,6 +58,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * of the button, and the barline button is selected while its menu is open and stays selected over a
  * chosen barline after it closes. A choice from the tuplet menu or the staff annotation menu runs
  * its command.
+ * <p>
+ * A test of a menu that must not cover its button lowers the main window first. The window starts as
+ * high as the screen, and Swing moves a menu that does not fit below its button up, over the button,
+ * where it takes the next click.
  */
 class MenuButtonTest extends E2ETest {
 
@@ -98,7 +101,7 @@ class MenuButtonTest extends E2ETest {
 
     @Test
     void testClicksOnTheZoomButtonOpenAndCloseItsMenuInTurn() {
-        makeRoomBelowTheMainWindow();
+        app.lowerWindowToItsMinimumHeight();
 
         assertClicksOpenAndCloseTheMenuInTurn(zoomButton());
     }
@@ -128,7 +131,7 @@ class MenuButtonTest extends E2ETest {
 
     @Test
     void testAClosedMenuTakesTheColorsOfANewTheme() {
-        makeRoomBelowTheMainWindow();
+        app.lowerWindowToItsMinimumHeight();
 
         appearance.restoringAppearance(() -> {
             appearance.switchTo(Appearance.LIGHT);
@@ -164,7 +167,7 @@ class MenuButtonTest extends E2ETest {
     void testAMenuStartsAtTheLeftEdgeOfTheVisibleFaceOfItsButton() {
         // The staff annotation button is enabled only while an element is selected.
         score.selectNote(SongFixture.THREE_NOTES.at(Place.BARE_NOTE));
-        makeRoomBelowTheMainWindow();
+        app.lowerWindowToItsMinimumHeight();
 
         assertMenuStartsAtTheFaceOf(zoomButton(), "zoom");
         assertMenuStartsAtTheFaceOf(staffAnnotationButton(), "staff annotation");
@@ -172,7 +175,7 @@ class MenuButtonTest extends E2ETest {
 
     @Test
     void testATripletChosenFromTheTupletMenuIsCheckedInItAndUndoTakesItOff() {
-        makeRoomBelowTheMainWindow();
+        app.lowerWindowToItsMinimumHeight();
         score.selectRange(
             SongFixture.THREE_NOTES.at(Place.FIRST_NOTE), SongFixture.THREE_NOTES.at(Place.THIRD_NOTE));
         var button = app.robot().finder().findByType(TupletPopupButton.class);
@@ -191,7 +194,7 @@ class MenuButtonTest extends E2ETest {
 
     @Test
     void testAnItemOfTheStaffAnnotationMenuOpensItsDialog() {
-        makeRoomBelowTheMainWindow();
+        app.lowerWindowToItsMinimumHeight();
         // The staff annotation button is enabled only while an element is selected.
         score.selectNote(SongFixture.THREE_NOTES.at(Place.BARE_NOTE));
 
@@ -304,20 +307,6 @@ class MenuButtonTest extends E2ETest {
         return app.showingComponentsOf(JPopupMenu.class).stream()
             .filter(menu -> menu.getInvoker() == button)
             .findFirst();
-    }
-
-    /**
-     * The main window starts as high as the screen, and Swing moves a menu that does not fit below
-     * its button up, over the button, where it takes the next click.
-     */
-    private void makeRoomBelowTheMainWindow() {
-        GuiActionRunner.execute(() -> {
-            var frame = AppDriver.mainFrame();
-            frame.setSize(frame.getWidth(), frame.getMinimumSize().height);
-            frame.validate();
-        });
-        app.robot().waitForIdle();
-        app.pause();
     }
 
     private BarlinePopupButton barlineButton() {

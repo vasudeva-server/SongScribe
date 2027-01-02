@@ -54,7 +54,7 @@ public final class TrillAction extends SelectionMirroredUIAction {
     }
 
     @Override
-    protected void performEdit() {
+    protected void changeMirroredState() {
         getMusicEditOperations().toggleTrill();
     }
 }

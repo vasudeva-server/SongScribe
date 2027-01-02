@@ -20,7 +20,9 @@
 
 package songscribe.e2e;
 
+import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -45,6 +47,7 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.layout.ScorePages.Content;
 import songscribe.layout.ScorePages.Placement;
 import songscribe.ui.UIUtils;
+import songscribe.ui.ViewScale;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.component.ComponentNames;
@@ -55,13 +58,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The zoom of the score: the controls that change it, what they show, the wheel gesture, and a zoom
- * while a lyric is edited or a placement waits.
+ * The zoom of the score: the controls that change it, what they show, the fit of a page in the window,
+ * the wheel gesture, and a zoom while a lyric is edited or a placement waits.
  */
 class ZoomTest extends E2ETest {
 
     private static final ZoomStop STOP_BELOW_THE_HIGHEST = List.of(ZoomStop.values()).reversed().get(1);
     private static final ZoomPercent BETWEEN_STOPS = new ZoomPercent(137);
+    private static final int FIRST_PAGE = 0;
+    private static final int SECOND_PAGE = 1;
+    private static final int THIRDS = 3;
 
     /** Enough notches to take the zoom from {@link #STOP_BELOW_THE_HIGHEST} to the highest. */
     private static final int ROTATION_IN_TO_THE_HIGHEST = -20;
@@ -119,6 +125,70 @@ class ZoomTest extends E2ETest {
             .findFirst()
             .orElseThrow();
         assertEveryControlShows(stopAbove);
+    }
+
+    @Test
+    void testAZoomToItemIsCheckedOnlyAtItsZoomAlsoAfterAClickOnTheCheckedItem() {
+        score.newSong();
+        var action = AppDriver.actions().zoomStopAction(ZoomStop.PERCENT_200);
+        assertThat(app.isMenuItemChecked(action)).as("the mark at 100 percent").isFalse();
+
+        app.clickMenuItem(action);
+        assertEveryControlShows(ZoomStop.PERCENT_200.getPercent());
+        assertThat(app.isMenuItemChecked(action)).as("the mark after the click").isTrue();
+
+        app.clickMenuItem(action);
+        assertEveryControlShows(ZoomStop.PERCENT_200.getPercent());
+        assertThat(app.isMenuItemChecked(action)).as("the mark after a second click").isTrue();
+
+        app.pressShortcut(AppDriver.actions().zoomInAction);
+        assertThat(app.isMenuItemChecked(action)).as("the mark after Zoom In").isFalse();
+    }
+
+    @Test
+    void testFitPageInWindowShowsTheWholeCurrentPage() {
+        score.loadFixture(SongFixture.TWO_PAGES);
+        score.zoomTo(ZoomStop.PERCENT_300);
+        scrollToScoreY(ScoreDriver.pageBounds(SECOND_PAGE).y);
+
+        app.pressShortcut(AppDriver.actions().fitPageAction);
+
+        assertPageIsWhollyVisibleAndAsLargeAsTheWindowPermits(SECOND_PAGE);
+
+        score.zoomTo(ZoomStop.PERCENT_300);
+        var firstPage = ScoreDriver.pageBounds(FIRST_PAGE);
+        // From here, a zoom alone leaves the top of page 1 out of the view, and puts page 2 at its center.
+        scrollToScoreY(firstPage.y + firstPage.height * 2 / THIRDS);
+        var visible = visibleAreaOfTheScore();
+        assertThat(firstPage.contains(visible.getCenterX(), visible.getCenterY()))
+            .as("the center of the visible area %s is on page 1 %s", visible, firstPage).isTrue();
+
+        app.pressShortcut(AppDriver.actions().fitPageAction);
+
+        assertPageIsWhollyVisibleAndAsLargeAsTheWindowPermits(FIRST_PAGE);
+    }
+
+    @Test
+    void testFitPageInWindowShowsTheGapAboveAPageThatIsTooHighAtTheLowestZoom() {
+        score.loadFixture(SongFixture.TWO_PAGES);
+
+        try {
+            app.lowerWindowToItsMinimumHeight();
+            score.zoomTo(ZoomStop.PERCENT_300);
+            scrollToScoreY(ScoreDriver.pageBounds(SECOND_PAGE).y);
+
+            app.pressShortcut(AppDriver.actions().fitPageAction);
+
+            assertEveryControlShows(ZoomPercent.MIN);
+            var visible = visibleAreaOfTheScore();
+            assertThat(ScoreDriver.pageBounds(SECOND_PAGE).height).as("page 2 is higher than the view")
+                .isGreaterThan(visible.height);
+            var firstPage = ScoreDriver.pageBounds(FIRST_PAGE);
+            assertThat(visible.y).as("the view starts at the top of the gap above page 2")
+                .isEqualTo(firstPage.y + firstPage.height);
+        } finally {
+            app.restoreWindow();
+        }
     }
 
     @Test
@@ -281,6 +351,60 @@ class ZoomTest extends E2ETest {
                 - pageStack.contentY(upper.pageIndex(), upper.top());
 
             return scoreView.getViewScale().toViewPx(upper.height()).sizePx() > distance;
+        });
+    }
+
+    /** The view goes to the left edge of the score. */
+    private void scrollToScoreY(int scoreY) {
+        var y = AppDriver.readOnEventThread(() -> SwingUtilities.convertPoint(
+            ScoreDriver.scoreView(), 0, scoreY, score.viewport().getView()).y);
+        score.scrollViewTo(new Point(0, y));
+    }
+
+    /** In the coordinates of the score view, as {@link ScoreDriver#pageBounds} is. */
+    private Rectangle visibleAreaOfTheScore() {
+        return AppDriver.readOnEventThread(() -> SwingUtilities.convertRectangle(
+            score.viewport().getView(), score.viewport().getViewRect(), ScoreDriver.scoreView()));
+    }
+
+    private void assertPageIsWhollyVisibleAndAsLargeAsTheWindowPermits(int pageIndex) {
+        var visible = visibleAreaOfTheScore();
+        var page = ScoreDriver.pageBounds(pageIndex);
+        assertThat(visible.contains(page))
+            .as("the visible area %s holds page %d %s", visible, pageIndex + 1, page).isTrue();
+
+        var percent = zoomOfTheScore();
+        assertEveryControlShows(percent);
+
+        var view = score.viewRect();
+        var largerPage = paddedPageSizeAt(new ZoomPercent(percent.value() + 1));
+        assertThat(largerPage.width > view.width || largerPage.height > view.height)
+            .as("at one percent more than %s, page %d with its padding %s does not fit in the view %s",
+                percent, pageIndex + 1, largerPage, view)
+            .isTrue();
+
+        var spaceAbove = page.y - visible.y;
+        var spaceBelow = visible.y + visible.height - (page.y + page.height);
+        var panelHeight = AppDriver.readOnEventThread(() -> score.viewport().getView().getHeight());
+        var isHeldByTheTopEdge = spaceAbove < spaceBelow && view.y == 0;
+        var isHeldByTheBottomEdge = spaceBelow < spaceAbove && view.y + view.height == panelHeight;
+        assertThat(Math.abs(spaceAbove - spaceBelow) <= 1 || isHeldByTheTopEdge || isHeldByTheBottomEdge)
+            .as("the space above page %d, %d, and below it, %d, are equal as far as the edges permit, with the view %s "
+                + "in a panel %d high", pageIndex + 1, spaceAbove, spaceBelow, view, panelHeight)
+            .isTrue();
+    }
+
+    private static Dimension paddedPageSizeAt(ZoomPercent percent) {
+        return AppDriver.readOnEventThread(() -> {
+            var scoreView = ScoreDriver.scoreView();
+            var panelSize = scoreView.getScrollPane().getViewport().getView().getPreferredSize();
+            var scoreSize = scoreView.getPreferredSize();
+            var paper = scoreView.getMainPanel().shownPageStack().geometry().paper();
+            var viewScale = ViewScale.at(percent);
+
+            return new Dimension(
+                viewScale.toViewPx(paper.width()).sizePx() + panelSize.width - scoreSize.width,
+                viewScale.toViewPx(paper.height()).sizePx() + panelSize.height - scoreSize.height);
         });
     }
 

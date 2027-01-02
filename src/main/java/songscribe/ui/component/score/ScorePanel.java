@@ -69,12 +69,15 @@ public class ScorePanel extends JPanel implements Scrollable {
         // Not stretched to the viewport height, unlike the width, which
         // getScrollableTracksViewportWidth stretches: the layout centers the score, and pages
         // shorter than the viewport stay at its top.
-        var heightViewPx = scoreView.getPreferredSize().height + 2 * minVerticalPaddingViewPx;
-        return new Dimension(paddedContentWidthViewPx(), heightViewPx);
+        var contentSize = scoreView.getPreferredSize();
+        var padding = padding();
+
+        return new Dimension(contentSize.width + padding.width, contentSize.height + padding.height);
     }
 
-    private int paddedContentWidthViewPx() {
-        return scoreView.getPreferredSize().width + 2 * minHorizontalPaddingViewPx;
+    /** The sum of the padding on the two opposite sides, in each direction. */
+    public Dimension padding() {
+        return new Dimension(2 * minHorizontalPaddingViewPx, 2 * minVerticalPaddingViewPx);
     }
 
     @Override
@@ -106,7 +109,7 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     @Override
     public boolean getScrollableTracksViewportWidth() {
-        return getParent().getWidth() >= paddedContentWidthViewPx();
+        return getParent().getWidth() >= getPreferredSize().width;
     }
 
     @Override

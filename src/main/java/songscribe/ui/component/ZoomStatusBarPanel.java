@@ -24,12 +24,14 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.HashMap;
 import java.util.Map;
+import javax.swing.Action;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.error.RuntimeError;
 import songscribe.ui.ViewScale.ZoomPercent;
 import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
@@ -80,16 +82,20 @@ public final class ZoomStatusBarPanel extends JPanel {
 
     private void buildPercentMenu(Actions actions) {
         for (var stop : ZoomStop.values()) {
-            var stopPercent = stop.getPercent();
-            var item = percentButton.addChoice(percentLabel(stopPercent));
             var stopAction = actions.zoomStopAction(stop);
+
+            if (!(stopAction.getValue(Action.NAME) instanceof String name)) {
+                throw RuntimeError.exit("The action of zoom stop " + stop + " has no name");
+            }
+
+            var item = percentButton.addChoice(name);
             item.addActionListener(_ -> stopAction.perform(item));
 
             // Advertise the stop's shortcut where the stop itself is chosen. The keystroke
             // is bound on the root pane by the action, not by this item.
             item.setAccelerator(stopAction.getAccelerator());
 
-            stopItems.put(stopPercent, item);
+            stopItems.put(stop.getPercent(), item);
         }
     }
 

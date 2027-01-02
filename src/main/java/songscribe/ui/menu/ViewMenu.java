@@ -19,20 +19,57 @@
  */
 package songscribe.ui.menu;
 
+import java.util.List;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 
 import songscribe.Strings;
+import songscribe.ui.ZoomStop;
 import songscribe.ui.action.Actions;
 
 /** The View menu. */
 final class ViewMenu extends JMenu {
 
+    private static final List<ZoomStop> ZOOM_TO_STOPS = List.of(
+        ZoomStop.LOWEST,
+        ZoomStop.NATURAL,
+        ZoomStop.PERCENT_200,
+        ZoomStop.PERCENT_300,
+        ZoomStop.PERCENT_400,
+        ZoomStop.HIGHEST
+    );
+
     ViewMenu(Actions actions) {
         super(Strings.MENU_VIEW.get());
+
+        add(actions.zoomInAction);
+        add(actions.zoomOutAction);
+        add(createZoomToMenu(actions));
+        add(createActualSizeItem(actions));
+        add(actions.fitPageAction);
+
+        addSeparator();
 
         add(actions.showHideMarginsAction);
         add(actions.showHideCopyrightAction);
         add(new JCheckBoxMenuItem(actions.alwaysShowPageNumbersAction));
+    }
+
+    private static JMenu createZoomToMenu(Actions actions) {
+        var menu = new JMenu(Strings.MENU_VIEW_ZOOM_TO.get());
+
+        for (var stop : ZOOM_TO_STOPS) {
+            menu.add(new JCheckBoxMenuItem(actions.zoomStopAction(stop)));
+        }
+
+        return menu;
+    }
+
+    private static JMenuItem createActualSizeItem(Actions actions) {
+        var item = new JMenuItem(actions.zoomStopAction(ZoomStop.NATURAL));
+        item.setText(Strings.MENU_VIEW_ACTUAL_SIZE.get());
+
+        return item;
     }
 }

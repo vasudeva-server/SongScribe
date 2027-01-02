@@ -69,6 +69,10 @@ public final class PageStack {
         gapViewPx = FlatLafKey.SCORE_PAGE_GAP.get();
     }
 
+    PageStack at(ViewScale otherScale) {
+        return new PageStack(footerRows, geometry, otherScale);
+    }
+
     /** The height of the gap between two pages. It is the same at every zoom. */
     public int gap() {
         return gapViewPx;

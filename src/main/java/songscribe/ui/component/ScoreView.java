@@ -36,7 +36,6 @@ import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
@@ -92,6 +91,7 @@ import songscribe.ui.component.score.LineOverlayComponent;
 import songscribe.ui.component.score.LintCalloutController;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.NoteDragHandler;
+import songscribe.ui.component.score.PageSpace;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.ScorePanel;
 import songscribe.ui.edit.EditModeManager;
@@ -145,7 +145,7 @@ public final class ScoreView extends JComponent {
 
     private final JScrollPane scrollPane;
 
-    private final JPanel scorePanel;
+    private final ScorePanel scorePanel;
 
     private final SelectionCoordinator selectionCoordinator;
 
@@ -852,14 +852,52 @@ public final class ScoreView extends JComponent {
      * permits. For the first page, the view goes to the start of the score.
      */
     void scrollToPage(int pageIndex) {
-        var viewport = scrollPane.getViewport();
         var pageStack = mainPanel.shownPageStack();
-        var gapTop = pageStack.pageBounds(pageIndex).y - pageStack.gap();
-        var y = SwingUtilities.convertPoint(this, 0, gapTop, viewport.getView()).y;
+        scrollToPage(pageStack.pageBounds(pageIndex), pageStack.gap());
+    }
 
-        // The space above the first page is less than a gap, so its Y is negative.
+    private void scrollToPage(Rectangle page, int spaceAboveViewPx) {
+        var viewport = scrollPane.getViewport();
+        var y = SwingUtilities.convertPoint(this, 0, page.y - spaceAboveViewPx, viewport.getView()).y;
+
+        // The space above the first page can be less than spaceAboveViewPx, and then Y is negative.
         viewport.setViewPosition(
             new Point(viewport.getViewPosition().x, Math.clamp(y, 0, scrollRange(viewport).height))
+        );
+    }
+
+    /**
+     * Shows the whole current page, as large as the window permits, with equal space above and below it
+     * as far as the edges of the score permit. When the page does not fit even at the lowest zoom, the
+     * view goes to that zoom. A page that is then too high for the window is shown from the gap above
+     * it, as after {@link #scrollToPage(int)}.
+     */
+    public void fitPageInWindow() {
+        // Before the zoom, which can put another page at the center of the viewport.
+        var pageIndex = readPageStatus().pageIndex();
+
+        runWithoutViewportBlit(pane -> {
+            zoomTo(pageSpace().highestPercentFor(mainPanel.shownPageStack()));
+
+            var pageStack = mainPanel.shownPageStack();
+            var page = pageStack.pageBounds(pageIndex);
+            var spareHeightViewPx = pane.getViewport().getExtentSize().height - page.height;
+            scrollToPage(page, spareHeightViewPx < 0 ? pageStack.gap() : spareHeightViewPx / 2);
+        });
+    }
+
+    private PageSpace pageSpace() {
+        // Not the extent of the viewport, which is smaller while a scroll bar shows.
+        var size = scrollPane.getSize();
+        var insets = scrollPane.getInsets();
+        var padding = scorePanel.padding();
+
+        return new PageSpace(
+            new Dimension(
+                size.width - insets.left - insets.right - padding.width,
+                size.height - insets.top - insets.bottom - padding.height
+            ),
+            scrollPane.getVerticalScrollBar().getPreferredSize().width
         );
     }
 

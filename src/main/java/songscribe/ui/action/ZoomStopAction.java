@@ -20,19 +20,20 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.Map;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.binding.Bindings;
 import songscribe.ui.UIUtils;
 import songscribe.ui.ZoomStop;
 
 /**
- * Jumps the score zoom straight to one {@link ZoomStop}.
+ * Jumps the score zoom straight to one {@link ZoomStop}. The action is checked while the score is at
+ * that zoom.
  */
-public final class ZoomStopAction extends UIAction {
+public final class ZoomStopAction extends MirroredUIAction {
 
     private static final Map<ZoomStop, Integer> VIRTUAL_KEYS = Map.of(
         ZoomStop.NATURAL, KeyEvent.VK_1,
@@ -44,9 +45,12 @@ public final class ZoomStopAction extends UIAction {
 
     private final ZoomStop zoomStop;
 
+    // Never disposed: the action lives for the process.
+    private final Bindings bindings = new Bindings();
+
     public static ZoomStopAction createAction(ActionContext context, ZoomStop zoomStop) {
         var percentValue = zoomStop.getPercent().value();
-        var presentation = ActionPresentation.named(Strings.ACTION_ZOOM_LEVEL.format(percentValue))
+        var presentation = ActionPresentation.named(Strings.STATUS_ZOOM_PERCENT.format(percentValue))
             .withCommand("zoom-level-" + percentValue);
         var virtualKey = VIRTUAL_KEYS.get(zoomStop);
 
@@ -64,10 +68,17 @@ public final class ZoomStopAction extends UIAction {
         super(context, presentation, AvailabilityRules.VIEW_ONLY);
 
         this.zoomStop = zoomStop;
+        bindings.onNotify(getScoreView().zoomPercent(), this::mirror);
+        mirror();
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
+    protected boolean mirroredState() {
+        return getScoreView().zoomPercent().get().equals(zoomStop.getPercent());
+    }
+
+    @Override
+    protected void changeMirroredState() {
         getScoreView().zoomTo(zoomStop.getPercent());
     }
 }

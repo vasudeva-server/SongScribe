@@ -20,7 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
@@ -61,7 +60,7 @@ public final class ToggleMessagesAction extends MirroredUIAction {
     }
 
     public void setPanelShown(boolean shown) {
-        setSelected(shown);
+        mirror();
 
         var tooltipKey = shown ? Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP : Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP;
         putValue(SHORT_DESCRIPTION, tooltipKey.get());
@@ -72,7 +71,12 @@ public final class ToggleMessagesAction extends MirroredUIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
+    protected boolean mirroredState() {
+        return getMainFrame().getMessagesSplit().panelShown().get();
+    }
+
+    @Override
+    protected void changeMirroredState() {
         var messagesSplit = getMainFrame().getMessagesSplit();
 
         if (messagesSplit.isMessagesPanelVisible()) {

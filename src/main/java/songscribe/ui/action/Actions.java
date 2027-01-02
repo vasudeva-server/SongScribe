@@ -121,6 +121,7 @@ public final class Actions {
     public final ZoomAction zoomInAction;
     public final ZoomAction zoomOutAction;
     private final List<ZoomStopAction> zoomStopActions;
+    public final FitPageAction fitPageAction;
 
     public final ShowHideAction showHideMarginsAction;
     public final ShowHideAction showHideCopyrightAction;
@@ -268,6 +269,7 @@ public final class Actions {
         zoomStopActions = Arrays.stream(ZoomStop.values())
             .map(stop -> register(ZoomStopAction.createAction(context, stop)))
             .toList();
+        fitPageAction = register(FitPageAction.createAction(context));
 
         showHideMarginsAction = register(ShowHideAction.createMarginsAction(context));
         showHideCopyrightAction = register(ShowHideAction.createCopyrightAction(context));

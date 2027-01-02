@@ -20,8 +20,6 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
@@ -60,16 +58,21 @@ public final class ModeAction extends MirroredUIAction {
     private ModeAction(ActionContext context, Mode mode, ActionPresentation presentation) {
         super(context, presentation, AvailabilityRules.DEFAULT.and(Flag.DISABLE_WHEN_PLAYING));
         this.mode = mode;
-        setSelected(getScoreView().getMode() == mode);
+        mirror();
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
+    protected boolean mirroredState() {
+        return getScoreView().getMode() == mode;
+    }
+
+    @Override
+    protected void changeMirroredState() {
         getScoreView().setMode(mode);
     }
 
     @Handler
     public void modeDidChange(ModeDidChangeNotification message) {
-        setSelected(message.getMode() == mode);
+        mirror();
     }
 }

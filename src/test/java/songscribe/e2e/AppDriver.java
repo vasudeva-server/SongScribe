@@ -462,6 +462,16 @@ final class AppDriver {
         pause();
     }
 
+    void lowerWindowToItsMinimumHeight() {
+        var frame = requireStarted().frame();
+        GuiActionRunner.execute(() -> {
+            frame.setSize(frame.getWidth(), frame.getMinimumSize().height);
+            frame.validate();
+        });
+        robot.waitForIdle();
+        pause();
+    }
+
     /** The driver cannot be used afterwards. */
     void cleanUp() {
         // The main window lives for the whole run. FrameFixture.cleanUp disposes every window the

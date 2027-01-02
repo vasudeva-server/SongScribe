@@ -13,6 +13,8 @@ Read `ViewScale` first.
 - `ZoomWillChangeNotification`
 - `ZoomAction`
 - `ZoomStopAction`
+- `FitPageAction`
+- `PageSpace`
 - `ZoomStatusBarPanel`
 
 ## Rules

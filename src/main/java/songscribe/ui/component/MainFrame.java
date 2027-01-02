@@ -432,17 +432,7 @@ public class MainFrame extends JFrame {
 
     private void installFocusTracking() {
         KeyboardFocusManager.getCurrentKeyboardFocusManager()
-            .addPropertyChangeListener("permanentFocusOwner", _ -> syncScoreAction());
-    }
-
-    /**
-     * Must be called after a click on the Score menu item, because the item flips its own
-     * check mark also when the focus does not move.
-     */
-    public void syncScoreAction() {
-        var owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
-        actions.focusScoreAction.setSelected(
-            owner != null && SwingUtilities.isDescendingFrom(owner, scoreView.getScrollPane()));
+            .addPropertyChangeListener("permanentFocusOwner", _ -> actions.focusScoreAction.mirror());
     }
 
     public void minimize() {

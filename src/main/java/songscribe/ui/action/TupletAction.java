@@ -77,7 +77,7 @@ public final class TupletAction extends SelectionMirroredUIAction {
     }
 
     @Override
-    protected void performEdit() {
+    protected void changeMirroredState() {
         getScoreViewController().makeTuplet(grade);
     }
 }
