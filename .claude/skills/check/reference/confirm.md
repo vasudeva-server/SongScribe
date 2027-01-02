@@ -68,8 +68,8 @@ their time, and reopens a decision that the code and the tests build on. Before 
 write a question for the user, or confirm a finding whose fix changes what the user of
 the app sees or hears, search for the decision in all of these places:
 
-1. the Javadoc, the guides and the test descriptions **at the commit that the diff
-   command in `scope.md` compares with**, or at `HEAD` where it has none. A sentence that the change under review wrote settles nothing;
+1. the Javadoc, the guides and the test descriptions **at the commit that the first
+   diff command in `scope.md` compares with**, or at `HEAD` where it has none. A sentence that the change under review wrote settles nothing;
 2. the decision documents that the prompt names;
 3. the history: `git log -S'<words of the promise>' -- src guides specs plans` and
    `git log --grep='<subject>'`. A commit that made the app act this way on purpose
@@ -116,8 +116,8 @@ Open it with these lines:
 - **Status**, which is `Open questions`.
 - **Scope**, which is the `/check` arguments and the resolved commit or range
   where there is one.
-- **Full review**, which is that line of `scope.md`, copied. Omit it when `scope.md`
-  has none.
+- **Reviewed commits** and **Uncommitted changes**, which are those lines of `scope.md`,
+  copied.
 - **Reports**, which is the absolute path of the file of the final diagnosis.
 - **Confirming agent**, which the main session fills in when it launches the agent
   for Job 2 or Job 3.

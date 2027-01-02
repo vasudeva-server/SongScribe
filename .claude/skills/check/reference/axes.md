@@ -57,8 +57,8 @@ reads the report in the reply, so do not repeat or summarize it there. The statu
 `DONE`, or `FAILED` with the problem when you cannot do the work. Change no other
 file.
 
-The scope file that your prompt names holds the diff command, where there is one.
-Run it for the files of your own material.
+The scope file that your prompt names holds the diff commands, where there are any.
+Run each of them for the files of your own material.
 
 ## What a collector writes
 
