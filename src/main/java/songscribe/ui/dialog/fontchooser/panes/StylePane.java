@@ -79,8 +79,7 @@ public class StylePane extends JScrollPane implements ChangeListener, LabeledFie
     @Override
     public void stateChanged(ChangeEvent e) {
         var fontSelectionModel = (FontSelectionModel) e.getSource();
-        var selectedFont = fontSelectionModel.getSelectedFont();
-        loadFamily(selectedFont.getFamily());
+        loadFamily(fontSelectionModel.getSelectedFontFamily());
     }
 
     public void loadFamily(String family) {

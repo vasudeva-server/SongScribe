@@ -40,6 +40,8 @@ public final class SourceSans3Font {
 
     public static final String PS_PREFIX = FAMILY.replace(" ", "") + '-';
 
+    public static final String PS_REGULAR = PS_PREFIX + "Regular";
+
     public static final String PS_MEDIUM = PS_PREFIX + "Medium";
 
     public static final String PS_MEDIUM_ITALIC = PS_PREFIX + "MediumItalic";

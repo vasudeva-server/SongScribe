@@ -129,6 +129,9 @@ final class MusicXmlRoundTripSupport {
     static final String SOFTWARE_ENCODING =
         "    " + openTag(MusicXmlTags.ENCODING) + '\n' +
         "      " + element(MusicXmlTags.SOFTWARE, SoftwareProvenance.SOFTWARE) + '\n' +
+        "      <" + MusicXmlTags.SUPPORTS + ' ' + attr("type", "yes") + ' ' +
+        attr("element", SupportedFeature.FONT_SIZE.element) + ' ' +
+        attr("attribute", MusicXmlTags.ATTR_FONT_SIZE) + "/>\n" +
         "    " + closeTag(MusicXmlTags.ENCODING) + '\n';
 
     /**

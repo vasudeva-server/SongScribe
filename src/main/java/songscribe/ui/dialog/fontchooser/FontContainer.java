@@ -20,8 +20,8 @@
 
 package songscribe.ui.dialog.fontchooser;
 
-import java.awt.Font;
-
+import songscribe.font.DocumentFont;
+import songscribe.font.FontSize;
 import songscribe.ui.dialog.fontchooser.panes.StyleEntry;
 
 /**
@@ -30,11 +30,11 @@ import songscribe.ui.dialog.fontchooser.panes.StyleEntry;
 public interface FontContainer {
     StyleEntry getSelectedStyle();
 
-    float getSelectedSize();
+    FontSize getSelectedSize();
 
     String getSelectedFamily();
 
-    Font getSelectedFont();
+    DocumentFont getSelectedFont();
 
-    void setSelectedFont(Font font);
+    void setSelectedFont(DocumentFont font);
 }

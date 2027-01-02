@@ -48,6 +48,8 @@ final class FontFields {
                 new FontFields(MiscellaneousField.SUBTITLE_FONT, MiscellaneousField.SUBTITLE_FONT_SIZE);
             case LYRICS ->
                 new FontFields(MiscellaneousField.LYRICS_FONT, MiscellaneousField.LYRICS_FONT_SIZE);
+            case BLOCK_TEXT ->
+                new FontFields(MiscellaneousField.BLOCK_TEXT_FONT, MiscellaneousField.BLOCK_TEXT_FONT_SIZE);
             case ATTRIBUTION ->
                 new FontFields(MiscellaneousField.ATTRIBUTION_FONT, MiscellaneousField.ATTRIBUTION_FONT_SIZE);
             case SUB_ATTRIBUTION ->
@@ -58,6 +60,8 @@ final class FontFields {
                 new FontFields(MiscellaneousField.BANGLA_FONT, MiscellaneousField.BANGLA_FONT_SIZE);
             case FOOTNOTE ->
                 new FontFields(MiscellaneousField.FOOTNOTE_FONT, MiscellaneousField.FOOTNOTE_FONT_SIZE);
+            case PAGE_NUMBER ->
+                new FontFields(MiscellaneousField.PAGE_NUMBER_FONT, MiscellaneousField.PAGE_NUMBER_FONT_SIZE);
         };
     }
 }

@@ -84,11 +84,17 @@ public final class DocumentScale {
     }
 
     /**
-     * @param points a real size on paper, unlike the size of a document font, which is in document
-     *     pixels
+     * @param points a real size on paper
      */
     public static DocPx pointsToDocPx(double points) {
         return inchesToDocPx(points / POINTS_PER_INCH);
+    }
+
+    /**
+     * @return a real size on paper, unrounded
+     */
+    public static double docPxToPoints(DocPx docPx) {
+        return docPx.value() / PIXELS_PER_INCH * POINTS_PER_INCH;
     }
 
     /**

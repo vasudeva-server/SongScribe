@@ -19,13 +19,14 @@
  */
 package songscribe.ui.dialog.fontchooser.model;
 
-import java.awt.Font;
 import java.util.Objects;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.EventListenerList;
 
 import org.jspecify.annotations.Nullable;
+
+import songscribe.font.DocumentFont;
 
 /**
  * @author Christos Bohoris
@@ -36,41 +37,27 @@ public class DefaultFontSelectionModel implements FontSelectionModel {
 
     private transient @Nullable ChangeEvent changeEvent = null;
 
-    private Font selectedFont;
+    private DocumentFont selectedFont;
 
-    /**
-     * The font is not {@code null}.
-     */
-    public DefaultFontSelectionModel(Font font) {
+    public DefaultFontSelectionModel(DocumentFont font) {
         selectedFont = font;
     }
 
     @Override
-    public Font getSelectedFont() {
+    public DocumentFont getSelectedFont() {
         return selectedFont;
     }
 
     @Override
-    public String getSelectedFontName() {
-        return selectedFont.getName();
-    }
-
-    @Override
     public String getSelectedFontFamily() {
-        return selectedFont.getFamily();
-    }
-
-    @Override
-    public int getSelectedFontSize() {
-        return selectedFont.getSize();
+        return selectedFont.resolve().getFamily();
     }
 
     /**
-     * The font is not {@code null}. Fires a state changed event only if the font differs from
-     * the current one.
+     * Fires a state changed event only if the font differs from the current one.
      */
     @Override
-    public void setSelectedFont(Font font) {
+    public void setSelectedFont(DocumentFont font) {
         if (!selectedFont.equals(font)) {
             selectedFont = font;
             fireStateChanged();
@@ -85,10 +72,6 @@ public class DefaultFontSelectionModel implements FontSelectionModel {
     @Override
     public void removeChangeListener(ChangeListener listener) {
         listenerList.remove(ChangeListener.class, listener);
-    }
-
-    public ChangeListener[] getChangeListeners() {
-        return listenerList.getListeners(ChangeListener.class);
     }
 
     private void fireStateChanged() {

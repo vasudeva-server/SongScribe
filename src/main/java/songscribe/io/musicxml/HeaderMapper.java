@@ -22,6 +22,7 @@ package songscribe.io.musicxml;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.audiveris.proxymusic.Defaults;
@@ -35,6 +36,7 @@ import songscribe.dom.Attribution;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
+import songscribe.dom.DocPx;
 import songscribe.dom.FileDate;
 import songscribe.dom.LineRest;
 import songscribe.dom.LyricsSource;
@@ -70,7 +72,7 @@ import songscribe.io.TagName;
  * <p>Besides the font fields, {@code <word-font>} states the font of {@link FontKey#ANNOTATION},
  * {@code <lyric-font>} that of {@link FontKey#LYRICS}, and each credit that of the role its
  * {@link CreditType} names. No credit and no element of {@code <defaults>} states the font of
- * {@link FontKey#SUB_ATTRIBUTION}, so only its font fields do.
+ * {@link FontKey#SUB_ATTRIBUTION} or of {@link FontKey#PAGE_NUMBER}, so only their font fields do.
  */
 final class HeaderMapper {
 
@@ -109,7 +111,11 @@ final class HeaderMapper {
     // The writer writes no credit for a blank subtitle, so a file with no subtitle credit has a blank one.
     private String subtitle = "";
 
-    private HeaderMapper() {}
+    private final Set<SupportedFeature> features;
+
+    private HeaderMapper(Set<SupportedFeature> features) {
+        this.features = features;
+    }
 
     /**
      * What the {@link ScoreHeader#pageSetup()} of the result is:
@@ -130,9 +136,12 @@ final class HeaderMapper {
      *       width, with one {@link ChangeReason.General#LINE_TOO_SHORT}.
      * </ul>
      *
-     * <p>A role that the file names no font for keeps its
-     * {@link FontKey#builtInFont()}. The result keeps every font name the file states,
-     * installed or not. A file that states no source of the music gives the music
+     * <p>A role that the file names no font for has the font that
+     * {@link DocumentFonts#stating} gives it. The result keeps every font name the file states,
+     * installed or not. A font size is in points in a file that declares
+     * {@link SupportedFeature#FONT_SIZE}, and in document pixels in any other file. The result has the
+     * nearest whole point, where a half rounds up, and the changes do not report the conversion. A file
+     * that states no source of the music gives the music
      * {@link MusicSource#OTHER} when the source of the words is {@link LyricsSource#OTHER}, and the
      * source of {@link Attribution#DEFAULT} otherwise, because a SongScribe older than the field
      * credited the music that way. A {@code <creator>}, a {@code <miscellaneous-field>}
@@ -144,6 +153,7 @@ final class HeaderMapper {
      * @param score a score that {@link MusicXmlParser#parse} returned, so who wrote it has been
      *     judged and it has an {@code <identification>}
      * @param unstatedPaper the paper of a file without {@code <page-margins>}
+     * @param features the features that {@code score} declares
      * @throws DamagedDocumentException if the file lacks an element or attribute that SongScribe always
      *     writes: {@code <defaults>}, {@code <page-layout>}, {@code <page-width>},
      *     {@code <page-height>} in a file with {@code <page-margins>}, {@code <miscellaneous>}, {@code <word-font>}, {@code <lyric-font>}, the
@@ -152,16 +162,16 @@ final class HeaderMapper {
      *     other; or if it states a value that SongScribe never writes: a size of the page that is not
      *     that of a {@link PaperSize}, in a file with {@code <page-margins>}, a line width that is not
      *     positive, a line rest below {@link LineRest#MIN_SS}, a size of the page, a margin, a line
-     *     width or a line rest that is not finite, a font size that is not a finite number, or that lies outside
-     *     {@link FontSize#MIN}..{@link FontSize#MAX} once a decimal size is rounded to the nearest
-     *     whole size (a half rounds up), a row height adjustment or a line
+     *     width or a line rest that is not finite, a font size that is not a finite number, or whose
+     *     nearest whole point is outside the {@link FontKey#sizes()} of its role, a row height adjustment or a line
      *     rest whose text is not a number, a lyrics or music source that the writer has no name for, or a translation flag that is
      *     not {@code true}
      */
-    static ScoreHeader read(ScorePartwise score, PaperSize unstatedPaper) throws DamagedDocumentException {
+    static ScoreHeader read(ScorePartwise score, PaperSize unstatedPaper, Set<SupportedFeature> features)
+        throws DamagedDocumentException {
         var defaults = ProxyMusicAccess.require(score.getDefaults(), missingElement(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.DEFAULTS));
         var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.PAGE_LAYOUT));
-        var mapper = new HeaderMapper();
+        var mapper = new HeaderMapper(features);
         mapper.mapScore(score, defaults);
 
         return mapper.header(pageLayout, new PageSetupMapper(unstatedPaper));
@@ -357,6 +367,8 @@ final class HeaderMapper {
                  SUBTITLE_FONT_SIZE,
                  LYRICS_FONT,
                  LYRICS_FONT_SIZE,
+                 BLOCK_TEXT_FONT,
+                 BLOCK_TEXT_FONT_SIZE,
                  ATTRIBUTION_FONT,
                  ATTRIBUTION_FONT_SIZE,
                  SUB_ATTRIBUTION_FONT,
@@ -366,7 +378,9 @@ final class HeaderMapper {
                  BANGLA_FONT,
                  BANGLA_FONT_SIZE,
                  FOOTNOTE_FONT,
-                 FOOTNOTE_FONT_SIZE -> fontFieldTexts.put(field, text);
+                 FOOTNOTE_FONT_SIZE,
+                 PAGE_NUMBER_FONT,
+                 PAGE_NUMBER_FONT_SIZE -> fontFieldTexts.put(field, text);
         }
     }
 
@@ -384,7 +398,7 @@ final class HeaderMapper {
         var sizeText = ProxyMusicAccess.require(
             attributes.size(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_SIZE + " attribute");
         var sizeLabel = new TagName("<" + element + "> " + MusicXmlTags.ATTR_FONT_SIZE);
-        statedFonts.put(key, new DocumentFont(family, fontSize(sizeLabel, sizeText)));
+        statedFonts.put(key, new DocumentFont(family, fontSize(key, sizeLabel, sizeText)));
     }
 
     /**
@@ -406,17 +420,21 @@ final class HeaderMapper {
             statedFonts.put(fontKey, new DocumentFont(
                 ProxyMusicAccess.require(name, "the " + sizeField.token() + " field has no " + nameField.token() + " field"),
                 fontSize(
+                    fontKey,
                     sizeField.tagName(),
                     ProxyMusicAccess.require(sizeText, "the " + nameField.token() + " field has no " + sizeField.token() + " field"))));
         }
     }
 
-    private static FontSize fontSize(TagName tag, String text) throws DamagedDocumentException {
-        var rounded = Math.round(DocumentValidation.parseDoubleOrThrow(tag, text));
+    private FontSize fontSize(FontKey key, TagName tag, String text) throws DamagedDocumentException {
+        var stated = DocumentValidation.parseDoubleOrThrow(tag, text);
+        var sizes = key.sizes();
 
-        // A cast would wrap a size beyond the range of an int back into the range of FontSize.
-        return DocumentValidation.convert(
-            tag, rounded, points -> new FontSize(Math.clamp(points, Integer.MIN_VALUE, Integer.MAX_VALUE)));
+        if (features.contains(SupportedFeature.FONT_SIZE)) {
+            return DocumentValidation.convert(tag, stated, sizes::nearestToPoints);
+        }
+
+        return DocumentValidation.convert(tag, stated, docPx -> sizes.nearestTo(new DocPx(docPx)));
     }
 
     private SongMetadata metadata(Consumer<RecordedChange> report) {

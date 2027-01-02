@@ -20,18 +20,23 @@
 package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
-import java.awt.Font;
 import javax.swing.JComponent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
 import songscribe.checks.TestName;
+import songscribe.font.DocumentFont;
+import songscribe.font.FontKey;
+import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.fontchooser.FontChooser;
 
+/**
+ * The chooser of the font of one role. The font comes back with its stated name unless the user
+ * chooses another family or style, also when no installed font has that name.
+ */
 @TestName("font")
-public class FontDialog extends StandardDialog<FontChoice, Font> {
+public class FontDialog extends StandardDialog<DocumentFont, DocumentFont> {
 
     public static final String SEARCH_FIELD = "search-field";
     public static final String FAMILY_LIST = "family-list";
@@ -42,9 +47,14 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     private final FontChooser chooser;
 
-    FontDialog(MainFrame mainFrame, MessageCenter messageCenter, DialogOps<FontChoice, Font> ops) {
+    FontDialog(
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        FontKey fontKey,
+        DialogOps<DocumentFont, DocumentFont> ops
+    ) {
         super(mainFrame, Strings.DIALOG_FONT_CHOOSER_TITLE.get(), ops);
-        chooser = new FontChooser(messageCenter, bindings());
+        chooser = new FontChooser(messageCenter, bindings(), fontKey);
 
         contentPanel.add(chooser, BorderLayout.CENTER);
     }
@@ -55,9 +65,14 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
         return chooser;
     }
 
-    public static Font showDialog(MainFrame mainFrame, MessageCenter messageCenter, Font initialFont) {
+    public static DocumentFont showDialog(
+        MainFrame mainFrame,
+        MessageCenter messageCenter,
+        FontKey fontKey,
+        DocumentFont initialFont
+    ) {
         var controller = new FontDialogController(initialFont);
-        var dialog = new FontDialog(mainFrame, messageCenter, controller.ops());
+        var dialog = new FontDialog(mainFrame, messageCenter, fontKey, controller.ops());
         dialog.show();
         return controller.getSelectedFont();
     }
@@ -78,12 +93,12 @@ public class FontDialog extends StandardDialog<FontChoice, Font> {
     }
 
     @Override
-    protected void populate(FontChoice choice) {
-        chooser.setSelectedFont(choice.font());
+    protected void populate(DocumentFont font) {
+        chooser.setSelectedFont(font);
     }
 
     @Override
-    protected Font gather() {
+    protected DocumentFont gather() {
         return chooser.getSelectedFont();
     }
 }

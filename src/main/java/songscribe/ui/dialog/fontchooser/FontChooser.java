@@ -19,26 +19,22 @@
  */
 package songscribe.ui.dialog.fontchooser;
 
-import java.awt.BorderLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
-import javax.swing.event.ChangeListener;
 import javax.swing.event.ListSelectionListener;
-
-import com.uber.nullaway.annotations.Initializer;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
-import songscribe.font.InstalledFonts;
+import songscribe.font.DocumentFont;
+import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.message.MessageCenter;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.dialog.LabeledField;
 import songscribe.ui.dialog.fontchooser.listeners.FamilyListSelectionListener;
-import songscribe.ui.dialog.fontchooser.listeners.SizeListSelectionListener;
 import songscribe.ui.dialog.fontchooser.listeners.StyleListSelectionListener;
 import songscribe.ui.dialog.fontchooser.model.DefaultFontSelectionModel;
 import songscribe.ui.dialog.fontchooser.model.FontSelectionModel;
@@ -54,10 +50,7 @@ import songscribe.ui.dialog.fontchooser.panes.StylePane;
  */
 public class FontChooser extends JPanel implements FontContainer {
 
-    private static final String SELECTION_MODEL_PROPERTY = "selectionModel";
-
-    @SuppressWarnings("NullAway.Init")
-    private FontSelectionModel selectionModel;
+    private final FontSelectionModel selectionModel;
 
     private final FamilyPane familyPane;
 
@@ -65,7 +58,7 @@ public class FontChooser extends JPanel implements FontContainer {
 
     private final StylePane stylePane = new StylePane();
 
-    private final SizePane sizePane = new SizePane();
+    private final SizePane sizePane;
 
     private final ListSelectionListener familyPaneListener =
         new FamilyListSelectionListener(this);
@@ -73,84 +66,55 @@ public class FontChooser extends JPanel implements FontContainer {
     private final ListSelectionListener stylePaneListener =
         new StyleListSelectionListener(this);
 
-    private final ListSelectionListener sizePaneListener =
-        new SizeListSelectionListener(this);
-
-    public FontChooser(MessageCenter messageCenter, Bindings bindings) {
-        this(
-            messageCenter,
-            new Font(
-                Font.SANS_SERIF,
-                Font.PLAIN,
-                InstalledFonts.labelFont().getSize()
-            ),
-            bindings
-        );
-    }
-
-    public FontChooser(MessageCenter messageCenter, Font initialFont, Bindings bindings) {
-        this(messageCenter, new DefaultFontSelectionModel(initialFont), bindings);
-    }
-
-    public FontChooser(MessageCenter messageCenter, FontSelectionModel model, Bindings bindings) {
+    public FontChooser(MessageCenter messageCenter, Bindings bindings, FontKey fontKey) {
         familyPane = new FamilyPane(messageCenter, bindings);
         previewPane = new PreviewPane(messageCenter);
-        setSelectionModel(model);
-        setLayout(new BorderLayout());
+        sizePane = new SizePane(fontKey.sizes());
+        selectionModel = new DefaultFontSelectionModel(fontKey.builtInFont());
+        selectionModel.addChangeListener(stylePane);
         addComponents();
         initPanes();
+        bindings.onNotify(sizePane.committedSize(), this::applySelectedSize);
     }
 
     @Override
-    public Font getSelectedFont() {
+    public DocumentFont getSelectedFont() {
         return selectionModel.getSelectedFont();
     }
 
     @Override
-    public void setSelectedFont(Font font) {
+    public void setSelectedFont(DocumentFont font) {
         familyPane.removeListSelectionListener(familyPaneListener);
         stylePane.removeListSelectionListener(stylePaneListener);
-        sizePane.removeListSelectionListener(sizePaneListener);
 
         selectionModel.setSelectedFont(font);
 
         initPanes();
     }
 
-    public FontSelectionModel getSelectionModel() {
-        return selectionModel;
-    }
+    private void applySelectedSize() {
+        var font = selectionModel.getSelectedFont();
+        var size = sizePane.getSelectedSize();
 
-    @Initializer
-    public void setSelectionModel(FontSelectionModel newModel) {
-        var oldModel = selectionModel;
-        selectionModel = newModel;
-        selectionModel.addChangeListener(stylePane);
-        firePropertyChange(SELECTION_MODEL_PROPERTY, oldModel, newModel);
-    }
-
-    public void addChangeListener(ChangeListener listener) {
-        selectionModel.addChangeListener(listener);
-    }
-
-    public void removeChangeListener(ChangeListener listener) {
-        selectionModel.removeChangeListener(listener);
+        // initPanes writes the model's own size to the spinner, and must not run again from there.
+        if (!size.equals(font.size())) {
+            setSelectedFont(new DocumentFont(font.psName(), size));
+        }
     }
 
     private void initPanes() {
-        //noinspection InstanceVariableUsedBeforeInitialized
-        familyPane.setSelectedFamily(selectionModel.getSelectedFontFamily());
+        var font = selectionModel.getSelectedFont();
+        var family = selectionModel.getSelectedFontFamily();
+
+        familyPane.setSelectedFamily(family);
         familyPane.addListSelectionListener(familyPaneListener);
 
-        stylePane.loadFamily(selectionModel.getSelectedFontFamily());
-        stylePane.setSelectedStyle(selectionModel.getSelectedFont());
+        stylePane.loadFamily(family);
+        stylePane.setSelectedStyle(font.resolve());
         stylePane.addListSelectionListener(stylePaneListener);
 
-        sizePane.addListSelectionListener(sizePaneListener);
-        sizePane.setSelectedSize(selectionModel.getSelectedFontSize());
-
-        // Keep this last: setSelectedSize can change the font through the size listener.
-        previewPane.setPreviewFont(selectionModel.getSelectedFont());
+        sizePane.setSelectedSize(font.size());
+        previewPane.setPreviewFont(font);
     }
 
     private void addComponents() {
@@ -200,7 +164,7 @@ public class FontChooser extends JPanel implements FontContainer {
     }
 
     @Override
-    public float getSelectedSize() {
+    public FontSize getSelectedSize() {
         return sizePane.getSelectedSize();
     }
 

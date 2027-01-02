@@ -27,7 +27,8 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 
 ### Tabs
 
-- Apply constraints through the tab's own `add`, never a `GridBagConstraints`, and declare at most one expanding component per tab.
+- Apply constraints through the tab's own `add`, never a `GridBagConstraints`.
+- Add a component that can be higher than the screen with the tab's `addYielding`, one for each tab, because the window is never higher than the screen and every other control keeps its height.
 - Reach the dialog from a tab only through `bindings()`, `getMainFrame()` for parenting, the re-pack, and, in a `StandardDialog.ValidatingTab`, `requireValid`; a tab does not hold its dialog.
 - Set enablement that depends on the song once in `populate`, and put enablement that must follow main-window state in the dialog's bindings.
 - Hand a tab the same named function the controller's `validate` calls, as a function reference, when a live-typed check must match it, and express the check as a binding on `bindings()`.

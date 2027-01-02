@@ -64,7 +64,7 @@ class PageGeometryTest extends UnitTest {
         var right = inches(testCase.rightInches());
         var margins = new PageMargins(PageMargins.DEFAULT.top(), PageMargins.DEFAULT.bottom(), left, right);
         var setup = new PageSetup(PaperSize.LETTER, margins, testCase.mirroring());
-        var footer = PageFooter.withNumbersIn(FontKey.LYRICS.builtInFont().resolve());
+        var footer = PageFooter.withNumbersIn(FontKey.PAGE_NUMBER.builtInFont().resolve());
         var printableMarginSs = PageMargins.PRINTABLE_MARGIN.value();
 
         var reach = new PageGeometry(setup, footer).reachPastContent();

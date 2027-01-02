@@ -52,7 +52,13 @@ enum SupportedFeature {
     NOTE_RELATIVE_X(MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X),
 
     /** A document that declares this states every line start of its lyrics. */
-    END_LINE(MusicXmlTags.END_LINE, null);
+    END_LINE(MusicXmlTags.END_LINE, null),
+
+    /**
+     * A document that declares this states every font size in points, those of the font fields
+     * included. A document without this feature stated them in document pixels.
+     */
+    FONT_SIZE(MusicXmlTags.WORD_FONT, MusicXmlTags.ATTR_FONT_SIZE);
 
     final String element;
 

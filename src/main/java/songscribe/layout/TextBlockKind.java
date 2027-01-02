@@ -41,7 +41,7 @@ public enum TextBlockKind {
     UNDER_LYRICS(
         SpaceAbove.UNDER_LYRICS,
         Centering.WHOLE_WIDTH,
-        song -> songText(song, song.getUnderLyrics(), FontKey.LYRICS)
+        song -> songText(song, song.getUnderLyrics(), FontKey.BLOCK_TEXT)
     ),
 
     BANGLA(
@@ -102,16 +102,16 @@ public enum TextBlockKind {
     }
 
     private static MeasuredText translation(Song song) {
-        var body = songText(song, song.getTranslatedLyrics(), FontKey.LYRICS);
+        var body = songText(song, song.getTranslatedLyrics(), FontKey.BLOCK_TEXT);
 
         if (!song.hasTranslation()) {
             return body;
         }
 
-        var lyricsFont = song.getFonts().getFont(FontKey.LYRICS);
-        var fontSizeDocPx = lyricsFont.getSize2D();
+        var bodyFont = song.getFonts().getFont(FontKey.BLOCK_TEXT);
+        var fontSizeDocPx = bodyFont.getSize2D();
         var header = MeasuredText.of(
-            translationHeader(song), lyricsFont.deriveFont(Font.BOLD, fontSizeDocPx));
+            translationHeader(song), bodyFont.deriveFont(Font.BOLD, fontSizeDocPx));
         var gap = new Ss(DocumentScale.pxToSs(fontSizeDocPx / HEADER_GAP_FONT_SIZE_DIVISOR));
 
         return MeasuredText.headed(header, gap, body);

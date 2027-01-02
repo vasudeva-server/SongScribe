@@ -35,6 +35,8 @@ enum MiscellaneousField implements XmlToken {
     SUBTITLE_FONT_SIZE("subtitle-font-size"),
     LYRICS_FONT("lyrics-font"),
     LYRICS_FONT_SIZE("lyrics-font-size"),
+    BLOCK_TEXT_FONT("block-text-font"),
+    BLOCK_TEXT_FONT_SIZE("block-text-font-size"),
     ATTRIBUTION_FONT("attribution-font"),
     ATTRIBUTION_FONT_SIZE("attribution-font-size"),
     SUB_ATTRIBUTION_FONT("sub-attribution-font"),
@@ -45,6 +47,8 @@ enum MiscellaneousField implements XmlToken {
     BANGLA_FONT_SIZE("bangla-font-size"),
     FOOTNOTE_FONT("footnote-font"),
     FOOTNOTE_FONT_SIZE("footnote-font-size"),
+    PAGE_NUMBER_FONT("page-number-font"),
+    PAGE_NUMBER_FONT_SIZE("page-number-font-size"),
     ROW_HEIGHT_ADJUSTMENT("row-height-adjustment"),
     DEFAULT_REST_LENGTH("default-rest-length"),
 

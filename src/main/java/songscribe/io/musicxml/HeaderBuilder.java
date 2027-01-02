@@ -53,6 +53,7 @@ import songscribe.dom.PageSetup;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
+import songscribe.engraving.Staff;
 import songscribe.font.DocumentFont;
 import songscribe.font.FontKey;
 
@@ -67,7 +68,11 @@ final class HeaderBuilder {
 
     // Fixed, never read.
     private static final String MUSIC_FONT_FAMILY = "Bravura";
-    private static final String MUSIC_FONT_SIZE = "32";
+
+    // SMuFL makes the em of a music font four staff spaces, the height of a staff.
+    private static final double MUSIC_FONT_EM_SS = Staff.STAFF_HEIGHT_SS;
+    private static final String MUSIC_FONT_SIZE =
+        String.valueOf(DocumentScale.docPxToPoints(DocumentScale.ssToDocPx(MUSIC_FONT_EM_SS)));
 
     // Fixed, never read.
     private static final BigDecimal SCALING_TENTHS = new BigDecimal("40");

@@ -179,9 +179,8 @@ public class MainPanel extends JPanel {
         subtitle = TitleKind.SUBTITLE.block(song);
     }
 
-    /** The page number has the lyrics font, because the song states no font for it. */
     private void measureFooter() {
-        pageFooter = PageFooter.withNumbersIn(scoreView.getSong().getFonts().getFont(FontKey.LYRICS));
+        pageFooter = PageFooter.withNumbersIn(scoreView.getSong().getFonts().getFont(FontKey.PAGE_NUMBER));
     }
 
     private void measureTextBlocks(TextBlockKind... kinds) {

@@ -52,7 +52,6 @@ import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 import songscribe.dom.Ss;
 import songscribe.font.AttributionFonts;
-import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.TextBlock;
 import songscribe.message.MessageCenter;
@@ -74,7 +73,7 @@ import songscribe.util.GraphicsState;
 import songscribe.util.RenderingQuality;
 
 /** The Attribution tab: the attribution of a song, and the two fonts that it is set in. */
-final class SongSettingsAttributionTab extends BaseDialog.Tab {
+final class SongSettingsAttributionTab extends BaseDialog.Tab implements FontSettingsTab {
 
     private static final Rows LYRICIST_ROWS = new Rows(2);
     private static final Columns LYRICIST_COLUMNS = new Columns(20);
@@ -131,6 +130,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         Strings.DIALOG_SONG_SETTINGS_WORDS_MUSIC, Strings.DIALOG_SONG_SETTINGS_DATE_PLACE));
     private final FontSettingRow attributionFontRow;
     private final FontSettingRow subAttributionFontRow;
+    private final FontSettingRows fontRows;
 
     // Whether the song carries a translation, which decides both whether the
     // unofficial-translation checkbox is shown at all and whether the preview renders the
@@ -199,6 +199,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
                 )
             )
         );
+        fontRows = FontSettingRows.of(attributionFontRow, subAttributionFontRow);
+
         var initialPreviewState = buildPreviewState();
         attributionPreview = new AttributionPreviewWidget(initialPreviewState);
         placeField.setName(SongSettingsDialog.PLACE_FIELD);
@@ -251,7 +253,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         // The preview's height changes with both the line count and the
         // attribution/sub-attribution font size. The dialog is packed to a fixed height
-        // at show time, so a taller preview would be starved by the tab's GridBagLayout.
+        // at show time, so a taller preview would scroll although the screen has room for it.
         // Registering the effect after the binding keeps the binding's settling write
         // from re-packing a dialog that is not yet shown.
         dialogBindings.onNotify(previewState, this::repackToContent);
@@ -263,10 +265,11 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         addSectionGap();
         add(createMusicSection());
         addSectionGap();
-        add(createFontsSection());
+        add(new SongSettingsFontsSection(fontRows));
         addSectionGap();
 
-        add(new SongSettingsPreviewSection(new SongSettingsPreviewRow(attributionPreview)));
+        addYielding(new SongSettingsPreviewSection(
+            new SongSettingsPreviewRow(attributionPreview, SongSettingsPreviewRow.Placement.CENTERED)));
     }
 
     private static void addHorizontalDivider(JComponent container) {
@@ -347,21 +350,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         return section;
     }
 
-    private JPanel createFontsSection() {
-        var section = new TitledSection(
-            Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS.get()
-        );
-
-        section.add(attributionFontRow);
-        section.add(Gap.NORMAL.vertical());
-        section.add(subAttributionFontRow);
-
-        UIUtils.flexWidthAtPreferredHeight(section);
-        return section;
-    }
-
-    DocumentFonts withChosenFonts(DocumentFonts fonts) {
-        return subAttributionFontRow.applyTo(attributionFontRow.applyTo(fonts));
+    @Override
+    public FontSettingRows fontRows() {
+        return fontRows;
     }
 
     /** The labels of two rows, one above the other, whose fields line up. */
@@ -421,16 +412,12 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     void populate(SongSettingsInput input) {
-        var settings = input.settings();
-        var attribution = settings.metadata().attribution();
+        var attribution = input.settings().metadata().attribution();
         var music = attribution.music();
         var musicCredit = music.credit();
         var wordsCredit = attribution.words();
-        var fonts = settings.fonts();
 
         hasTranslation.set(input.hasTranslation());
-        attributionFontRow.show(fonts);
-        subAttributionFontRow.show(fonts);
         place.set(attribution.place());
         composer.set(musicCredit.name().text());
         lyricist.set(wordsCredit.name().text());

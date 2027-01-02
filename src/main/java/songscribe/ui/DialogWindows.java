@@ -55,15 +55,23 @@ public final class DialogWindows {
      */
     public static void position(JDialog dialog, @Nullable Component parent) {
         var window = getParentWindow(parent);
-        var screen = UsableArea.ofScreenOf(window);
-        var anchor = window != null ? window.getBounds() : screen.area();
+        var anchor = window != null ? window.getBounds() : UsableArea.ofScreenOf(null).area();
         var size = dialog.getSize();
 
         var x = anchor.x + (anchor.width - size.width) / 2;
         var y = anchor.y + (int) Math.round(anchor.height * DIALOG_CENTER_HEIGHT_FRACTION) - size.height / 2;
 
-        dialog.setBounds(
-            screen.inset(SCREEN_MARGIN_VIEW_PX).clamp(new Rectangle(x, y, size.width, size.height)));
+        dialog.setBounds(placementArea(parent).clamp(new Rectangle(x, y, size.width, size.height)));
+    }
+
+    /**
+     * The area that {@link #position} keeps a dialog in. A dialog whose minimum size is larger than this
+     * goes past it.
+     *
+     * @param parent as for {@link #position}
+     */
+    public static UsableArea placementArea(@Nullable Component parent) {
+        return UsableArea.ofScreenOf(getParentWindow(parent)).inset(SCREEN_MARGIN_VIEW_PX);
     }
 
     /** Escape, and the menu shortcut with W, ask {@code dialog} to close. */

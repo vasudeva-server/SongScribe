@@ -19,160 +19,62 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.util.List;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 
-import songscribe.Strings;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
+import songscribe.dom.Ss;
 import songscribe.font.DocumentFont;
-import songscribe.font.DocumentFonts;
-import songscribe.font.FontKey;
-import songscribe.font.TextMeasurement;
 import songscribe.message.MessageCenter;
-import songscribe.ui.FlatLafKey;
-import songscribe.ui.UIUtils;
-import songscribe.ui.binding.Widgets;
-import songscribe.util.RenderingQuality;
 
-/** The Fonts tab: the fonts of the lyrics and of the annotations. */
-final class SongSettingsFontTab extends BaseDialog.Tab {
+/** A tab that edits the font of one role, above a preview of it. */
+abstract class SongSettingsFontTab extends BaseDialog.Tab implements FontSettingsTab {
 
-    private final FontSettingRow lyricsFontRow;
-    private final ScoreTextPreview lyricsFontPreview = new ScoreTextPreview(
-        Strings.DIALOG_SONG_SETTINGS_PREVIEW_LYRICS.get()
-    );
+    record Spec(String title, FontSettingRow.Spec fontRow) {}
 
-    private final FontSettingRow annotationFontRow;
-    private final ScoreTextPreview annotationFontPreview = new ScoreTextPreview(
-        Strings.DIALOG_SONG_SETTINGS_PREVIEW_ANNOTATION.get()
-    );
+    /** A preview, and where it stands on the line of the song. */
+    record PlacedPreview(JComponent component, SongSettingsPreviewRow.Placement placement) {}
 
-    SongSettingsFontTab(SongSettingsDialog dialog, MessageCenter messageCenter) {
-        dialog.super(
-            Strings.DIALOG_SONG_SETTINGS_TAB_FONTS.get(),
-            FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PADDING
-        );
-        lyricsFontRow = new FontSettingRow(
-            getMainFrame(),
-            messageCenter,
-            bindings(),
-            FontSettingRow.Spec.captionedFont(
-                FontKey.LYRICS,
-                new FontSettingRow.Names(
-                    SongSettingsDialog.LYRICS_FONT_LABEL,
-                    SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
-                )
-            )
-        );
-        annotationFontRow = new FontSettingRow(
-            getMainFrame(),
-            messageCenter,
-            bindings(),
-            FontSettingRow.Spec.captionedFont(
-                FontKey.ANNOTATION,
-                new FontSettingRow.Names(
-                    SongSettingsDialog.ANNOTATION_FONT_LABEL,
-                    SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
-                    SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
-                )
-            )
-        );
+    private final FontSettingRow fontRow;
+    private final ValueProperty<Ss> lineWidthSs = new ValueProperty<>(new Ss(0));
 
-        var dialogBindings = bindings();
-        dialogBindings.bind(Widgets.font(lyricsFontPreview), lyricsFontRow.font(), DocumentFont::resolve);
-        dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFontRow.font(), DocumentFont::resolve);
-    }
-
-    @Override
-    protected void initContents() {
-        var previewPadding = FlatLafKey.DIALOG_SONG_SETTINGS_FONT_PREVIEW_PADDING.get();
-
-        var lyricsSection = new TitledSection(
-            Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION.get()
-        );
-        lyricsSection.add(lyricsFontRow);
-        lyricsSection.add(Gap.LARGE.vertical());
-        lyricsSection.add(new SongSettingsPreviewPadding(lyricsFontPreview, previewPadding));
-        UIUtils.flexWidthAtPreferredHeight(lyricsSection);
-        add(lyricsSection);
-
-        addSectionGap();
-
-        var annotationSection = new TitledSection(
-            Strings.DIALOG_SONG_SETTINGS_SECTION_ANNOTATION.get()
-        );
-        annotationSection.add(annotationFontRow);
-        annotationSection.add(Gap.LARGE.vertical());
-        annotationSection.add(new SongSettingsPreviewPadding(annotationFontPreview, previewPadding));
-        UIUtils.flexWidthAtPreferredHeight(annotationSection);
-        add(annotationSection);
+    SongSettingsFontTab(SongSettingsDialog dialog, MessageCenter messageCenter, Spec spec) {
+        dialog.super(spec.title());
+        fontRow = new FontSettingRow(getMainFrame(), messageCenter, bindings(), spec.fontRow());
     }
 
     /**
-     * Sample text, drawn as the score draws text.
-     *
-     * <p>Not a {@link JLabel}: its UI re-imposes the platform text-antialiasing hint over the hints
-     * of {@link RenderingQuality#apply}, which looks unlike the score.
+     * Called once, after the constructor of the subclass. The subclass binds the preview to
+     * {@link #font()} in its constructor, because the dialog packs itself again on a change of the font
+     * and must find the new height of the preview then.
      */
-    private static final class ScoreTextPreview extends JComponent {
+    abstract PlacedPreview preview();
 
-        private final List<String> lines;
-
-        private ScoreTextPreview(String text) {
-            lines = text.lines().toList();
-            setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
-            setForeground(Color.BLACK);
-            setOpaque(true);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            var g2 = (Graphics2D) g;
-
-            g2.setColor(getBackground());
-            g2.fillRect(0, 0, getWidth(), getHeight());
-
-            RenderingQuality.apply(g2);
-            g2.setFont(getFont());
-            g2.setColor(getForeground());
-
-            var metrics = g2.getFontMetrics();
-            var lineHeight = metrics.getHeight();
-            var baselineY = metrics.getAscent();
-
-            for (var line : lines) {
-                g2.drawString(line, 0, baselineY);
-                baselineY += lineHeight;
-            }
-        }
-
-        @Override
-        public Dimension getPreferredSize() {
-            var metrics = getFontMetrics(getFont());
-            var width = 0;
-
-            for (var line : lines) {
-                width = Math.max(width, metrics.stringWidth(line));
-            }
-
-            var height = TextMeasurement.textBlockHeight(metrics, lines.size());
-
-            return new Dimension(width, height);
-        }
+    final ObservableValue<DocumentFont> font() {
+        return fontRow.font();
     }
 
-    void populate(SongSettingsInput input) {
-        var fonts = input.settings().fonts();
-        lyricsFontRow.show(fonts);
-        annotationFontRow.show(fonts);
+    final ObservableValue<Ss> lineWidthSs() {
+        return lineWidthSs;
     }
 
-    DocumentFonts withChosenFonts(DocumentFonts fonts) {
-        return annotationFontRow.applyTo(lyricsFontRow.applyTo(fonts));
+    @Override
+    public final FontSettingRows fontRows() {
+        return FontSettingRows.of(fontRow);
+    }
+
+    @Override
+    protected final void initContents() {
+        add(fontRow);
+        addSectionGap();
+
+        var preview = preview();
+        var previewRow = new FixedWidthPreviewRow(preview.component(), preview.placement());
+        bindings().bind(previewRow::setLineWidth, lineWidthSs);
+        addYielding(new SongSettingsPreviewSection(previewRow));
+    }
+
+    final void populate(SongSettingsInput input) {
+        lineWidthSs.set(input.lineWidthSs());
     }
 }

@@ -118,8 +118,8 @@ enum SongFixture {
      * dawn". The music is "Traditional", with an arrangement; the words are from a text by
      * Rabindranath Tagore, dated June 2, 2005; the music is dated March 14, 2008; the place is set;
      * the song has a translation, which is unofficial. Each font is the built-in one of its role in
-     * another size: title 28, subtitle 20, lyrics 20, attribution 14, sub-attribution 13,
-     * annotation 12, Bangla 20 and footnote 12.
+     * another size, in points: title 17, subtitle 12, lyrics and block text 13, attribution 9, sub-attribution 8,
+     * annotation 7, Bangla 12, footnote 7 and page number 12.
      */
     EVERY_HEADER_PART("every-header-part", Map.of()),
 
@@ -324,7 +324,7 @@ enum SongFixture {
 
     /**
      * One note with a lyric, and every text below the staves: three lines of lyrics, Bangla lyrics, a
-     * translation and three footnotes. The lyrics font has size 18.
+     * translation and three footnotes. The block text font is larger than the least size.
      */
     TEXT_BLOCKS("text-blocks", Map.of()),
 

@@ -62,10 +62,9 @@ public final class FontDescription {
 
     private FontDescription() {}
 
-    public static String full(Font font) {
-        var family = font.getFamily();
-        var style = style(font);
-        return family + ' ' + style + ' ' + font.getSize() + " pt";
+    public static String full(DocumentFont documentFont) {
+        var font = documentFont.resolve();
+        return font.getFamily() + ' ' + style(font) + ' ' + documentFont.size().points() + " pt";
     }
 
     /**

@@ -267,7 +267,13 @@ class HorizontalNudgesTest extends UnitTest {
     private static LayoutResult layOutMoved(
         Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs) {
 
-        return LineLayouts.layOut(songOfLines(moved(elements, nudgesSs)).getLine(0));
+        return layOutMoved(elements, nudgesSs, LineLayouts.LYRIC_MEASUREMENT);
+    }
+
+    private static LayoutResult layOutMoved(
+        Supplier<List<StaffElement>> elements, Map<Integer, Double> nudgesSs, LyricMeasurement lyricMeasurement) {
+
+        return LineLayouts.layOut(songOfLines(moved(elements, nudgesSs)).getLine(0), lyricMeasurement);
     }
 
     /** As {@link #layOutMoved}, with so many fillers at the end of the line that it overflows. */
@@ -341,13 +347,17 @@ class HorizontalNudgesTest extends UnitTest {
                 Map.of(0, CROSSING_NUDGE_SS, 1, -CROSSING_NUDGE_SS)));
     }
 
-    /** No note stands between the two, so only the melisma line keeps them more than the ink gap apart. */
+    /**
+     * No note stands between the two, so only the melisma line keeps them more than the ink gap apart. The
+     * lyrics are narrow, so that spacing leaves the melisma line more than its minimum.
+     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairNudgeCases")
     void testANoteMovedFarTowardTheOtherEndOfAMelismaLeavesItTheMinimumLength(PairNudgeCase testCase) {
         Supplier<List<StaffElement>> elements = () -> List.of(heldSyllable(), nextSyllable());
-        var spaced = layOutMoved(elements, Map.of());
-        var nudged = layOutMoved(elements, testCase.nudgesSs());
+        var narrowLyrics = LyricMeasurement.of(LineLayouts.NARROWER_LYRICS_FONT.resolve(), Script.LATIN);
+        var spaced = layOutMoved(elements, Map.of(), narrowLyrics);
+        var nudged = layOutMoved(elements, testCase.nudgesSs(), narrowLyrics);
 
         testCase.nudgesSs().forEach((index, nudgeSs) ->
             assertThat(Math.signum(nudgeSs) * movedSs(spaced, nudged, index))

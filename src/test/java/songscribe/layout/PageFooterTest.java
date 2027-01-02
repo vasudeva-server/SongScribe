@@ -23,19 +23,24 @@ package songscribe.layout;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.MarginLimits;
 import songscribe.dom.MarginMirroring;
 import songscribe.dom.MarginPosition;
 import songscribe.dom.PageMargins;
 import songscribe.dom.PageSetup;
 import songscribe.dom.PaperSize;
+import songscribe.dom.Ss;
+import songscribe.font.DocumentFont;
 import songscribe.font.FontKey;
 import songscribe.font.InkBounds;
 import songscribe.font.TextMeasurement;
@@ -54,7 +59,10 @@ class PageFooterTest extends UnitTest {
 
     private static final double OUTSIDE_INCHES = 0.5;
 
-    private static final float LARGE_NUMBER_FACTOR = 3;
+    /** The page whose number is the first of three digits. */
+    private static final int THREE_DIGIT_PAGE_INDEX = 99;
+
+    private static final String EVERY_DIGIT = "0123456789";
 
     private static final double SPACE_ABOVE_FOOTER_INCHES = 0.25;
 
@@ -88,7 +96,14 @@ class PageFooterTest extends UnitTest {
     }
 
     private static PageFooter builtInFooter() {
-        return PageFooter.withNumbersIn(FontKey.LYRICS.builtInFont().resolve());
+        return PageFooter.withNumbersIn(FontKey.PAGE_NUMBER.builtInFont().resolve());
+    }
+
+    private static PageFooter greatestNumberFooter() {
+        var font = new DocumentFont(
+            FontKey.PAGE_NUMBER.builtInFont().psName(), FontKey.PAGE_NUMBER.sizes().greatest());
+
+        return PageFooter.withNumbersIn(font.resolve());
     }
 
     @ParameterizedTest
@@ -109,16 +124,52 @@ class PageFooterTest extends UnitTest {
         }
     }
 
-    /** One with numbers of the normal size, and one with much larger numbers. */
+    /** One with numbers of the built-in size, and one with numbers of the greatest size. */
     private static List<PageFooter> footers() {
-        var builtIn = builtInFooter();
-        var numberFont = builtIn.numberFont();
-        var largeFont = numberFont.deriveFont(numberFont.getSize2D() * LARGE_NUMBER_FACTOR);
-
-        return List.of(builtIn, PageFooter.withNumbersIn(largeFont));
+        return List.of(builtInFooter(), greatestNumberFooter());
     }
 
-    /** A larger font of the copyright line, or a larger built-in lyrics font, can break this. */
+    @ParameterizedTest
+    @EnumSource(PaperSize.class)
+    void testTheGreatestNumberFitsBesideTheCopyrightLineOnTheNarrowestLineAndBelowTheContent(PaperSize paper) {
+        var side = new Ss((paper.width().value() - MarginLimits.LEAST_LINE_WIDTH.value()) / 2);
+        var margins = new PageMargins(PageMargins.DEFAULT.top(), PageMargins.LEAST_BOTTOM_MARGIN, side, side);
+        var setup = new PageSetup(paper, margins, MarginMirroring.NONE);
+        var footer = greatestNumberFooter();
+        var content = new PageGeometry(setup, footer).contentArea(THREE_DIGIT_PAGE_INDEX);
+        var contentBottom = content.top().value() + content.height().value();
+
+        var inks = inksOf(footer.placeWithNumber(setup, THREE_DIGIT_PAGE_INDEX));
+
+        assertThat(inks.getFirst().right()).isLessThan(inks.getLast().left());
+        assertThat(inks)
+            .allSatisfy(ink -> assertThat(ink.top()).isGreaterThanOrEqualTo(contentBottom - TOLERANCE_SS));
+    }
+
+    @ParameterizedTest
+    @MethodSource("stripPageIndexes")
+    void testTheRowOfAStripReachesBothEndsAndFillsItsInkHeight(int pageIndex) {
+        var width = MarginLimits.LEAST_LINE_WIDTH;
+
+        for (var footer : footers()) {
+            var row = footer.placeAcross(width, pageIndex);
+            var copyright = Ink.of(row.copyrightLine(), row);
+            var numberLabel = Objects.requireNonNull(row.number());
+            var digits = Ink.of(new PageFooter.Label(EVERY_DIGIT, numberLabel.font(), new Ss(0)), row);
+
+            assertThat(copyright.left()).isCloseTo(0, within(TOLERANCE_SS));
+            assertThat(Ink.of(numberLabel, row).right()).isCloseTo(width.value(), within(TOLERANCE_SS));
+            assertThat(Math.min(copyright.top(), digits.top())).isCloseTo(0, within(TOLERANCE_SS));
+            assertThat(Math.max(copyright.bottom(), digits.bottom()))
+                .isCloseTo(footer.inkHeight().value(), within(TOLERANCE_SS));
+        }
+    }
+
+    private static List<Integer> stripPageIndexes() {
+        return PAGE_INDEXES;
+    }
+
+    /** A larger font of the copyright line, or a larger built-in font of the page number, can break this. */
     @ParameterizedTest
     @EnumSource(PaperSize.class)
     void testTheLeastBottomMarginLeavesSpaceBetweenTheContentAndTheFooter(PaperSize paper) {
@@ -179,7 +230,7 @@ class PageFooterTest extends UnitTest {
         var row = footer.placeWithoutNumber(testCase.setup(), testCase.pageIndex());
 
         assertThat(inksOf(row)).singleElement().satisfies(ink -> {
-            assertThat(ink.text()).isEqualTo(footer.copyrightLine());
+            assertThat(ink.text()).isEqualTo(Strings.SONG_COPYRIGHT_NOTICE.get());
             assertThat(ink.center())
                 .isCloseTo((testCase.left() + testCase.right()) / 2, within(TOLERANCE_SS));
         });
@@ -189,7 +240,7 @@ class PageFooterTest extends UnitTest {
     @MethodSource("pageCases")
     void testTheCopyrightLineIsAtTheInsideMarginAndTheNumberAtTheOutside(PageCase testCase) {
         var footer = builtInFooter();
-        var copyrightLine = footer.copyrightLine();
+        var copyrightLine = Strings.SONG_COPYRIGHT_NOTICE.get();
         var number = String.valueOf(testCase.pageIndex() + 1);
         var inks = inksOf(footer.placeWithNumber(testCase.setup(), testCase.pageIndex()));
 

@@ -34,11 +34,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
-import javax.swing.event.ListSelectionListener;
 import javax.swing.plaf.UIResource;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
 import songscribe.font.FontSize;
+import songscribe.font.FontSizeRange;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericSpinner;
@@ -47,28 +48,27 @@ import songscribe.ui.dialog.LabeledField;
 
 public class SizePane extends JPanel implements LabeledField.Composite {
 
-    private static final int DEFAULT_FONT_SIZE = 12;
-    private static final NumericRange.Bounds FONT_SIZE_BOUNDS =
-        new NumericRange.Bounds(FontSize.MIN, FontSize.MAX);
-    private static final int LAST_SIZE_AT_STEP_ONE = 14;
     private static final int SIZE_COLUMN_WIDTH = 80;
     private static final int SIZE_COLUMN_MIN_WIDTH = 70;
     private static final int SIZE_LIST_HEIGHT = 100;
 
     private final JList<Integer> sizeList = new JList<>();
 
-    private final JSpinner sizeSpinner = new NumericSpinner(FONT_SIZE_BOUNDS, DEFAULT_FONT_SIZE);
+    private final NumericSpinner sizeSpinner;
 
     private final DefaultListModel<Integer> sizeListModel =
         new DefaultListModel<>();
 
-    public SizePane() {
+    public SizePane(FontSizeRange range) {
+        var bounds = new NumericRange.Bounds(range.least().points(), range.greatest().points());
+        sizeSpinner = new NumericSpinner(bounds, bounds.min());
         setLayout(new GridBagLayout());
-        initSizeListModel();
+        range.offeredSizes().forEach(size -> sizeListModel.addElement(size.points()));
         initSizeList();
         initSizeSpinner();
         addSizeSpinner();
         addSizeScrollPane();
+        selectListedSize();
     }
 
     @Override
@@ -111,16 +111,17 @@ public class SizePane extends JPanel implements LabeledField.Composite {
         // The text field takes the focus, and a screen reader speaks the name of what has the focus.
         editorTextField(sizeSpinner).getAccessibleContext().setAccessibleName(spokenName);
 
-        sizeSpinner.addChangeListener(event -> {
-            var value = (Integer) sizeSpinner.getValue();
-            var model = (DefaultListModel<Integer>) sizeList.getModel();
+        sizeSpinner.addChangeListener(_ -> selectListedSize());
+    }
 
-            if (model.contains(value)) {
-                sizeList.setSelectedValue(value, true);
-            } else {
-                sizeList.clearSelection();
-            }
-        });
+    private void selectListedSize() {
+        var points = (Integer) sizeSpinner.getValue();
+
+        if (sizeListModel.contains(points)) {
+            sizeList.setSelectedValue(points, true);
+        } else {
+            sizeList.clearSelection();
+        }
     }
 
     private static void setupSpinnerEditor(JSpinner spinner) {
@@ -142,37 +143,13 @@ public class SizePane extends JPanel implements LabeledField.Composite {
             .getSelectionModel()
             .setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         sizeList.addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) {
-                var index =
-                    ((DefaultListModel<Integer>) sizeList.getModel()).indexOf(
-                            sizeList.getSelectedValue()
-                        );
-
-                if (index >= 0) {
-                    sizeSpinner.setValue(sizeList.getSelectedValue());
-                }
+            if (!event.getValueIsAdjusting() && !sizeList.isSelectionEmpty()) {
+                sizeSpinner.setValue(sizeList.getSelectedValue());
             }
         });
 
         var renderer = (DefaultListCellRenderer) sizeList.getCellRenderer();
         renderer.setHorizontalAlignment(SwingConstants.RIGHT);
-    }
-
-    private void initSizeListModel() {
-        var size = FONT_SIZE_BOUNDS.min();
-        var step = 1;
-        var ceil = LAST_SIZE_AT_STEP_ONE;
-
-        do {
-            sizeListModel.addElement(size);
-
-            if (size == ceil) {
-                ceil += ceil;
-                step += step;
-            }
-
-            size += step;
-        } while (size <= FONT_SIZE_BOUNDS.max());
     }
 
     @Override
@@ -186,27 +163,16 @@ public class SizePane extends JPanel implements LabeledField.Composite {
         }
     }
 
-    public void addListSelectionListener(ListSelectionListener listener) {
-        sizeList.addListSelectionListener(listener);
+    /** Notifies when the selected size commits, not while the user types one. */
+    public ObservableValue<Integer> committedSize() {
+        return sizeSpinner.committedValue();
     }
 
-    public void removeListSelectionListener(ListSelectionListener listener) {
-        sizeList.removeListSelectionListener(listener);
+    public void setSelectedSize(FontSize size) {
+        sizeSpinner.setValue(size.points());
     }
 
-    public void setSelectedSize(int size) {
-        if (sizeListModel.contains(size)) {
-            sizeList.setSelectedValue(size, true);
-        }
-
-        sizeSpinner.setValue(size);
-    }
-
-    public int getSelectedSize() {
-        if (!sizeList.isSelectionEmpty()) {
-            return sizeList.getSelectedValue();
-        }
-
-        return (Integer) sizeSpinner.getValue();
+    public FontSize getSelectedSize() {
+        return new FontSize((Integer) sizeSpinner.getValue());
     }
 }

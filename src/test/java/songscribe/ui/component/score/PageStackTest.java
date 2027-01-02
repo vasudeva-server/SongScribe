@@ -58,7 +58,7 @@ class PageStackTest extends UnitTest {
     private record StackCase(PaperSize pageSize, ZoomStop zoomStop, int pageCount) {
 
         PageStack stack() {
-            var footer = PageFooter.withNumbersIn(FontKey.LYRICS.builtInFont().resolve());
+            var footer = PageFooter.withNumbersIn(FontKey.PAGE_NUMBER.builtInFont().resolve());
             var geometry = new PageGeometry(PageSetup.ofNewSong(pageSize), footer);
             var footerRows = geometry.footerRows(PageNumbering.EVERY_SONG, pageCount);
 

@@ -19,21 +19,23 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Font;
+import songscribe.Strings;
+import songscribe.ui.UIUtils;
 
-import songscribe.util.Copyable;
+/** The titled section that holds the font rows of a tab. */
+final class SongSettingsFontsSection extends TitledSection {
 
-/**
- * The font {@link FontDialog} opens on. It exists because {@link Font} is a JDK class and cannot
- * be made {@link Copyable}, which {@link DialogController}'s input bound requires.
- */
-public record FontChoice(Font font) implements Copyable<FontChoice> {
+    SongSettingsFontsSection(FontSettingRows fontRows) {
+        super(Strings.DIALOG_SONG_SETTINGS_SECTION_FONTS.get());
 
-    /**
-     * {@link Font} is immutable, so there is nothing for a copy to separate.
-     */
-    @Override
-    public FontChoice copy() {
-        return this;
+        for (var row : fontRows.rows()) {
+            if (getComponentCount() > 0) {
+                add(Gap.NORMAL.vertical());
+            }
+
+            add(row);
+        }
+
+        UIUtils.flexWidthAtPreferredHeight(this);
     }
 }

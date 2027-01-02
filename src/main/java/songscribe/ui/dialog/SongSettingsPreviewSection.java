@@ -19,18 +19,57 @@
  */
 package songscribe.ui.dialog;
 
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Insets;
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.ScrollPaneConstants;
 
 import songscribe.Strings;
 import songscribe.ui.FlatLafKey;
 
-/** The titled section that holds a tab's preview. */
+/**
+ * The titled section that holds a tab's preview. In a section that is lower than its preferred height,
+ * the preview scrolls. Add it to a tab with {@link BaseDialog.Tab#addYielding}.
+ */
 final class SongSettingsPreviewSection extends TitledSection {
+
+    /** About one line of text, which is what one step of a mouse wheel is meant to scroll. */
+    private static final int SCROLL_STEP_VIEW_PX = 16;
 
     SongSettingsPreviewSection(JComponent preview) {
         super(Strings.DIALOG_SONG_SETTINGS_SECTION_PREVIEW.get());
         var gap = FlatLafKey.DIALOG_COMPONENT_VERTICAL_EXTRA_GAP.get();
-        add(new SongSettingsPreviewPadding(preview, new Insets(gap, 0, gap, 0)));
+        add(new PreviewScrollPane(new SongSettingsPreviewPadding(preview, new Insets(gap, 0, gap, 0))));
+    }
+
+    @Override
+    public Dimension getMaximumSize() {
+        return new Dimension(Short.MAX_VALUE, getPreferredSize().height);
+    }
+
+    private static final class PreviewScrollPane extends JScrollPane {
+
+        private PreviewScrollPane(JComponent view) {
+            super(
+                view,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+            );
+            setBorder(BorderFactory.createEmptyBorder());
+            setAlignmentX(Component.LEFT_ALIGNMENT);
+            getVerticalScrollBar().setUnitIncrement(SCROLL_STEP_VIEW_PX);
+        }
+
+        /**
+         * A scroll pane is a validate root in Swing, so a preview that gets higher would not reach the
+         * layout of the tab. The preview would then scroll in a tab that has room for it.
+         */
+        @Override
+        public boolean isValidateRoot() {
+            return false;
+        }
     }
 }

@@ -196,18 +196,6 @@ public final class TextMeasurement {
     }
 
     /**
-     * @param metrics   the metrics of the font the block is set in
-     * @param lineCount the number of lines in the block, at least 1
-     * @return the block's tight height in the units {@code metrics} answers in: each line is
-     *     ascent + descent tall, with the font's leading only between lines, never below the last
-     *     descender
-     */
-    public static int textBlockHeight(FontMetrics metrics, int lineCount) {
-        var glyphHeight = metrics.getAscent() + metrics.getDescent();
-        return lineCount * glyphHeight + (lineCount - 1) * metrics.getLeading();
-    }
-
-    /**
      * @param font sized in document pixels
      */
     public static Ss fontAscentSs(Font font) {

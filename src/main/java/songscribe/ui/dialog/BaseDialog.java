@@ -26,6 +26,7 @@ import java.awt.Container;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.InputEvent;
@@ -34,7 +35,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -50,6 +51,7 @@ import songscribe.lifecycle.Disposable;
 import songscribe.ui.DialogWindows;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.UIUtils;
+import songscribe.ui.UsableArea;
 import songscribe.ui.VisibleDialogs;
 import songscribe.ui.component.MainFrame;
 
@@ -250,10 +252,11 @@ public abstract class BaseDialog implements Disposable {
             }
         }
 
-        dialog.pack();
-        pinSizeToPreferred();
-
         var geometry = DialogGeometryStore.load(getClass());
+
+        dialog.pack();
+        pinSizeToPreferred(
+            geometry != null ? UsableArea.at(geometry.location()) : DialogWindows.placementArea(mainFrame));
 
         if (geometry != null) {
             geometry.applyTo(dialog);
@@ -337,11 +340,14 @@ public abstract class BaseDialog implements Disposable {
 
     /**
      * Must be called immediately after {@link JDialog#pack()}.
+     *
+     * @param area the window is made no higher than this. The height must be limited here, because the
+     *     size also becomes the minimum size, below which nothing can make the window smaller.
      */
-    private void pinSizeToPreferred() {
+    private void pinSizeToPreferred(UsableArea area) {
         var size = dialog.getPreferredSize();
         size.width += getExtraWidth();
-        size.height += getExtraHeight();
+        size.height = Math.min(size.height + getExtraHeight(), area.area().height);
         dialog.setPreferredSize(size);
         dialog.setSize(size);
         dialog.setMinimumSize(size);
@@ -350,6 +356,10 @@ public abstract class BaseDialog implements Disposable {
     /**
      * Call it when the content changes height while the dialog is up: the window's size is pinned
      * when it opens, so it does not follow the content. Before the window is up it does nothing.
+     *
+     * <p>Afterwards the window is no higher than the usable area of its screen, and lies on that
+     * screen: it moves from its place only as far as it must. Content that is higher is cut off at
+     * the bottom, except in a tab with a {@linkplain Tab#addYielding yielding} component.
      *
      * <p>While a mouse button is down, the repack waits until the release has been delivered, so
      * a press still ends in a click on the control it started on.
@@ -362,11 +372,12 @@ public abstract class BaseDialog implements Disposable {
         }
 
         var location = dialog.getLocation();
+        var area = UsableArea.ofScreenOf(dialog);
         dialog.setPreferredSize(null);
         dialog.setMinimumSize(null);
         dialog.pack();
-        pinSizeToPreferred();
-        dialog.setLocation(location);
+        pinSizeToPreferred(area);
+        dialog.setBounds(area.clamp(new Rectangle(location, dialog.getSize())));
     }
 
     /**
@@ -444,17 +455,16 @@ public abstract class BaseDialog implements Disposable {
         private final GridBagConstraints constraints =
             new GridBagConstraints();
 
+        private final JPanel controls = new JPanel(new GridBagLayout());
+
         private final String title;
 
         protected Tab(String title) {
-            this(title, getStandardPaddingKey());
-        }
-
-        protected Tab(String title, FlatLafKey<Insets> paddingKey) {
             this.title = title;
-            setLayout(new GridBagLayout());
+            setLayout(new BorderLayout());
+            add(controls, BorderLayout.NORTH);
 
-            setBorder(UIUtils.spacingBorder(paddingKey));
+            setBorder(UIUtils.spacingBorder(getStandardPaddingKey()));
 
             constraints.gridx = 0;
             constraints.gridy = GridBagConstraints.RELATIVE;
@@ -482,22 +492,33 @@ public abstract class BaseDialog implements Disposable {
 
         final void build() {
             initContents();
-
-            constraints.gridx = 0;
-            constraints.weightx = 1.0;
-            constraints.weighty = 1.0;
-            constraints.fill = GridBagConstraints.BOTH;
-            add(Box.createGlue(), constraints);
         }
 
         /**
-         * Adds the tab's controls, with {@link #add}. It is called once, from
+         * Adds the tab's controls, with {@link #add} and {@link #addYielding}. It is called once, from
          * {@link BaseDialog#createTabbedContent}; the tab's constructor adds none.
          */
         protected abstract void initContents();
 
         protected final void addSectionGap() {
             add(TitledSection.gap());
+        }
+
+        /**
+         * Puts {@code component} below all the controls that {@link #add} adds, in whatever order the
+         * two are called. It has at most its preferred height. When the tab is lower than its content,
+         * this component alone gets lower, and every control keeps its preferred height. Call it at
+         * most once.
+         *
+         * @param component its maximum height must be its preferred height at every moment, and it must
+         *     stay usable when it is lower than that
+         */
+        protected final void addYielding(JComponent component) {
+            // BoxLayout keeps the component to its maximum height, which BorderLayout ignores.
+            var column = new JPanel();
+            column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+            column.add(component);
+            add(column, BorderLayout.CENTER);
         }
 
         /**
@@ -526,7 +547,7 @@ public abstract class BaseDialog implements Disposable {
 
         @Override
         public Component add(Component comp) {
-            add(comp, constraints);
+            controls.add(comp, constraints);
             return comp;
         }
     }

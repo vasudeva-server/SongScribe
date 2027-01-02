@@ -40,12 +40,13 @@ final class SongMapper {
      */
     static SongLoad.LoadedSong map(ScorePartwise score, PaperSize unstatedPaper, NoteOffsetLimits offsetLimits)
         throws DamagedDocumentException, RefusedSongException {
-        var header = HeaderMapper.read(score, unstatedPaper);
+        var features = SupportedFeature.declaredIn(ProxyMusicAccess.supports(score));
+        var header = HeaderMapper.read(score, unstatedPaper, features);
 
         return SongLoad.run(header.pageSetup(), header.storedLayout(), offsetLimits, song -> {
             header.applyTo(song);
 
-            return MeasureMapper.map(score, song, SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)));
+            return MeasureMapper.map(score, song, features);
         });
     }
 

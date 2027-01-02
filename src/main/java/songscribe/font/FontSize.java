@@ -19,21 +19,36 @@
  */
 package songscribe.font;
 
+import songscribe.dom.DocPx;
+import songscribe.dom.DocumentScale;
+
 /**
  * The size of a font of a document.
  *
- * @param points from {@value #MIN} to {@value #MAX}; the constructor throws
+ * @param points a size on paper, from {@value #MIN} to {@value #MAX}; the constructor throws
  *     {@link IllegalArgumentException} for a size outside that range
  */
 public record FontSize(int points) {
 
-    public static final int MIN = 6;
+    /**
+     * Do not increase this: a file that states its sizes in document pixels can state one of 6, whose
+     * nearest whole size in points is 4, and a greater limit refuses that file.
+     */
+    public static final int MIN = 4;
 
-    public static final int MAX = 128;
+    /**
+     * Do not decrease this below 79: a file that states its sizes in document pixels can state one of
+     * 128, whose nearest whole size in points is 79, and a smaller limit refuses that file.
+     */
+    public static final int MAX = 80;
 
     public FontSize {
         if (points < MIN || points > MAX) {
             throw new IllegalArgumentException("A font size is from " + MIN + " to " + MAX + " points, not " + points);
         }
+    }
+
+    public DocPx docPx() {
+        return DocumentScale.pointsToDocPx(points);
     }
 }

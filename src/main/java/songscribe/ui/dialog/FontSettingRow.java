@@ -46,8 +46,8 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ThemeAwareMatteBorder;
 
 /**
- * The editor of the font of one role. A font that neither of its buttons writes keeps its stated
- * name, installed or not.
+ * The editor of the font of one role. A font keeps its stated name, installed or not, until the
+ * user chooses another family or style, or the built-in font.
  */
 final class FontSettingRow extends JPanel {
 
@@ -77,7 +77,7 @@ final class FontSettingRow extends JPanel {
         var names = spec.names();
         var description = createDescriptionLabel();
         description.setName(names.description());
-        bindings.bind(Widgets.labelText(description), font, FontSettingRow::describe);
+        bindings.bind(Widgets.labelText(description), font, FontDescription::full);
 
         var gap = FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP.get();
         var constraints = new GridBagConstraints();
@@ -122,16 +122,16 @@ final class FontSettingRow extends JPanel {
         UIUtils.flexWidthAtPreferredHeight(this);
     }
 
+    FontKey fontKey() {
+        return fontKey;
+    }
+
     ObservableValue<DocumentFont> font() {
         return font;
     }
 
     void show(DocumentFonts fonts) {
         font.set(fonts.get(fontKey));
-    }
-
-    DocumentFonts applyTo(DocumentFonts fonts) {
-        return fonts.withFont(fontKey, font.get());
     }
 
     private static JLabel createDescriptionLabel() {
@@ -146,18 +146,7 @@ final class FontSettingRow extends JPanel {
         return label;
     }
 
-    private static String describe(DocumentFont font) {
-        return FontDescription.full(font.resolve());
-    }
-
     private void choose(MainFrame mainFrame, MessageCenter messageCenter) {
-        var seed = font.get().resolve();
-        var chosen = FontDialog.showDialog(mainFrame, messageCenter, seed);
-
-        // The chooser hands back the seed when the user changes nothing, and the seed is a substitute
-        // when the stated font is not installed; writing it would replace the stated name.
-        if (!chosen.equals(seed)) {
-            font.set(DocumentFont.of(chosen));
-        }
+        font.set(FontDialog.showDialog(mainFrame, messageCenter, fontKey, font.get()));
     }
 }

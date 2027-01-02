@@ -19,25 +19,23 @@
  */
 package songscribe.ui.dialog.fontchooser.model;
 
-import java.awt.Font;
 import javax.swing.event.ChangeListener;
+
+import songscribe.font.DocumentFont;
 
 /**
  * @author Christos Bohoris
  */
 public interface FontSelectionModel {
-    Font getSelectedFont();
-
-    String getSelectedFontName();
-
-    String getSelectedFontFamily();
-
-    int getSelectedFontSize();
+    DocumentFont getSelectedFont();
 
     /**
-     * The font is not {@code null}.
+     * @return the family of the installed font that draws the selected font, which is a substitute
+     *     when no installed font has its name
      */
-    void setSelectedFont(Font font);
+    String getSelectedFontFamily();
+
+    void setSelectedFont(DocumentFont font);
 
     void addChangeListener(ChangeListener listener);
 

@@ -108,7 +108,7 @@ public final class LineLayouts {
 
     private static final int SANS_SERIF_FONT_SIZE = 12;
 
-    private static final int NARROWER_LYRICS_FONT_SIZE = 12;
+    private static final int NARROWER_LYRICS_FONT_SIZE = 7;
 
     private static final int WIDER_LYRICS_FONT_SIZE = 2 * NARROWER_LYRICS_FONT_SIZE;
 

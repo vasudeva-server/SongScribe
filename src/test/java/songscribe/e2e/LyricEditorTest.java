@@ -98,7 +98,7 @@ class LyricEditorTest extends E2ETest {
      * Reaches almost to the end of the staff on the last note of the first line of
      * {@link SongFixture#LONG_LAST_SYLLABLE}.
      */
-    private static final String LONG_SYLLABLE = "swell";
+    private static final String LONG_SYLLABLE = "steel";
 
     /** The index of the last note on each line of {@link SongFixture#MANY_LINES}. */
     private static final int LAST_OF_TWO = 1;

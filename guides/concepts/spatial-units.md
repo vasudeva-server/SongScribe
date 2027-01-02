@@ -13,6 +13,11 @@ A pixel at the fixed document scale, which no zoom changes. Modeled by `DocPx`.
 
 An on-screen pixel at the view's current zoom. Modeled by `ViewPx`.
 
+## Point
+
+The unit of a font size that a user chooses or a file states, 1/72 inch on paper. Modeled by
+`FontSize`.
+
 ## Staff position
 
 A discrete step of the pitch grid, in half staff spaces from the middle staff line. Modeled by

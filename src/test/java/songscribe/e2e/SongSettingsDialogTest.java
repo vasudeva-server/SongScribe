@@ -25,6 +25,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -37,8 +38,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -69,12 +73,15 @@ import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.hit.HitTarget;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Appearance;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.Mode;
+import songscribe.ui.UsableArea;
+import songscribe.ui.ViewScale;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.component.score.TitleKind;
 import songscribe.ui.dialog.BaseDialog;
@@ -83,13 +90,16 @@ import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.NullGuards.assertNonNull;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
  * field, its font Choose and Reset; the Reset of every font row, each of which commits the font of its
- * own role, where {@link FontKey#BANGLA} and {@link FontKey#FOOTNOTE} are the roles that have no row
- * in the dialog; the search and size preview of the font dialog; Tab and
+ * own role, where {@link FontKey#BANGLA} is the only role that has no row in the dialog; the footer
+ * preview and the footer of the score following the page number font; how the dialog grows with a
+ * large font and where it then stays on the screen; the search and size preview of the font dialog,
+ * and another size alone on a title font that is not installed; Tab and
  * Shift+Tab out of a text area; the Attribution tab's date row, the years that it takes from the
  * composer and the lyricist, and the source of the music; OK and Cancel over both tabs, with one
  * click on Cancel when leaving a field resizes the dialog, and an OK that returns to a refused number
@@ -154,19 +164,37 @@ class SongSettingsDialogTest extends E2ETest {
     /** How far below a button's top edge a press lands, less than one line of the attribution. */
     private static final int PRESS_DEPTH_PX = 2;
 
+    /** Two sizes that the font dialog's size list does not offer, so only the spinner takes them. */
+    private static final List<Integer> SIZES_NOT_OFFERED = List.of(17, 19);
+
+    private static final float FONT_SIZE_TOLERANCE = 0.01f;
+
+    /** The footnotes sample is then wider than the line of the song, and a screen still holds its height. */
+    private static final int LARGE_FOOTNOTE_SIZE = 40;
+
+    private static final int SECOND_PAGE = 1;
+
+    /** The footer row is cut into this many strips to hold the page number in its last one. */
+    private static final int FOOTER_STRIPS_FOR_THE_NUMBER = 4;
+
     private final DialogDriver dialogs = new DialogDriver(app);
     private final UndoDriver undo = new UndoDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private Map<String, DialogGeometry> storedDialogGeometries = Map.of();
+    private boolean storedShowCopyright = false;
 
     @BeforeEach
-    void rememberDialogGeometries() {
+    void rememberPreferences() {
         storedDialogGeometries = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.DIALOG_GEOMETRY));
+        storedShowCopyright = AppDriver.readOnEventThread(() -> Prefs.get(PrefsKey.SHOW_COPYRIGHT));
     }
 
     @AfterEach
-    void restoreDialogGeometries() {
-        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.DIALOG_GEOMETRY, storedDialogGeometries));
+    void restorePreferences() {
+        GuiActionRunner.execute(() -> {
+            Prefs.put(PrefsKey.DIALOG_GEOMETRY, storedDialogGeometries);
+            Prefs.put(PrefsKey.SHOW_COPYRIGHT, storedShowCopyright);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -265,7 +293,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(label.text()).as("Choose shows the chosen title font").isNotEqualTo(fixtureDescription);
         preview = requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Choose");
 
-        var defaultDescription = FontDescription.full(DocumentFonts.defaultFonts().getFont(FontKey.TITLE));
+        var defaultDescription = FontDescription.full(FontKey.TITLE.builtInFont());
         assertThat(label.text()).as("the chosen title font is not the default").isNotEqualTo(defaultDescription);
 
         dialog.button(SongSettingsDialog.TITLE_FONT_RESET_BUTTON).click();
@@ -345,16 +373,35 @@ class SongSettingsDialogTest extends E2ETest {
         var preview = app.robot().finder().findByType(fontDialog.target(), JTextArea.class, true);
         var sizeList = fontDialog.list(FontDialog.SIZE_LIST);
         var smallestSize = Integer.parseInt(sizeList.contents()[SMALLEST_SIZE_INDEX]);
-        assertThat(AppDriver.readOnEventThread(() -> preview.getFont().getSize()))
+        var psName = statedTitleFont().psName();
+        assertThat(previewFontSize(preview))
             .as("the title font is not already the smallest size")
-            .isNotEqualTo(smallestSize);
+            .isNotCloseTo(outputSize(psName, smallestSize), within(FONT_SIZE_TOLERANCE));
 
         sizeList.selectItem(SMALLEST_SIZE_INDEX);
         app.pause();
 
-        assertThat(AppDriver.readOnEventThread(() -> preview.getFont().getSize()))
+        assertThat(previewFontSize(preview))
             .as("the preview takes the chosen size")
-            .isEqualTo(smallestSize);
+            .isCloseTo(outputSize(psName, smallestSize), within(FONT_SIZE_TOLERANCE));
+
+        var spinner = app.robot().finder()
+            .findByName(fontDialog.target(), FontDialog.SIZE_SPINNER, JSpinner.class, true);
+        var field = AppDriver.readOnEventThread(() -> ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField());
+
+        for (var size : SIZES_NOT_OFFERED) {
+            assertThat(sizeList.contents()).as("the list does not offer the size").doesNotContain(String.valueOf(size));
+            app.robot().click(field);
+            app.pause();
+            dialogs.replaceText(field, String.valueOf(size));
+            GuiActionRunner.execute(() -> dialogs.dispatchKey(field, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
+            app.robot().waitForIdle();
+            app.pause();
+
+            assertThat(previewFontSize(preview))
+                .as("the preview takes the typed size %d", size)
+                .isCloseTo(outputSize(psName, size), within(FONT_SIZE_TOLERANCE));
+        }
 
         dialogs.pressCancel(fontDialog);
         dialogs.pressCancel(dialog);
@@ -811,18 +858,18 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
-    void testALyricsFontReachesTheTextBelowTheStavesOnOkAndLeavesItOnOneUndo() {
+    void testABlockTextFontReachesTheTextBelowTheStavesOnOkAndLeavesItOnOneUndo() {
         score.loadFixture(SongFixture.TEXT_BLOCKS);
         var cleanTitle = undo.cleanTitle();
         var fixtureBlocks = PixelCapture.capture(ScoreDriver.lyricBlocks());
 
         var dialog = dialogs.openSongSettings();
-        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FONTS);
-        chooseSmallestSize(openFontDialog(dialog, SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON));
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT);
+        chooseSmallestSize(openFontDialog(dialog, SongSettingsDialog.BLOCK_TEXT_FONT_CHOOSE_BUTTON));
         dialogs.pressOk(dialog);
 
         assertThat(PixelCapture.capture(ScoreDriver.lyricBlocks()).getHeight())
-            .as("the height of the text below the staves after OK with the smallest lyrics font")
+            .as("the height of the text below the staves after OK with the smallest block text font")
             .isLessThan(fixtureBlocks.getHeight());
 
         undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
@@ -848,13 +895,19 @@ class SongSettingsDialogTest extends E2ETest {
             new FontRow(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION,
                 SongSettingsDialog.SUB_ATTRIBUTION_FONT_LABEL,
                 SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON, FontKey.SUB_ATTRIBUTION),
-            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS, SongSettingsDialog.LYRICS_FONT_LABEL,
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_LYRICS, SongSettingsDialog.LYRICS_FONT_LABEL,
                 SongSettingsDialog.LYRICS_FONT_RESET_BUTTON, FontKey.LYRICS),
-            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FONTS, SongSettingsDialog.ANNOTATION_FONT_LABEL,
-                SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON, FontKey.ANNOTATION));
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT, SongSettingsDialog.BLOCK_TEXT_FONT_LABEL,
+                SongSettingsDialog.BLOCK_TEXT_FONT_RESET_BUTTON, FontKey.BLOCK_TEXT),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_ANNOTATION, SongSettingsDialog.ANNOTATION_FONT_LABEL,
+                SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON, FontKey.ANNOTATION),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES, SongSettingsDialog.FOOTNOTES_FONT_LABEL,
+                SongSettingsDialog.FOOTNOTES_FONT_RESET_BUTTON, FontKey.FOOTNOTE),
+            new FontRow(Strings.DIALOG_SONG_SETTINGS_TAB_PAGE_NUMBER, SongSettingsDialog.PAGE_NUMBER_FONT_LABEL,
+                SongSettingsDialog.PAGE_NUMBER_FONT_RESET_BUTTON, FontKey.PAGE_NUMBER));
         assertThat(rows).extracting(FontRow::fontKey)
             .as("every role that the dialog shows has a row")
-            .containsExactlyInAnyOrderElementsOf(EnumSet.complementOf(EnumSet.of(FontKey.BANGLA, FontKey.FOOTNOTE)));
+            .containsExactlyInAnyOrderElementsOf(EnumSet.complementOf(EnumSet.of(FontKey.BANGLA)));
         var dialog = dialogs.openSongSettings();
 
         for (var row : rows) {
@@ -891,6 +944,182 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(statedTitleFont()).as("the song keeps the title font that it states").isEqualTo(statedFont);
         undo.assertUnmodified(cleanTitle, "OK in both dialogs with no change");
     }
+    @Test
+    void testAnotherSizeAloneKeepsTheStatedNameOfATitleFontThatIsNotInstalled() {
+        score.loadFixture(SongFixture.TITLE_FONT_NOT_INSTALLED);
+        var statedFont = statedTitleFont();
+        var smallest = FontKey.TITLE.sizes().least();
+        assertThat(statedFont.size()).as("the smallest size is another one").isNotEqualTo(smallest);
+
+        var dialog = dialogs.openSongSettings();
+        chooseSmallestSize(openTitleFontDialog(dialog));
+        dialogs.pressOk(dialog);
+        app.pause();
+
+        assertThat(statedTitleFont()).as("the song states the new size and the same name")
+            .isEqualTo(new DocumentFont(statedFont.psName(), smallest));
+    }
+
+    @Test
+    void testASmallerPageNumberFontLowersTheInkOfTheNumberOnlyAndOneUndoRestoresTheFooter() {
+        score.loadFixture(SongFixture.TWO_PAGES);
+        GuiActionRunner.execute(() -> Prefs.put(PrefsKey.SHOW_COPYRIGHT, true));
+        app.pause();
+        var row = ScoreDriver.footerRow(SECOND_PAGE);
+        var numberStripWidth = row.width / FOOTER_STRIPS_FOR_THE_NUMBER;
+        var numberArea = new Rectangle(row.x + row.width - numberStripWidth, row.y, numberStripWidth, row.height);
+        var copyrightArea = new Rectangle(row.x, row.y, row.width / 2, row.height);
+        var numberInk = ScoreDriver.footerInk(numberArea);
+        var copyrightInk = ScoreDriver.footerInk(copyrightArea);
+        assertThat(numberInk.isEmpty()).as("the second page shows its number").isFalse();
+        assertThat(copyrightInk.isEmpty()).as("the second page shows the copyright line").isFalse();
+        var pixels = footerPixels(row);
+
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_PAGE_NUMBER);
+        var fontDialog = openFontDialog(dialog, SongSettingsDialog.PAGE_NUMBER_FONT_CHOOSE_BUTTON);
+        var sizes = FontKey.PAGE_NUMBER.sizes();
+        assertThat(fontDialog.list(FontDialog.SIZE_LIST).contents()).as("the sizes of a page number")
+            .startsWith(String.valueOf(sizes.least().points()))
+            .endsWith(String.valueOf(sizes.greatest().points()));
+
+        chooseSmallestSize(fontDialog);
+        dialogs.pressOk(dialog);
+        app.pause();
+
+        assertThat(ScoreDriver.footerInk(numberArea).height).as("the ink of the number")
+            .isPositive()
+            .isLessThan(numberInk.height);
+        assertThat(ScoreDriver.footerInk(copyrightArea)).as("the ink of the copyright line")
+            .isEqualTo(copyrightInk);
+
+        undo.undo();
+        app.pause();
+
+        assertThat(PixelCapture.samePixels(pixels, footerPixels(row))).as("one Undo restores the footer").isTrue();
+    }
+
+    @Test
+    void testAnotherPageNumberSizeChangesTheFooterPreview() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_PAGE_NUMBER);
+        var preview = capturePreview(dialog, SongSettingsDialog.FOOTER_PREVIEW);
+
+        chooseSmallestSize(openFontDialog(dialog, SongSettingsDialog.PAGE_NUMBER_FONT_CHOOSE_BUTTON));
+        app.pause();
+
+        requirePreviewChanged(dialog, SongSettingsDialog.FOOTER_PREVIEW, preview, "after another page number size");
+
+        dialogs.pressCancel(dialog);
+    }
+
+    @Test
+    void testALargeFootnoteFontKeepsTheWidthOfTheDialogAndThePreviewNeedsNoScrollBar() {
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_FOOTNOTES);
+        var widthBefore = windowSize(dialog).width;
+
+        chooseSize(openFontDialog(dialog, SongSettingsDialog.FOOTNOTES_FONT_CHOOSE_BUTTON), LARGE_FOOTNOTE_SIZE);
+
+        assertThat(windowSize(dialog).width).as("the dialog keeps its width").isEqualTo(widthBefore);
+
+        var scroll = previewScroll(dialog, SongSettingsDialog.FOOTNOTES_PREVIEW);
+        assertThat(scroll.scrollBarShows()).as("the preview has no vertical scroll bar").isFalse();
+        assertThat(scroll.previewHeight()).as("the whole preview shows").isLessThanOrEqualTo(scroll.viewportHeight());
+
+        dialogs.pressCancel(dialog);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(LargestFont.class)
+    void testTheLargestFontLeavesTheWindowAndOkOnTheScreenAndThePreviewScrollsWhenItIsCut(LargestFont largest) {
+        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, largest.tab);
+
+        chooseSize(openFontDialog(dialog, largest.chooseButton), FontSize.MAX);
+
+        var ok = dialogs.button(dialog, Strings.DIALOG_BUTTON_OK.get()).target();
+        var usable = AppDriver.readOnEventThread(() -> UsableArea.ofScreenOf((Window) dialog.target()).area());
+        var windowBounds = AppDriver.readOnEventThread(() -> new Rectangle(dialog.target().getBounds()));
+        var okBounds = AppDriver.readOnEventThread(() -> new Rectangle(ok.getLocationOnScreen(), ok.getSize()));
+        assertThat(usable.contains(windowBounds)).as("the window lies in the usable area of the screen").isTrue();
+        assertThat(usable.contains(okBounds)).as("OK lies in the usable area of the screen").isTrue();
+
+        var scroll = previewScroll(dialog, largest.preview);
+        assertThat(scroll.scrollBarShows())
+            .as("the scroll bar shows exactly when the preview is higher than its viewport")
+            .isEqualTo(scroll.previewHeight() > scroll.viewportHeight());
+
+        if (scroll.scrollBarShows()) {
+            assertThat(windowBounds.height)
+                .as("the preview is cut only when the window has all the height of the usable area")
+                .isEqualTo(usable.height);
+        }
+
+        dialogs.pressCancel(dialog);
+    }
+
+    /** Chooses the size in the font dialog and accepts it. */
+    private void chooseSize(DialogFixture fontDialog, int points) {
+        fontDialog.list(FontDialog.SIZE_LIST).selectItem(String.valueOf(points));
+        dialogs.pressOk(fontDialog);
+        app.pause();
+    }
+
+    private PreviewScroll previewScroll(DialogFixture dialog, String previewName) {
+        var preview = namedComponent(dialog, previewName);
+
+        return AppDriver.readOnEventThread(() -> {
+            var pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, preview);
+            var viewport = pane.getViewport();
+
+            return new PreviewScroll(
+                pane.getVerticalScrollBar().isVisible(),
+                viewport.getView().getPreferredSize().height,
+                viewport.getExtentSize().height);
+        });
+    }
+
+    private static BufferedImage footerPixels(Rectangle row) {
+        return PixelCapture.capture(ScoreDriver.scoreView()).getSubimage(row.x, row.y, row.width, row.height);
+    }
+
+    private static float previewFontSize(JTextArea preview) {
+        return AppDriver.readOnEventThread(() -> preview.getFont().getSize2D());
+    }
+
+    /** The size of the font that draws a document font of {@code points} on the screen. */
+    private static float outputSize(String psName, int points) {
+        return AppDriver.readOnEventThread(() -> ViewScale.NATURAL
+            .toOutputFont(new DocumentFont(psName, new FontSize(points)).resolve())
+            .getSize2D());
+    }
+
+    private record PreviewScroll(boolean scrollBarShows, int previewHeight, int viewportHeight) {}
+
+    /** A tab, its font's Choose button and its preview. */
+    private enum LargestFont {
+        TITLE(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE, SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
+            SongSettingsDialog.TITLE_PREVIEW),
+        ATTRIBUTION(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION,
+            SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON, SongSettingsDialog.ATTRIBUTION_PREVIEW),
+        BLOCK_TEXT(Strings.DIALOG_SONG_SETTINGS_TAB_BLOCK_TEXT, SongSettingsDialog.BLOCK_TEXT_FONT_CHOOSE_BUTTON,
+            SongSettingsDialog.BLOCK_TEXT_PREVIEW);
+
+        private final Strings.PlainKey tab;
+        private final String chooseButton;
+        private final String preview;
+
+        LargestFont(Strings.PlainKey tab, String chooseButton, String preview) {
+            this.tab = tab;
+            this.chooseButton = chooseButton;
+            this.preview = preview;
+        }
+    }
+
 
     private DocumentFont statedTitleFont() {
         return fonts().get(FontKey.TITLE);

@@ -21,25 +21,26 @@ package songscribe.font;
 
 import java.awt.Font;
 
+import songscribe.util.Copyable;
+
 /**
  * The font that a document states for one {@link FontKey}.
  *
  * @param psName the PostScript name the document states; it may name a font that is not installed
  */
-public record DocumentFont(String psName, FontSize size) {
+public record DocumentFont(String psName, FontSize size) implements Copyable<DocumentFont> {
 
-    /**
-     * @param font an installed font, of a size that a {@link FontSize} allows
-     */
-    public static DocumentFont of(Font font) {
-        return new DocumentFont(font.getPSName(), new FontSize(font.getSize()));
+    @Override
+    public DocumentFont copy() {
+        return this;
     }
 
     /**
-     * @return the installed font that draws this one, at its size; a substitute when no installed
-     *     font has {@link #psName()}, as {@link InstalledFonts#createFont(String, float)} chooses it
+     * @return the installed font that draws this one, sized in document pixels, at a size that is not
+     *     a whole number; a substitute when no installed font has {@link #psName()}, as
+     *     {@link InstalledFonts#createFont(String, float)} chooses it
      */
     public Font resolve() {
-        return InstalledFonts.createFont(psName, size.points());
+        return InstalledFonts.createFont(psName, (float) size.docPx().value());
     }
 }

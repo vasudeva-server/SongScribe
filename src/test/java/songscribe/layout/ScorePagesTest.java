@@ -96,7 +96,7 @@ class ScorePagesTest extends UnitTest {
         var song = buildSong(line -> line.append(crotchet()));
         song.setPageSetup(setup);
         setTexts.accept(song);
-        var lyricsFont = song.getFonts().getFont(FontKey.LYRICS);
+        var fonts = song.getFonts();
         var textBlocks = new EnumMap<TextBlockKind, ScoreTextBlock>(TextBlockKind.class);
 
         for (var kind : TextBlockKind.values()) {
@@ -109,11 +109,11 @@ class ScorePagesTest extends UnitTest {
 
         return ScorePages.of(new ScorePages.Input(
             List.of(LineLayouts.layOut(song.getLine(0))),
-            LyricFontMetrics.forFont(lyricsFont),
+            LyricFontMetrics.forFont(fonts.getFont(FontKey.LYRICS)),
             header.title(),
             header.subtitle(),
             textBlocks,
-            new PageGeometry(setup, PageFooter.withNumbersIn(lyricsFont)),
+            new PageGeometry(setup, PageFooter.withNumbersIn(fonts.getFont(FontKey.PAGE_NUMBER))),
             PageNumbering.SONGS_OF_SEVERAL_PAGES));
     }
 

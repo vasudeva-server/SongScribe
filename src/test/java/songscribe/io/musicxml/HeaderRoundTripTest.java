@@ -78,10 +78,9 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
- * the credits, the place, the dates, the fonts of the eight roles, the text blocks below the score,
- * and the layout values: the page
- * setup, the line rest, the offset of the attribution and the row height adjustment. The source of
- * the music survives beside each source of the words, and a file that states none gives a default.
+ * the credits, the place, the dates, the font of every role, the text blocks below the score,
+ * and the layout values: the page setup, the line rest, the offset of the attribution and the row
+ * height adjustment. The source of the music survives beside each source of the words, and a file that states none gives a default.
  */
 class HeaderRoundTripTest extends UnitTest {
 
@@ -225,12 +224,23 @@ class HeaderRoundTripTest extends UnitTest {
 
     @Test
     void testAFileWithNoFontFieldsTakesTheFontsThatItsCreditsState() throws Exception {
-        var roles = EnumSet.complementOf(EnumSet.of(FontKey.SUB_ATTRIBUTION));
+        var roles = EnumSet.complementOf(EnumSet.of(FontKey.SUB_ATTRIBUTION, FontKey.PAGE_NUMBER));
         var song = fullSong(roles);
 
         var reopened = parse(withoutFontFields(writeToString(song)));
 
         assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
+    }
+
+    @Test
+    void testAFileThatStatesNoBlockTextFontTakesTheLyricsFont() throws Exception {
+        var song = fullSong(EnumSet.of(FontKey.LYRICS));
+        song.setUnderLyrics("");
+        song.setTranslatedLyrics("");
+
+        var reopened = parse(withoutFontFields(writeToString(song)));
+
+        assertThat(reopened.getFonts().get(FontKey.BLOCK_TEXT)).isEqualTo(song.getFonts().get(FontKey.LYRICS));
     }
 
     @Test
@@ -349,12 +359,22 @@ class HeaderRoundTripTest extends UnitTest {
         var fonts = defaults;
         var faces = InstalledFonts.getAllFonts();
 
+        // A role that reads the size field of another is found only by its size.
+        assertThat(ALL_ROLES.stream().map(HeaderRoundTripTest::ownSizeOf)).doesNotHaveDuplicates();
+
         for (var role : roles) {
             var face = faces.get(role.ordinal() % faces.size());
-            fonts = fonts.withFont(role, new DocumentFont(face.getPSName(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal())));
+            fonts = fonts.withFont(role, new DocumentFont(face.getPSName(), ownSizeOf(role)));
             assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
+            assertThat(fonts.get(role).size()).isNotEqualTo(defaults.get(role).size());
         }
 
         return fonts;
+    }
+
+    private static FontSize ownSizeOf(FontKey role) {
+        var greatest = role.sizes().greatest().points();
+
+        return new FontSize(Math.min(FIRST_NON_DEFAULT_SIZE + role.ordinal(), greatest));
     }
 }

@@ -88,7 +88,8 @@ public final class InstalledFonts {
      * needs to know whether the exact face exists must ask {@link #getAllFonts()} itself.
      *
      * @param psName the PostScript name stored for the font, or the family name in an older document
-     * @param size   the point size the returned face is derived at
+     * @param size   the size of the returned face, in units of the space that it is drawn in, not in points
+     *     on paper
      * @return a face at {@code size}, never null and never a face the system cannot draw
      * @invariant the returned face carries kerning unless the label font is the one that answered
      */

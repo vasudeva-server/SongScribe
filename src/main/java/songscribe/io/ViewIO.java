@@ -27,10 +27,10 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.dom.DocPx;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
-import songscribe.font.FontSize;
 
 public final class ViewIO {
 
@@ -82,7 +82,7 @@ public final class ViewIO {
                 setters.put(t.nameTag, v -> documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(v, font.size())));
                 setters.put(sizeTag, v -> {
                     try {
-                        var size = new FontSize(Integer.parseInt(v));
+                        var size = key.sizes().nearestTo(new DocPx(Integer.parseInt(v)));
                         documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(font.psName(), size));
                     } catch (IllegalArgumentException e) {
                         LOG.warn("Corrupt document: malformed or out-of-range font size for {}: '{}', using default", sizeTag, v);
@@ -110,7 +110,7 @@ public final class ViewIO {
         }
 
         /**
-         * Roles absent from the block fall through to {@link FontKey#builtInFont()}.
+         * A role absent from the block has the font that {@link DocumentFonts#stating} gives it.
          */
         public DocumentFonts getDocumentFonts() {
             return DocumentFonts.stating(documentFonts);

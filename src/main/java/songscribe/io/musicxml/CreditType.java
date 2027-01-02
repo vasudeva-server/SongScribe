@@ -38,9 +38,9 @@ enum CreditType implements XmlToken {
     LYRICS_DATE("lyrics date", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
     RIGHTS("rights", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
     PLACE("place", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
-    UNDERLYRICS("underlyrics", FontKey.LYRICS, Style.PLAIN),
+    UNDERLYRICS("underlyrics", FontKey.BLOCK_TEXT, Style.PLAIN),
     BANGLA_LYRICS("bangla-lyrics", FontKey.BANGLA, Style.BANGLA),
-    TRANSLATION("translation", FontKey.LYRICS, Style.PLAIN),
+    TRANSLATION("translation", FontKey.BLOCK_TEXT, Style.PLAIN),
     FOOTNOTES("footnotes", FontKey.FOOTNOTE, Style.PLAIN);
 
     /**

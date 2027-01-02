@@ -21,14 +21,15 @@
 package songscribe.ui.dialog.fontchooser.panes;
 
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Insets;
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import songscribe.Strings;
+import songscribe.font.DocumentFont;
 import songscribe.message.MessageCenter;
+import songscribe.ui.ViewScale;
 import songscribe.ui.component.BaseTextArea;
 import songscribe.ui.dialog.LabeledField;
 
@@ -49,7 +50,8 @@ public class PreviewPane extends JScrollPane implements LabeledField.Composite {
         return previewText;
     }
 
-    public void setPreviewFont(Font font) {
-        previewText.setFont(font);
+    public void setPreviewFont(DocumentFont font) {
+        // A view pixel is not a document pixel on most displays.
+        previewText.setFont(ViewScale.NATURAL.toOutputFont(font.resolve()));
     }
 }

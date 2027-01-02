@@ -22,7 +22,6 @@ package songscribe.font;
 
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Rectangle;
 import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
@@ -38,8 +37,6 @@ import songscribe.util.RenderingQuality;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * The measurements of {@link TextMeasurement} that apply a formula or a choice of their own to
@@ -54,32 +51,6 @@ class TextMeasurementTest extends UnitTest {
     private static final String NARROW_LINE = "i";
 
     private static final String WIDE_LINE = "WWWW";
-
-    private static final int MOST_LINES = 5;
-
-    @Test
-    void testTextBlockHeightAddsLeadingOnlyBetweenLinesNeverBelowTheLastDescender() {
-        var ascent = 10;
-        var descent = 3;
-        var leading = 2;
-        var metrics = mock(FontMetrics.class);
-        when(metrics.getAscent()).thenReturn(ascent);
-        when(metrics.getDescent()).thenReturn(descent);
-        when(metrics.getLeading()).thenReturn(leading);
-
-        var height = TextMeasurement.textBlockHeight(metrics, 1);
-
-        assertThat(height).isEqualTo(ascent + descent);
-
-        for (var lineCount = 2; lineCount <= MOST_LINES; lineCount++) {
-            var tallerHeight = TextMeasurement.textBlockHeight(metrics, lineCount);
-
-            assertThat(tallerHeight - height).as("height that line %d adds", lineCount)
-                .isEqualTo(ascent + descent + leading);
-
-            height = tallerHeight;
-        }
-    }
 
     /** The size of a font sized in staff spaces, at which an outline is visibly rounded. */
     private static final float SMALL_SIZE = 1.5f;

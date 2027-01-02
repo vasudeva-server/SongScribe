@@ -51,7 +51,7 @@ import static songscribe.e2e.AttachmentDialogDriver.CARRIED_TEMPO_CHANGE;
  */
 class NumericSpinnerRangeTest extends E2ETest {
 
-    /** Inside every spinner's range, with a first digit below every spinner's minimum. */
+    /** Inside the range of {@link #WALKED_SPINNER}, with a first digit below its minimum. */
     private static final String INSIDE_VALUE = "120";
 
     private static final char LETTER = 'x';

@@ -26,11 +26,27 @@ import javax.swing.JPanel;
 
 import songscribe.ui.FlatLafKey;
 
-/** A page-colored row carrying one preview, centered within it. */
+/** A page-colored row carrying one preview. */
 class SongSettingsPreviewRow extends JPanel {
 
-    SongSettingsPreviewRow(JComponent preview) {
-        super(new FlowLayout(FlowLayout.CENTER, 0, 0));
+    /** Where the preview stands in its row. */
+    enum Placement {
+
+        /** For a preview that is never wider than the row: a wider one is cut at both ends. */
+        CENTERED(FlowLayout.CENTER),
+
+        /** A preview that is wider than the row is cut at the right only. */
+        LEFT(FlowLayout.LEFT);
+
+        private final int flowAlignment;
+
+        Placement(int flowAlignment) {
+            this.flowAlignment = flowAlignment;
+        }
+    }
+
+    SongSettingsPreviewRow(JComponent preview, Placement placement) {
+        super(new FlowLayout(placement.flowAlignment, 0, 0));
         setOpaque(true);
         setBackground(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND.get());
         setAlignmentX(Component.LEFT_ALIGNMENT);

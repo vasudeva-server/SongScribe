@@ -29,6 +29,7 @@ import org.audiveris.proxymusic.RightLeftMiddle;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -168,8 +169,8 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
      * A file that states a number which the song cannot hold is refused. The corpus is the damaged
      * files below, each one with one number that is out of its range: a page width that is not
      * positive, a line rest below {@link LineRest#MIN_SS}, a row height adjustment that is no number,
-     * a font size that is no number or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, and a
-     * page width, a page height, a margin or a position of a note that is outside the range of a
+     * a font size that is no number or, for each role, lies just outside the {@link FontKey#sizes()} of
+     * the role, and a page width, a page height, a margin or a position of a note that is outside the range of a
      * {@code double}. A margin is refused also in a {@code <page-margins>} that comes after an
      * unusable one. A decimal font size is not
      * damaged: it is read as the nearest whole size, a half rounded up, wherever the file states it.
@@ -192,6 +193,10 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         private static final int WHOLE_FONT_SIZE = 12;
         private static final double HALF = 0.5;
         private static final double LESS_THAN_HALF = 0.25;
+
+        /** A size in document pixels, and the whole size in points nearest to it. */
+        private static final int OLDER_FONT_SIZE = 18;
+        private static final int POINTS_OF_OLDER_FONT_SIZE = 11;
 
         private static final String NOT_A_NUMBER = "NaN";
         private static final String INFINITY = "Infinity";
@@ -248,7 +253,7 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
             FONT_FIELD(FontKey.TITLE) {
                 @Override
                 String document(String sizeText) {
-                    return withTitleFontSize(sizeText);
+                    return withFontSize(FontKey.TITLE, sizeText);
                 }
             };
 
@@ -275,7 +280,7 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         }
 
         static Stream<DocumentCase> damagedFileCases() {
-            return Stream.of(
+            return Stream.concat(outOfRangeFontSizeCases(), Stream.of(
                 new DocumentCase("a page width of zero", () -> withPageWidth(ZERO)),
                 new DocumentCase("a negative page width", () -> withPageWidth(NEGATIVE)),
                 new DocumentCase("a page width outside the range of a double", () -> withPageWidth(OUT_OF_RANGE)),
@@ -287,11 +292,8 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                     () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, INFINITY)),
                 new DocumentCase("a row height adjustment that is no number",
                     () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, NOT_A_NUMBER)),
-                new DocumentCase("a font size below the minimum",
-                    () -> withTitleFontSize(Integer.toString(FontSize.MIN - 1))),
-                new DocumentCase("a font size above the maximum",
-                    () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
-                new DocumentCase("a font size that is no number", () -> withTitleFontSize(NOT_A_NUMBER)),
+                new DocumentCase("a font size that is no number",
+                    () -> withFontSize(FontKey.TITLE, NOT_A_NUMBER)),
                 new DocumentCase("a position of a note outside the range of a double",
                     () -> withNoteOffset(OUT_OF_RANGE)),
                 new DocumentCase("<page-margins> on a paper of no known size",
@@ -308,7 +310,15 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                         LETTER_HEIGHT_TENTHS, MARGINS_WITH_ONE_MISSING + MARGINS_WITH_ONE_OUT_OF_RANGE)),
                 new DocumentCase("a page height outside the range of a double",
                     () -> withLetterPage(OUT_OF_RANGE, USABLE_MARGINS))
-            );
+            ));
+        }
+
+        private static Stream<DocumentCase> outOfRangeFontSizeCases() {
+            return Stream.of(FontKey.values()).flatMap(key -> Stream.of(
+                new DocumentCase("a " + key + " font size below its range",
+                    () -> withFontSize(key, Integer.toString(key.sizes().least().points() - 1))),
+                new DocumentCase("a " + key + " font size above its range",
+                    () -> withFontSize(key, Integer.toString(key.sizes().greatest().points() + 1)))));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -318,7 +328,7 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
         }
 
         static Stream<ValidFileCase> validFileCases() {
-            return Stream.of(
+            return Stream.concat(limitFontSizeCases(), Stream.of(
                 new ValidFileCase("a page width",
                     () -> withPageWidth(Double.toString(VALID_PAGE_WIDTH_TENTHS)),
                     song -> song.getLineWidthSs().value(),
@@ -332,19 +342,20 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
                         MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, Double.toString(VALID_ROW_HEIGHT_ADJUSTMENT_SS)),
                     song -> song.getRowHeightAdjustmentSs().value(),
                     VALID_ROW_HEIGHT_ADJUSTMENT_SS),
-                new ValidFileCase("the minimum font size",
-                    () -> withTitleFontSize(Integer.toString(FontSize.MIN)),
-                    ANumberTheSongCannotHold::titleFontSize,
-                    FontSize.MIN),
-                new ValidFileCase("the maximum font size",
-                    () -> withTitleFontSize(Integer.toString(FontSize.MAX)),
-                    ANumberTheSongCannotHold::titleFontSize,
-                    FontSize.MAX),
                 new ValidFileCase("a position of a note",
                     () -> withNoteOffset(Double.toString(VALID_NOTE_OFFSET_TENTHS)),
                     song -> song.getLine(0).getElement(0).getUserXOffset().value(),
                     VALID_NOTE_OFFSET_TENTHS / MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
-            );
+            ));
+        }
+
+        private static Stream<ValidFileCase> limitFontSizeCases() {
+            return Stream.of(FontKey.values()).flatMap(key -> Stream.of(key.sizes().least(), key.sizes().greatest())
+                .map(size -> new ValidFileCase(
+                    "a " + key + " font size of " + size.points(),
+                    () -> withFontSize(key, Integer.toString(size.points())),
+                    song -> fontPoints(song, key),
+                    size.points())));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -369,7 +380,26 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
             var place = testCase.place();
             var song = parse(place.document(Double.toString(testCase.stated())));
 
-            assertThat(song.getFonts().getFont(place.key).getSize()).isEqualTo(testCase.expected());
+            assertThat(fontPoints(song, place.key)).isEqualTo(testCase.expected());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(FontSizePlace.class)
+        void testAFileThatDoesNotStatePointSizesIsReadAsStatingDocumentPixels(FontSizePlace place) throws Exception {
+            var song = parse(withoutPointSizes(place.document(Integer.toString(OLDER_FONT_SIZE))));
+
+            assertThat(fontPoints(song, place.key)).isEqualTo(POINTS_OF_OLDER_FONT_SIZE);
+        }
+
+        private static String withoutPointSizes(String document) {
+            var without = document.replaceFirst(
+                "<" + MusicXmlTags.SUPPORTS + "[^>]*\"" + SupportedFeature.FONT_SIZE.element + "\"[^>]*/>", "");
+
+            if (without.equals(document)) {
+                throw new AssertionError("the fixture reaches the case only if the file declares point sizes");
+            }
+
+            return without;
         }
 
         private static String withPageWidth(String pageWidth) {
@@ -390,14 +420,13 @@ class MusicXmlDamagedDocumentReadTest extends UnitTest {
             return scoreWithIdentification("", miscellaneousField(field, text));
         }
 
-        /** A file whose title font states a face that exists and {@code sizeText} as its size. */
-        private static String withTitleFontSize(String sizeText) {
-            return scoreWithIdentification(
-                "", fontNameField(FontKey.TITLE) + fontSizeField(FontKey.TITLE, sizeText));
+        /** A file whose font of {@code key} states a face that exists and {@code sizeText} as its size. */
+        private static String withFontSize(FontKey key, String sizeText) {
+            return scoreWithIdentification("", fontNameField(key) + fontSizeField(key, sizeText));
         }
 
-        private static double titleFontSize(Song song) {
-            return song.getFonts().getFont(FontKey.TITLE).getSize();
+        private static int fontPoints(Song song, FontKey key) {
+            return song.getFonts().get(key).size().points();
         }
 
         /** The written file of a song with one note, whose stated offset is then replaced. */

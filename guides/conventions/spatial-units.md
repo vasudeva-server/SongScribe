@@ -15,6 +15,9 @@ Terms are in [Spatial Units concepts](../concepts/spatial-units.md). Zoom behavi
 - Convert to pixels only when producing a size or position for a Swing component or the print
   system, and when reading pixel input back from the toolkit (mouse points, font metrics).
 - Measure text through `TextMeasurement`, never with an instrument of your own.
+- Hold the size of a document font as a `FontSize`, take a font to measure with from
+  `DocumentFont.resolve()`, and give a font to a Swing component only through a `ViewScale`,
+  because the size of a resolved font is in document pixels.
 - Never convert to pixels inside a renderer, because the paint transform is already applied and
   the conversion double-scales.
 - State a layout element's content dimensions in staff spaces only, with no pixel accessor beside

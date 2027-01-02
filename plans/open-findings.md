@@ -29,7 +29,6 @@ settles it. Add nothing speculative, and nothing that the current work can fix.
   handler that throws is a fatal error. The package-private one (`:32`) takes another policy for `MessageCenterTestHelper`, and it
   must stay: MBassador discards what the policy throws, so with the public one a `@Handler` that throws would fail no unit test. No
   instance is global, and `MainFrame` and `ScoreView` have no accessor for it. Do not add one.
-- **→ Any work that changes the font chooser.** `ui/dialog/fontchooser/panes/SizePane` takes its bounds from `FontSize.MIN` and `FontSize.MAX`.
 - **→ Any work that changes how `Beaming` is passed.** `Beaming` is passed beside its `NoteElement`. Do not add a type that pairs the
   two, and do not pass `@Nullable Beam` in its place. A caller that holds a note on no line states the answer
   itself (`PreviewPlacement.onElementXSs`, `layout/PreviewPlacement.java`;

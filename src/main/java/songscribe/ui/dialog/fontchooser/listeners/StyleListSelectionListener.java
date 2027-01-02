@@ -23,6 +23,7 @@ package songscribe.ui.dialog.fontchooser.listeners;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
+import songscribe.font.DocumentFont;
 import songscribe.ui.dialog.fontchooser.FontContainer;
 
 /**
@@ -39,12 +40,16 @@ public class StyleListSelectionListener implements ListSelectionListener {
 
     @Override
     public void valueChanged(ListSelectionEvent e) {
-        if (!e.getValueIsAdjusting()) {
-            var selectedStyle = fontContainer.getSelectedStyle();
-            var newFont = selectedStyle
-                .getFont()
-                .deriveFont(fontContainer.getSelectedSize());
-            fontContainer.setSelectedFont(newFont);
+        if (e.getValueIsAdjusting()) {
+            return;
+        }
+
+        var psName = fontContainer.getSelectedStyle().getFont().getPSName();
+
+        // A stated font that is not installed shows as its substitute's style, which a drag that
+        // returns to it reports as a selection. That is no choice, so the stated name stays.
+        if (!psName.equals(fontContainer.getSelectedFont().resolve().getPSName())) {
+            fontContainer.setSelectedFont(new DocumentFont(psName, fontContainer.getSelectedSize()));
         }
     }
 }

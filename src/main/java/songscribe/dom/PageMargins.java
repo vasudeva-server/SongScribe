@@ -51,9 +51,9 @@ public record PageMargins(Ss top, Ss bottom, Ss left, Ss right) {
     public static final Ss PRINTABLE_MARGIN = DocumentScale.inchesToSs(PRINTABLE_MARGIN_INCHES);
 
     /**
-     * The room that the footer needs at the bottom of a page, for a page number in the built-in lyrics
-     * font. It is the same for every song, although the page number has the lyrics font of its song,
-     * because a change of a font must not make a margin illegal.
+     * The room that the footer needs at the bottom of a page, for a page number in its built-in font. It
+     * is the same for every song, although a song states the font of its page numbers, because a change of
+     * a font must not make a margin illegal.
      */
     public static final Ss LEAST_BOTTOM_MARGIN =
         DocumentScale.inchesToSs(LEAST_BOTTOM_MILLIMETERS / LengthUnit.MILLIMETERS_PER_INCH);

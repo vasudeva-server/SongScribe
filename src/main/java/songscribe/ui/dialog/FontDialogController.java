@@ -19,8 +19,7 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Font;
-
+import songscribe.font.DocumentFont;
 
 /**
  * The controller behind {@link FontDialog}. Commits to itself rather than to any document;
@@ -28,21 +27,21 @@ import java.awt.Font;
  *
  * <p>Constructed per gesture and discarded with the dialog.
  */
-final class FontDialogController extends DialogController<FontChoice, Font> {
+final class FontDialogController extends DialogController<DocumentFont, DocumentFont> {
 
-    private Font selectedFont;
+    private DocumentFont selectedFont;
 
-    FontDialogController(Font initialFont) {
+    FontDialogController(DocumentFont initialFont) {
         selectedFont = initialFont;
     }
 
     @Override
-    protected FontChoice read() {
-        return new FontChoice(selectedFont);
+    protected DocumentFont read() {
+        return selectedFont;
     }
 
     @Override
-    protected AfterCommit commit(Font font) {
+    protected AfterCommit commit(DocumentFont font) {
         selectedFont = font;
         return AfterCommit.CLOSE;
     }
@@ -50,7 +49,7 @@ final class FontDialogController extends DialogController<FontChoice, Font> {
     /**
      * @return the font this controller was constructed with, unless OK was pressed
      */
-    Font getSelectedFont() {
+    DocumentFont getSelectedFont() {
         return selectedFont;
     }
 }
