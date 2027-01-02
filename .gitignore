@@ -23,6 +23,7 @@ images/CleanShot*.png
 .DS_Store
 
 # IntelliJ IDEA
+.idea/*.iml
 .idea/compiler.xml
 .idea/modules
 .idea/modules.xml
